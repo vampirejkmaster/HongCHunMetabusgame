@@ -286,3 +286,5 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .board-label { grid-column: 1 / -1; color: #fbefd8; font-size: 13px; font-weight: 700; padding: 2px 4px 0; text-shadow: 0 1px 2px rgba(60,30,10,.5); }
 .postit.big .postit-img { height: 150px; object-fit: cover; }
 .board-label { margin-top: 10px; }
+.board-wall { grid-auto-rows: max-content; }
+.postit-img { flex: none; }

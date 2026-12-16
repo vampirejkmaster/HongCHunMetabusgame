@@ -43,28 +43,29 @@ export function parseNotices(html) {
   return out;
 }
 
-// 홈페이지 첫 화면에서 축제·행사 그림을 뽑는다. 기준: (1) 그림 설명이나 주변 글에 '축제'가 있거나 (2) 첫 화면 슬라이드 안의 큰 그림.
-// 아이콘·로고·"새창" 같은 작은 안내 그림은 거른다. 홍천군 주소의 그림만 허용. 최대 4개.
-const SKIP = /새창|아이콘|바로가기|닫기|이전|다음|정지|재생|로고|검색|icon|ico_|btn|logo|common|blank|arrow|sns/i;
+// 홈페이지 첫 화면의 메인 팝업 그림(/DATA/popupZone/...)에서 축제·행사 포스터만 뽑는다.
+// 그림 설명(alt)의 첫 줄이 제목, 다음 줄들이 날짜·장소다. 설명이나 파일 경로에 축제·행사 글자가 없는 팝업(사기 주의 안내 등)은 거른다.
+// 홍천군 홈페이지 주소의 그림만 허용. 최대 4개.
+const FEST = /축제|페스티벌|행사|박람회/;
 export function parseFestivals(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const out = [], seen = new Set();
   for (const im of doc.querySelectorAll('img')) {
     const src = safeImg(im.getAttribute('src'));
     if (!src || seen.has(src)) continue;
+    const lines = (im.getAttribute('alt') || '').split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (!lines.length || !FEST.test(lines.join(' '))) continue;
     const a = im.closest('a[href]');
-    const alt = (im.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
-    const near = ((a && (a.getAttribute('title') || a.textContent)) || '').replace(/\s+/g, ' ').trim();
-    const label = alt || near;
-    if (SKIP.test(label) || SKIP.test(src)) continue;
-    const festival = /축제|페스티벌|행사/.test(label + ' ' + src);
-    const slide = !!im.closest('[class*="visual"],[class*="swiper"],[class*="slide"],[class*="banner"],[class*="poster"]');
-    if (!festival && !slide) continue;
     seen.add(src);
-    out.push({ title: (label || '홍천 소식').slice(0, 80), url: (a && safeLink(a.getAttribute('href'))) || NOTICE_CONFIG.homeUrl, img: src, festival });
+    out.push({
+      title: lines[0].slice(0, 60),
+      sub: lines.slice(1, 2).join(' · ').slice(0, 70),     // 예: 2027.1.8.금 ~ 1.24.일 · 홍천강변일원
+      url: (a && safeLink(a.getAttribute('href'))) || NOTICE_CONFIG.homeUrl,
+      img: src,
+    });
+    if (out.length >= 4) break;
   }
-  out.sort((x, y) => Number(y.festival) - Number(x.festival));   // '축제'가 보이는 것을 앞으로
-  return out.slice(0, 4);
+  return out;
 }
 
 async function getHtml(url) {
@@ -124,6 +125,7 @@ export function createNoticeUI(root, onClose) {
         im.className = 'postit-img'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.img;
         im.addEventListener('error', () => n.remove());          // 그림이 안 불러와지면 쪽지를 빼기
         n.append(im, el('b', '', it.title));
+        if (it.sub) n.append(el('small', '', it.sub));
         wall.append(n);
       });
       wall.append(el('div', 'board-label', '📋 공지사항'));
