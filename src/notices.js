@@ -43,6 +43,30 @@ export function parseNotices(html) {
   return out;
 }
 
+// 홈페이지 첫 화면에서 축제·행사 그림을 뽑는다. 기준: (1) 그림 설명이나 주변 글에 '축제'가 있거나 (2) 첫 화면 슬라이드 안의 큰 그림.
+// 아이콘·로고·"새창" 같은 작은 안내 그림은 거른다. 홍천군 주소의 그림만 허용. 최대 4개.
+const SKIP = /새창|아이콘|바로가기|닫기|이전|다음|정지|재생|로고|검색|icon|ico_|btn|logo|common|blank|arrow|sns/i;
+export function parseFestivals(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out = [], seen = new Set();
+  for (const im of doc.querySelectorAll('img')) {
+    const src = safeImg(im.getAttribute('src'));
+    if (!src || seen.has(src)) continue;
+    const a = im.closest('a[href]');
+    const alt = (im.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+    const near = ((a && (a.getAttribute('title') || a.textContent)) || '').replace(/\s+/g, ' ').trim();
+    const label = alt || near;
+    if (SKIP.test(label) || SKIP.test(src)) continue;
+    const festival = /축제|페스티벌|행사/.test(label + ' ' + src);
+    const slide = !!im.closest('[class*="visual"],[class*="swiper"],[class*="slide"],[class*="banner"],[class*="poster"]');
+    if (!festival && !slide) continue;
+    seen.add(src);
+    out.push({ title: (label || '홍천 소식').slice(0, 80), url: (a && safeLink(a.getAttribute('href'))) || NOTICE_CONFIG.homeUrl, img: src, festival });
+  }
+  out.sort((x, y) => Number(y.festival) - Number(x.festival));   // '축제'가 보이는 것을 앞으로
+  return out.slice(0, 4);
+}
+
 async function getHtml(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), NOTICE_CONFIG.timeoutMs);   // 너무 오래 걸리면 포기
@@ -54,7 +78,8 @@ async function getHtml(url) {
 }
 
 // 순서: 내 중계(있으면) → 바로 읽기 → 공개 중계. 앞에서 목록을 얻으면 멈춘다.
-export async function fetchNotices() {
+// onFestivals(목록): 축제 그림 쪽지는 공지가 뜬 뒤 따로 가져와 위에 붙인다(공지를 기다리게 하지 않음).
+export async function fetchNotices(onFestivals) {
   const enc = encodeURIComponent(NOTICE_CONFIG.listUrl);
   const tries = [];
   if (NOTICE_CONFIG.relayUrl) tries.push(['내 중계', NOTICE_CONFIG.relayUrl, true]);
@@ -66,6 +91,7 @@ export async function fetchNotices() {
     try {
       const list = parseNotices(await getHtml(via(NOTICE_CONFIG.listUrl)));
       if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
+      if (onFestivals) getHtml(via(NOTICE_CONFIG.homeUrl)).then((h) => onFestivals(parseFestivals(h))).catch(() => {});
       return list;
     } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
   }
@@ -79,7 +105,7 @@ export function createNoticeUI(root, onClose) {
   const head = root.querySelector('.board-head b');
   const wall = root.querySelector('.board-wall');
   root.querySelector('.board-close').addEventListener('click', () => api.close());
-  let state = 'idle', list = [], reason = '';
+  let state = 'idle', list = [], fest = [], reason = '';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   function note(i, tilt) {
     const n = el('a', 'postit'); n.style.background = NOTE_COLORS[i % NOTE_COLORS.length]; n.style.setProperty('--tilt', `${tilt}deg`);
@@ -90,6 +116,18 @@ export function createNoticeUI(root, onClose) {
   function render() {
     wall.replaceChildren();
     if (state === 'loading') { const n = note(0, -1.5); n.removeAttribute('href'); n.append(el('b', '', '⏳ 공지를 붙이는 중…'), el('small', '', '홍천군 홈페이지에서 가져와요')); wall.append(n); }
+    if (state === 'ok' && fest.length) {
+      wall.append(el('div', 'board-label', '🎪 지역 축제·행사'));
+      fest.forEach((it, i) => {
+        const n = note(i + 1, [1.8, -1.6, 1.2, -2][i % 4]); n.href = it.url; n.classList.add('big');
+        const im = document.createElement('img');
+        im.className = 'postit-img'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.img;
+        im.addEventListener('error', () => n.remove());          // 그림이 안 불러와지면 쪽지를 빼기
+        n.append(im, el('b', '', it.title));
+        wall.append(n);
+      });
+      wall.append(el('div', 'board-label', '📋 공지사항'));
+    }
     if (state === 'ok') list.forEach((it, i) => {
       const n = note(i, [-2.2, 1.6, -1, 2.4, -1.8, 1][i % 6]); n.href = it.url;
       if (it.img) {
@@ -119,7 +157,7 @@ export function createNoticeUI(root, onClose) {
     if (state === 'loading') return;
     state = 'loading'; render();
     try {
-      list = await fetchNotices();
+      list = await fetchNotices((f) => { if (state === 'ok' && f.length) { fest = f; render(); } });
       state = 'ok';
     } catch (e) { state = 'fail'; reason = e.why || ''; }
     render();
