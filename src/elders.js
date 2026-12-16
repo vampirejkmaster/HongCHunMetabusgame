@@ -2,7 +2,7 @@
 // 가까이 가면 공손히 두 손을 모으고, "안녕하세요 어르신" 인사를 하기 전에는 평상 가까이로 지나갈 수 없다(둘레는 얼마든지 돌아갈 수 있다).
 import * as THREE from 'three';
 import { heightAt } from './world.js';
-import { CHATS, HELLO_REPLIES, lineSeconds } from './elder-talk.js';
+import { CHATS, STORIES, HELLO_REPLIES, RELEASE_REPLY, lineSeconds } from './elder-talk.js';
 
 export const ELDER_CENTER = { x: -5, z: 3.4 };   // 가운데 흙길 남쪽 옆 (길 위가 아니라 옆에 둔다)
 export const GATE_R = 4.4;                       // 인사 전에는 이 안으로 들어갈 수 없다
@@ -70,11 +70,12 @@ export function createElders(scene, createCharacter) {
   document.getElementById('labels').appendChild(sign);
 
   // 이야기 돌리기: 한 묶음을 한 줄씩 말하고, 잠깐 쉰 뒤 다른 이야기
-  let chat = null, line = 0, timer = 2, last = -1, clock = 0;
+  let chat = null, line = 0, timer = 2, last = -1, clock = 0, story = false;
   const say = (who, text, sec) => { const f = folks[who]; f.say = text; f.until = clock + sec; };
   function nextChat() {
-    let n; do { n = Math.floor(Math.random() * CHATS.length); } while (n === last && CHATS.length > 1);
-    last = n; chat = CHATS[n]; line = 0;
+    const list = story ? STORIES : CHATS;
+    let n; do { n = Math.floor(Math.random() * list.length); } while (n === last && list.length > 1);
+    last = n; chat = list[n]; line = 0;
   }
   function tick(dt) {
     clock += dt; timer -= dt;
@@ -84,7 +85,7 @@ export function createElders(scene, createCharacter) {
     const sec = lineSeconds(text);
     say(who, text, sec);
     timer = sec + 0.6;
-    if (++line >= chat.length) { chat = null; timer += 6 + Math.random() * 6; }
+    if (++line >= chat.length) { chat = null; timer += story ? 0.8 : 6 + Math.random() * 6; }
   }
 
   let greeted = false;
@@ -92,7 +93,14 @@ export function createElders(scene, createCharacter) {
   return {
     center: ELDER_CENTER,
     get greeted() { return greeted; },
-    reset() { greeted = false; },
+    reset() { greeted = false; story = false; },
+    // 붙잡혔을 때: 쉬지 않고 이야기를 들려준다 / 풀려나면 한 분이 배웅한다
+    startStory() { story = true; chat = null; timer = 0.5; last = -1; },
+    endStory() {
+      story = false; chat = null;
+      const [who, text] = RELEASE_REPLY[Math.floor(Math.random() * RELEASE_REPLY.length)];
+      say(who, text, 4); timer = 6;
+    },
     distance: (x, z) => Math.hypot(x - cx, z - cz),
     // 인사하면 어르신 한 분이 답한다
     greet() {

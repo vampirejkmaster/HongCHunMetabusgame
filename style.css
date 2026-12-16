@@ -336,3 +336,4 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 }
 .speech::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffdf2; }
 .act-btn.polite { background: #f6d860; color: #4a3520; box-shadow: 0 4px 0 #b99a2c; }
+.act-btn.wrap { white-space: normal; max-width: min(86vw, 360px); line-height: 1.35; text-align: center; }

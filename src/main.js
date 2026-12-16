@@ -22,6 +22,7 @@ import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
+import { CAUGHT_SECONDS, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPE_TEXT } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -256,8 +257,32 @@ function greetElders() {
   elders.greet(); player.bow(2.4); player.holdBow(false);
   toast('🙇 안녕하세요, 어르신! 이제 지나가도 돼요', 2200);
 }
+// 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 1분 동안 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
+let caught = null;        // { left: 남은 초 }
+let catchCool = 0, catchZone = false;
+function releaseCaught() {
+  if (!caught) return;
+  caught = null; catchCool = CATCH_COOLDOWN;
+  elders.endStory(); player.bow(2.2); player.holdBow(false);
+  toast('🙇 정중히 인사드리고 자리를 빠져나왔어요', 2400);
+}
 function updateElderGate(dt) {
   const p = player.root.position;
+  catchCool = Math.max(0, catchCool - dt);
+  if (caught && !(playing && area === 'duchon')) { caught = null; elders.endStory(); }
+  if (caught) {
+    caught.left = Math.max(0, caught.left - dt);
+    player.holdBow(true);
+    facing = Math.atan2(elders.center.x - p.x, elders.center.z - p.z);
+  } else if (playing && area === 'duchon' && elders.greeted) {
+    const inZone = eldersDist(p.x, p.z) < 3.6;
+    if (inZone && !catchZone && catchCool <= 0 && Math.random() < CATCH_CHANCE) {
+      caught = { left: CAUGHT_SECONDS }; cancelTarget(); keys.clear(); standUp();
+      elders.startStory();
+      toast('😮 어르신이 손을 붙잡으셨어요! 이야기를 끝까지 들어야 해요', 3600);
+    }
+    catchZone = inZone;
+  } else catchZone = false;
   const near = playing && area === 'duchon' && eldersDist(p.x, p.z) < NEAR_R;
   if (near && !nearElders) {
     cancelTarget(); keys.clear();                                 // 다가가면 일단 멈춰 서서 인사드린다
@@ -271,6 +296,11 @@ function updateElderGate(dt) {
 
 function updatePlayer(dt) {
   const p = player.root.position;
+  if (caught) {
+    let diff = facing - player.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    player.root.rotation.y += diff * Math.min(1, dt * 8);
+    cancelTarget(); player.update(dt, 0); return;                  // 붙잡혀서 움직일 수 없다
+  }
   if (sitting) { if (keys.size || target) standUp(); else { player.update(dt, 0); return; } }
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
@@ -390,6 +420,10 @@ function arrive(i, kind) {
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
   if (area !== 'duchon') return null;
+  if (caught) {
+    if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
+    return [`🏃 ${ESCAPE_TEXT}`, releaseCaught, 'polite wrap'];
+  }
   if (needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
   if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];
   const i = nearPlot();
@@ -425,6 +459,7 @@ function updateAction(dt) {
   actBtn.classList.toggle('hidden', !action);
   if (action && actBtn.textContent !== action[0]) actBtn.textContent = action[0];
   actBtn.classList.toggle('polite', !!action?.[2]);
+  actBtn.classList.toggle('wrap', !!action?.[2]?.includes('wrap'));
 }
 actBtn.addEventListener('click', () => { action?.[1](); actBtn.blur(); });
 
@@ -657,6 +692,7 @@ frame();
 window.__game = {
   player, farm, homes, elders, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
+  get caught() { return caught; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {
