@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { REGIONS } from './regions.js';
 import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
+import { createFarm, CROPS, totalSeconds } from './farm.js';
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // ---------- 알림 ----------
 const toastEl = document.getElementById('toast');
@@ -40,6 +43,10 @@ const player = createCharacter();
 scene.add(player.root);
 player.root.position.set(0, heightAt(0, 4), 4);
 
+// ---------- 재배 ----------
+const harvestCountEl = document.getElementById('harvest-count');
+const farm = createFarm(scene, world, () => refreshFarmUI());
+
 // 클릭한 곳에 뜨는 목적지 표시
 const marker = new THREE.Mesh(
   new THREE.RingGeometry(0.35, 0.55, 24),
@@ -58,24 +65,29 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// ---------- 카메라: 캐릭터 뒤 위쪽에서 따라다님 ----------
+// ---------- 카메라: 캐릭터 둘레를 돌며 바라봄 ----------
+// 지구본을 손으로 돌리듯, 화면을 드래그하면 캐릭터를 중심으로 카메라가 빙 돈다.
 const CAMERA_VIEWS = [
-  { dist: 11, height: 7, name: '가까이' },
-  { dist: 18, height: 13, name: '멀리' },
-  { dist: 6, height: 3.2, name: '아주 가까이' },
+  { dist: 13, pitch: 0.57, name: '가까이' },
+  { dist: 22, pitch: 0.75, name: '멀리' },
+  { dist: 7, pitch: 0.35, name: '아주 가까이' },
 ];
 let viewIndex = 0;
-const camYaw = Math.PI;               // 카메라가 바라보는 방향 (고정: 북쪽을 바라봄)
-const camPos = new THREE.Vector3();
+let camYaw = Math.PI;                 // 좌우 각도
+let camPitch = CAMERA_VIEWS[0].pitch; // 위아래 각도 (클수록 위에서 내려다봄)
+let camDist = CAMERA_VIEWS[0].dist;   // 캐릭터와의 거리
 const camLook = new THREE.Vector3();
+const camGoal = new THREE.Vector3();
 function placeCamera(instant) {
-  const v = CAMERA_VIEWS[viewIndex];
   const p = player.root.position;
-  const want = new THREE.Vector3(p.x - Math.sin(camYaw) * v.dist, p.y + v.height, p.z - Math.cos(camYaw) * v.dist);
-  const look = new THREE.Vector3(p.x, p.y + 1.2, p.z);
-  if (instant) { camPos.copy(want); camLook.copy(look); }
-  else { camPos.lerp(want, 0.08); camLook.lerp(look, 0.15); }
-  camera.position.copy(camPos);
+  camGoal.set(p.x, p.y + 1.2, p.z);
+  if (instant) camLook.copy(camGoal);
+  else camLook.lerp(camGoal, 0.15);
+  const cp = Math.cos(camPitch);
+  const x = camLook.x - Math.sin(camYaw) * cp * camDist;
+  const z = camLook.z - Math.cos(camYaw) * cp * camDist;
+  const y = Math.max(camLook.y + Math.sin(camPitch) * camDist, heightAt(x, z) + 1.2); // 땅속으로 안 들어가게
+  camera.position.set(x, y, z);
   camera.lookAt(camLook);
 }
 
@@ -86,40 +98,106 @@ const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 window.addEventListener('keydown', (e) => {
-  if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); target = null; marker.visible = false; e.preventDefault(); }
+  if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); cancelTarget(); e.preventDefault(); }
 });
 window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
 window.addEventListener('blur', () => keys.clear());
 
-// 탭/클릭한 땅으로 걸어가기
 let target = null;
+let pendingPlot = null;   // 걸어간 뒤에 할 일이 있는 밭 칸
+function cancelTarget() { target = null; pendingPlot = null; marker.visible = false; }
+
+// 한 손가락: 짧게 탭 = 걸어가기, 드래그 = 시점 돌리기. 두 손가락 벌리기 = 확대·축소. 마우스 휠도 확대·축소.
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
-let downAt = null;
-canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerup', (e) => {
-  if (!playing || !downAt) return;
-  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
-  downAt = null;
-  if (moved > 10) return;
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+const pointers = new Map();
+let gesture = null;
+const pinchDistance = () => {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+};
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) gesture = { sx: e.clientX, sy: e.clientY, moved: false, pinched: false };
+  else if (gesture) { gesture.pinched = true; gesture.pinch = pinchDistance(); }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p || !gesture || !playing) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1) {
+    if (!gesture.moved && Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) > 8) gesture.moved = true;
+    if (gesture.moved) {
+      camYaw -= dx * 0.006;
+      camPitch = clamp(camPitch + dy * 0.005, 0.12, 1.4);
+    }
+  } else if (pointers.size === 2) {
+    const d = pinchDistance();
+    camDist = clamp(camDist * (gesture.pinch / d), 4, 26);
+    gesture.pinch = d;
+  }
+});
+function endPointer(e, canTap) {
+  const wasTap = canTap && gesture && !gesture.moved && !gesture.pinched && pointers.size === 1;
+  pointers.delete(e.pointerId);
+  if (wasTap) handleTap(e.clientX, e.clientY);
+  if (pointers.size === 0) gesture = null;
+}
+canvas.addEventListener('pointerup', (e) => endPointer(e, true));
+canvas.addEventListener('pointercancel', (e) => endPointer(e, false));
+canvas.addEventListener('wheel', (e) => {
+  if (!playing) return;
+  camDist = clamp(camDist * (1 + Math.sign(e.deltaY) * 0.1), 4, 26);
+  e.preventDefault();
+}, { passive: false });
+
+function setTarget(x, z) {
+  target = new THREE.Vector3(x, 0, z);
+  marker.position.set(x, heightAt(x, z) + 0.06, z);
+  marker.visible = true;
+}
+
+function handleTap(cx, cy) {
+  if (!playing) return;
+  pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
+
+  // 밭 칸을 눌렀으면: 그 앞까지 걸어가서 심기/수확/상태 보기
+  const plotHit = raycaster.intersectObjects(farm.plotMeshes, false)[0];
+  if (plotHit) {
+    const plot = plotHit.object.userData.plot;
+    cancelTarget();
+    pendingPlot = plot;
+    setTarget(plot.x, plot.z + 1.5);
+    return;
+  }
+
   const hit = raycaster.intersectObjects(world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
   if (Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
-  target = new THREE.Vector3(p.x, 0, p.z);
-  marker.position.set(p.x, heightAt(p.x, p.z) + 0.06, p.z);
-  marker.visible = true;
-});
+  cancelTarget();
+  setTarget(p.x, p.z);
+}
 
 // ---------- 이동 ----------
 const SPEED = 5;
 const move = new THREE.Vector3();
 let facing = 0;
 function updatePlayer(dt) {
+  const p = player.root.position;
+
+  // 밭 칸 가까이 왔으면 하려던 일을 한다
+  if (pendingPlot && Math.hypot(p.x - pendingPlot.x, p.z - pendingPlot.z) < 2.3) {
+    const plot = pendingPlot;
+    cancelTarget();
+    doPlotAction(plot);
+  }
+
   move.set(0, 0, 0);
-  // 키보드: 화면 기준 위/아래/왼쪽/오른쪽
+  // 키보드: 화면 기준 위/아래/왼쪽/오른쪽 (시점을 돌려도 화면 기준)
   const fwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
   if (keys.has('up')) move.add(fwd);
@@ -127,10 +205,9 @@ function updatePlayer(dt) {
   if (keys.has('right')) move.add(right);
   if (keys.has('left')) move.sub(right);
 
-  const p = player.root.position;
   if (move.lengthSq() === 0 && target) {
     move.set(target.x - p.x, 0, target.z - p.z);
-    if (move.length() < 0.15) { target = null; marker.visible = false; move.set(0, 0, 0); }
+    if (move.length() < 0.15) { cancelTarget(); move.set(0, 0, 0); }
   }
 
   let speed01 = 0;
@@ -138,25 +215,90 @@ function updatePlayer(dt) {
     move.normalize();
     const step = Math.min(SPEED * dt, target && !keys.size ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
-    // 걸을 수 있는 원 밖으로 나가지 않게
     const r = Math.hypot(nx, nz);
     if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
     p.x = nx; p.z = nz;
     facing = Math.atan2(move.x, move.z);
     speed01 = 1;
   }
-  // 부드럽게 몸 돌리기
   let diff = facing - player.root.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.root.rotation.y += diff * Math.min(1, dt * 12);
-  // 냇물에서는 살짝 잠김
   p.y = heightAt(p.x, p.z) - (world.isWater(p.x, p.z) ? 0.15 : 0);
   player.update(dt, speed01);
 
-  // 그림자가 캐릭터를 따라다니게
   sun.position.set(p.x + 20, p.y + 30, p.z + 12);
   sun.target.position.copy(p);
 }
+
+// ---------- 재배 창 ----------
+const farmPanel = document.getElementById('farm-panel');
+const cropList = document.getElementById('crop-list');
+const farmHint = document.getElementById('farm-hint');
+let selectedCrop = null;
+
+function refreshFarmUI() {
+  harvestCountEl.textContent = Object.values(farm.harvested).reduce((a, b) => a + b, 0);
+  cropList.innerHTML = '';
+  for (const [id, c] of Object.entries(CROPS)) {
+    const n = farm.inventory[id] || 0;
+    const b = document.createElement('button');
+    b.className = 'crop-card' + (selectedCrop === id ? ' on' : '');
+    b.disabled = n <= 0;
+    b.innerHTML = `<span class="emoji">${c.emoji}</span><span><b>${c.name}</b><small>보유 ${n}개 · 다 자라기까지 약 ${totalSeconds(id)}초(테스트)</small></span>`;
+    b.addEventListener('click', () => chooseCrop(id));
+    cropList.appendChild(b);
+  }
+}
+let lastInFarm = null;
+function refreshHint() {
+  const p = player.root.position;
+  const inside = farm.inFarm(p.x, p.z);
+  if (inside === lastInFarm) return;
+  lastInFarm = inside;
+  farmHint.className = 'hint' + (inside ? ' ok' : '');
+  farmHint.textContent = inside
+    ? '✅ 농지에 있어요. 작물을 고르면 가까운 빈 밭에 심어요.'
+    : '🚜 지금은 농지 밖이에요. 울타리 친 농지로 가야 심을 수 있어요.';
+}
+
+function chooseCrop(id) {
+  selectedCrop = id;
+  const p = player.root.position;
+  if (!farm.inFarm(p.x, p.z)) {
+    refreshFarmUI();
+    toast('🚜 농지로 가야 재배를 시작할 수 있어요<br>농지의 빈 밭을 눌러도 걸어가서 심어요', 3200);
+    return;
+  }
+  const plot = farm.nearestEmpty(p.x, p.z);
+  if (!plot) { toast('🌾 빈 밭이 없어요. 수확하면 다시 심을 수 있어요'); return; }
+  plantAt(plot);
+}
+function plantAt(plot) {
+  if (farm.plant(plot, selectedCrop)) {
+    toast(`🌱 ${CROPS[selectedCrop].name}을(를) 심었어요`, 1500);
+    if (!farm.inventory[selectedCrop]) { selectedCrop = null; refreshFarmUI(); toast('씨앗을 모두 심었어요'); }
+  }
+}
+function doPlotAction(plot) {
+  const st = farm.status(plot);
+  if (!st) {
+    if (selectedCrop && farm.inventory[selectedCrop] > 0) plantAt(plot);
+    else toast('빈 밭이에요. 🌱 재배에서 작물을 먼저 골라 주세요');
+  } else if (st.stage >= 3) {
+    const n = farm.harvest(plot);
+    toast(`🌽 옥수수 ${n}개를 수확했어요!`);
+  } else {
+    toast(`⏳ 자라는 중이에요. 약 ${Math.ceil(st.remain)}초 남았어요`, 1500);
+  }
+}
+function toggleFarmPanel(open) {
+  const willOpen = open ?? farmPanel.classList.contains('hidden');
+  farmPanel.classList.toggle('hidden', !willOpen);
+  document.body.classList.toggle('sheet-open', willOpen);
+  if (willOpen) { lastInFarm = null; refreshFarmUI(); refreshHint(); }
+}
+document.getElementById('farm-close').addEventListener('click', () => toggleFarmPanel(false));
 
 // ---------- 지역 선택 화면 ----------
 const regionScreen = document.getElementById('region-screen');
@@ -181,7 +323,8 @@ function enterRegion(r) {
   hud.classList.remove('hidden');
   playing = true;
   placeCamera(true);
-  toast('땅을 <b>탭·클릭</b>하거나 <b>방향키·WASD</b>로 걸어 보세요', 3500);
+  refreshFarmUI();
+  toast('땅을 <b>탭</b>하면 걸어가고, 화면을 <b>드래그</b>하면 시점이 돌아가요', 3800);
 }
 
 // ---------- 아래 메뉴 ----------
@@ -191,12 +334,15 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
       case 'wave': player.wave(); toast('👋 안녕하세요!'); break;
       case 'camera':
         viewIndex = (viewIndex + 1) % CAMERA_VIEWS.length;
+        camDist = CAMERA_VIEWS[viewIndex].dist;
+        camPitch = CAMERA_VIEWS[viewIndex].pitch;
         toast(`🔭 시점: ${CAMERA_VIEWS[viewIndex].name}`, 1200);
         break;
-      case 'farm': toast('🌱 재배는 다음 단계에서 열려요'); break;
+      case 'farm': toggleFarmPanel(); break;
       case 'trade': toast('🧺 거래는 다음 단계에서 열려요'); break;
       case 'map':
-        playing = false; target = null; marker.visible = false; keys.clear();
+        playing = false; cancelTarget(); keys.clear();
+        toggleFarmPanel(false);
         hud.classList.add('hidden');
         regionScreen.classList.remove('hidden');
         break;
@@ -204,29 +350,39 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
   });
 });
 document.getElementById('btn-help').addEventListener('click', () =>
-  toast('이동: 땅 탭·클릭, 또는 방향키·WASD<br>밭과 거래는 다음 단계에서 만들어요', 3500));
+  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>재배: 🌱 → 작물 선택 → 농지에서 심기, 다 자라면 밭을 눌러 수확', 5000));
 
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock();
 let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  farm.update();
   if (playing) {
     updatePlayer(dt);
     placeCamera(false);
     marker.rotation.z += dt * 2;
+    if (!farmPanel.classList.contains('hidden')) refreshHint();
   } else {
-    // 지역 선택 중에는 배경으로 마을을 천천히 둘러봄
     idleSpin += dt * 0.08;
     camera.position.set(Math.sin(idleSpin) * 30, 18, Math.cos(idleSpin) * 30);
     camera.lookAt(0, 0, 0);
     player.update(dt, 0);
   }
   renderer.render(scene, camera);
+  farm.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }
 placeCamera(true);
 frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
-window.__game = { player, get playing() { return playing; } };
+window.__game = {
+  player, farm, camera,
+  get playing() { return playing; },
+  get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
+  screenOf(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return [(v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight];
+  },
+};

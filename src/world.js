@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 export const WORLD_SIZE = 140;      // 땅 한 변 길이
 export const WALK_RADIUS = 42;      // 캐릭터가 걸을 수 있는 반지름
+// 농지(울타리 친 밭) 범위. 이 안에 있어야 재배를 시작할 수 있다.
+export const FARM = { minX: -17, maxX: -6, minZ: 6.5, maxZ: 14.5 };
 
 // 지형 높이: 가운데는 평평한 들판, 바깥으로 갈수록 산이 솟는다.
 export function heightAt(x, z) {
@@ -136,17 +138,32 @@ export function buildWorld(scene) {
     scene.add(rock);
   }
 
-  // ---------- 빈 밭 (재배 기능이 들어갈 자리, 지금은 장식) ----------
-  const field = new THREE.Group();
-  const soilMat = mat('#8a6440');
-  for (let row = 0; row < 5; row++) {
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.35, 0.8), soilMat);
-    ridge.position.set(0, 0.15, row * 1.3);
-    ridge.receiveShadow = true;
-    field.add(ridge);
+  // ---------- 농지: 작물을 심는 칸 12개 (4열 x 3행) ----------
+  const soilMat = mat('#7a5636');
+  const plots = [];
+  const plotMeshes = [];
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = -15.25 + col * 2.5, z = 8.6 + row * 1.9;
+      const y = heightAt(x, z);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 1.6), soilMat);
+      soil.position.set(x, y + 0.1, z);
+      soil.receiveShadow = true;
+      const plot = { x, z, y: y + 0.25, crop: null, visual: null, label: null, stage: -1 };
+      soil.userData.plot = plot;
+      scene.add(soil);
+      plots.push(plot);
+      plotMeshes.push(soil);
+    }
   }
-  field.position.set(-12, heightAt(-12, 8), 8);
-  scene.add(field);
+  // 농지 입구 팻말 (이름표는 화면 글자로 따로 띄움)
+  const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), mat('#8a6440'));
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.12), mat('#c9a56b'));
+  const sx = -6.2, sz = 15, sy = heightAt(sx, sz);
+  signPost.position.set(sx, sy + 1, sz);
+  signBoard.position.set(sx, sy + 1.9, sz);
+  signPost.castShadow = signBoard.castShadow = true;
+  scene.add(signPost, signBoard);
 
   // 밭 둘레 나무 울타리
   const fenceMat = mat('#a47c4f');
@@ -200,5 +217,5 @@ export function buildWorld(scene) {
     scene.add(hay);
   });
 
-  return { groundMeshes, isWater: (x, z) => Math.abs(x - streamX(z)) < 1.6 && !(Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2) };
+  return { groundMeshes, plots, plotMeshes, farm: FARM, isWater: (x, z) => Math.abs(x - streamX(z)) < 1.6 && !(Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2) };
 }

@@ -28,6 +28,7 @@
     <div class="pill top-left">
       <b id="place-name">두촌면</b><span class="sub" id="place-sub">산책 중</span>
     </div>
+    <div class="pill top-left2">🌽 수확물 <b id="harvest-count">0</b></div>
     <button class="round-btn top-right" id="btn-help" aria-label="도움말">❔</button>
 
     <nav class="bottom-menu">
@@ -38,6 +39,17 @@
       <button data-action="map"><span class="emoji">🗺️</span>지역</button>
     </nav>
   </div>
+
+  <!-- 재배 창: 보유한 작물 목록 -->
+  <section id="farm-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🌱 재배</b><button id="farm-close" class="x" aria-label="닫기">✕</button></div>
+    <p id="farm-hint" class="hint"></p>
+    <div id="crop-list"></div>
+    <p class="hint small">테스트용이라 상점은 아직 없어요. 옥수수 5개를 가지고 시작해요.</p>
+  </section>
+
+  <!-- 밭 위에 뜨는 글자표 (남은 시간, 수확!) -->
+  <div id="labels"></div>
 
   <!-- 잠깐 떴다가 사라지는 알림 -->
   <div id="toast" class="toast"></div>
