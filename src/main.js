@@ -476,6 +476,28 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
 document.getElementById('btn-help').addEventListener('click', () =>
   toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>재배: 🌱 → 작물 선택 → 농지에서 심기, 다 자라면 밭을 눌러 수확', 5000));
 
+// ---------- 처음 접속 인트로 ----------
+// 처음 한 번만: 시작하기(소리 허용용 첫 터치) → 버스 창밖 풍경 → 홍천터미널 도착 → 제목과 지역 선택. ?intro=1 이면 다시 봄.
+(function setupIntro() {
+  let seen = false;
+  try { seen = localStorage.getItem('hc.introSeen') === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ seen = true; }
+  const force = new URLSearchParams(location.search).get('intro') === '1';
+  if (seen && !force) return;
+  const startEl = document.getElementById('intro-start');
+  regionScreen.classList.add('hidden');
+  startEl.classList.remove('hidden');
+  document.getElementById('intro-go').addEventListener('click', () => {
+    startEl.classList.add('hidden');
+    try { localStorage.setItem('hc.introSeen', '1'); } catch {}
+    riding = true;
+    playBusRide('', '홍천터미널', { season: weather.season, kind: weather.kind, intro: true }).then(() => {
+      riding = false;
+      regionScreen.querySelector('.region-card').classList.add('from-intro');
+      regionScreen.classList.remove('hidden');
+    });
+  }, { once: true });
+})();
+
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock();
 let idleSpin = 0;

@@ -17,6 +17,18 @@
   <!-- 3D 화면이 그려지는 자리 -->
   <canvas id="scene"></canvas>
 
+  <!-- 0) 처음 접속 때만: 시작하기 (소리는 첫 터치 뒤에만 나서, 이 한 번의 터치가 음악 시작 신호가 돼요) -->
+  <section id="intro-start" class="overlay intro-start hidden">
+    <div class="intro-card">
+      <p class="intro-eyebrow">🚌 홍천행 버스</p>
+      <h1 class="game-title">홍천 한 달 살이</h1>
+      <p class="game-sub">홍천에 살어리랏다</p>
+      <button id="intro-go" type="button" class="intro-go">▶ 시작하기</button>
+      <p class="intro-note">🔊 잔잔한 음악이 나와요 · 약 6초</p>
+      <p class="disclaimer">홍천군 공식 서비스가 아닌 개인 제작 비공식 프로젝트예요.</p>
+    </div>
+  </section>
+
   <!-- 1) 지역 선택 화면 -->
   <section id="region-screen" class="overlay">
     <div class="region-card">
