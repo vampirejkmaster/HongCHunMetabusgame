@@ -116,7 +116,7 @@ export function playScenery(opts) {
   } catch { return { stop() {} }; }
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, ctx.currentTime);
-  master.gain.exponentialRampToValueAtTime(0.7, ctx.currentTime + 1.0);
+  master.gain.exponentialRampToValueAtTime((opts && opts.vol) || 0.7, ctx.currentTime + 1.0);
   // 살짝 울리는 공간감: 짧은 되울림
   const echo = ctx.createDelay(1); echo.delayTime.value = 0.32;
   const fb = ctx.createGain(); fb.gain.value = 0.32;
@@ -130,6 +130,7 @@ export function playScenery(opts) {
   if (opts && opts.loop) {                  // 멈출 때까지: 끝나기 전에 다음 10초를 이어서 예약하고, 산들바람 소리를 깐다
     timer = setInterval(() => {
       if (ctx.currentTime < end - 6) return;
+      if (end < ctx.currentTime) end = Math.ceil(ctx.currentTime);   // 타이머가 밀렸으면 지난 구간은 건너뛴다(음이 한꺼번에 터지지 않게)
       try { scheduleScenery(ctx, bus, { season: opts.season }, end, end + 10); } catch {}
       end += 10;
     }, 1000);

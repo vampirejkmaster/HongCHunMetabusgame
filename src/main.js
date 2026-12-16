@@ -8,7 +8,8 @@ import { createFarm, CROPS } from './farm.js';
 import { GRADES } from './farm-rules.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
-import { playRest } from './rest.js';
+import { playRest, isResting } from './rest.js';
+import { playScenery } from './music.js';
 import { LOTS, HOME_SPOTS, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
@@ -669,6 +670,26 @@ document.getElementById('btn-help').addEventListener('click', () =>
   }, { once: true });
 })();
 
+// ---------- 마을 배경음악: 마을을 걷는 동안만 잔잔하게. 버스·쉬기 장면은 자기 음악이 있어 비켜 준다 ----------
+let bgm = null, muted = false;
+try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
+function syncBgm() {
+  const want = playing && !riding && !isResting() && !muted && !document.hidden;
+  if (want && !bgm) bgm = playScenery({ season: weather.season, loop: true, vol: 0.35 });
+  else if (!want && bgm) { bgm.stop(); bgm = null; }
+}
+document.addEventListener('visibilitychange', syncBgm);
+const soundBtn = document.getElementById('btn-sound');
+function showSound() {
+  soundBtn.textContent = muted ? '🔇' : '🔊';
+  soundBtn.setAttribute('aria-label', muted ? '배경음악 켜기' : '배경음악 끄기');
+}
+soundBtn.addEventListener('click', () => {
+  muted = !muted; showSound(); syncBgm();
+  try { localStorage.setItem('hc.muted', muted ? '1' : '0'); } catch {}
+});
+showSound();
+
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock();
 let idleSpin = 0;
@@ -695,6 +716,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
+  syncBgm();
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing && area === 'duchon', player.root.position);
   homes.updateLabels(camera, playing && area === 'duchon');
@@ -710,6 +732,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
+  get bgm() { return bgm; },
   player, farm, homes, elders, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   get caught() { return caught; },
