@@ -37,7 +37,8 @@ async function festivals(env) {
   const now = new Date(Date.now() + 9 * 3600 * 1000);                  // 한국 시간 기준 오늘
   const today = ymd(now);
   const since = ymd(new Date(now.getTime() - 120 * 86400 * 1000));     // 시작한 지 오래된 긴 행사도 잡도록 120일 전부터
-  const key = env.TOUR_API_KEY.includes('%') ? env.TOUR_API_KEY : encodeURIComponent(env.TOUR_API_KEY);
+  const raw = String(env.TOUR_API_KEY).trim();                          // 붙여 넣을 때 딸려 온 공백·줄바꿈 제거
+  const key = raw.includes('%') ? raw : encodeURIComponent(raw);
   const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&numOfRows=200&pageNo=1&arrange=A&eventStartDate=${since}&areaCode=32`;
   const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
   if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); return cors(JSON.stringify({ error: 'upstream ' + r.status, detail: t }), 502, undefined, 10); }
