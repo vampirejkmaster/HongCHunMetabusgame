@@ -29,7 +29,7 @@ function safeImg(src) {
 export function parseNotices(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const out = [], seen = new Set();
-  for (const a of doc.querySelectorAll('a[href*="selectBbsNttView"]')) {
+  for (const a of doc.querySelectorAll('a[href*="selectBbsNttView"], a[href*="nttNo="]')) {
     const url = safeLink(a.getAttribute('href'));
     const title = (a.textContent || '').replace(/\s+/g, ' ').trim();
     if (!url || !title || seen.has(url)) continue;
