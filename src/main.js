@@ -22,7 +22,7 @@ import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
-import { CAUGHT_SECONDS, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPE_TEXT } from './elder-talk.js';
+import { CAUGHT_SECONDS, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -260,16 +260,35 @@ function greetElders() {
 // 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 1분 동안 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
 let caught = null;        // { left: 남은 초 }
 let catchCool = 0, catchZone = false;
+const escapeBox = document.createElement('div');
+escapeBox.className = 'escape-box hidden';
+escapeBox.innerHTML = '<b>자리를 어떻게 피할까요?</b>';
+ESCAPES.forEach((text, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = `${i + 1}. ${text}`;
+  b.addEventListener('click', () => tryEscape(i));
+  escapeBox.appendChild(b);
+});
+document.body.appendChild(escapeBox);
+// 선택지를 고르면: 시험 규칙에서는 마지막 말만 통하고, 나머지는 다시 붙잡힌다
+function tryEscape(i) {
+  if (!caught || caught.left > 0) return;
+  const free = TEST_RULE ? i === ESCAPES.length - 1 : Math.random() < FREE_CHANCE;
+  if (free) { escapeBox.classList.add('hidden'); releaseCaught(); return; }
+  caught.left = CAUGHT_SECONDS; escapeBox.classList.add('hidden');
+  elders.shout(GRAB_AGAIN); elders.startStory(); player.bow(0.6);
+  toast(`😠 "${GRAB_AGAIN}" 다시 붙잡혔어요`, 2600);
+}
 function releaseCaught() {
   if (!caught) return;
-  caught = null; catchCool = CATCH_COOLDOWN;
+  caught = null; catchCool = CATCH_COOLDOWN; escapeBox.classList.add('hidden');
   elders.endStory(); player.bow(2.2); player.holdBow(false);
   toast('🙇 정중히 인사드리고 자리를 빠져나왔어요', 2400);
 }
 function updateElderGate(dt) {
   const p = player.root.position;
   catchCool = Math.max(0, catchCool - dt);
-  if (caught && !(playing && area === 'duchon')) { caught = null; elders.endStory(); }
+  if (caught && !(playing && area === 'duchon')) { caught = null; elders.endStory(); escapeBox.classList.add('hidden'); }
+  escapeBox.classList.toggle('hidden', !(caught && caught.left <= 0 && !sheetName));
   if (caught) {
     caught.left = Math.max(0, caught.left - dt);
     player.holdBow(true);
@@ -422,7 +441,7 @@ function currentAction() {
   if (area !== 'duchon') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
-    return [`🏃 ${ESCAPE_TEXT}`, releaseCaught, 'polite wrap'];
+    return null;                                                   // 1분이 지나면 아래 선택지 창이 뜬다
   }
   if (needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
   if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];

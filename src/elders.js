@@ -95,6 +95,7 @@ export function createElders(scene, createCharacter) {
     get greeted() { return greeted; },
     reset() { greeted = false; story = false; },
     // 붙잡혔을 때: 쉬지 않고 이야기를 들려준다 / 풀려나면 한 분이 배웅한다
+    shout(text) { say(0, text, 3.2); },
     startStory() { story = true; chat = null; timer = 0.5; last = -1; },
     endStory() {
       story = false; chat = null;

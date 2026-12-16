@@ -336,4 +336,9 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 }
 .speech::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffdf2; }
 .act-btn.polite { background: #f6d860; color: #4a3520; box-shadow: 0 4px 0 #b99a2c; }
-.act-btn.wrap { white-space: normal; max-width: min(86vw, 360px); line-height: 1.35; text-align: center; }
+
+.escape-box { position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px); width: min(92vw, 400px); display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px; background: var(--cream, #fff8e0); box-shadow: 0 6px 18px rgba(40,35,20,.3); }
+.escape-box b { font-size: 13px; color: #4a3520; text-align: center; }
+.escape-box button { font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; padding: 9px 12px; border: 0; border-radius: 12px; background: #f6d860; color: #4a3520; cursor: pointer; }
+.escape-box button:active { transform: translateY(1px); }
+.escape-box.hidden { display: none; }

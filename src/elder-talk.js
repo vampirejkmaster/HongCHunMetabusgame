@@ -34,4 +34,9 @@ export const RELEASE_REPLY = [[0, '그래그래, 어서 가 보게. 아이가 �
 export const CAUGHT_SECONDS = 60;
 export const CATCH_CHANCE = 0.35;      // 인사 뒤 곁을 지날 때 붙잡힐 확률
 export const CATCH_COOLDOWN = 90;      // 풀려난 뒤 다시 붙잡히지 않는 시간(초)
-export const ESCAPE_TEXT = '아이가 학교에서 올 시간이라서 죄송하지만 이만 가보겠습니다.';
+// 자리를 피하려고 고를 수 있는 말. 정답은 없고 랜덤으로 풀려난다.
+// 지금은 시험용 규칙: 마지막(가스 불) 말만 바로 풀려나고, 나머지는 "예끼 이놈아!!" 하고 다시 붙잡힌다. 시험이 끝나면 TEST_RULE 을 false 로 바꾼다.
+export const ESCAPES = ['아이가 학교에서 올 시간이라서 죄송하지만 이만 가보겠습니다.', '이장 선거가 있어서 이만 가보겠습니다.', '아까 밭을 갈고 깜빡했습니다.', '아이고! 가스 불을 깜빡했네요.'];
+export const TEST_RULE = true;
+export const FREE_CHANCE = 0.4;        // TEST_RULE 이 false 일 때 어떤 말이든 풀려날 확률
+export const GRAB_AGAIN = '예끼 이놈아!! 어딜가려고';
