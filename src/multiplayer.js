@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createCharacter } from './character.js';
 import { cleanName, autoName, NAME_MAX } from './names.js';
+import { getUserId } from './save.js';
 
 export const MP_CONFIG = {
   server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
@@ -18,17 +19,12 @@ function store(key, val) {
   try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch {}
   return null;
 }
-function newId() {
-  const a = new Uint8Array(12); crypto.getRandomValues(a);
-  return [...a].map((b) => (b % 36).toString(36)).join('');
-}
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
-  let id = store('hc.id');
-  if (!/^[a-z0-9]{8,24}$/.test(id || '')) { id = newId(); store('hc.id', id); }
+  const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
 
   // 테스트용: ?mp=ws://localhost:8787 (내 컴퓨터 주소만 허용)

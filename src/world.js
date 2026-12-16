@@ -105,7 +105,7 @@ export function buildWorld(scene) {
   // ---------- 나무 ----------
   const trunkMat = mat('#6b4a2e');
   const leafMats = [mat('#2f5a35'), mat('#3c6b3c'), mat('#4a7a3f')];
-  const roundLeaf = mat('#6f9a45');
+  const roundLeafMats = [mat('#6f9a45'), mat('#6f9a45'), mat('#6f9a45')];   // 계절마다 색을 바꿀 수 있게 세 벌 (단풍은 색이 서로 다르게)
   function addPine(x, z, s) {
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 1.4 * s, 6), trunkMat);
@@ -126,7 +126,7 @@ export function buildWorld(scene) {
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.2 * s, 6), trunkMat);
     trunk.position.y = 0.6 * s;
-    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 * s, 0), roundLeaf);
+    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 * s, 0), roundLeafMats[Math.floor(rand() * 3)]);
     top.position.y = 1.7 * s;
     g.add(trunk, top);
     g.traverse((m) => { m.castShadow = true; });
@@ -172,7 +172,8 @@ export function buildWorld(scene) {
       const soil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 1.6), soilMat);
       soil.position.set(x, y + 0.1, z);
       soil.receiveShadow = true;
-      const plot = { x, z, y: y + 0.25, crop: null, visual: null, label: null, stage: -1 };
+      // col: 왼쪽부터 0~3. 처음엔 왼쪽 두 줄(6칸)만 내 땅이고, 나머지는 잠겨 있다가 나중에 넓힌다 (farm.js 가 처리)
+      const plot = { x, z, y: y + 0.25, crop: null, visual: null, label: null, stage: -1, col, row, locked: false, soil };
       soil.userData.plot = plot;
       scene.add(soil);
       plots.push(plot);
@@ -240,7 +241,7 @@ export function buildWorld(scene) {
     scene.add(hay);
   });
 
-  return { groundMeshes, plots, plotMeshes, farm: FARM, isWater: (x, z) => nearStream(x, z) < 1.8 };
+  return { groundMeshes, ground, plots, plotMeshes, soilMat, pineLeafMats: leafMats, roundLeafMats, farm: FARM, isWater: (x, z) => nearStream(x, z) < 1.8 };
 }
 
 // 주요 장소 (미니맵과 위치 이름표가 같이 쓴다)

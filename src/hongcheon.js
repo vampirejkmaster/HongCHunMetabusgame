@@ -51,10 +51,11 @@ function buildGate(side) {
   return g;
 }
 
+const TREE_MAT = mat('#3f6a46');   // 모든 나무가 함께 쓰는 잎 재질 (계절 색 바꿈용)
 function tree(x, z, s = 1) {
   const g = new THREE.Group();
   g.add(box(0.3 * s, 1.2 * s, 0.3 * s, mat('#6b4a2d'), 0, 0.6 * s, 0));
-  const c = new THREE.Mesh(new THREE.ConeGeometry(1.2 * s, 3.2 * s, 7), mat('#3f6a46'));
+  const c = new THREE.Mesh(new THREE.ConeGeometry(1.2 * s, 3.2 * s, 7), TREE_MAT);
   c.position.y = 2.6 * s; g.add(c);
   g.position.set(x, 0, z);
   return g;
@@ -114,7 +115,8 @@ function buildBoard() {
 export function createHongcheon(scene) {
   const root = new THREE.Group();
   root.position.set(HC.cx, 0, HC.cz);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), mat('#9fb37a'));
+  const groundMat = mat('#9fb37a');
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   root.add(ground);
@@ -134,7 +136,8 @@ export function createHongcheon(scene) {
   const wallM = mat('#b2afa4');
   root.add(box(9, 1.2, 0.5, wallM, -20, 0.6, 13), box(9, 1.2, 0.5, wallM, 20, 0.6, 13));
   // 뒷산: 군청 뒤로 솟은 숲
-  const hill = new THREE.Mesh(new THREE.ConeGeometry(55, 22, 9), mat('#4e7050'));
+  const hillMat = mat('#4e7050');
+  const hill = new THREE.Mesh(new THREE.ConeGeometry(55, 22, 9), hillMat);
   hill.position.set(0, 10, -45); hill.scale.set(1.6, 1, 0.8); root.add(hill);
   for (let i = 0; i < 40; i++) root.add(tree(-40 + (i * 37) % 80, -14 - ((i * 53) % 18), 0.9 + (i % 3) * 0.2));
   [[-8, 3], [8, 3], [-15, 7], [15, 7], [-24, 12], [24, 12]].forEach(([x, z]) => root.add(tree(x, z, 0.8)));
@@ -167,5 +170,5 @@ export function createHongcheon(scene) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { root, ground, updateLabels };
+  return { root, ground, groundMat, hillMat, treeMat: TREE_MAT, updateLabels };
 }

@@ -12,6 +12,8 @@ import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { playBusRide } from './busride.js';
 import { createMultiplayer } from './multiplayer.js';
+import { createSave, getUserId } from './save.js';
+import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -52,6 +54,7 @@ scene.add(sun, sun.target);
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
 const hc = createHongcheon(scene);
+const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const groundH = (x, z) => (area === 'hongcheon' ? 0 : heightAt(x, z));
@@ -61,8 +64,11 @@ player.root.position.set(27, heightAt(27, 17), 17);
 
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
+const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
 const farm = createFarm(scene, world, () => { refreshFarmUI(); });
+farm.restore(save.data.farm);
 const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
+if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
 const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
@@ -265,6 +271,12 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 let selectedCrop = null;
 
+// 내 농장·포인트를 5초마다, 그리고 창을 닫거나 숨길 때 저장
+function saveAll() { save.write({ farm: farm.snapshot(), points: trade.wallet.points }); }
+setInterval(saveAll, 5000);
+addEventListener('pagehide', saveAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
+
 function refreshHud() {
   harvestCountEl.textContent = Object.values(farm.harvested).reduce((a, b) => a + b, 0);
   document.getElementById('points').textContent = trade.wallet.points;
@@ -313,6 +325,7 @@ function plantAt(plot) {
   }
 }
 function doPlotAction(plot) {
+  if (plot.locked) { toast('🔒 아직 내 땅이 아니에요. 나중에 포인트로 땅을 넓힐 수 있어요', 2600); return; }
   const st = farm.status(plot);
   if (!st) {
     if (selectedCrop && farm.inventory[selectedCrop] > 0) plantAt(plot);
@@ -405,7 +418,7 @@ function enterRegion(r) {
   refreshFarmUI();
   toast(area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
-    : '땅을 <b>탭</b>하면 걸어가고, 화면을 <b>드래그</b>하면 시점이 돌아가요', 3800);
+    : `🏡 내 농장 <b>${farm.ownedCount}칸</b>이 있어요. 땅을 <b>탭</b>하면 걸어가고, 화면을 <b>드래그</b>하면 시점이 돌아가요`, 4200);
 }
 // 표를 쓰고 읍·면으로 이동. 갈 수 있는 곳이면 true
 let riding = false;
@@ -416,7 +429,7 @@ function boardTo(id) {
   const fromName = area === 'hongcheon' ? '홍천읍' : '두촌면';
   setSheet(null); cancelTarget(); keys.clear();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
-  playBusRide(fromName, r.name).then(() => { riding = false; enterRegion(r); });
+  playBusRide(fromName, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
   return true;
 }
 
@@ -469,6 +482,7 @@ function frame() {
   farm.update();
   trade.update(dt);
   weather.update(dt);
+  seasonscape.update(dt);
   mp.update(dt);
   if (playing) {
     updatePlayer(dt);
@@ -496,7 +510,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  player, farm, trade, camera, tickets, enterRegion, REGIONS, mp,
+  player, farm, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
