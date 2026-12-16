@@ -3,6 +3,7 @@
 import { playScenery } from './music.js';
 
 const DURATION = 5000;
+const INTRO_DURATION = 6500;
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
@@ -20,6 +21,8 @@ export function playBusRide(fromName, toName, env = {}) {
   const season = LOOK[env.season] ? env.season : 'autumn';
   const kind = env.kind || 'clear';
   const L = LOOK[season];
+  const intro = !!env.intro;                 // 처음 접속할 때의 인트로: 끝에 홍천터미널에 서행하며 도착
+  const DUR = intro ? INTRO_DURATION : DURATION;
   // 날씨를 풍경 색에 섞는다
   const grey = '#9aa8b0', white = '#f4f7fa', fogc = '#e6e9ea';
   const tint = (c, k) => (k === 'rain' ? mix(c, grey, 0.5) : k === 'cloud' ? mix(c, grey, 0.25) : k === 'fog' ? mix(c, fogc, 0.55) : k === 'snow' ? mix(c, white, 0.35) : mix(c, c, 0));
@@ -32,10 +35,10 @@ export function playBusRide(fromName, toName, env = {}) {
     const cap = document.createElement('div');
     cap.className = 'busride-cap';
     cap.innerHTML = '<b></b><span></span>';
-    cap.querySelector('b').textContent = `${fromName} → ${toName}`;
-    cap.querySelector('span').textContent = CAP_BY_KIND[kind] || L.cap;
+    cap.querySelector('b').textContent = intro ? '답답한 도시를 떠나는 중' : `${fromName} → ${toName}`;
+    cap.querySelector('span').textContent = intro ? '홍천행 버스' : (CAP_BY_KIND[kind] || L.cap);
     const skip = document.createElement('button');
-    skip.type = 'button'; skip.className = 'busride-skip'; skip.textContent = '⏩ 바로 이동';
+    skip.type = 'button'; skip.className = 'busride-skip'; skip.textContent = intro ? '건너뛰기 ⏩' : '⏩ 바로 이동';
     wrap.append(cv, cap, skip);
     document.body.append(wrap);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -56,19 +59,70 @@ export function playBusRide(fromName, toName, env = {}) {
       g.lineTo(W, H); g.closePath(); g.fill();
     };
 
+    let swayT = 0;
     function tree(x, baseY, s, i) {
+      const sw = intro ? Math.sin(swayT * 2.2 + i * 1.7) * 4 * s : 0;     // 바람에 흔들리는 나무
       g.fillStyle = L.trunk;
       g.fillRect(x - 3 * s, baseY - 30 * s, 6 * s, 40 * s);
       const c = tint(L.crowns[i % L.crowns.length], kind);
       g.fillStyle = c;
       if (L.shape === 'round') {
-        g.beginPath(); g.arc(x, baseY - 62 * s, 32 * s, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(x - 18 * s, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.arc(x + 18 * s, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x + sw, baseY - 62 * s, 32 * s, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x - 18 * s + sw, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.arc(x + 18 * s + sw, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.fill();
       } else {
         g.beginPath(); g.moveTo(x - 26 * s, baseY - 20 * s); g.lineTo(x, baseY - 100 * s); g.lineTo(x + 26 * s, baseY - 20 * s); g.fill();
         g.fillStyle = 'rgba(250,252,255,.92)';                         // 가지 위에 눈
         g.beginPath(); g.moveTo(x - 12 * s, baseY - 68 * s); g.lineTo(x, baseY - 100 * s); g.lineTo(x + 12 * s, baseY - 68 * s); g.closePath(); g.fill();
       }
+    }
+
+    // 처음 2초 남짓: 회색 도시에서 출발해 점점 맑고 푸른 풍경으로 (도시 → 홍천)
+    const smooth = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    function urban(t, p) {
+      const u = 1 - smooth((p - 0.08) / 0.3);
+      if (u <= 0.01) return;
+      g.fillStyle = `rgba(150,156,162,${0.78 * u})`; g.fillRect(0, 0, W, H);            // 흐릿한 회색 빛
+      const gy = H * 0.7;
+      for (let i = 0; i < 9; i++) {                                                       // 빌딩들이 뒤로 스쳐 간다
+        const bw = (70 + (i * 37) % 60) * dpr, bh = (H * 0.28) + ((i * 53) % 120) * dpr;
+        const x = W - (((t * 0.28 + i / 9) % 1) * (W + 200 * dpr)) + 80 * dpr;
+        g.fillStyle = `rgba(${96 + (i % 3) * 14},${100 + (i % 3) * 14},${108 + (i % 3) * 14},${u})`;
+        g.fillRect(x, gy - bh, bw, bh + H * 0.1);
+        g.fillStyle = `rgba(240,225,170,${0.5 * u})`;
+        for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) g.fillRect(x + (8 + c * 20) * dpr, gy - bh + (12 + r * 26) * dpr, 10 * dpr, 12 * dpr);
+      }
+      g.fillStyle = `rgba(90,94,100,${u})`; g.fillRect(0, gy + H * 0.08, W, H * 0.3);   // 회색 도로
+    }
+    // 시원한 바람: 가로로 스치는 얇은 흰 줄
+    function wind(t, p) {
+      const a = smooth((p - 0.25) / 0.3) * 0.5;
+      if (a <= 0) return;
+      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 1.5 * dpr;
+      for (let i = 0; i < 9; i++) {
+        const x = W - (((t * (0.5 + (i % 3) * 0.2) + i * 0.173) % 1) * (W + 160 * dpr)) + 80 * dpr;
+        const y = H * (0.18 + (i * 0.061) % 0.45);
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 40 * dpr, y - 6 * dpr, x + 90 * dpr, y); g.stroke();
+      }
+    }
+    // 홍천터미널: 오른쪽에서 천천히 들어와 멈춘다
+    let arrived = false, fresh = false;
+    function terminal(p) {
+      const q = Math.max(0, Math.min(1, (p - 0.5) / 0.42));
+      const e = 1 - Math.pow(1 - q, 2.2);
+      if (q <= 0) return;
+      const gy = H * 0.68 + H * 0.1;                 // 강둑 윗선
+      const bw = Math.min(W * 0.62, 420 * dpr), bh = bw * 0.42;
+      const x = W * 1.05 - (W * 1.05 - W * 0.2) * e;
+      g.fillStyle = tint('#f1e3c4', kind); g.fillRect(x, gy - bh, bw, bh);
+      g.fillStyle = tint('#b5543a', kind);
+      g.beginPath(); g.moveTo(x - 12 * dpr, gy - bh); g.lineTo(x + bw / 2, gy - bh - bh * 0.32); g.lineTo(x + bw + 12 * dpr, gy - bh); g.closePath(); g.fill();
+      g.fillStyle = tint('#8fb7c9', kind);
+      for (let i = 0; i < 3; i++) g.fillRect(x + bw * (0.1 + i * 0.3), gy - bh * 0.78, bw * 0.2, bh * 0.36);
+      g.fillStyle = '#5a3d28'; g.fillRect(x + bw * 0.42, gy - bh * 0.34, bw * 0.16, bh * 0.34);
+      g.fillStyle = '#fff6e0'; g.beginPath(); g.roundRect(x + bw * 0.16, gy - bh - bh * 0.2, bw * 0.68, bh * 0.2, 6 * dpr); g.fill();
+      g.fillStyle = '#4a3520'; g.font = `700 ${Math.round(bh * 0.14)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('홍천터미널', x + bw / 2, gy - bh - bh * 0.1);
+      if (p > 0.82 && !arrived) { arrived = true; cap.querySelector('b').textContent = '홍천터미널'; cap.querySelector('span').textContent = '도착했어요'; }
     }
 
     function particles(t) {
@@ -88,8 +142,13 @@ export function playBusRide(fromName, toName, env = {}) {
     }
 
     function draw(now) {
-      const p = Math.min(1, (now - start) / DURATION);
-      const t = (now - start) / 1000;
+      const p = Math.min(1, (now - start) / DUR);
+      let t = (now - start) / 1000;
+      if (intro) {                                   // 도착이 가까워지면 점점 느려져 터미널 앞에 멈춘다
+        const T = DUR / 1000, s0 = T * 0.62, d = Math.max(0, t - s0), Ls = T - s0;
+        t = t <= s0 ? t : s0 + d - (d * d) / (2 * Ls);
+      }
+      swayT = t;
       // 하늘
       const sky = g.createLinearGradient(0, 0, 0, H * 0.6);
       sky.addColorStop(0, tint(L.skyTop, kind)); sky.addColorStop(1, tint(L.skyBot, kind));
@@ -122,6 +181,8 @@ export function playBusRide(fromName, toName, env = {}) {
         const x = W - (((t * 0.4 + i / 7) % 1) * (W + 200 * dpr)) + 100 * dpr;
         tree(x, ry + rh, (0.8 + (i % 3) * 0.25) * dpr, i);
       }
+      if (intro && !arrived && p > 0.3 && !fresh) { fresh = true; cap.querySelector('b').textContent = '시원한 바람 부는 홍천으로'; cap.querySelector('span').textContent = CAP_BY_KIND[kind] || L.cap; }
+      if (intro) { terminal(p); wind(t, p); urban(t, p); }
       particles(t);
       // 버스 안: 창틀, 창기둥, 앞 좌석, 따뜻한 빛
       g.fillStyle = 'rgba(70,45,30,.92)';
