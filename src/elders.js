@@ -70,11 +70,12 @@ export function createElders(scene, createCharacter) {
   document.getElementById('labels').appendChild(sign);
 
   // 이야기 돌리기: 한 묶음을 한 줄씩 말하고, 잠깐 쉰 뒤 다른 이야기
-  let chat = null, line = 0, timer = 2, last = -1, clock = 0, story = false;
+  let chat = null, line = 0, timer = 2, last = -1, clock = 0, story = false, first = -1;
   const say = (who, text, sec) => { const f = folks[who]; f.say = text; f.until = clock + sec; };
   function nextChat() {
     const list = story ? STORIES : CHATS;
     let n; do { n = Math.floor(Math.random() * list.length); } while (n === last && list.length > 1);
+    if (story && first >= 0) { n = first; first = -1; }
     last = n; chat = list[n]; line = 0;
   }
   function tick(dt) {
@@ -96,7 +97,7 @@ export function createElders(scene, createCharacter) {
     reset() { greeted = false; story = false; },
     // 붙잡혔을 때: 쉬지 않고 이야기를 들려준다 / 풀려나면 한 분이 배웅한다
     shout(text) { say(0, text, 3.2); },
-    startStory() { story = true; chat = null; timer = 0.5; last = -1; },
+    startStory(firstIdx = -1) { first = firstIdx; story = true; chat = null; timer = 0.5; last = -1; },
     endStory() {
       story = false; chat = null;
       const [who, text] = RELEASE_REPLY[Math.floor(Math.random() * RELEASE_REPLY.length)];

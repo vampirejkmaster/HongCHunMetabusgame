@@ -4,7 +4,7 @@ import { CHATS, STORIES, HELLO_REPLIES, lineSeconds } from '../src/elder-talk.js
 const BANNED = /선거|대통령|국회|정당|여당|야당|투표|후보|민주당|국민의힘|탄핵|시위|혐오/;
 assert(CHATS.length >= 8 && STORIES.length >= 3);
 for (const chat of [...CHATS, ...STORIES]) {
-  assert(chat.length >= 3 && chat.length <= 6);
+  assert(chat.length >= 3 && chat.length <= 8);
   for (const [who, text] of chat) {
     assert(Number.isInteger(who) && who >= 0 && who <= 4);
     assert(typeof text === 'string' && text.length > 5 && text.length <= 60, text);

@@ -259,6 +259,7 @@ function greetElders() {
 }
 // 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 1분 동안 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
 let caught = null;        // { left: 남은 초 }
+let caughtOnce = false;   // 처음 붙잡힐 때는 첫 이야기부터 들려준다
 let catchCool = 0, catchZone = false;
 const escapeBox = document.createElement('div');
 escapeBox.className = 'escape-box hidden';
@@ -297,7 +298,7 @@ function updateElderGate(dt) {
     const inZone = eldersDist(p.x, p.z) < 3.6;
     if (inZone && !catchZone && catchCool <= 0 && Math.random() < CATCH_CHANCE) {
       caught = { left: CAUGHT_SECONDS }; cancelTarget(); keys.clear(); standUp();
-      elders.startStory();
+      elders.startStory(caughtOnce ? -1 : 0); caughtOnce = true;
       toast('😮 어르신이 손을 붙잡으셨어요! 이야기를 끝까지 들어야 해요', 3600);
     }
     catchZone = inZone;
