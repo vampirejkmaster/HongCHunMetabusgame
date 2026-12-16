@@ -13,6 +13,8 @@ const MIN_POS_GAP_MS = 80;                                         // 위치 메
 const LIMIT = 3000;                                                // 좌표 허용 범위
 const MAX_PER_IP = 4;                                              // 한 인터넷 주소가 한 방에서 쓸 수 있는 자리
 const IDLE_MS = 10000;                                             // 접속하고 이 시간 동안 위치를 안 보내면 자리를 비운다
+const FARM_GAP_MS = 500;                                           // 밭 모습 메시지 최소 간격
+const FARM_RE = /^[0-~]{6}$/;                                      // 밭 6칸 = 글자 6개
 const NAME_GAP_MS = 2000;                                          // 이름 바꾸기 최소 간격
 
 async function publicId(secret) {                                  // 비밀 아이디는 저장·전달하지 않고, 해시 앞부분만 "겉 아이디"로 쓴다
@@ -84,7 +86,7 @@ export class Room extends DurableObject {
     }
     server.serializeAttachment({ pid, name, lot, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has)
-      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, x: a.x, z: a.z, ry: a.ry }));
+      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
     server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, players }));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -106,10 +108,15 @@ export class Room extends DurableObject {
       if (now - a.last < MIN_POS_GAP_MS) return;
       const { x, z, ry } = d;
       if (![x, z, ry].every(Number.isFinite) || Math.abs(x) > LIMIT || Math.abs(z) > LIMIT) return;
-      const first = !a.has;
-      Object.assign(a, { x, z, ry, has: true, last: now });
+      const first = !a.has, s = d.s ? 1 : 0;                       // s: 앉아 있는지
+      Object.assign(a, { x, z, ry, s, has: true, last: now });
       ws.serializeAttachment(a);
-      this.broadcast(ws, first ? { t: 'join', p: { id: a.pid, name: a.name, lot: a.lot, x, z, ry } } : { t: 'pos', id: a.pid, x, z, ry });
+      this.broadcast(ws, first ? { t: 'join', p: { id: a.pid, name: a.name, lot: a.lot, x, z, ry, s, farm: a.farm || '' } } : { t: 'pos', id: a.pid, x, z, ry, s });
+    } else if (d.t === 'farm') {
+      // 내 밭 6칸의 모습: 칸마다 글자 하나(밭 단계 + 작물 크기). 다른 값은 버린다
+      if (typeof d.s !== 'string' || !FARM_RE.test(d.s) || now - (a.lastFarm || 0) < FARM_GAP_MS) return;
+      a.farm = d.s; a.lastFarm = now; ws.serializeAttachment(a);
+      if (a.has) this.broadcast(ws, { t: 'farm', id: a.pid, s: d.s });
     } else if (d.t === 'hi') {
       if (now - a.lastHi < 1000) return;
       a.lastHi = now; ws.serializeAttachment(a);

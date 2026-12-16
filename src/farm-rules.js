@@ -168,3 +168,17 @@ export function restore(snap, now) {
   });
   return f;
 }
+
+// ---- 이웃에게 보여 줄 밭 모습: 칸마다 글자 하나(밭 단계 + 작물 크기), 6칸이면 글자 6개 ----
+const PHASES = ['wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched', 'planting', 'growing', 'ripe'];
+export function farmLook(f, now) {
+  return f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('');
+}
+// 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
+export function parseLook(str) {
+  return Array.from({ length: PLOT_COUNT }, (_, i) => {
+    const n = (String(str).charCodeAt(i) || 48) - 48;
+    if (!(n >= 0 && n < PHASES.length * 5)) return { phase: 'wild', stage: -1 };
+    return { phase: PHASES[Math.floor(n / 5)], stage: (n % 5) - 1 };
+  });
+}
