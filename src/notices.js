@@ -68,6 +68,19 @@ export function parseFestivals(html) {
   return out;
 }
 
+// 같은 행사가 여러 장 뜨는 걸 한 장으로 합친다. 제목에서 공백·"제15회" 같은 회차를 빼고 비교하고, 날짜·장소(sub)가 있는 쪽을 남긴다.
+export function dedupeFestivals(list) {
+  const key = (t) => String(t || '').replace(/제\s*\d+\s*회/g, '').replace(/\s+/g, '').toLowerCase();
+  const map = new Map();
+  for (const it of list) {
+    const k = key(it.title);
+    const old = map.get(k);
+    if (!old) map.set(k, it);
+    else if ((it.sub || '').length > (old.sub || '').length) map.set(k, it);
+  }
+  return [...map.values()];
+}
+
 // 한국관광공사 TourAPI 행사(내 중계의 /festivals가 홍천 것만 골라 줌). 그림·링크는 관광공사 주소(https)만 허용.
 function tourImg(src) {
   try {
@@ -124,7 +137,7 @@ export async function fetchNotices(onFestivals) {
       if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
       if (onFestivals) {
         // 행사: 관광공사 자료를 먼저, 없으면 홍천군 홈페이지 메인 팝업의 축제 포스터로
-        fetchTourFestivals().then((f) => (f.length ? f : getHtml(via(NOTICE_CONFIG.homeUrl)).then(parseFestivals))).then(onFestivals).catch(() => {});
+        fetchTourFestivals().then((f) => (f.length ? f : getHtml(via(NOTICE_CONFIG.homeUrl)).then(parseFestivals))).then(dedupeFestivals).then(onFestivals).catch(() => {});
       }
       return list;
     } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
