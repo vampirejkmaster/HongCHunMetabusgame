@@ -13,6 +13,7 @@
 ## 규칙
 - 방: `duchon`, `hongcheon` (지역마다 하나), 방당 최대 8명
 - 이 게임 주소(`https://vampirejkmaster.github.io`)와 내 컴퓨터(`localhost:8080`)에서 온 접속만 받아요 (`ORIGINS`)
+- 한 인터넷 주소는 방당 4명까지, 접속 후 10초 동안 위치를 안 보낸 자리는 다음 사람이 들어올 때 비워요. 이름 바꾸기는 2초에 한 번
 - 위치 메시지는 80ms 이상 간격만 받고, 범위를 벗어난 값·긴 메시지는 버려요
 - 이름 규칙은 `src/names.js` 와 `server/src/names.js` 가 같아야 해요 (복사본)
 

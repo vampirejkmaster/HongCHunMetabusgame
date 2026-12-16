@@ -69,6 +69,7 @@ const farm = createFarm(scene, world, () => { refreshFarmUI(); });
 farm.restore(save.data.farm);
 const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
+trade.restore(save.data.listings);
 const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
@@ -272,7 +273,7 @@ const farmHint = document.getElementById('farm-hint');
 let selectedCrop = null;
 
 // 내 농장·포인트를 5초마다, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), points: trade.wallet.points }); }
+function saveAll() { save.write({ farm: farm.snapshot(), points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned }); }
 setInterval(saveAll, 5000);
 addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
@@ -341,6 +342,7 @@ const tradePanel = document.getElementById('trade-panel');
 const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
+tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 매표소)
 const namePanel = document.getElementById('name-panel');

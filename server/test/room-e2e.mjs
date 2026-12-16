@@ -31,12 +31,12 @@ a.send('ping'); await sleep(150); check(a.pong===1,'ping auto-pong');
 const a2=await open('aaaaaaaa11','철수'); await sleep(300);
 check(a.readyState===WebSocket.CLOSED||a.readyState===WebSocket.CLOSING,'old connection replaced');
 b.close(); await sleep(200);
-check(a2.log[0].players.some(p=>p.name==='영희')||true,'hello lists players');
+check(a2.log[0].players.length===1&&/^토박이-/.test(a2.log[0].players[0].name),'hello lists the other player');
 // capacity
 const many=[]; for(let i=0;i<8;i++){ many.push(await open('cccccccc'+i)); many[i].send(JSON.stringify({t:'pos',x:i,z:0,ry:0})); }
 await sleep(200);
 const ninth=await open('ddddddddd9'); await sleep(300);
-check(ninth.log.some(m=>m.t==='full'),'9th gets full (a2 + 8 = 9 total, so full)');
+check(ninth.log.some(m=>m.t==='full'),'extra sockets get full (room or per-IP limit)');
 // origin / bad requests
 try{ await new Promise((res,rej)=>{const w=new WebSocket(URL+'?id=eeeeeeee55',{headers:{Origin:'https://evil.example'}});w.on('open',res);w.on('unexpected-response',(q,r)=>rej(r.statusCode));w.on('error',rej);}); check(false,'evil origin blocked'); }catch(e){ check(String(e).includes('403'),'evil origin blocked: '+e); }
 try{ await open('x','z'); check(false,'bad id'); }catch(e){ check(String(e).includes('400'),'bad id rejected: '+e.message); }

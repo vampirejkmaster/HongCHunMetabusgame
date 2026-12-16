@@ -64,6 +64,16 @@ export function createTrade(farm, onChange, notify) {
     return { ok: true, msg: '판매를 취소하고 수확물을 돌려받았어요' };
   }
 
+  // 내가 내놓은 물건 저장·불러오기 (수확물은 내놓는 순간 창고에서 빠지므로 저장하지 않으면 사라진다)
+  const snapshot = () => listings.filter((l) => l.mine).map(({ crop, qty, price }) => ({ crop, qty, price }));
+  function restore(snap) {
+    for (const e of Array.isArray(snap) ? snap : []) {
+      if (!e || !Object.hasOwn(CROPS, e.crop) || !Number.isInteger(e.qty) || e.qty < 1) continue;
+      if (!Number.isInteger(e.price) || e.price < PRICE_MIN || e.price > PRICE_MAX) continue;
+      listings.push({ id: nextId++, seller: '나', mine: true, crop: e.crop, qty: e.qty, price: e.price, readyAt: null });
+    }
+  }
+
   let tick = 0;
   function update(dt) {
     const t = now();
@@ -87,5 +97,5 @@ export function createTrade(farm, onChange, notify) {
     }
   }
 
-  return { wallet, listings, ref, stock, buy, sell, cancel, update, sellable };
+  return { wallet, listings, ref, stock, buy, sell, cancel, update, sellable, snapshot, restore };
 }

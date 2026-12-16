@@ -21,7 +21,11 @@ export function createTickets(trade, onChange) {
   }
   // 탈 때 표 한 장을 쓴다
   function use(id) { if (!owned[id]) return false; owned[id]--; onChange(); return true; }
-  return { owned, buy, use };
+  // 저장해 둔 표 불러오기
+  function restore(snap) {
+    for (const r of REGIONS) { const n = snap?.[r.id]; if (Number.isInteger(n) && n > 0) owned[r.id] = n; }
+  }
+  return { owned, buy, use, restore };
 }
 
 // 매표소 창. onBoard(id): 탑승 시도 (갈 수 있으면 true를 돌려주고, 그때만 표를 쓴다)

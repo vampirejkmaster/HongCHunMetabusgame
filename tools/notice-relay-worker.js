@@ -38,55 +38,46 @@ const ATTEMPTS = [
   { name: 'nation', q: 'numOfRows=1000' },
 ];
 
-async function askTour(key, since, q) {
-  const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&pageNo=1&arrange=A&eventStartDate=${since}&${q}`;
-  const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
-  if (!r.ok) return { fail: { status: r.status, detail: (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200) } };
-  try { return { json: await r.json() }; } catch { return { fail: { status: r.status, detail: 'bad response' } }; }
-}
+// shortcut: 캐시는 Worker 인스턴스 메모리라 인스턴스마다 따로다. 한도가 모자라면 KV로 옮긴다.
+let cached = null;   // { until, body, status }
 
-async function festivals(env, debug) {
-  if (!env.TOUR_API_KEY) return cors(JSON.stringify({ error: 'no key' }), 501, undefined, 60);
+async function loadFestivals(key) {
   const now = new Date(Date.now() + 9 * 3600 * 1000);                  // 한국 시간 기준 오늘
   const today = ymd(now);
   const since = ymd(new Date(now.getTime() - 120 * 86400 * 1000));     // 시작한 지 오래된 긴 행사도 잡도록 120일 전부터
-  const raw = String(env.TOUR_API_KEY).trim();                          // 붙여 넣을 때 딸려 온 공백·줄바꿈 제거
-  const key = raw.includes('%') ? raw : encodeURIComponent(raw);
-  const report = [];
-  let found = null;
-  for (const at of ATTEMPTS) {
-    const res = await askTour(key, since, at.q);
-    if (res.fail) {
-      report.push({ attempt: at.name, error: 'upstream ' + res.fail.status, detail: res.fail.detail, keyInfo: { length: raw.length, percentEncoded: raw.includes('%'), hadOuterSpace: raw !== String(env.TOUR_API_KEY), nonAscii: /[^\x21-\x7e]/.test(raw) } });
-      if (!debug) return cors(JSON.stringify(report[0].error ? { error: report[0].error, detail: report[0].detail, keyInfo: report[0].keyInfo } : {}), 502, undefined, 10);
-      continue;
-    }
-    const json = res.json;
-    let all = json?.response?.body?.items?.item ?? [];
-    if (!Array.isArray(all)) all = [all];
-    const hc = all.filter((it) => String(it.addr1 || '').includes('홍천'));
-    report.push({
-      attempt: at.name, resultCode: json?.response?.header?.resultCode, resultMsg: json?.response?.header?.resultMsg,
-      totalCount: json?.response?.body?.totalCount, received: all.length, hongcheonInReceived: hc.length,
-      fields: all[0] ? Object.keys(all[0]) : [],
-      sample: all.slice(0, 3).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
-      hongcheon: hc.slice(0, 5).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
-    });
-    if (!found && pickHongcheon(json, today).length) { found = { name: at.name, json }; if (!debug) break; }
+  const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&pageNo=1&arrange=A&eventStartDate=${since}&numOfRows=1000`;
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
+    if (!r.ok) throw new Error('upstream ' + r.status);
+    const items = pickHongcheon(await r.json(), today);
+    return { status: 200, age: 3600, body: JSON.stringify({ source: '한국관광공사 TourAPI', items }) };
+  } catch {
+    return { status: 502, age: 60, body: JSON.stringify({ error: 'upstream' }) };   // 인증키·응답 내용은 밖에 알려 주지 않는다
   }
-  if (debug) return cors(JSON.stringify({ today, since, used: found && found.name, attempts: report }), 200, undefined, 10);
-  return cors(JSON.stringify({ source: '한국관광공사 TourAPI', items: found ? pickHongcheon(found.json, today) : [] }), 200, undefined, 3600);
+}
+
+// 결과를 기억해 두어, 아무나 여러 번 불러도 TourAPI 하루 한도가 바닥나지 않게 한다
+async function festivals(env) {
+  if (!env.TOUR_API_KEY) return cors(JSON.stringify({ error: 'no key' }), 501, undefined, 60);
+  if (!cached || cached.until < Date.now()) {
+    const raw = String(env.TOUR_API_KEY).trim();                        // 붙여 넣을 때 딸려 온 공백·줄바꿈 제거
+    const res = await loadFestivals(raw.includes('%') ? raw : encodeURIComponent(raw));
+    cached = { ...res, until: Date.now() + res.age * 1000 };
+  }
+  return cors(cached.body, cached.status, undefined, cached.age);
 }
 
 export default {
   async fetch(request, env) {
     const reqUrl = new URL(request.url);
-    if (reqUrl.pathname === '/festivals') return festivals(env, reqUrl.searchParams.get('debug') === '1');
+    if (reqUrl.pathname === '/festivals') return festivals(env);
     const target = reqUrl.searchParams.get('url') || '';
     let u;
     try { u = new URL(target); } catch { return cors('bad url', 400, 'text/plain'); }
     if (u.protocol !== 'https:' || !ALLOWED.has(u.hostname)) return cors('not allowed', 403, 'text/plain');
     const r = await fetch(u.href, { method: 'GET', headers: { 'User-Agent': 'notice-reader' } });
+    const final = new URL(r.url);                                      // 다른 곳으로 넘겨졌으면 버린다
+    if (final.protocol !== 'https:' || !ALLOWED.has(final.hostname)) return cors('not allowed', 403, 'text/plain');
     return cors(await r.text(), r.status, 'text/html; charset=utf-8');
   },
 };

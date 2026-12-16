@@ -62,7 +62,8 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
   }
   function dropRemote(pid) {
     const r = remotes.get(pid); if (!r) return;
-    scene.remove(r.ch.root); r.tag.remove(); remotes.delete(pid);
+    scene.remove(r.ch.root); r.tag.remove();
+    r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다 remotes.delete(pid);
     setStatus('online');
   }
   function clearRemotes() { for (const pid of [...remotes.keys()]) dropRemote(pid); }
@@ -82,6 +83,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
     else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
     else if (d.t === 'name') { const r = remotes.get(d.id); if (r) r.tag.textContent = cleanName(d.name) || '이웃'; }
     else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
+    else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
     else if (d.t === 'badname') onToast && onToast('그 이름은 쓸 수 없어요. 다른 이름을 입력해 주세요');
     else if (d.t === 'full') { stopped = true; setStatus('full'); }
   }

@@ -83,7 +83,11 @@ export function createFarm(scene, world, onChange) {
   }
 
   function setVisual(plot, stage) {
-    if (plot.visual) { scene.remove(plot.visual); plot.visual = null; }
+    if (plot.visual) {
+      scene.remove(plot.visual);
+      plot.visual.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });   // 재질(M)은 함께 쓰므로 남긴다
+      plot.visual = null;
+    }
     plot.stage = stage;
     if (stage < 0) return;
     plot.visual = buildCrop(stage);
