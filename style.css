@@ -186,3 +186,14 @@ button:disabled { opacity: .45; cursor: default; }
 .primary { width: 100%; margin-top: 6px; padding: 11px; font-size: 15px; font-weight: 700; }
 #trade-body h4 { margin: 12px 0 0; font-size: 14px; }
 #trade-body { max-height: 46vh; overflow-y: auto; }
+
+#notice-body, #ticket-body { max-height: 46vh; overflow-y: auto; }
+a.nrow { display: block; background: var(--cream-dim); border-radius: 14px; padding: 8px 12px; margin-top: 6px; color: inherit; text-decoration: none; }
+a.nrow b { display: block; font-size: 14px; font-weight: 600; }
+a.nrow small { color: var(--ink-soft); font-size: 12px; }
+#notice-body a.primary, #notice-body .btns a { display: block; text-align: center; text-decoration: none; box-sizing: border-box; }
+#notice-body .btns { flex-direction: column; }
+#notice-body .btns a:not(.primary) { background: var(--cream-dim); color: inherit; padding: 10px; border-radius: 14px; font-weight: 600; }
+#ticket-body .trow { flex-direction: column; align-items: stretch; gap: 6px; }
+#ticket-body .btns button { flex: 1; white-space: nowrap; padding: 9px 4px; }
+#ticket-body .btns .primary { width: auto; margin: 0; font-size: 14px; }

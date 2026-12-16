@@ -19,7 +19,7 @@
       <p class="eyebrow">어디서 농사를 지어 볼까요?</p>
       <h1>지역 선택</h1>
       <div class="region-grid" id="region-grid"></div>
-      <p class="region-note">지금은 <b>두촌면</b>만 둘러볼 수 있어요.</p>
+      <p class="region-note">지금은 <b>두촌면</b>과 <b>홍천읍(군청 앞)</b>만 둘러볼 수 있어요.</p>
     </div>
   </section>
 
@@ -57,6 +57,19 @@
     <div class="sheet-head"><b>🧺 장터</b><button id="trade-close" class="x" aria-label="닫기">✕</button></div>
     <div id="trade-body"></div>
     <p class="hint small">테스트용이에요. 다른 사용자는 가상 인물이고, 포인트는 진짜 돈이 아니에요.</p>
+  </section>
+
+  <!-- 군청 공지 게시판 -->
+  <section id="notice-panel" class="sheet hidden">
+    <div class="sheet-head"><b>📋 군청 공지 게시판</b><button id="notice-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="notice-body"></div>
+  </section>
+
+  <!-- 터미널 매표소 -->
+  <section id="ticket-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🎫 매표소</b><button id="ticket-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="ticket-body"></div>
+    <p class="hint small">요금은 임시 값이에요. 포인트로만 사고, 진짜 돈은 쓰지 않아요.</p>
   </section>
 
   <!-- 밭 위에 뜨는 글자표 (남은 시간, 수확!) -->

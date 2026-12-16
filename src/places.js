@@ -67,6 +67,8 @@ function buildTerminal() {
   g.add(box(4, 2.6, 3, wall, -2, 1.3, 0));
   g.add(box(4.4, 0.25, 3.4, roof, -2, 2.72, 0));
   g.add(box(1.6, 1.1, 0.08, mat('#a9cbe0'), -2.4, 1.4, 1.52));
+  g.add(box(1.1, 1.9, 0.08, mat('#8a6440'), -1.1, 0.95, 1.52));              // 출입문
+  g.add(box(1.5, 0.45, 0.1, mat('#d9a441'), -2.4, 2.2, 1.56));                // 매표소 표지판 자리(글자는 화면 이름표)
   // 승강장 지붕
   const post = mat('#8d8d8d');
   [[1, 1.4], [4.5, 1.4]].forEach(([x, z]) => g.add(box(0.15, 2.4, 0.15, post, x, 1.2, z)));
@@ -92,12 +94,15 @@ const BUILDERS = { school: buildSchool, coop: buildCoop, terminal: buildTerminal
 
 export function createPlaces(scene) {
   const labelsEl = document.getElementById('labels');
+  const entrances = {};
   const items = PLACES.map((p) => {
     const g = BUILDERS[p.id]();
     g.position.set(p.x, heightAt(p.x, p.z) - 0.05, p.z);
     g.rotation.y = p.rot;
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(g);
+    g.updateMatrixWorld(true);
+    if (p.id === 'terminal') { const e = g.localToWorld(new THREE.Vector3(-1.1, 0, 2.6)); entrances.terminal = { x: e.x, z: e.z }; }
     const el = document.createElement('div');
     el.className = 'tag sign';
     el.textContent = `${p.emoji} ${p.name}`;
@@ -115,5 +120,5 @@ export function createPlaces(scene) {
       if (visible) it.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { updateLabels };
+  return { updateLabels, entrances };
 }
