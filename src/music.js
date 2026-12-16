@@ -94,6 +94,19 @@ export function scheduleTravel(ctx, out, from = 0, to = 12) {
   }
 }
 
+// 산들바람: 낮게 거른 잡음이 천천히 커졌다 작아진다
+function breeze(ctx, out) {
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+  const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+  const g = ctx.createGain(); g.gain.value = 0.07;
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13;
+  const depth = ctx.createGain(); depth.gain.value = 0.045;
+  lfo.connect(depth); depth.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(out); src.start(); lfo.start();
+}
+
 // 재생: 부드럽게 커졌다가 stop() 하면 부드럽게 사라짐. 브라우저가 소리를 막으면 조용히 건너뜀.
 export function playScenery(opts) {
   let ctx;
@@ -112,11 +125,21 @@ export function playScenery(opts) {
   bus.connect(master); bus.connect(echo); echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(master);
   master.connect(ctx.destination);
   const t0 = ctx.currentTime;
-  try { if (opts && opts.travel) scheduleTravel(ctx, bus, 0, 12); else scheduleScenery(ctx, bus, opts, 0, 12); } catch { /* 소리가 안 나도 게임은 계속 */ }
+  let timer = 0, end = 12;
+  try { if (opts && opts.travel) scheduleTravel(ctx, bus, 0, end); else scheduleScenery(ctx, bus, opts, 0, end); } catch { /* 소리가 안 나도 게임은 계속 */ }
+  if (opts && opts.loop) {                  // 멈출 때까지: 끝나기 전에 다음 10초를 이어서 예약하고, 산들바람 소리를 깐다
+    timer = setInterval(() => {
+      if (ctx.currentTime < end - 6) return;
+      try { scheduleScenery(ctx, bus, { season: opts.season }, end, end + 10); } catch {}
+      end += 10;
+    }, 1000);
+    try { breeze(ctx, master); } catch {}
+  }
   let stopped = false;
   return {
     stop(fade = 0.8) {
       if (stopped) return; stopped = true;
+      clearInterval(timer);
       const t = ctx.currentTime;
       try {
         master.gain.cancelScheduledValues(t);
