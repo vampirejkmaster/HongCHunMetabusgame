@@ -137,7 +137,7 @@ export async function fetchNotices(onFestivals) {
       if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
       if (onFestivals) {
         // 행사: 관광공사 자료를 먼저, 없으면 홍천군 홈페이지 메인 팝업의 축제 포스터로
-        fetchTourFestivals().then((f) => (f.length ? f : getHtml(via(NOTICE_CONFIG.homeUrl)).then(parseFestivals))).then(dedupeFestivals).then(onFestivals).catch(() => {});
+        fetchTourFestivals().then(async (f) => (f.length ? { list: f, from: 'tour' } : { list: parseFestivals(await getHtml(via(NOTICE_CONFIG.homeUrl))), from: 'home' })).then((r) => onFestivals(dedupeFestivals(r.list), r.from)).catch(() => {});
       }
       return list;
     } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
@@ -152,7 +152,7 @@ export function createNoticeUI(root, onClose) {
   const head = root.querySelector('.board-head b');
   const wall = root.querySelector('.board-wall');
   root.querySelector('.board-close').addEventListener('click', () => api.close());
-  let state = 'idle', list = [], fest = [], reason = '';
+  let state = 'idle', list = [], fest = [], festFrom = '', reason = '';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   function note(i, tilt) {
     const n = el('a', 'postit'); n.style.background = NOTE_COLORS[i % NOTE_COLORS.length]; n.style.setProperty('--tilt', `${tilt}deg`);
@@ -202,13 +202,14 @@ export function createNoticeUI(root, onClose) {
     const l1 = note(3, 1.2); l1.href = NOTICE_CONFIG.listUrl; l1.append(el('b', '', '📋 공지사항 전체 보기'), el('small', '', '홍천군 홈페이지에서 열기'));
     const l2 = note(4, -1.2); l2.href = NOTICE_CONFIG.homeUrl; l2.append(el('b', '', '🏛️ 홍천군 홈페이지'), el('small', '', '새 탭으로 열려요'));
     wall.append(l1, l2);
-    root.querySelector('.board-src').textContent = '출처: 홍천군 홈페이지 공지사항 · 행사 정보는 한국관광공사(TourAPI) · 쪽지를 누르면 해당 글로 이동해요';
+    const festSrc = !fest.length ? '' : festFrom === 'tour' ? ' · 행사 정보는 한국관광공사(TourAPI)' : ' · 행사 포스터는 홍천군 홈페이지';
+    root.querySelector('.board-src').textContent = `출처: 홍천군 홈페이지 공지사항${festSrc} · 쪽지를 누르면 해당 글로 이동해요`;
   }
   async function load() {
     if (state === 'loading') return;
     state = 'loading'; render();
     try {
-      list = await fetchNotices((f) => { if (state === 'ok' && f.length) { fest = f; render(); } });
+      list = await fetchNotices((f, from) => { if (state === 'ok' && f.length) { fest = f; festFrom = from || ''; render(); } });
       state = 'ok';
     } catch (e) { state = 'fail'; reason = e.why || ''; }
     render();

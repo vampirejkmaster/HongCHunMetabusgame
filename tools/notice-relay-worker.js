@@ -32,11 +32,9 @@ export function pickHongcheon(json, today) {
     }));
 }
 
-// 관광공사에 행사 목록을 요청한다. 지역 조건을 바꿔 가며 시도한다(어느 쪽이 되는지 미리 알 수 없어서).
-//  1) 법정동 코드 강원 51 + 홍천 720, 2) 옛 지역코드 강원 32, 3) 지역 조건 없이 전국(주소에 '홍천'이 든 것만 고름)
+// 관광공사에 행사 목록을 요청한다. 지역 조건(areaCode, 법정동 코드)을 걸면 이 서비스는 0건을 돌려줘서(12/16 확인),
+// 지역 조건 없이 전국 행사를 받아 주소에 '홍천'이 든 것만 고른다. 120일 전부터 시작하는 행사가 약 500건이라 한 번에 받을 수 있다.
 const ATTEMPTS = [
-  { name: 'ldong', q: 'lDongRegnCd=51&lDongSigunguCd=720&numOfRows=200' },
-  { name: 'area32', q: 'areaCode=32&numOfRows=300' },
   { name: 'nation', q: 'numOfRows=1000' },
 ];
 
