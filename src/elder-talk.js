@@ -33,7 +33,9 @@ export const STORIES = [
   [[4, '젊은이는 어디서 왔우? 도시에서 왔나?'], [1, '시골 한 달 살아 보는 사람들이 있다더니, 자네도 그런가?'], [2, '밭일은 힘들어도 해 지는 하늘은 참 좋지.'], [3, '의자에 앉아 노을 한번 보고 가요. 그게 보약이야.'], [0, '쉬엄쉬엄 지내다 가게나. 우리가 있는 동안엔 언제든 놀러 오고.']],
 ];
 export const RELEASE_REPLY = [[0, '그래그래, 어서 가 보게. 아이가 기다리겠구먼.'], [3, '바쁜데 붙잡아서 미안하우. 잘 가요.'], [4, '다음엔 차 한잔하고 가요.']];
-export const CAUGHT_SECONDS = 60;
+// 붙잡혀서 이야기를 듣는 시간(초): 붙잡힐 때마다 이 범위에서 새로 뽑는다
+export const CAUGHT_MIN = 30, CAUGHT_MAX = 90;
+export const caughtSeconds = (rand = Math.random()) => CAUGHT_MIN + Math.floor(rand * (CAUGHT_MAX - CAUGHT_MIN + 1));
 export const CATCH_CHANCE = 0.35;      // 인사 뒤 곁을 지날 때 붙잡힐 확률
 export const CATCH_COOLDOWN = 90;      // 풀려난 뒤 다시 붙잡히지 않는 시간(초)
 // 자리를 피하려고 고를 수 있는 말. 정답은 없고 랜덤으로 풀려난다.
