@@ -5,6 +5,8 @@ import { createCharacter } from './character.js';
 import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
 import { createFarm, CROPS, totalSeconds } from './farm.js';
+import { createTrade } from './trade.js';
+import { createTradeUI } from './trade-ui.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -47,7 +49,9 @@ player.root.position.set(27, heightAt(27, 17), 17);
 
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
-const farm = createFarm(scene, world, () => refreshFarmUI());
+const farm = createFarm(scene, world, () => { refreshFarmUI(); });
+const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
+const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
@@ -241,8 +245,12 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 let selectedCrop = null;
 
-function refreshFarmUI() {
+function refreshHud() {
   harvestCountEl.textContent = Object.values(farm.harvested).reduce((a, b) => a + b, 0);
+  document.getElementById('points').textContent = trade.wallet.points;
+}
+function refreshFarmUI() {
+  refreshHud();
   cropList.innerHTML = '';
   for (const [id, c] of Object.entries(CROPS)) {
     const n = farm.inventory[id] || 0;
@@ -296,13 +304,18 @@ function doPlotAction(plot) {
     toast(`⏳ 자라는 중이에요. 약 ${Math.ceil(st.remain)}초 남았어요`, 1500);
   }
 }
-function toggleFarmPanel(open) {
-  const willOpen = open ?? farmPanel.classList.contains('hidden');
-  farmPanel.classList.toggle('hidden', !willOpen);
-  document.body.classList.toggle('sheet-open', willOpen);
-  if (willOpen) { lastInFarm = null; refreshFarmUI(); refreshHint(); }
+const tradePanel = document.getElementById('trade-panel');
+// 아래 창은 한 번에 하나만 열린다 (재배 / 장터)
+function setSheet(name) {
+  farmPanel.classList.toggle('hidden', name !== 'farm');
+  tradePanel.classList.toggle('hidden', name !== 'trade');
+  document.body.classList.toggle('sheet-open', !!name);
+  if (name === 'farm') { lastInFarm = null; refreshFarmUI(); refreshHint(); }
+  if (name === 'trade') tradeUI.render();
 }
-document.getElementById('farm-close').addEventListener('click', () => toggleFarmPanel(false));
+const toggleSheet = (name) => setSheet((name === 'farm' ? farmPanel : tradePanel).classList.contains('hidden') ? name : null);
+document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
+document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
 
 // ---------- 지역 선택 화면 ----------
 const regionScreen = document.getElementById('region-screen');
@@ -342,11 +355,11 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         camPitch = CAMERA_VIEWS[viewIndex].pitch;
         toast(`🔭 시점: ${CAMERA_VIEWS[viewIndex].name}`, 1200);
         break;
-      case 'farm': toggleFarmPanel(); break;
-      case 'trade': toast('🧺 거래는 다음 단계에서 열려요'); break;
+      case 'farm': toggleSheet('farm'); break;
+      case 'trade': toggleSheet('trade'); break;
       case 'map':
         playing = false; cancelTarget(); keys.clear();
-        toggleFarmPanel(false);
+        setSheet(null);
         hud.classList.add('hidden');
         regionScreen.classList.remove('hidden');
         break;
@@ -362,6 +375,7 @@ let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   farm.update();
+  trade.update(dt);
   if (playing) {
     updatePlayer(dt);
     placeCamera(false);
@@ -384,7 +398,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  player, farm, camera,
+  player, farm, trade, camera,
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {

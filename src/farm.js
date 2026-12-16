@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // 작물 설정. stages = 단계별로 걸리는 시간(초).
 // 지금은 테스트용으로 짧게 (총 15초). 나중에 실제 재배 시간으로 늘리면 된다.
 export const CROPS = {
-  corn: { name: '옥수수', emoji: '🌽', stages: [4, 5, 6], yield: 2 },
+  corn: { name: '옥수수', emoji: '🌽', stages: [4, 5, 6], yield: 2, basePrice: 10 }, // basePrice = 장터 기본 시세(포인트)
 };
 export const totalSeconds = (id) => CROPS[id].stages.reduce((a, b) => a + b, 0);
 

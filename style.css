@@ -164,3 +164,25 @@ html, body {
 
 #hud > * { z-index: 3; }
 #labels { z-index: 1; }
+
+/* ---------- 장터 ---------- */
+.tabs { display: flex; gap: 6px; margin: 10px 0 2px; }
+.tabs button { flex: 1; border: 0; border-radius: 999px; padding: 8px; font: inherit; background: var(--cream-dim); color: var(--ink); cursor: pointer; }
+.tabs button.on { background: var(--green); color: #fff; font-weight: 700; }
+.trow { display: flex; align-items: center; gap: 10px; background: var(--cream-dim); border-radius: 16px; padding: 8px 10px; margin-top: 6px; }
+.trow .emoji { font-size: 26px; }
+.trow > div:nth-child(2) { flex: 1; }
+.trow b { display: block; font-size: 15px; }
+.trow small { color: var(--ink-soft); font-size: 12px; }
+.btns { display: flex; gap: 6px; }
+.btns button, .srow button, .primary {
+  border: 0; border-radius: 999px; background: var(--green); color: #fff; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; min-width: 40px;
+}
+button:disabled { opacity: .45; cursor: default; }
+.sell-form { background: var(--cream-dim); border-radius: 16px; padding: 8px 12px 12px; margin-top: 6px; }
+.srow { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.srow span { flex: 1; font-size: 14px; }
+.srow b { min-width: 44px; text-align: center; }
+.primary { width: 100%; margin-top: 6px; padding: 11px; font-size: 15px; font-weight: 700; }
+#trade-body h4 { margin: 12px 0 0; font-size: 14px; }
+#trade-body { max-height: 46vh; overflow-y: auto; }

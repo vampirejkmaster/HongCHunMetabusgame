@@ -28,7 +28,7 @@
     <div class="pill top-left">
       <b id="place-name">두촌면</b><span class="sub" id="place-sub">산책 중</span>
     </div>
-    <div class="pill top-left2">🌽 수확물 <b id="harvest-count">0</b></div>
+    <div class="pill top-left2">🌽 수확물 <b id="harvest-count">0</b> · 💰 <b id="points">100</b>P</div>
     <div id="minimap-wrap">
       <canvas id="minimap" width="132" height="132" aria-label="미니맵"></canvas>
       <div id="place-tag" class="tag-static">📍 들판</div>
@@ -50,6 +50,13 @@
     <p id="farm-hint" class="hint"></p>
     <div id="crop-list"></div>
     <p class="hint small">테스트용이라 상점은 아직 없어요. 옥수수 5개를 가지고 시작해요.</p>
+  </section>
+
+  <!-- 장터 창: 수확물 사고팔기 -->
+  <section id="trade-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🧺 장터</b><button id="trade-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="trade-body"></div>
+    <p class="hint small">테스트용이에요. 다른 사용자는 가상 인물이고, 포인트는 진짜 돈이 아니에요.</p>
   </section>
 
   <!-- 밭 위에 뜨는 글자표 (남은 시간, 수확!) -->
