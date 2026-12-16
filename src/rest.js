@@ -1,5 +1,9 @@
 // 쉬는 의자: 농부의 뒷모습과 산들바람 부는 노을. 그림 파일 없이 그려요. 화면을 누르거나 키를 누르면 끝나요.
 import { playScenery } from './music.js';
+import { QUOTES, makeDeck } from './rest-quotes.js';
+
+const nextQuote = makeDeck(QUOTES);                  // 일어났다 다시 앉아도 안 본 글부터 이어진다
+const QUOTE_SHOW = 16000, QUOTE_FADE = 2500;        // 한 글이 머무는 시간 · 사라지고 나타나는 시간(ms)
 
 // ridge: 먼 산→가까운 산, fall: 흩날리는 것
 const LOOK = {
@@ -24,7 +28,17 @@ export function playRest(season) {
   cap.style.textShadow = '0 1px 3px rgba(35,20,45,.95), 0 0 12px rgba(35,20,45,.8)';
   const up = document.createElement('button');
   up.type = 'button'; up.className = 'busride-skip'; up.textContent = '일어나기';
-  wrap.append(cv, cap, up);
+  const quote = document.createElement('p');
+  quote.className = 'rest-quote';
+  quote.setAttribute('aria-live', 'polite');
+  quote.style.transitionDuration = `${QUOTE_FADE}ms`;
+  let quoteTimer = setTimeout(showQuote, 1200);
+  function showQuote() {
+    quote.textContent = nextQuote();
+    quote.classList.add('on');
+    quoteTimer = setTimeout(() => { quote.classList.remove('on'); quoteTimer = setTimeout(showQuote, QUOTE_FADE); }, QUOTE_SHOW);
+  }
+  wrap.append(cv, quote, cap, up);
   document.body.append(wrap);
   const g = cv.getContext('2d');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -109,6 +123,7 @@ export function playRest(season) {
   function finish() {
     if (!open) return; open = false;
     cancelAnimationFrame(raf);
+    clearTimeout(quoteTimer);
     removeEventListener('keydown', finish);
     music.stop(1);
     wrap.remove();

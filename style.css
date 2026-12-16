@@ -301,6 +301,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .busride-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; font: inherit; font-weight: 700; font-size: 14px; padding: 10px 16px; border: 0; border-radius: 999px; background: rgba(255, 248, 224, .92); color: #4a3520; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .busride-skip:focus-visible { outline: 3px solid #9cbf5a; }
 
+/* 쉬는 동안 하늘에 천천히 떠오르는 글 */
+.rest-quote { position: absolute; left: 50%; top: 13%; transform: translateX(-50%); width: min(520px, calc(100% - 40px)); margin: 0; padding: 14px 18px; border-radius: 18px; background: rgba(40, 24, 40, .38); color: #fff6e6; font-size: 16px; line-height: 1.8; text-align: center; word-break: keep-all; opacity: 0; transition: opacity ease; }
+.rest-quote.on { opacity: 1; }
+
 /* ---------- 처음 접속 인트로 ---------- */
 .intro-start { z-index: 15; background: linear-gradient(#dfeedd, #f7efd6); backdrop-filter: none; }
 .intro-card { text-align: center; padding: 8px; animation: intro-rise .7s ease both; }
