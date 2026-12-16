@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>시골 텃밭 산책 (가제)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <!-- 3D 화면이 그려지는 자리 -->
+  <canvas id="scene"></canvas>
+
+  <!-- 1) 지역 선택 화면 -->
+  <section id="region-screen" class="overlay">
+    <div class="region-card">
+      <p class="eyebrow">어디서 농사를 지어 볼까요?</p>
+      <h1>지역 선택</h1>
+      <div class="region-grid" id="region-grid"></div>
+      <p class="region-note">지금은 <b>두촌면</b>만 둘러볼 수 있어요.</p>
+    </div>
+  </section>
+
+  <!-- 2) 게임 화면 위에 얹는 안내 UI -->
+  <div id="hud" class="hidden">
+    <div class="pill top-left">
+      <b id="place-name">두촌면</b><span class="sub" id="place-sub">산책 중</span>
+    </div>
+    <button class="round-btn top-right" id="btn-help" aria-label="도움말">❔</button>
+
+    <nav class="bottom-menu">
+      <button data-action="wave"><span class="emoji">👋</span>인사</button>
+      <button data-action="camera"><span class="emoji">🔭</span>시점</button>
+      <button data-action="farm"><span class="emoji">🌱</span>재배</button>
+      <button data-action="trade"><span class="emoji">🧺</span>거래</button>
+      <button data-action="map"><span class="emoji">🗺️</span>지역</button>
+    </nav>
+  </div>
+
+  <!-- 잠깐 떴다가 사라지는 알림 -->
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

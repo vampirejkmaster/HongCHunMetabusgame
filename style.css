@@ -1,0 +1,115 @@
+/* 크림색 둥근 UI. 참고 사이트의 분위기만 따름 */
+:root {
+  --cream: #f3eee3;
+  --cream-dim: #e6dfcf;
+  --ink: #3b3a33;
+  --ink-soft: #8a8678;
+  --green: #4f7a3a;
+  --shadow: 0 6px 18px rgba(40, 35, 20, 0.18);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #b9c7cf;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  color: var(--ink);
+  user-select: none;
+}
+
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.hidden { display: none !important; }
+
+/* ---------- 지역 선택 ---------- */
+.overlay {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(60, 70, 50, 0.25);
+  backdrop-filter: blur(3px);
+}
+.region-card {
+  width: min(440px, 100%);
+  background: var(--cream);
+  border-radius: 28px;
+  padding: 24px 20px 18px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.eyebrow { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.region-card h1 { margin: 4px 0 16px; font-size: 24px; }
+.region-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.region-btn {
+  border: 0; border-radius: 16px;
+  padding: 14px 4px;
+  font: inherit; font-size: 16px; font-weight: 600;
+  background: var(--cream-dim); color: var(--ink-soft);
+  cursor: pointer;
+  transition: transform .12s ease, background .12s ease;
+}
+.region-btn.wide { grid-column: 1 / -1; }
+.region-btn.open { background: var(--green); color: #fff; box-shadow: 0 4px 0 #3a5c2a; }
+.region-btn.open::after { content: " ▶"; font-size: 12px; }
+.region-btn:active { transform: scale(0.96); }
+.region-note { margin: 14px 0 0; font-size: 13px; color: var(--ink-soft); }
+
+/* ---------- 게임 화면 UI ---------- */
+.pill {
+  position: fixed;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 12px 22px;
+  box-shadow: var(--shadow);
+  font-size: 16px;
+}
+.pill .sub { color: var(--ink-soft); margin-left: 10px; }
+.top-left { top: max(16px, env(safe-area-inset-top)); left: 16px; }
+
+.round-btn {
+  position: fixed;
+  width: 52px; height: 52px; border-radius: 50%;
+  border: 0; background: var(--cream); box-shadow: var(--shadow);
+  font-size: 22px; cursor: pointer;
+}
+.top-right { top: max(16px, env(safe-area-inset-top)); right: 16px; }
+
+.bottom-menu {
+  position: fixed;
+  left: 50%; transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(520px, calc(100% - 24px));
+  display: flex; justify-content: space-around;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 10px 8px;
+  box-shadow: var(--shadow);
+}
+.bottom-menu button {
+  border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 4px 8px; border-radius: 16px; cursor: pointer;
+}
+.bottom-menu button:active { background: var(--cream-dim); }
+.bottom-menu .emoji { font-size: 26px; line-height: 1.1; }
+
+/* ---------- 알림 ---------- */
+.toast {
+  position: fixed;
+  left: 50%; bottom: 120px;
+  transform: translate(-50%, 20px);
+  max-width: calc(100% - 40px);
+  background: var(--cream);
+  border-radius: 22px;
+  padding: 14px 22px;
+  box-shadow: var(--shadow);
+  font-size: 15px; text-align: center; line-height: 1.5;
+  word-break: keep-all; width: max-content;
+  opacity: 0; pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+  z-index: 10;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
