@@ -237,3 +237,11 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 
 .tag { font-size: 11px; padding: 2px 8px; }
 .tag.sign { font-size: 12px; padding: 3px 9px; }
+
+/* ---------- 버스 창밖 장면 / 날씨 안내 ---------- */
+.busride { position: fixed; inset: 0; z-index: 20; background: #3a2a20; cursor: pointer; }
+.busride canvas { width: 100%; height: 100%; display: block; }
+.busride-cap { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; color: #fff6e6; text-shadow: 0 1px 6px rgba(60, 30, 10, .7); padding: 0 24px; }
+.busride-cap b { display: block; font-size: 17px; }
+.busride-cap span { font-size: 13px; opacity: .9; }
+.top-left3 { top: calc(max(10px, env(safe-area-inset-top)) + 66px); left: 10px; padding: 3px 11px; font-size: 11.5px; color: var(--ink-soft); }

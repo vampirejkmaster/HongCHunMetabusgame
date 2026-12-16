@@ -9,6 +9,8 @@ import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { createNoticeUI } from './notices.js';
+import { createWeather } from './weather.js';
+import { playBusRide } from './busride.js';
 import { createTickets, createTicketUI } from './tickets.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -37,7 +39,8 @@ scene.fog = new THREE.Fog(sky, 60, 150);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 
-scene.add(new THREE.HemisphereLight('#eef3f5', '#6d6a48', 1.3));
+const hemi = new THREE.HemisphereLight('#eef3f5', '#6d6a48', 1.3);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4dd', 1.6);
 sun.position.set(20, 30, 12);
 sun.castShadow = true;
@@ -45,6 +48,7 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 80 });
 scene.add(sun, sun.target);
 
+const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
 const hc = createHongcheon(scene);
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
@@ -382,11 +386,15 @@ function enterRegion(r) {
     : '땅을 <b>탭</b>하면 걸어가고, 화면을 <b>드래그</b>하면 시점이 돌아가요', 3800);
 }
 // 표를 쓰고 읍·면으로 이동. 갈 수 있는 곳이면 true
+let riding = false;
 function boardTo(id) {
   const r = REGIONS.find((x) => x.id === id);
-  if (!r || !r.open) return false;
-  toast(`🚌 ${r.name}행 버스에 탔어요!`, 1800);
-  enterRegion(r);
+  if (!r || !r.open || riding) return false;
+  riding = true;
+  const fromName = area === 'hongcheon' ? '홍천읍' : '두촌면';
+  setSheet(null); cancelTarget(); keys.clear();
+  // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
+  playBusRide(fromName, r.name).then(() => { riding = false; enterRegion(r); });
   return true;
 }
 
@@ -438,6 +446,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   farm.update();
   trade.update(dt);
+  weather.update(dt);
   if (playing) {
     updatePlayer(dt);
     checkSpots();
