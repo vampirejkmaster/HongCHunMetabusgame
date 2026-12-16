@@ -1,0 +1,20 @@
+# 친구와 만나는 무전기 중계소 (server/)
+
+같은 지역 방에 들어온 사람끼리 이름·위치만 전달하는 작은 서버예요 (Cloudflare Worker + Durable Object, 무료 플랜 가능).
+서버에는 아무것도 저장하지 않고, 이메일·전화번호는 받지 않아요. 비밀 아이디는 해시(앞 12자리)만 "겉 아이디"로 쓰여요.
+
+## 올리는 법 (GitHub 연결, 이후 push 할 때마다 자동 배포)
+1. Cloudflare → Workers 및 Pages → 애플리케이션 생성 → Git 리포지토리에서 → GitHub 연결 → `HongCHunMetabusgame` 선택
+2. 프로젝트 이름 `hongcheon-rooms`(wrangler.toml의 name과 같아야 해요), 프로덕션 브랜치 `claude/project-thread-5jcvfw`
+3. 고급 설정의 **루트 디렉터리** `/server`, 빌드 명령은 비우고, 배포 명령은 `npx wrangler deploy`
+4. 저장 후 배포. 끝나면 `https://hongcheon-rooms.<계정>.workers.dev` 를 열어 `hongcheon rooms ok` 가 보이면 성공
+5. 계정 주소가 `src/multiplayer.js` 의 `MP_CONFIG.server` 와 다르면 그쪽을 고쳐요 (`wss://hongcheon-rooms.<계정>.workers.dev`)
+
+## 규칙
+- 방: `duchon`, `hongcheon` (지역마다 하나), 방당 최대 8명
+- 이 게임 주소(`https://vampirejkmaster.github.io`)와 내 컴퓨터(`localhost:8080`)에서 온 접속만 받아요 (`ORIGINS`)
+- 위치 메시지는 80ms 이상 간격만 받고, 범위를 벗어난 값·긴 메시지는 버려요
+- 이름 규칙은 `src/names.js` 와 `server/src/names.js` 가 같아야 해요 (복사본)
+
+## 내 컴퓨터에서 시험
+`cd server && npx wrangler dev --port 8787` 후, 게임을 `python3 -m http.server 8080` 으로 열고 `http://localhost:8080/?mp=ws://localhost:8787` 로 접속해요.

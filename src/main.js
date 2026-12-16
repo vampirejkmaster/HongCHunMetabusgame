@@ -11,6 +11,7 @@ import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js'
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { playBusRide } from './busride.js';
+import { createMultiplayer } from './multiplayer.js';
 import { createTickets, createTicketUI } from './tickets.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -329,7 +330,8 @@ const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {})
 const tickets = createTickets(trade, () => { refreshHud(); });
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 매표소)
-const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel };
+const namePanel = document.getElementById('name-panel');
+const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -343,6 +345,28 @@ const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
+document.getElementById('name-close').addEventListener('click', () => setSheet(null));
+
+// ---------- 친구와 만나기 ----------
+const mpPill = document.getElementById('mp-pill');
+const mpState = document.getElementById('mp-state');
+const nameInput = document.getElementById('name-input');
+const esc = (t) => String(t).replace(/[<>&"]/g, '');
+const MP_TEXT = { solo: '혼자 놀기', connecting: '연결 중…', online: '', full: '이 마을이 가득 찼어요(혼자 놀기)', other: '다른 창에서 접속했어요' };
+function showMp({ status, count, name }) {
+  const t = status === 'online' ? (count > 1 ? `${count}명 접속 중` : '나 혼자 있어요') : MP_TEXT[status] || '';
+  mpPill.textContent = `👥 ${name} · ${t}`;
+  mpState.innerHTML = status === 'online' ? `지금 이 마을에 <b>${count}명</b>이 있어요. 친구에게 이 게임 링크를 보내 같은 지역에 들어오면 만날 수 있어요.`
+    : status === 'solo' ? '지금은 혼자 놀기예요. 친구와 만나는 서버에 연결되지 않았어요.' : esc(MP_TEXT[status] || '');
+}
+const mp = createMultiplayer({ scene, getGround: () => groundH, onStatus: showMp, onToast: toast });
+showMp({ status: mp.enabled ? 'connecting' : 'solo', count: 1, name: mp.name });
+mpPill.addEventListener('click', () => { nameInput.value = mp.name; toggleSheet('name'); });
+document.getElementById('name-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (mp.rename(nameInput.value)) { toast(`이름이 <b>${esc(mp.name)}</b>(으)로 바뀌었어요`); setSheet(null); }
+  else toast('그 이름은 쓸 수 없어요. 글자·숫자 8자 이내로, 다른 이름을 입력해 주세요');
+});
 
 // ---------- 지역 선택 화면 ----------
 const regionScreen = document.getElementById('region-screen');
@@ -371,6 +395,7 @@ function enterRegion(r) {
   if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
+  mp.setRoom(area);
   document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : r.name;
   document.getElementById('minimap-wrap').classList.toggle('hidden', area === 'hongcheon');
   regionScreen.classList.add('hidden');
@@ -415,7 +440,7 @@ function checkSpots() {
 document.querySelectorAll('.bottom-menu button').forEach((b) => {
   b.addEventListener('click', () => {
     switch (b.dataset.action) {
-      case 'wave': player.wave(); toast('👋 안녕하세요!'); break;
+      case 'wave': player.wave(); mp.wave(); toast('👋 안녕하세요!'); break;
       case 'camera':
         viewIndex = (viewIndex + 1) % CAMERA_VIEWS.length;
         camDist = CAMERA_VIEWS[viewIndex].dist;
@@ -444,8 +469,10 @@ function frame() {
   farm.update();
   trade.update(dt);
   weather.update(dt);
+  mp.update(dt);
   if (playing) {
     updatePlayer(dt);
+    mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y);
     checkSpots();
     placeCamera(false);
     marker.rotation.z += dt * 2;
@@ -461,6 +488,7 @@ function frame() {
   farm.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
   hc.updateLabels(camera, playing && area === 'hongcheon');
+  mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }
 placeCamera(true);
@@ -468,7 +496,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  player, farm, trade, camera, tickets, enterRegion, REGIONS,
+  player, farm, trade, camera, tickets, enterRegion, REGIONS, mp,
   get area() { return area; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },

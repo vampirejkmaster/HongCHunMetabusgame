@@ -288,3 +288,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .board-label { margin-top: 10px; }
 .board-wall { grid-auto-rows: max-content; }
 .postit-img { flex: none; }
+
+/* ---------- 친구와 만나기 ---------- */
+.top-left4 { top: calc(max(10px, env(safe-area-inset-top)) + 96px); left: 10px; padding: 3px 11px; font-size: 11.5px; color: var(--ink-soft); border: 0; font-family: inherit; cursor: pointer; pointer-events: auto; }
+.tag.player-tag { background: #fff8e0; font-weight: 700; }
+.name-form { display: flex; gap: 8px; margin: 6px 0 8px; }
+.name-form input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 12px; border: 2px solid #e4d6b4; background: #fffdf5; }
+.name-form button { font: inherit; font-weight: 700; padding: 9px 16px; border: 0; border-radius: 12px; background: #9cbf5a; color: #243016; cursor: pointer; }
