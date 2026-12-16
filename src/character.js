@@ -103,6 +103,24 @@ export function createCharacter(opts = {}) {
   blob.position.y = 0.03;
   root.add(blob);
 
+  // 밭갈기 도구: 오른손에 든다. 자루는 손에서 아래로
+  const wood = mat('#8a6440'), iron = mat('#9aa3ab');
+  const part = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; return b; };
+  const HEADS = {
+    shovel: [part(0.22, 0.26, 0.05, iron, 0, -0.74, 0)],
+    fork: [part(0.3, 0.05, 0.05, iron, 0, -0.6, 0), ...[-0.12, 0, 0.12].map((x) => part(0.04, 0.24, 0.04, iron, x, -0.73, 0))],
+    hoe: [part(0.26, 0.09, 0.22, iron, 0, -0.63, 0.1)],
+  };
+  const tools = {};
+  for (const [id, head] of Object.entries(HEADS)) {
+    const g = new THREE.Group();
+    g.add(part(0.06, 0.75, 0.06, wood, 0, -0.26, 0), ...head);
+    g.position.y = -0.42; g.rotation.x = -0.55; g.visible = false;
+    arms[1].add(g);
+    tools[id] = g;
+  }
+  let tillOn = false, tillPhase = 0;
+
   // ---------- 동작 ----------
   let walkPhase = 0;
   let waveTime = 0;
@@ -149,8 +167,19 @@ export function createCharacter(opts = {}) {
   }
 
   function wave() { waveTime = 1.6; }
+  // 밭갈기: 두 팔을 들었다 내리찍고 허리를 함께 굽힌다 (update 뒤에 덮어쓴다)
+  function updateTill(dt, speed01) {
+    update(dt, speed01);
+    if (!tillOn) return;
+    tillPhase += dt * 7;
+    const k = (Math.sin(tillPhase) + 1) / 2;   // 1 = 치켜듦
+    arms[0].rotation.x = arms[1].rotation.x = -0.5 - 1.7 * k;
+    upper.rotation.x = 0.4 * (1 - k);
+  }
   return {
-    root, update, wave,
+    root, update: updateTill, wave,
+    till(on) { if (on && !tillOn) tillPhase = 0; tillOn = !!on; },
+    setTool(id) { for (const [k, g] of Object.entries(tools)) g.visible = k === id; },
     sit(on, mode = 'chair') { sitWant = !!on; if (SIT[mode]) sitMode = mode; },
     get sitting() { return sitWant; },
     bow(sec = 1.6) { bowTime = sec; },        // 잠깐 공손히 인사
