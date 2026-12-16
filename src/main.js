@@ -8,6 +8,7 @@ import { createFarm, CROPS } from './farm.js';
 import { GRADES } from './farm-rules.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
+import { playRest } from './rest.js';
 import { LOTS, HOME_SPOTS, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
@@ -366,8 +367,7 @@ function currentAction() {
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 마음 편하게 쉬기', startRest];
   return null;
 }
-// 2차에 편안한 음악 + 노을 장면을 여기에 붙인다 (움직이면 끝내기)
-function startRest() { toast('🌇 노을과 음악이 있는 쉬기 장면은 곧 들어와요', 2400); }
+function startRest() { cancelTarget(); keys.clear(); playRest(weather.season); }
 
 let action = null;
 function updateAction(dt) {
