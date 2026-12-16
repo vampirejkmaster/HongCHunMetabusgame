@@ -19,7 +19,7 @@ export function heightAt(x, z) {
 }
 
 // 시내(냇물)가 지나가는 선. 들판을 비스듬히 가로지른다.
-function streamX(z) { return 18 + Math.sin(z * 0.08) * 5; }
+export function streamX(z) { return 18 + Math.sin(z * 0.08) * 5; }
 
 // 정해진 씨앗으로 매번 같은 배치를 만드는 난수
 function seeded(seed) {
@@ -219,3 +219,10 @@ export function buildWorld(scene) {
 
   return { groundMeshes, plots, plotMeshes, farm: FARM, isWater: (x, z) => Math.abs(x - streamX(z)) < 1.6 && !(Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2) };
 }
+
+// 주요 장소 (미니맵과 위치 이름표가 같이 쓴다)
+export const LANDMARKS = [
+  { name: '농가', emoji: '🏠', x: -14, z: -12 },
+  { name: '농지', emoji: '🌾', x: -11.5, z: 10.5 },
+  { name: '다리', emoji: '🌉', x: streamX(-2), z: -2 + Math.sin(streamX(-2) * 0.07) * 3 },
+];

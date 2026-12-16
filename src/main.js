@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { REGIONS } from './regions.js';
 import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
+import { createMinimap } from './minimap.js';
 import { createFarm, CROPS, totalSeconds } from './farm.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -46,6 +47,7 @@ player.root.position.set(0, heightAt(0, 4), 4);
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
 const farm = createFarm(scene, world, () => refreshFarmUI());
+const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
 // 클릭한 곳에 뜨는 목적지 표시
 const marker = new THREE.Mesh(
@@ -350,7 +352,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
   });
 });
 document.getElementById('btn-help').addEventListener('click', () =>
-  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>재배: 🌱 → 작물 선택 → 농지에서 심기, 다 자라면 밭을 눌러 수확', 5000));
+  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>재배: 🌱 → 작물 선택 → 농지에서 심기, 다 자라면 밭을 눌러 수확', 5000));
 
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock();
@@ -362,6 +364,7 @@ function frame() {
     updatePlayer(dt);
     placeCamera(false);
     marker.rotation.z += dt * 2;
+    minimap.draw(player.root, camYaw, farm.plots);
     if (!farmPanel.classList.contains('hidden')) refreshHint();
   } else {
     idleSpin += dt * 0.08;

@@ -150,3 +150,14 @@ html, body {
 .tag.sign { font-size: 14px; font-weight: 700; padding: 5px 12px; }
 .tag.ripe { background: #f6d860; font-weight: 700; }
 .sheet-open .toast { bottom: 340px; }
+
+/* ---------- 미니맵 ---------- */
+#minimap-wrap { position: fixed; right: 16px; top: calc(max(16px, env(safe-area-inset-top)) + 64px); width: 132px; text-align: center; }
+#minimap {
+  width: 132px; height: 132px; display: block; border-radius: 50%;
+  border: 4px solid var(--cream); box-shadow: var(--shadow); background: var(--cream); cursor: pointer;
+}
+.tag-static {
+  display: inline-block; margin-top: 6px; background: var(--cream); border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; box-shadow: 0 3px 8px rgba(40,35,20,.2); white-space: nowrap;
+}
