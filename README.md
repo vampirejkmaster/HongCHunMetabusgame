@@ -40,6 +40,9 @@
 2. 브라우저에서 http://localhost:8080 을 엽니다.
 3. 휴대폰으로 보려면 같은 와이파이에서 `http://(컴퓨터 IP):8080` 으로 접속하세요.
 
+## 웹 주소로 올리기 (GitHub Pages)
+저장소 Settings → Pages → Source를 *Deploy from a branch*로 두고 브랜치(`claude/project-thread-5jcvfw` 또는 병합 후 `main`)와 폴더 `/ (root)`를 고르면 `https://<계정>.github.io/<저장소>/` 로 열려요. 빌드가 없는 정적 파일이라 그대로 올라가요(`.nojekyll` 포함). 비공개 저장소에서 Pages를 쓰려면 유료 요금제가 필요하고, 올리면 게임 소스가 웹에 공개돼요.
+
 ## 기술 선택: Three.js
 - 브라우저만 있으면 PC·휴대폰 어디서나 돌아가요. 앱 설치가 필요 없어 인스타 링크로 바로 들어오게 하기 좋아요.
 - 빌드 도구 없이 파일 몇 개로 끝나서 가볍고, 나중에 기능을 붙이기 쉬워요.
