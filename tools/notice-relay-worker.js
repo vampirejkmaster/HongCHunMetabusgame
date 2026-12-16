@@ -41,7 +41,7 @@ async function festivals(env) {
   const key = raw.includes('%') ? raw : encodeURIComponent(raw);
   const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&numOfRows=200&pageNo=1&arrange=A&eventStartDate=${since}&areaCode=32`;
   const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
-  if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); return cors(JSON.stringify({ error: 'upstream ' + r.status, detail: t }), 502, undefined, 10); }
+  if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); return cors(JSON.stringify({ error: 'upstream ' + r.status, detail: t, keyInfo: { length: raw.length, percentEncoded: raw.includes('%'), hadOuterSpace: raw !== String(env.TOUR_API_KEY), nonAscii: /[^\x21-\x7e]/.test(raw) } }), 502, undefined, 10); }
   let json;
   try { json = await r.json(); } catch { return cors(JSON.stringify({ error: 'bad response' }), 502, undefined, 60); }
   return cors(JSON.stringify({ source: '한국관광공사 TourAPI', items: pickHongcheon(json, today) }), 200, undefined, 3600);
