@@ -41,7 +41,10 @@ html, body {
   text-align: center;
 }
 .eyebrow { margin: 0; color: var(--ink-soft); font-size: 14px; }
-.region-card h1 { margin: 4px 0 16px; font-size: 24px; }
+.region-card h1 { margin: 4px 0 4px; font-size: 26px; }
+.game-sub { margin: 0 0 10px; font-size: 13px; color: var(--ink-soft); }
+.region-card .eyebrow { margin-bottom: 14px; }
+.disclaimer { margin: 10px 0 0; font-size: 11px; color: var(--ink-soft); opacity: .75; }
 .region-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .region-btn {
   border: 0; border-radius: 16px;

@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>시골 텃밭 산책 (가제)</title>
+  <title>홍천 한 달 살이</title>
+  <meta name="description" content="홍천에서 한 달 살아 보는 3D 농촌 체험 게임. 홍천군 공식 서비스가 아닌 비공식 팬 프로젝트입니다." />
+  <meta property="og:title" content="홍천 한 달 살이" />
+  <meta property="og:description" content="홍천에서 한 달 살아 보는 3D 농촌 체험 게임" />
+  <meta name="application-name" content="홍천 한 달 살이" />
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
@@ -16,10 +20,12 @@
   <!-- 1) 지역 선택 화면 -->
   <section id="region-screen" class="overlay">
     <div class="region-card">
-      <p class="eyebrow">어디서 농사를 지어 볼까요?</p>
-      <h1>지역 선택</h1>
+      <h1 class="game-title">홍천 한 달 살이</h1>
+      <p class="game-sub">홍천에 살어리랏다</p>
+      <p class="eyebrow">어디서 한 달을 살아 볼까요? 지역을 골라 주세요</p>
       <div class="region-grid" id="region-grid"></div>
       <p class="region-note">지금은 <b>두촌면</b>과 <b>홍천읍(군청 앞)</b>만 둘러볼 수 있어요.</p>
+      <p class="disclaimer">홍천군 공식 서비스가 아닌 개인 제작 비공식 프로젝트예요.</p>
     </div>
   </section>
 
