@@ -1,9 +1,8 @@
 // 미니맵: 위에서 내려다본 지도. 내 위치는 가운데, 화면이 향한 쪽이 위쪽이다.
 // 탭하면 가까이 보기 / 전체 보기가 바뀐다.
-import { heightAt, streamX, FARM, LANDMARKS as BASE_MARKS, WALK_RADIUS } from './world.js';
+import { heightAt, streamX, WALK_RADIUS } from './world.js';
+import { LOTS, LOT_HALF } from './lots.js';
 import { PLACES } from './places.js';
-
-const LANDMARKS = [...BASE_MARKS, ...PLACES];
 
 const SIZE = 132;
 const HALF = 70;            // 지도에 그려 둔 범위: 가운데에서 ±70
@@ -28,9 +27,9 @@ function paintBackground() {
       g.fillRect(i, j, step, step);
     }
   }
-  // 농지 울타리 안
-  g.fillStyle = 'rgba(138,100,64,.9)';
-  g.fillRect((FARM.minX + HALF) * PX, (FARM.minZ + HALF) * PX, (FARM.maxX - FARM.minX) * PX, (FARM.maxZ - FARM.minZ) * PX);
+  // 집터
+  g.fillStyle = 'rgba(183,166,118,.9)';
+  for (const l of LOTS) g.fillRect((l.x - LOT_HALF.w + HALF) * PX, (l.z - LOT_HALF.d + HALF) * PX, LOT_HALF.w * 2 * PX, LOT_HALF.d * 2 * PX);
   // 걸어갈 수 있는 한계선
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.setLineDash([8, 8]); g.lineWidth = 2;
   g.beginPath(); g.arc(HALF * PX, HALF * PX, WALK_RADIUS * PX, 0, Math.PI * 2); g.stroke();
@@ -38,12 +37,10 @@ function paintBackground() {
 }
 
 // 지금 있는 곳 이름
-export function placeName(x, z) {
-  if (x > FARM.minX - 1.5 && x < FARM.maxX + 1.5 && z > FARM.minZ - 1.5 && z < FARM.maxZ + 1.5) return '농지';
+export function placeName(x, z, homes = []) {
+  for (const h of homes) if (Math.abs(x - h.x) < LOT_HALF.w && Math.abs(z - h.z) < LOT_HALF.d) return h.key === 'me' ? '우리 집' : '이웃집';
   for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return p.name + ' 앞';
   if (Math.hypot(x - 28, z - 8) < 24) return '자은리 마을';
-  const home = BASE_MARKS[0];
-  if (Math.hypot(x - home.x, z - home.z) < 8) return '농가 앞';
   if (Math.abs(x - streamX(z)) < 4) return '냇가';
   if (heightAt(x, z) > 4) return '산자락';
   return '들판';
@@ -58,7 +55,7 @@ export function createMinimap(canvas, tagEl) {
   let zi = 0;
   canvas.addEventListener('click', () => { zi = (zi + 1) % zooms.length; });
 
-  function draw(player, camYaw, plots) {
+  function draw(player, camYaw, plots, homes) {
     const px = player.position.x, pz = player.position.z;
     const s = (SIZE * dpr) / 2 / zooms[zi].r;       // 지도 1칸이 화면 몇 픽셀인지
     const c = (SIZE * dpr) / 2;
@@ -72,8 +69,10 @@ export function createMinimap(canvas, tagEl) {
     g.fillStyle = '#4e6b3c'; g.fillRect(0, 0, canvas.width, canvas.height);
     g.translate(c, c); g.rotate(rot); g.scale(s, s); g.translate(-px, -pz);
     g.drawImage(bg, -HALF, -HALF, HALF * 2, HALF * 2);
-    // 심은 작물: 자라는 중은 연두, 수확 가능은 노랑
+    // 내 밭: 흙색, 자라는 중은 연두, 수확 가능은 노랑
     for (const p of plots) {
+      g.fillStyle = '#8a6440';
+      g.fillRect(p.x - 0.9, p.z - 0.6, 1.8, 1.2);
       if (!p.crop) continue;
       g.fillStyle = p.stage >= 3 ? '#f6d860' : '#7cb34a';
       g.fillRect(p.x - 0.9, p.z - 0.6, 1.8, 1.2);
@@ -82,7 +81,7 @@ export function createMinimap(canvas, tagEl) {
 
     // 장소 표시 (지도를 돌려도 그림은 똑바로)
     g.font = `${13 * dpr}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const l of LANDMARKS) {
+    for (const l of [...PLACES, ...homes.map((h) => ({ ...h, emoji: h.key === 'me' ? '🏡' : '🏠' }))]) {
       const [x, y] = to(l.x, l.z);
       if (Math.hypot(x - c, y - c) < c - 10 * dpr) g.fillText(l.emoji, x, y);
     }
@@ -99,7 +98,7 @@ export function createMinimap(canvas, tagEl) {
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.beginPath(); g.moveTo(c, 4 * dpr); g.lineTo(c - 5 * dpr, 12 * dpr); g.lineTo(c + 5 * dpr, 12 * dpr); g.closePath(); g.fill();
 
-    tagEl.textContent = '📍 ' + placeName(px, pz);
+    tagEl.textContent = '📍 ' + placeName(px, pz, homes);
   }
   return { draw };
 }

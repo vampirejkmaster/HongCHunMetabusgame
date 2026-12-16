@@ -315,3 +315,15 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes intro-title { from { opacity: 0; letter-spacing: .25em; } to { opacity: 1; letter-spacing: normal; } }
 @media (prefers-reduced-motion: reduce) { .intro-card, .region-card.from-intro, .region-card.from-intro .game-title { animation: none; } }
+
+/* ---------- 행동 버튼 (밭·의자 앞) ---------- */
+.act-btn {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 4;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);
+  border: 0; border-radius: 999px; background: var(--green); color: #fff; box-shadow: 0 4px 0 #3a5c2a;
+  font: inherit; font-weight: 800; font-size: 15px; padding: 11px 22px; white-space: nowrap; cursor: pointer;
+}
+.act-btn:active { transform: translateX(-50%) translateY(2px); box-shadow: 0 2px 0 #3a5c2a; }
+.act-btn:focus-visible { outline: 3px solid #9cbf5a; outline-offset: 3px; }
+.sheet-open .act-btn { display: none; }
+#shop-body .trow { padding: 4px 9px; }

@@ -62,13 +62,13 @@ export function createCharacter() {
   });
   body.add(head);
 
-  // 챙 넓은 풀빛 모자
-  const hatMat = mat('#9cbf5a');
+  // 갈색 밀짚모자 (모두의 기본 지급 모자)
+  const hatMat = mat('#b9894a');
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 14), hatMat);
   brim.position.y = 1.85;
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.25, 12), hatMat);
   crown.position.y = 1.98;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 12), mat('#d9774a'));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 12), mat('#6e4a2a'));
   band.position.y = 1.9;
   body.add(brim, crown, band);
 

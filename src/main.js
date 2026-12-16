@@ -4,7 +4,11 @@ import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
 import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
-import { createFarm, CROPS, totalSeconds } from './farm.js';
+import { createFarm, CROPS } from './farm.js';
+import { GRADES } from './farm-rules.js';
+import { createHomes } from './home.js';
+import { createShop } from './shop.js';
+import { LOTS, HOME_SPOTS, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
@@ -65,8 +69,13 @@ player.root.position.set(27, heightAt(27, 17), 17);
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
 const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
-const farm = createFarm(scene, world, () => { refreshFarmUI(); });
+const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); });
 farm.restore(save.data.farm);
+const homes = createHomes(scene, weather.season);
+// 집터: 서버가 정해 주기 전(또는 혼자 놀기)에는 저장해 둔 번호, 없으면 아이디로 정한 번호
+let mySlot = validSlot(save.data.lot) ? save.data.lot : fallbackSlot(getUserId());
+farm.setLot(mySlot);
+const spawnPoint = () => ({ x: LOTS[mySlot].x + HOME_SPOTS.spawn.x, z: LOTS[mySlot].z + HOME_SPOTS.spawn.z });
 const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
 trade.restore(save.data.listings);
@@ -125,14 +134,16 @@ const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 window.addEventListener('keydown', (e) => {
-  if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); cancelTarget(); e.preventDefault(); }
+  if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); cancelTarget(); focusPlot = -1; e.preventDefault(); }
 });
 window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
 window.addEventListener('blur', () => keys.clear());
 
 let target = null;
-let pendingPlot = null;   // 걸어간 뒤에 할 일이 있는 밭 칸
-function cancelTarget() { target = null; pendingPlot = null; marker.visible = false; }
+let pending = null;       // 걸어간 뒤에 할 일: { i: 밭 칸, kind: 'rocks'|'weeds'|undefined }
+let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
+let busy = null;          // 돌·잡초 치우는 중: { i, kind, left }
+function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
 // 한 손가락: 짧게 탭 = 걸어가기, 드래그 = 시점 돌리기. 두 손가락 벌리기 = 확대·축소. 마우스 휠도 확대·축소.
 const raycaster = new THREE.Raycaster();
@@ -191,15 +202,19 @@ function handleTap(cx, cy) {
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
-  // 밭 칸을 눌렀으면: 그 앞까지 걸어가서 심기/수확/상태 보기
-  const plotHit = raycaster.intersectObjects(farm.plotMeshes, false)[0];
+  // 밭·돌·잡초를 눌렀으면: 그 칸까지 걸어간다. 돌·잡초는 도착하면 바로 치우기 시작
+  const plotHit = area === 'duchon' && raycaster.intersectObjects(farm.meshes.filter((m) => m.visible), false)[0];
   if (plotHit) {
-    const plot = plotHit.object.userData.plot;
+    const { plot: i, kind } = plotHit.object.userData;
+    const v = farm.plots[i];
     cancelTarget();
-    pendingPlot = plot;
-    setTarget(plot.x, plot.z + 1.5);
+    busy = null;
+    focusPlot = i;
+    pending = { i, kind };
+    setTarget(v.x, v.z + 0.9);
     return;
   }
+  focusPlot = -1;
 
   if (area === 'hongcheon') {
     const bh = raycaster.intersectObjects(hc.root.children, true).find((h) => h.object.userData.spot === 'board');
@@ -221,10 +236,10 @@ function updatePlayer(dt) {
   const p = player.root.position;
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
-  if (pendingPlot && Math.hypot(p.x - pendingPlot.x, p.z - pendingPlot.z) < 2.3) {
-    const plot = pendingPlot;
+  if (pending && Math.hypot(p.x - farm.plots[pending.i].x, p.z - farm.plots[pending.i].z) < 1.3) {
+    const { i, kind } = pending;
     cancelTarget();
-    doPlotAction(plot);
+    arrive(i, kind);
   }
 
   move.set(0, 0, 0);
@@ -270,90 +285,127 @@ function updatePlayer(dt) {
 const farmPanel = document.getElementById('farm-panel');
 const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
-let selectedCrop = null;
 
-// 내 농장·포인트를 5초마다, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned }); }
+// 내 농장·포인트를 5초마다, 동작 직후, 그리고 창을 닫거나 숨길 때 저장
+function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned }); }
+let saveTimer = 0;
+function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
 addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
 
 function refreshHud() {
-  harvestCountEl.textContent = Object.values(farm.harvested).reduce((a, b) => a + b, 0);
+  harvestCountEl.textContent = farm.stock('corn');
   document.getElementById('points').textContent = trade.wallet.points;
 }
 function refreshFarmUI() {
   refreshHud();
-  cropList.innerHTML = '';
-  for (const [id, c] of Object.entries(CROPS)) {
-    const n = farm.inventory[id] || 0;
-    const b = document.createElement('button');
-    b.className = 'crop-card' + (selectedCrop === id ? ' on' : '');
-    b.disabled = n <= 0;
-    b.innerHTML = `<span class="emoji">${c.emoji}</span><span><b>${c.name}</b><small>보유 ${n}개 · 다 자라기까지 약 ${totalSeconds(id)}초(테스트)</small></span>`;
-    b.addEventListener('click', () => chooseCrop(id));
-    cropList.appendChild(b);
-  }
-}
-let lastInFarm = null;
-function refreshHint() {
-  const p = player.root.position;
-  const inside = farm.inFarm(p.x, p.z);
-  if (inside === lastInFarm) return;
-  lastInFarm = inside;
-  farmHint.className = 'hint' + (inside ? ' ok' : '');
-  farmHint.textContent = inside
-    ? '✅ 농지에 있어요. 작물을 고르면 가까운 빈 밭에 심어요.'
-    : '🚜 지금은 농지 밖이에요. 울타리 친 농지로 가야 심을 수 있어요.';
+  const { seeds, items, storage } = farm.state;
+  const tools = [items.shovel && '삽', items.fork && '쇠스랑', items.hoe && '괭이'].filter(Boolean).join('·') || '없음';
+  const lines = [
+    ['👒', '밀짚모자', '착용 중 (기본 지급)'],
+    [CROPS.corn.emoji, '옥수수씨앗', `${seeds.corn}개`],
+    ['💩', '퇴비', `${items.compost}개`],
+    ['⬛', '멀칭 비닐', `${items.mulch}개`],
+    ['⛏️', '도구', tools],
+    ['📦', '보관함', `박스 ${storage.boxes.length}개 · 옥수수 ${farm.stock('corn')}개`],
+  ];
+  cropList.replaceChildren(...lines.map(([emoji, name, text]) => {
+    const row = document.createElement('div'); row.className = 'trow';
+    row.innerHTML = `<span class="emoji">${emoji}</span><div><b>${name}</b><small>${text}</small></div>`;
+    return row;
+  }));
 }
 
-function chooseCrop(id) {
-  selectedCrop = id;
+// ---------- 농사 행동 ----------
+const actBtn = document.getElementById('act-btn');
+const needShop = (what) => toast(`${what} 없어요.<br><b>터미널 → 종묘사</b>를 선택하세요`, 3200);
+
+// 눌러서 고른 칸(가까이 있으면) 또는 가장 가까운 칸. 없으면 -1
+function nearPlot() {
   const p = player.root.position;
-  if (!farm.inFarm(p.x, p.z)) {
-    refreshFarmUI();
-    toast('🚜 농지로 가야 재배를 시작할 수 있어요<br>농지의 빈 밭을 눌러도 걸어가서 심어요', 3200);
-    return;
-  }
-  const plot = farm.nearestEmpty(p.x, p.z);
-  if (!plot) { toast('🌾 빈 밭이 없어요. 수확하면 다시 심을 수 있어요'); return; }
-  plantAt(plot);
+  const dist = (v) => Math.hypot(v.x - p.x, v.z - p.z);
+  if (focusPlot >= 0 && dist(farm.plots[focusPlot]) < 1.7) return focusPlot;
+  const best = farm.plots.reduce((x, y) => (dist(y) < dist(x) ? y : x));
+  return dist(best) < 1.7 ? best.i : -1;
 }
-function plantAt(plot) {
-  if (farm.plant(plot, selectedCrop)) {
-    toast(`🌱 ${CROPS[selectedCrop].name}을(를) 심었어요`, 1500);
-    if (!farm.inventory[selectedCrop]) { selectedCrop = null; refreshFarmUI(); toast('씨앗을 모두 심었어요'); }
-  }
+function startClear(i, kind) {
+  const plot = farm.state.plots[i];
+  const k = kind && plot[kind] > 0 ? kind : plot.rocks > 0 ? 'rocks' : 'weeds';
+  busy = { i, kind: k, left: farm.clearSeconds() };
 }
-function doPlotAction(plot) {
-  if (plot.locked) { toast('🔒 아직 내 땅이 아니에요. 나중에 포인트로 땅을 넓힐 수 있어요', 2600); return; }
-  const st = farm.status(plot);
-  if (!st) {
-    if (selectedCrop && farm.inventory[selectedCrop] > 0) plantAt(plot);
-    else toast('빈 밭이에요. 🌱 재배에서 작물을 먼저 골라 주세요');
-  } else if (st.stage >= 3) {
-    const n = farm.harvest(plot);
-    toast(`🌽 옥수수 ${n}개를 수확했어요!`);
-  } else {
-    toast(`⏳ 자라는 중이에요. 약 ${Math.ceil(st.remain)}초 남았어요`, 1500);
-  }
+function arrive(i, kind) {
+  const ph = farm.phase(i);
+  if (ph === 'wild') {
+    if (kind) startClear(i, kind);
+    else toast(`돌, 잡초를 뽑아야 합니다${farm.clearSeconds() > 1 ? '<br>종묘사에서 도구를 사면 더 빨리 치워요' : ''}`, 2600);
+  } else if (ph === 'cleared' && !farm.state.items.compost) needShop('퇴비가');
+  else if (ph === 'composted' && !farm.state.items.mulch) needShop('멀칭 비닐이');
+  else if (ph === 'mulched' && !farm.state.seeds.corn) needShop('옥수수씨앗이');
 }
+// 지금 할 수 있는 일 하나: [버튼 글자, 실행]
+function currentAction() {
+  if (area !== 'duchon') return null;
+  if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];
+  const i = nearPlot();
+  if (i >= 0) {
+    const ph = farm.phase(i);
+    if (ph === 'wild') return [farm.state.plots[i].rocks > 0 ? '⛏️ 돌 치우기' : '🌿 잡초 뽑기', () => startClear(i)];
+    if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); }];
+    if (ph === 'composted') return ['⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); }];
+    if (ph === 'mulched') return ['🌱 옥수수 심기', () => { if (!farm.plant(i, 'corn', weather.kind)) needShop('옥수수씨앗이'); }];
+    if (ph === 'planting') return ['💧 물 주기', () => toast(farm.water(i) ? '💧 물을 줬어요' : '물은 충분해요', 1200)];
+    if (ph === 'ripe') return ['🧺 수확하기', () => {
+      const box = farm.harvest(i);
+      if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})`, 2600);
+    }];
+    return null;
+  }
+  const chair = homes.spot('chair');
+  const p = player.root.position;
+  if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 마음 편하게 쉬기', startRest];
+  return null;
+}
+// 2차에 편안한 음악 + 노을 장면을 여기에 붙인다 (움직이면 끝내기)
+function startRest() { toast('🌇 노을과 음악이 있는 쉬기 장면은 곧 들어와요', 2400); }
+
+let action = null;
+function updateAction(dt) {
+  if (busy) {
+    const v = farm.plots[busy.i], p = player.root.position;
+    if (!playing || Math.hypot(p.x - v.x, p.z - v.z) > 1.8) busy = null;     // 자리를 뜨면 취소
+    else if ((busy.left -= dt) <= 0) { farm.clearOne(busy.i, busy.kind); busy = null; }
+  }
+  action = playing ? currentAction() : null;
+  actBtn.classList.toggle('hidden', !action);
+  if (action && actBtn.textContent !== action[0]) actBtn.textContent = action[0];
+}
+actBtn.addEventListener('click', () => { action?.[1](); actBtn.blur(); });
+
 const tradePanel = document.getElementById('trade-panel');
 const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
-// 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 매표소)
+const shopBody = document.getElementById('shop-body');
+const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); saveAllSoon(); });
+document.querySelectorAll('[data-term]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-term]').forEach((x) => x.classList.toggle('on', x === b));
+  document.getElementById('ticket-body').classList.toggle('hidden', b.dataset.term !== 'ticket');
+  shopBody.classList.toggle('hidden', b.dataset.term !== 'shop');
+  if (b.dataset.term === 'shop') shop.render(); else ticketUI.render();
+}));
+// 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
 const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
-  if (name === 'ticket') ticketUI.render();
+  if (name === 'ticket') { ticketUI.render(); shop.render(); }
   document.body.classList.toggle('sheet-open', !!name);
-  if (name === 'farm') { lastInFarm = null; refreshFarmUI(); refreshHint(); }
+  if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
   if (name === 'trade') tradeUI.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
@@ -374,7 +426,23 @@ function showMp({ status, count, name }) {
   mpState.innerHTML = status === 'online' ? `지금 이 마을에 <b>${count}명</b>이 있어요. 친구에게 이 게임 링크를 보내 같은 지역에 들어오면 만날 수 있어요.`
     : status === 'solo' ? '지금은 혼자 놀기예요. 친구와 만나는 서버에 연결되지 않았어요.' : esc(MP_TEXT[status] || '');
 }
-const mp = createMultiplayer({ scene, getGround: () => groundH, onStatus: showMp, onToast: toast });
+// 서버가 다른 자리를 정해 주면 집과 밭을 옮긴다. 아직 옛 집터에 서 있으면 함께 옮긴다
+function moveHome(slot) {
+  if (!validSlot(slot) || slot === mySlot) return;
+  const p = player.root.position;
+  const atHome = area === 'duchon' && Math.hypot(p.x - LOTS[mySlot].x, p.z - LOTS[mySlot].z) < 7;
+  mySlot = slot; farm.setLot(slot); homes.set('me', slot, mp.name);
+  if (atHome) { const to = spawnPoint(); cancelTarget(); p.set(to.x, groundH(to.x, to.z), to.z); placeCamera(true); }
+  saveAll();
+}
+const mp = createMultiplayer({
+  scene, getGround: () => groundH, onToast: toast,
+  onStatus: (st) => { showMp(st); homes.set('me', mySlot, st.name); },
+  lot: () => mySlot, onLot: moveHome,
+  onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
+  onHomeGone: (id) => homes.remove(id),
+});
+homes.set('me', mySlot, mp.name);
 showMp({ status: mp.enabled ? 'connecting' : 'solo', count: 1, name: mp.name });
 mpPill.addEventListener('click', () => { nameInput.value = mp.name; toggleSheet('name'); });
 document.getElementById('name-form').addEventListener('submit', (e) => {
@@ -402,8 +470,8 @@ REGIONS.forEach((r) => {
 
 function enterRegion(r) {
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : 'duchon';
-  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : { x: 27, z: 17 };
-  cancelTarget(); keys.clear(); setSheet(null);
+  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : spawnPoint();
+  cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
@@ -420,7 +488,7 @@ function enterRegion(r) {
   refreshFarmUI();
   toast(area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
-    : `🏡 내 농장 <b>${farm.ownedCount}칸</b>이 있어요. 땅을 <b>탭</b>하면 걸어가고, 화면을 <b>드래그</b>하면 시점이 돌아가요`, 4200);
+    : '🏡 우리 집과 밭 <b>6칸</b>이에요. 밭의 <b>돌·잡초</b>부터 눌러 치워 보세요', 4200);
 }
 // 표를 쓰고 읍·면으로 이동. 갈 수 있는 곳이면 true
 let riding = false;
@@ -438,7 +506,7 @@ function boardTo(id) {
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
-  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🎫 터미널 매표소예요', 1400); setSheet('ticket'); } },
+  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요 (매표소·종묘사)', 1400); setSheet('ticket'); } },
 ];
 const armed = new Set();
 function checkSpots() {
@@ -474,7 +542,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
   });
 });
 document.getElementById('btn-help').addEventListener('click', () =>
-  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>재배: 🌱 → 작물 선택 → 농지에서 심기, 다 자라면 밭을 눌러 수확', 5000));
+  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 돌·잡초 → 퇴비 → 멀칭 → 심기 → 수확<br>재료: 터미널 → 종묘사', 5000));
 
 // ---------- 처음 접속 인트로 ----------
 // 처음 한 번만: 시작하기(소리 허용용 첫 터치) → 버스 창밖 풍경 → 홍천터미널 도착 → 제목과 지역 선택. ?intro=1 이면 다시 봄.
@@ -504,6 +572,7 @@ let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   farm.update();
+  homes.setBoxes(farm.state.storage.boxes.length, `📦 ${CROPS.corn.boxName}`);
   trade.update(dt);
   weather.update(dt);
   seasonscape.update(dt);
@@ -514,16 +583,17 @@ function frame() {
     checkSpots();
     placeCamera(false);
     marker.rotation.z += dt * 2;
-    if (area === 'duchon') minimap.draw(player.root, camYaw, farm.plots);
-    if (!farmPanel.classList.contains('hidden')) refreshHint();
+    if (area === 'duchon') minimap.draw(player.root, camYaw, farm.plots, homes.list());
   } else {
     idleSpin += dt * 0.08;
     camera.position.set(Math.sin(idleSpin) * 30, 18, Math.cos(idleSpin) * 30);
     camera.lookAt(0, 0, 0);
     player.update(dt, 0);
   }
+  updateAction(dt);
   renderer.render(scene, camera);
-  farm.updateLabels(camera, playing && area === 'duchon');
+  farm.updateLabels(camera, playing && area === 'duchon', player.root.position);
+  homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
   hc.updateLabels(camera, playing && area === 'hongcheon');
   mp.updateLabels(camera, playing);
@@ -534,7 +604,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  player, farm, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
+  player, farm, homes, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },

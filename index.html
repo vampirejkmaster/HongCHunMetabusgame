@@ -69,7 +69,7 @@
     <div class="sheet-head"><b>🌱 재배</b><button id="farm-close" class="x" aria-label="닫기">✕</button></div>
     <p id="farm-hint" class="hint"></p>
     <div id="crop-list"></div>
-    <p class="hint small">테스트용이라 상점은 아직 없어요. 옥수수 5개를 가지고 시작해요.</p>
+    <p class="hint small">순서: 돌·잡초 → 퇴비 → 멀칭 → 심기(물 주기) → 수확. 재료는 두촌터미널의 종묘사에서 사요.</p>
   </section>
 
   <!-- 장터 창: 수확물 사고팔기 -->
@@ -99,10 +99,15 @@
 
   <!-- 터미널 매표소 -->
   <section id="ticket-panel" class="sheet hidden">
-    <div class="sheet-head"><b>🎫 매표소</b><button id="ticket-close" class="x" aria-label="닫기">✕</button></div>
+    <div class="sheet-head"><b>🚌 터미널</b><button id="ticket-close" class="x" aria-label="닫기">✕</button></div>
+    <div class="tabs"><button type="button" data-term="ticket" class="on">🎫 매표소</button><button type="button" data-term="shop">🌱 종묘사</button></div>
     <div id="ticket-body"></div>
-    <p class="hint small">요금은 임시 값이에요. 포인트로만 사고, 진짜 돈은 쓰지 않아요.</p>
+    <div id="shop-body" class="hidden"></div>
+    <p class="hint small">요금과 물건값은 임시 값이에요. 포인트로만 사고, 진짜 돈은 쓰지 않아요.</p>
   </section>
+
+  <!-- 밭·의자에 다가가면 뜨는 행동 버튼 -->
+  <button id="act-btn" type="button" class="act-btn hidden"></button>
 
   <!-- 밭 위에 뜨는 글자표 (남은 시간, 수확!) -->
   <div id="labels"></div>

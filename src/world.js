@@ -3,11 +3,10 @@
 // 나무·냇물·밭·건물 위치는 아직 임시 배치다.
 import * as THREE from 'three';
 import { TERRAIN } from './terrain-data.js';
+import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
 
 export const WORLD_SIZE = 140;      // 땅 한 변 길이 (게임 1칸 = 실제 약 10m)
 export const WALK_RADIUS = 42;      // 캐릭터가 걸을 수 있는 반지름
-// 농지(울타리 친 밭) 범위. 이 안에 있어야 재배를 시작할 수 있다.
-export const FARM = { minX: -17, maxX: -6, minZ: 6.5, maxZ: 14.5 };
 
 // 구운 높이 표에서 값을 읽는다 (칸 사이는 부드럽게 이어 붙임)
 function baseHeight(x, z) {
@@ -24,8 +23,6 @@ function baseHeight(x, z) {
 // 건물·밭 자리는 평평하게 다진다 (flat 안은 완전 평지, blend까지 서서히 원래 지형으로)
 const PADS = [
   { x: 28, z: 8, flat: 17, blend: 28, h: 0 },     // 마을(농협·학교·터미널), 기준 고도
-  { x: -12, z: 10.5, flat: 8, blend: 15, h: null }, // 농지
-  { x: -14, z: -12, flat: 5, blend: 10, h: null },  // 농가
 ];
 PADS.forEach((p) => { if (p.h === null) p.h = baseHeight(p.x, p.z); });
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -43,6 +40,9 @@ export function heightAt(x, z) {
     const t = d <= p.flat ? 1 : 1 - smooth((d - p.flat) / (p.blend - p.flat));
     h += (p.h - h) * t;
   }
+  // 집터 마을은 네모나게 평평히 다진다
+  const out = Math.hypot(Math.max(HOMELAND.minX - x, 0, x - HOMELAND.maxX), Math.max(HOMELAND.minZ - z, 0, z - HOMELAND.maxZ));
+  if (out < 9) h *= smooth(out / 9);
   const c = nearStream(x, z);
   if (c < 3.5) h -= 0.5 * (1 - smooth(c / 3.5));   // 하천 바닥을 살짝 판다
   return h;
@@ -134,8 +134,9 @@ export function buildWorld(scene) {
     scene.add(g);
   }
   // 산자락에 소나무 숲: 경사지에만 심고, 마을·밭·하천 근처는 비움
+  const inLot = (x, z) => LOTS.some((l) => Math.abs(x - l.x) < LOT_HALF.w + 2 && Math.abs(z - l.z) < LOT_HALF.d + 2);
   const clearZone = (x, z) =>
-    nearStream(x, z) < 6 || Math.hypot(x - 28, z - 8) < 30 || Math.hypot(x + 12, z - 10.5) < 14 || Math.hypot(x + 14, z + 12) < 9 || Math.hypot(x, z - 4) < 6;
+    nearStream(x, z) < 6 || Math.hypot(x - 28, z - 8) < 30 || inLot(x, z) || Math.hypot(x, z - 4) < 6;
   for (let i = 0; i < 1100; i++) {
     const x = (rand() - 0.5) * (WORLD_SIZE - 4), z = (rand() - 0.5) * (WORLD_SIZE - 4);
     const h = heightAt(x, z);
@@ -153,7 +154,7 @@ export function buildWorld(scene) {
   const rockMat = mat('#9a9589');
   for (let i = 0; i < 25; i++) {
     const x = (rand() - 0.5) * 80, z = (rand() - 0.5) * 80;
-    if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18) continue;
+    if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18 || inLot(x, z)) continue;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + rand() * 0.6, 0), rockMat);
     rock.position.set(x, heightAt(x, z), z);
     rock.rotation.set(rand(), rand(), rand());
@@ -161,91 +162,15 @@ export function buildWorld(scene) {
     scene.add(rock);
   }
 
-  // ---------- 농지: 작물을 심는 칸 12개 (4열 x 3행) ----------
-  const soilMat = mat('#7a5636');
-  const plots = [];
-  const plotMeshes = [];
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 4; col++) {
-      const x = -15.25 + col * 2.5, z = 8.6 + row * 1.9;
-      const y = heightAt(x, z);
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 1.6), soilMat);
-      soil.position.set(x, y + 0.1, z);
-      soil.receiveShadow = true;
-      // col: 왼쪽부터 0~3. 처음엔 왼쪽 두 줄(6칸)만 내 땅이고, 나머지는 잠겨 있다가 나중에 넓힌다 (farm.js 가 처리)
-      const plot = { x, z, y: y + 0.25, crop: null, visual: null, label: null, stage: -1, col, row, locked: false, soil };
-      soil.userData.plot = plot;
-      scene.add(soil);
-      plots.push(plot);
-      plotMeshes.push(soil);
-    }
+  // ---------- 집터: 집과 밭이 놓일 빈 터 (누가 어디에 사는지는 main.js·서버가 정한다) ----------
+  const lotMat = mat('#b7a676');
+  for (const lot of LOTS) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(LOT_HALF.w * 2 - 0.4, 0.04, LOT_HALF.d * 2 - 0.4), lotMat);
+    pad.position.set(lot.x, heightAt(lot.x, lot.z) + 0.01, lot.z);
+    pad.receiveShadow = true;
+    scene.add(pad);
+    groundMeshes.push(pad);
   }
-  // 농지 입구 팻말 (이름표는 화면 글자로 따로 띄움)
-  const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2, 0.2), mat('#8a6440'));
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.12), mat('#c9a56b'));
-  const sx = -6.2, sz = 15, sy = heightAt(sx, sz);
-  signPost.position.set(sx, sy + 1, sz);
-  signBoard.position.set(sx, sy + 1.9, sz);
-  signPost.castShadow = signBoard.castShadow = true;
-  scene.add(signPost, signBoard);
 
-  // 밭 둘레 나무 울타리
-  const fenceMat = mat('#a47c4f');
-  function fenceLine(x1, z1, x2, z2) {
-    const len = Math.hypot(x2 - x1, z2 - z1);
-    const n = Math.ceil(len / 1.5);
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const x = x1 + (x2 - x1) * t, z = z1 + (z2 - z1) * t;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.15), fenceMat);
-      post.position.set(x, heightAt(x, z) + 0.45, z);
-      post.castShadow = true;
-      scene.add(post);
-    }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 0.08), fenceMat);
-    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-    rail.position.set(mx, heightAt(mx, mz) + 0.65, mz);
-    rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
-    rail.castShadow = true;
-    scene.add(rail);
-  }
-  fenceLine(-17, 6.5, -7, 6.5);
-  fenceLine(-17, 14.5, -7, 14.5);
-  fenceLine(-17, 6.5, -17, 14.5);
-
-  // ---------- 작은 농가 ----------
-  const house = new THREE.Group();
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 4), mat('#efe6d2'));
-  wall.position.y = 1.3;
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 1.8, 4), mat('#5a7f9e'));
-  roof.position.y = 3.5;
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.05, 1, 0.85);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1, 1.6, 0.1), mat('#7a5534'));
-  door.position.set(0.8, 0.8, 2.01);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 0.1), mat('#a9cbe0'));
-  win.position.set(-1.2, 1.6, 2.01);
-  house.add(wall, roof, door, win);
-  house.traverse((m) => { m.castShadow = m.receiveShadow = true; });
-  house.position.set(-14, heightAt(-14, -12), -12);
-  house.rotation.y = 0.3;
-  scene.add(house);
-
-  // 짚단
-  const hayMat = mat('#d8b65e');
-  [[-8, -9], [-6.5, -10], [-9, -11]].forEach(([x, z]) => {
-    const hay = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1, 10), hayMat);
-    hay.rotation.z = Math.PI / 2;
-    hay.position.set(x, heightAt(x, z) + 0.7, z);
-    hay.castShadow = true;
-    scene.add(hay);
-  });
-
-  return { groundMeshes, ground, plots, plotMeshes, soilMat, pineLeafMats: leafMats, roundLeafMats, farm: FARM, isWater: (x, z) => nearStream(x, z) < 1.8 };
+  return { groundMeshes, ground, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => nearStream(x, z) < 1.8 };
 }
-
-// 주요 장소 (미니맵과 위치 이름표가 같이 쓴다)
-export const LANDMARKS = [
-  { name: '농가', emoji: '🏠', x: -14, z: -12 },
-  { name: '농지', emoji: '🌾', x: -11.5, z: 10.5 },
-];

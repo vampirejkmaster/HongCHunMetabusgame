@@ -9,6 +9,7 @@ const a=await open('aaaaaaaa11','철수'); const b=await open('bbbbbbbb22','씨�
 await sleep(200);
 check(a.log[0].t==='hello'&&a.log[0].name==='철수','A hello name');
 check(/^토박이-\d{4}$/.test(b.log[0].name),'B bad name -> auto: '+b.log[0].name);
+const lotA=a.log[0].lot; check(Number.isInteger(lotA)&&Number.isInteger(b.log[0].lot)&&lotA!==b.log[0].lot,'different lots');
 a.send(JSON.stringify({t:'pos',x:1,z:2,ry:0.5})); await sleep(200);
 check(b.log.some(m=>m.t==='join'&&m.p.name==='철수'&&m.p.x===1),'B sees A join');
 b.send(JSON.stringify({t:'pos',x:5,z:6,ry:1})); await sleep(200);
@@ -30,6 +31,7 @@ a.send('ping'); await sleep(150); check(a.pong===1,'ping auto-pong');
 // reconnect replaces
 const a2=await open('aaaaaaaa11','철수'); await sleep(300);
 check(a.readyState===WebSocket.CLOSED||a.readyState===WebSocket.CLOSING,'old connection replaced');
+check(a2.log[0].lot===lotA,'same lot after reconnect');
 b.close(); await sleep(200);
 check(a2.log[0].players.length===1&&/^토박이-/.test(a2.log[0].players[0].name),'hello lists the other player');
 // capacity
