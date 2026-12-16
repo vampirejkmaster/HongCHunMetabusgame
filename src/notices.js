@@ -20,6 +20,12 @@ function safeLink(href) {
   } catch { return null; }
 }
 
+// 그림도 홍천군 홈페이지 주소(https)만 허용한다
+function safeImg(src) {
+  const u = src && safeLink(src);
+  return u && /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? u : null;
+}
+
 export function parseNotices(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const out = [], seen = new Set();
@@ -30,8 +36,26 @@ export function parseNotices(html) {
     seen.add(url);
     const row = a.closest('tr, li');
     const m = row && /\d{4}[-.]\d{2}[-.]\d{2}/.exec(row.textContent);
-    out.push({ title: title.slice(0, 120), url, date: m ? m[0] : '' });
+    const im = row && row.querySelector('img');
+    out.push({ title: title.slice(0, 120), url, date: m ? m[0] : '', img: im ? safeImg(im.getAttribute('src')) : null });
     if (out.length >= NOTICE_CONFIG.max) break;
+  }
+  return out;
+}
+
+// 홈페이지 첫 화면의 배너·소식 그림(그림이 든 링크)을 쪽지용으로 뽑는다
+export function parseBanners(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out = [], seen = new Set();
+  for (const a of doc.querySelectorAll('a[href]')) {
+    const im = a.querySelector('img');
+    const img = im && safeImg(im.getAttribute('src'));
+    const url = safeLink(a.getAttribute('href'));
+    if (!img || !url || seen.has(img)) continue;
+    seen.add(img);
+    const title = ((im.getAttribute('alt') || a.getAttribute('title') || a.textContent || '').replace(/\s+/g, ' ').trim() || '홍천군 소식').slice(0, 80);
+    out.push({ title, url, date: '홍천군 소식', img });
+    if (out.length >= 4) break;
   }
   return out;
 }
@@ -53,10 +77,17 @@ export async function fetchNotices() {
   if (NOTICE_CONFIG.relayUrl) tries.push(NOTICE_CONFIG.relayUrl + enc);
   tries.push(NOTICE_CONFIG.listUrl);
   if (NOTICE_CONFIG.fallbackRelay) tries.push(NOTICE_CONFIG.fallbackRelay + enc);
-  for (const url of tries) {
+  for (const via of tries) {
     try {
-      const list = parseNotices(await getHtml(url));
-      if (list.length) return list;
+      const list = parseNotices(await getHtml(via));
+      if (!list.length) continue;
+      // 첫 화면 그림 쪽지는 덤: 실패해도 공지는 그대로 보여 준다 (같은 길로 한 번만 시도)
+      try {
+        const base = via.slice(0, via.length - (via.endsWith(enc) ? enc.length : NOTICE_CONFIG.listUrl.length));
+        const home = base + (via.endsWith(enc) ? encodeURIComponent(NOTICE_CONFIG.homeUrl) : NOTICE_CONFIG.homeUrl);
+        const banners = parseBanners(await getHtml(home));
+        return [...banners, ...list];
+      } catch { return list; }
     } catch { /* 다음 방법으로 */ }
   }
   throw new Error('공지를 가져오지 못했어요');
@@ -81,6 +112,12 @@ export function createNoticeUI(root, onClose) {
     if (state === 'loading') { const n = note(0, -1.5); n.removeAttribute('href'); n.append(el('b', '', '⏳ 공지를 붙이는 중…'), el('small', '', '홍천군 홈페이지에서 가져와요')); wall.append(n); }
     if (state === 'ok') list.forEach((it, i) => {
       const n = note(i, [-2.2, 1.6, -1, 2.4, -1.8, 1][i % 6]); n.href = it.url;
+      if (it.img) {
+        const im = document.createElement('img');
+        im.className = 'postit-img'; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.src = it.img;
+        im.addEventListener('error', () => im.remove());     // 그림이 안 불러와지면 글자 쪽지로
+        n.append(im);
+      }
       n.append(el('b', '', it.title), el('small', '', it.date || '공지'));
       wall.append(n);
     });
