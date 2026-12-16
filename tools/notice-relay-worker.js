@@ -32,6 +32,21 @@ export function pickHongcheon(json, today) {
     }));
 }
 
+// 관광공사에 행사 목록을 요청한다. 지역 조건을 바꿔 가며 시도한다(어느 쪽이 되는지 미리 알 수 없어서).
+//  1) 법정동 코드 강원 51 + 홍천 720, 2) 옛 지역코드 강원 32, 3) 지역 조건 없이 전국(주소에 '홍천'이 든 것만 고름)
+const ATTEMPTS = [
+  { name: 'ldong', q: 'lDongRegnCd=51&lDongSigunguCd=720&numOfRows=200' },
+  { name: 'area32', q: 'areaCode=32&numOfRows=300' },
+  { name: 'nation', q: 'numOfRows=1000' },
+];
+
+async function askTour(key, since, q) {
+  const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&pageNo=1&arrange=A&eventStartDate=${since}&${q}`;
+  const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
+  if (!r.ok) return { fail: { status: r.status, detail: (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200) } };
+  try { return { json: await r.json() }; } catch { return { fail: { status: r.status, detail: 'bad response' } }; }
+}
+
 async function festivals(env, debug) {
   if (!env.TOUR_API_KEY) return cors(JSON.stringify({ error: 'no key' }), 501, undefined, 60);
   const now = new Date(Date.now() + 9 * 3600 * 1000);                  // 한국 시간 기준 오늘
@@ -39,25 +54,30 @@ async function festivals(env, debug) {
   const since = ymd(new Date(now.getTime() - 120 * 86400 * 1000));     // 시작한 지 오래된 긴 행사도 잡도록 120일 전부터
   const raw = String(env.TOUR_API_KEY).trim();                          // 붙여 넣을 때 딸려 온 공백·줄바꿈 제거
   const key = raw.includes('%') ? raw : encodeURIComponent(raw);
-  const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&numOfRows=200&pageNo=1&arrange=A&eventStartDate=${since}&areaCode=32`;
-  const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
-  if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); return cors(JSON.stringify({ error: 'upstream ' + r.status, detail: t, keyInfo: { length: raw.length, percentEncoded: raw.includes('%'), hadOuterSpace: raw !== String(env.TOUR_API_KEY), nonAscii: /[^\x21-\x7e]/.test(raw) } }), 502, undefined, 10); }
-  let json;
-  try { json = await r.json(); } catch { return cors(JSON.stringify({ error: 'bad response' }), 502, undefined, 60); }
-  if (debug) {                                                          // /festivals?debug=1 : 받은 응답이 어떻게 생겼는지 요약 (공개 정보만, 키는 없음)
+  const report = [];
+  let found = null;
+  for (const at of ATTEMPTS) {
+    const res = await askTour(key, since, at.q);
+    if (res.fail) {
+      report.push({ attempt: at.name, error: 'upstream ' + res.fail.status, detail: res.fail.detail, keyInfo: { length: raw.length, percentEncoded: raw.includes('%'), hadOuterSpace: raw !== String(env.TOUR_API_KEY), nonAscii: /[^\x21-\x7e]/.test(raw) } });
+      if (!debug) return cors(JSON.stringify(report[0].error ? { error: report[0].error, detail: report[0].detail, keyInfo: report[0].keyInfo } : {}), 502, undefined, 10);
+      continue;
+    }
+    const json = res.json;
     let all = json?.response?.body?.items?.item ?? [];
     if (!Array.isArray(all)) all = [all];
     const hc = all.filter((it) => String(it.addr1 || '').includes('홍천'));
-    return cors(JSON.stringify({
-      resultCode: json?.response?.header?.resultCode, resultMsg: json?.response?.header?.resultMsg,
+    report.push({
+      attempt: at.name, resultCode: json?.response?.header?.resultCode, resultMsg: json?.response?.header?.resultMsg,
       totalCount: json?.response?.body?.totalCount, received: all.length, hongcheonInReceived: hc.length,
       fields: all[0] ? Object.keys(all[0]) : [],
-      sample: all.slice(0, 5).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
+      sample: all.slice(0, 3).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
       hongcheon: hc.slice(0, 5).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
-      today, since,
-    }), 200, undefined, 10);
+    });
+    if (!found && pickHongcheon(json, today).length) { found = { name: at.name, json }; if (!debug) break; }
   }
-  return cors(JSON.stringify({ source: '한국관광공사 TourAPI', items: pickHongcheon(json, today) }), 200, undefined, 3600);
+  if (debug) return cors(JSON.stringify({ today, since, used: found && found.name, attempts: report }), 200, undefined, 10);
+  return cors(JSON.stringify({ source: '한국관광공사 TourAPI', items: found ? pickHongcheon(found.json, today) : [] }), 200, undefined, 3600);
 }
 
 export default {
