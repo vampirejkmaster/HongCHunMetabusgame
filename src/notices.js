@@ -8,7 +8,7 @@ export const NOTICE_CONFIG = {
   listUrl: 'https://www.hongcheon.go.kr/www/selectBbsNttList.do?bbsNo=1&key=255',   // 소식·알림 > 공지사항
   relayUrl: 'https://plain-night-25f3.vampirejk1112.workers.dev/?url=',   // 내가 만든 중계 (가장 먼저 씀)
   fallbackRelay: 'https://api.allorigins.win/raw?url=',   // 바로 읽기가 막혔을 때 쓰는 무료 공개 중계. 보내는 건 공개된 공지 목록 주소뿐이고, 받은 글에서는 제목·날짜·홍천군 주소만 뽑아 써요
-  timeoutMs: 8000,
+  timeoutMs: 6000,
   max: 10,
 };
 
@@ -71,26 +71,25 @@ async function getHtml(url) {
 }
 
 // 순서: 내 중계(있으면) → 바로 읽기 → 공개 중계. 앞에서 목록을 얻으면 멈춘다.
-export async function fetchNotices() {
+// onBanners(목록): 홈페이지 첫 화면 그림 쪽지는 공지가 뜬 뒤에 따로 가져와 덧붙인다(기다리지 않음).
+export async function fetchNotices(onBanners) {
   const enc = encodeURIComponent(NOTICE_CONFIG.listUrl);
   const tries = [];
-  if (NOTICE_CONFIG.relayUrl) tries.push(NOTICE_CONFIG.relayUrl + enc);
-  tries.push(NOTICE_CONFIG.listUrl);
-  if (NOTICE_CONFIG.fallbackRelay) tries.push(NOTICE_CONFIG.fallbackRelay + enc);
-  for (const via of tries) {
+  if (NOTICE_CONFIG.relayUrl) tries.push(['내 중계', NOTICE_CONFIG.relayUrl, true]);
+  tries.push(['바로 읽기', '', false]);
+  if (NOTICE_CONFIG.fallbackRelay) tries.push(['공개 중계', NOTICE_CONFIG.fallbackRelay, true]);
+  const why = [];
+  for (const [name, relay, wrap] of tries) {
+    const via = (target) => (wrap ? relay + encodeURIComponent(target) : target);
     try {
-      const list = parseNotices(await getHtml(via));
-      if (!list.length) continue;
-      // 첫 화면 그림 쪽지는 덤: 실패해도 공지는 그대로 보여 준다 (같은 길로 한 번만 시도)
-      try {
-        const base = via.slice(0, via.length - (via.endsWith(enc) ? enc.length : NOTICE_CONFIG.listUrl.length));
-        const home = base + (via.endsWith(enc) ? encodeURIComponent(NOTICE_CONFIG.homeUrl) : NOTICE_CONFIG.homeUrl);
-        const banners = parseBanners(await getHtml(home));
-        return [...banners, ...list];
-      } catch { return list; }
-    } catch { /* 다음 방법으로 */ }
+      const list = parseNotices(await getHtml(via(NOTICE_CONFIG.listUrl)));
+      if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
+      if (onBanners) getHtml(via(NOTICE_CONFIG.homeUrl)).then((h) => onBanners(parseBanners(h))).catch(() => {});
+      return list;
+    } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
   }
-  throw new Error('공지를 가져오지 못했어요');
+  const err = new Error('공지를 가져오지 못했어요'); err.why = why.join(' · ');
+  throw err;
 }
 
 // 게시판 화면: 코르크 판 위에 공지를 포스트잇으로 붙여 보여 준다. 글자는 모두 textContent로만 넣는다(HTML로 해석하지 않음).
@@ -99,7 +98,7 @@ export function createNoticeUI(root, onClose) {
   const head = root.querySelector('.board-head b');
   const wall = root.querySelector('.board-wall');
   root.querySelector('.board-close').addEventListener('click', () => api.close());
-  let state = 'idle', list = [];
+  let state = 'idle', list = [], reason = '';
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   function note(i, tilt) {
     const n = el('a', 'postit'); n.style.background = NOTE_COLORS[i % NOTE_COLORS.length]; n.style.setProperty('--tilt', `${tilt}deg`);
@@ -123,7 +122,7 @@ export function createNoticeUI(root, onClose) {
     });
     if (state === 'fail') {
       const n = note(2, -1.6); n.removeAttribute('href');
-      n.append(el('b', '', '📭 공지를 가져오지 못했어요'), el('small', '', '인터넷이 막혔거나 홈페이지가 응답하지 않았어요. 아래 쪽지로 홈페이지에서 볼 수 있어요.'));
+      n.append(el('b', '', '📭 공지를 가져오지 못했어요'), el('small', '', '인터넷이 막혔거나 홈페이지가 응답하지 않았어요. 아래 쪽지로 홈페이지에서 볼 수 있어요.' + (reason ? ` [${reason}]` : '')));
       wall.append(n);
       const r = el('a', 'postit retry', '🔄 다시 시도'); r.style.background = NOTE_COLORS[0]; r.style.setProperty('--tilt', '1.4deg'); r.append(el('i', 'pin'));
       r.addEventListener('click', (e) => { e.preventDefault(); load(); });
@@ -138,7 +137,10 @@ export function createNoticeUI(root, onClose) {
   async function load() {
     if (state === 'loading') return;
     state = 'loading'; render();
-    try { list = await fetchNotices(); state = 'ok'; } catch { state = 'fail'; }
+    try {
+      list = await fetchNotices((banners) => { if (state === 'ok' && banners.length) { list = [...banners, ...list]; render(); } });
+      state = 'ok';
+    } catch (e) { state = 'fail'; reason = e.why || ''; }
     render();
   }
   const api = {
