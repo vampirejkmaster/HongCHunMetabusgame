@@ -1,0 +1,164 @@
+// 친구와 만나기: 같은 지역 방에 들어온 사람의 캐릭터를 내 화면에 보여준다.
+// 서버(server/)가 없거나 막혀 있어도 게임은 혼자 놀기로 그대로 동작한다.
+// 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 위치·방향뿐. 이메일·전화번호는 받지 않는다.
+import * as THREE from 'three';
+import { createCharacter } from './character.js';
+import { cleanName, autoName, NAME_MAX } from './names.js';
+import { getUserId } from './save.js';
+
+export const MP_CONFIG = {
+  server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
+};
+const SEND_MS = 120;            // 위치 보내는 간격
+const PING_MS = 25000;
+const MAX_TRIES = 6;
+const SHIRTS = ['#d9774a', '#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f'];
+const HATS = ['#9cbf5a', '#e8c24a', '#e07a7a', '#7ab6e0', '#b79ae0', '#f0f0e0'];
+
+function store(key, val) {
+  try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch {}
+  return null;
+}
+const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
+  // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
+  const id = getUserId();
+  let name = cleanName(store('hc.name') || '') || autoName(id);
+
+  // 테스트용: ?mp=ws://localhost:8787 (내 컴퓨터 주소만 허용)
+  let server = MP_CONFIG.server;
+  const q = new URLSearchParams(location.search).get('mp');
+  if (q && /^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(q)) server = q;
+
+  const labels = document.getElementById('labels');
+  const remotes = new Map();
+  let ws = null, room = null, tries = 0, timer = 0, pingT = 0, stopped = false, lastSend = 0, lastKey = '', status = 'solo';
+  let pos = { x: 0, z: 0, ry: 0 };
+
+  const setStatus = (s) => { status = s; onStatus && onStatus({ status, count: remotes.size + 1, name }); };
+
+  function recolor(ch, pid) {
+    const h = hash(pid);
+    ch.root.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.color) return;
+      const hex = o.material.color.getHexString();
+      if (hex === 'd9774a') { o.material = o.material.clone(); o.material.color.set(SHIRTS[h % SHIRTS.length]); }
+      else if (hex === '9cbf5a') { o.material = o.material.clone(); o.material.color.set(HATS[(h >> 3) % HATS.length]); }
+    });
+  }
+  function addRemote(p) {
+    if (!p || typeof p.id !== 'string' || remotes.has(p.id)) return;
+    const ch = createCharacter(); recolor(ch, p.id);
+    const tag = document.createElement('div'); tag.className = 'tag player-tag'; tag.style.display = 'none';
+    tag.textContent = cleanName(p.name) || '이웃';
+    labels.appendChild(tag);
+    scene.add(ch.root);
+    const r = { ch, tag, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
+    ch.root.position.set(r.tx, getGround()(r.tx, r.tz), r.tz); ch.root.rotation.y = r.ty;
+    remotes.set(p.id, r);
+    setStatus('online');
+  }
+  function dropRemote(pid) {
+    const r = remotes.get(pid); if (!r) return;
+    scene.remove(r.ch.root); r.tag.remove();
+    r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다 remotes.delete(pid);
+    setStatus('online');
+  }
+  function clearRemotes() { for (const pid of [...remotes.keys()]) dropRemote(pid); }
+
+  function onMessage(ev) {
+    if (typeof ev.data !== 'string' || ev.data === 'pong') return;
+    let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.t === 'hello') {
+      if (typeof d.name === 'string' && d.name !== name) { name = d.name; store('hc.name', name); }
+      (Array.isArray(d.players) ? d.players : []).slice(0, 8).forEach(addRemote);
+      setStatus('online');
+    } else if (d.t === 'join') addRemote(d.p);
+    else if (d.t === 'pos') {
+      const r = remotes.get(d.id);
+      if (r && Number.isFinite(d.x) && Number.isFinite(d.z)) { r.tx = d.x; r.tz = d.z; r.ty = Number.isFinite(d.ry) ? d.ry : r.ty; }
+    } else if (d.t === 'leave') dropRemote(d.id);
+    else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
+    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) r.tag.textContent = cleanName(d.name) || '이웃'; }
+    else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
+    else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
+    else if (d.t === 'badname') onToast && onToast('그 이름은 쓸 수 없어요. 다른 이름을 입력해 주세요');
+    else if (d.t === 'full') { stopped = true; setStatus('full'); }
+  }
+
+  function connect() {
+    if (!room || !server || stopped) return;
+    clearTimeout(timer); clearInterval(pingT);
+    if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
+    let sock;
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}`); } catch { setStatus('solo'); return; }
+    ws = sock;
+    setStatus('connecting');
+    sock.onopen = () => { tries = 0; lastKey = ''; setStatus('online'); sendPos(true); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
+    sock.onmessage = onMessage;
+    sock.onerror = () => {};
+    sock.onclose = (ev) => {
+      clearInterval(pingT); clearRemotes();
+      if (stopped || ev.code === 4000) { setStatus(ev.code === 4000 ? 'other' : status); return; }   // 4000: 다른 창에서 다시 접속함
+      if (++tries > MAX_TRIES) { setStatus('solo'); return; }
+      setStatus('connecting');
+      timer = setTimeout(connect, Math.min(30000, 1000 * 2 ** tries));
+    };
+  }
+
+  function sendPos(force) {
+    if (!ws || ws.readyState !== 1) return;
+    const now = performance.now();
+    if (!force && now - lastSend < SEND_MS) return;
+    const key = `${pos.x.toFixed(1)},${pos.z.toFixed(1)},${pos.ry.toFixed(1)}`;
+    if (!force && key === lastKey) return;
+    lastSend = now; lastKey = key;
+    ws.send(JSON.stringify({ t: 'pos', x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), ry: +pos.ry.toFixed(2) }));
+  }
+
+  const v = new THREE.Vector3();
+  return {
+    get id() { return id; },
+    get name() { return name; },
+    get enabled() { return !!server; },
+    // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
+    setRoom(r) {
+      if (!server) { setStatus('solo'); return; }
+      if (r === room && ws && ws.readyState <= 1) return;
+      room = r; stopped = false; tries = 0; clearRemotes(); connect();
+    },
+    sendPos(x, z, ry) { pos = { x, z, ry }; sendPos(false); },
+    wave() { if (ws && ws.readyState === 1) ws.send('{"t":"hi"}'); },
+    // 이름 바꾸기: 규칙에 안 맞으면 false
+    rename(raw) {
+      const n = cleanName(raw);
+      if (!n) return false;
+      name = n; store('hc.name', n); setStatus(status);
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'name', name: n }));
+      return true;
+    },
+    update(dt) {
+      const gh = getGround();
+      for (const r of remotes.values()) {
+        const p = r.ch.root.position;
+        const dx = r.tx - p.x, dz = r.tz - p.z, d = Math.hypot(dx, dz);
+        const k = 1 - Math.exp(-dt * 9);
+        if (d > 25) { p.x = r.tx; p.z = r.tz; } else { p.x += dx * k; p.z += dz * k; }
+        p.y = gh(p.x, p.z);
+        r.ch.root.rotation.y += angDiff(r.ty, r.ch.root.rotation.y) * Math.min(1, dt * 10);
+        r.ch.update(dt, Math.min(1, d / 0.8));
+      }
+    },
+    updateLabels(camera, show) {
+      for (const r of remotes.values()) {
+        v.set(r.ch.root.position.x, r.ch.root.position.y + 2.4, r.ch.root.position.z).project(camera);
+        const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        r.tag.style.display = vis ? '' : 'none';
+        if (vis) r.tag.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
+      }
+    },
+    NAME_MAX,
+  };
+}

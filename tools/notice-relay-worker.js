@@ -1,0 +1,83 @@
+// 게임용 작은 "우체부"(Cloudflare Workers). 두 가지 일을 한다. 둘 다 읽기 전용이다.
+//  1) /?url=…        홍천군 홈페이지의 공지 목록 페이지를 대신 받아 온다 (브라우저가 직접 못 읽기 때문). 홍천군 주소만 허용.
+//  2) /festivals     한국관광공사 TourAPI(공공데이터포털)에서 강원 행사 목록을 받아 "홍천 행사만" 골라 JSON으로 돌려준다.
+//                    인증키는 Cloudflare에 비밀값으로 넣어 두고 저장소·게임 코드에는 절대 적지 않는다(아래 설명).
+//
+// [키 넣는 법] Cloudflare → 이 Worker → Settings → Variables and Secrets → Add →
+//   Type: Secret, 이름: TOUR_API_KEY, 값: 공공데이터포털에서 받은 일반 인증키(Decoding 또는 Encoding 어느 쪽이든 됨) → Deploy
+const ALLOWED = new Set(['www.hongcheon.go.kr']);
+const API = 'https://apis.data.go.kr/B551011/KorService2/searchFestival2';
+const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+
+function cors(body, status = 200, type = 'application/json; charset=utf-8', age = 300) {
+  return new Response(body, { status, headers: { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': `max-age=${age}` } });
+}
+
+// TourAPI 응답에서 홍천 행사만 추려 간단한 모양으로 바꾼다 (전달받은 글은 데이터로만 다룬다)
+export function pickHongcheon(json, today) {
+  let items = json?.response?.body?.items?.item ?? [];
+  if (!Array.isArray(items)) items = [items];
+  return items
+    .filter((it) => String(it.addr1 || '').includes('홍천'))                     // 주소에 '홍천'이 들어간 행사만
+    .filter((it) => !it.eventenddate || String(it.eventenddate) >= today)         // 이미 끝난 행사는 제외
+    .sort((a, b) => String(a.eventstartdate).localeCompare(String(b.eventstartdate)))
+    .slice(0, 6)
+    .map((it) => ({
+      id: String(it.contentid || ''),
+      title: String(it.title || '').slice(0, 80),
+      place: String(it.addr1 || '').slice(0, 80),
+      start: String(it.eventstartdate || ''),
+      end: String(it.eventenddate || ''),
+      img: String(it.firstimage || it.firstimage2 || ''),
+    }));
+}
+
+// 관광공사에 행사 목록을 요청한다. 지역 조건(areaCode, 법정동 코드)을 걸면 이 서비스는 0건을 돌려줘서(12/16 확인),
+// 지역 조건 없이 전국 행사를 받아 주소에 '홍천'이 든 것만 고른다. 120일 전부터 시작하는 행사가 약 500건이라 한 번에 받을 수 있다.
+const ATTEMPTS = [
+  { name: 'nation', q: 'numOfRows=1000' },
+];
+
+// shortcut: 캐시는 Worker 인스턴스 메모리라 인스턴스마다 따로다. 한도가 모자라면 KV로 옮긴다.
+let cached = null;   // { until, body, status }
+
+async function loadFestivals(key) {
+  const now = new Date(Date.now() + 9 * 3600 * 1000);                  // 한국 시간 기준 오늘
+  const today = ymd(now);
+  const since = ymd(new Date(now.getTime() - 120 * 86400 * 1000));     // 시작한 지 오래된 긴 행사도 잡도록 120일 전부터
+  const url = `${API}?serviceKey=${key}&MobileOS=ETC&MobileApp=HongcheonGame&_type=json&pageNo=1&arrange=A&eventStartDate=${since}&numOfRows=1000`;
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'hongcheon-game' } });
+    if (!r.ok) throw new Error('upstream ' + r.status);
+    const items = pickHongcheon(await r.json(), today);
+    return { status: 200, age: 3600, body: JSON.stringify({ source: '한국관광공사 TourAPI', items }) };
+  } catch {
+    return { status: 502, age: 60, body: JSON.stringify({ error: 'upstream' }) };   // 인증키·응답 내용은 밖에 알려 주지 않는다
+  }
+}
+
+// 결과를 기억해 두어, 아무나 여러 번 불러도 TourAPI 하루 한도가 바닥나지 않게 한다
+async function festivals(env) {
+  if (!env.TOUR_API_KEY) return cors(JSON.stringify({ error: 'no key' }), 501, undefined, 60);
+  if (!cached || cached.until < Date.now()) {
+    const raw = String(env.TOUR_API_KEY).trim();                        // 붙여 넣을 때 딸려 온 공백·줄바꿈 제거
+    const res = await loadFestivals(raw.includes('%') ? raw : encodeURIComponent(raw));
+    cached = { ...res, until: Date.now() + res.age * 1000 };
+  }
+  return cors(cached.body, cached.status, undefined, cached.age);
+}
+
+export default {
+  async fetch(request, env) {
+    const reqUrl = new URL(request.url);
+    if (reqUrl.pathname === '/festivals') return festivals(env);
+    const target = reqUrl.searchParams.get('url') || '';
+    let u;
+    try { u = new URL(target); } catch { return cors('bad url', 400, 'text/plain'); }
+    if (u.protocol !== 'https:' || !ALLOWED.has(u.hostname)) return cors('not allowed', 403, 'text/plain');
+    const r = await fetch(u.href, { method: 'GET', headers: { 'User-Agent': 'notice-reader' } });
+    const final = new URL(r.url);                                      // 다른 곳으로 넘겨졌으면 버린다
+    if (final.protocol !== 'https:' || !ALLOWED.has(final.hostname)) return cors('not allowed', 403, 'text/plain');
+    return cors(await r.text(), r.status, 'text/html; charset=utf-8');
+  },
+};
