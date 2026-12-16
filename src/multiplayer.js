@@ -22,7 +22,7 @@ const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // lot(): 내가 쓰던 집터 번호, onLot: 서버가 정해 준 번호, onHome/onHomeGone: 이웃 집 보이기·치우기
-export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone }) {
+export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone, onFarm }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
   const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
@@ -35,7 +35,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
   const labels = document.getElementById('labels');
   const remotes = new Map();
   let ws = null, room = null, tries = 0, timer = 0, pingT = 0, stopped = false, lastSend = 0, lastKey = '', status = 'solo';
-  let pos = { x: 0, z: 0, ry: 0 };
+  let pos = { x: 0, z: 0, ry: 0, s: 0 }, lastFarm = '', lastFarmAt = 0;
 
   const setStatus = (s) => { status = s; onStatus && onStatus({ status, count: remotes.size + 1, name }); };
 
@@ -56,8 +56,10 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     scene.add(ch.root);
     const r = { ch, tag, lot: p.lot, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
     ch.root.position.set(r.tx, getGround()(r.tx, r.tz), r.tz); ch.root.rotation.y = r.ty;
+    ch.sit(!!p.s);
     remotes.set(p.id, r);
     onHome?.(p.id, p.lot, tag.textContent);
+    if (typeof p.farm === 'string' && p.farm) onFarm?.(p.id, p.lot, p.farm);
     setStatus('online');
   }
   function dropRemote(pid) {
@@ -81,7 +83,10 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     } else if (d.t === 'join') addRemote(d.p);
     else if (d.t === 'pos') {
       const r = remotes.get(d.id);
-      if (r && Number.isFinite(d.x) && Number.isFinite(d.z)) { r.tx = d.x; r.tz = d.z; r.ty = Number.isFinite(d.ry) ? d.ry : r.ty; }
+      if (r && Number.isFinite(d.x) && Number.isFinite(d.z)) { r.tx = d.x; r.tz = d.z; r.ty = Number.isFinite(d.ry) ? d.ry : r.ty; r.ch.sit(!!d.s); }
+    } else if (d.t === 'farm') {
+      const r = remotes.get(d.id);
+      if (r && typeof d.s === 'string') onFarm?.(d.id, r.lot, d.s);
     } else if (d.t === 'leave') dropRemote(d.id);
     else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
     else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; onHome?.(d.id, r.lot, r.tag.textContent); } }
@@ -99,7 +104,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
-    sock.onopen = () => { tries = 0; lastKey = ''; setStatus('online'); sendPos(true); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
+    sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
     sock.onmessage = onMessage;
     sock.onerror = () => {};
     sock.onclose = (ev) => {
@@ -115,10 +120,10 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     if (!ws || ws.readyState !== 1) return;
     const now = performance.now();
     if (!force && now - lastSend < SEND_MS) return;
-    const key = `${pos.x.toFixed(1)},${pos.z.toFixed(1)},${pos.ry.toFixed(1)}`;
+    const key = `${pos.x.toFixed(1)},${pos.z.toFixed(1)},${pos.ry.toFixed(1)},${pos.s}`;
     if (!force && key === lastKey) return;
     lastSend = now; lastKey = key;
-    ws.send(JSON.stringify({ t: 'pos', x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), ry: +pos.ry.toFixed(2) }));
+    ws.send(JSON.stringify({ t: 'pos', x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), ry: +pos.ry.toFixed(2), s: pos.s }));
   }
 
   const v = new THREE.Vector3();
@@ -132,7 +137,13 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       if (r === room && ws && ws.readyState <= 1) return;
       room = r; stopped = false; tries = 0; clearRemotes(); connect();
     },
-    sendPos(x, z, ry) { pos = { x, z, ry }; sendPos(false); },
+    sendPos(x, z, ry, sitting) { pos = { x, z, ry, s: sitting ? 1 : 0 }; sendPos(false); },
+    // 내 밭 모습(글자 6개)이 바뀌었을 때만 보낸다
+    sendFarm(str) {
+      const now = performance.now();
+      if (!ws || ws.readyState !== 1 || (str === lastFarm && now - lastFarmAt < 15000)) return;   // 바뀌지 않아도 가끔 다시 보낸다(서버가 놓쳤을 때 대비)
+      lastFarm = str; lastFarmAt = now; ws.send(JSON.stringify({ t: 'farm', s: str }));
+    },
     wave() { if (ws && ws.readyState === 1) ws.send('{"t":"hi"}'); },
     // 이름 바꾸기: 규칙에 안 맞으면 false
     rename(raw) {

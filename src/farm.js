@@ -18,7 +18,7 @@ const SPOTS = [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]];
 const ITEM_SPOTS = { rocks: [[-0.7, -0.4], [0.2, 0.45], [0.7, -0.15]], weeds: [[-0.6, 0.4], [0, -0.35], [0.65, 0.45]] };
 
 // 단계 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능
-function buildCrop(stage) {
+export function buildCrop(stage) {
   const g = new THREE.Group();
   SPOTS.forEach(([x, z], i) => {
     const s = new THREE.Group();

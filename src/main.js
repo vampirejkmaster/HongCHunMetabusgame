@@ -20,6 +20,9 @@ import { createMultiplayer } from './multiplayer.js';
 import { createSave, getUserId } from './save.js';
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
+import { createNeighborFarms } from './neighbor-farms.js';
+import { createElders, GATE_R, NEAR_R } from './elders.js';
+import { farmLook } from './farm-rules.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -82,6 +85,8 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
+const neighborFarms = createNeighborFarms(scene);
+const elders = createElders(scene, createCharacter);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
 // 클릭한 곳에 뜨는 목적지 표시
@@ -233,8 +238,40 @@ function handleTap(cx, cy) {
 const SPEED = 5;
 const move = new THREE.Vector3();
 let facing = 0;
+let sitting = false;      // 의자에 앉아 있는 중
+function sitDown() {
+  const c = homes.spot('chair'); if (!c) return;
+  cancelTarget(); keys.clear();
+  player.root.position.set(c.x, groundH(c.x, c.z), c.z + 0.05);
+  facing = 0; player.root.rotation.y = 0;                          // 의자는 +z 쪽을 보고 있다
+  sitting = true; player.sit(true);
+}
+function standUp() { if (!sitting) return; sitting = false; player.sit(false); }
+
+// ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
+let nearElders = false;   // 인사 구역 안에 있는 중
+function eldersDist(x, z) { return elders.distance(x, z); }
+const needGreeting = () => playing && area === 'duchon' && !elders.greeted && nearElders;
+function greetElders() {
+  elders.greet(); player.bow(2.4); player.holdBow(false);
+  toast('🙇 안녕하세요, 어르신! 이제 지나가도 돼요', 2200);
+}
+function updateElderGate(dt) {
+  const p = player.root.position;
+  const near = playing && area === 'duchon' && eldersDist(p.x, p.z) < NEAR_R;
+  if (near && !nearElders) {
+    cancelTarget(); keys.clear();                                 // 다가가면 일단 멈춰 서서 인사드린다
+    if (elders.greeted) player.bow(1.8);                          // 이미 인사했으면 목례만
+    else toast('🙇 어르신들이 계세요. 먼저 <b>인사</b>를 드려요', 3000);
+  }
+  nearElders = near;
+  player.holdBow(near && !elders.greeted);
+  elders.update(dt, playing && area === 'duchon' && eldersDist(p.x, p.z) < 40);
+}
+
 function updatePlayer(dt) {
   const p = player.root.position;
+  if (sitting) { if (keys.size || target) standUp(); else { player.update(dt, 0); return; } }
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
   if (pending && Math.hypot(p.x - farm.plots[pending.i].x, p.z - farm.plots[pending.i].z) < 1.3) {
@@ -267,6 +304,11 @@ function updatePlayer(dt) {
     } else {
       const r = Math.hypot(nx, nz);
       if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
+      // 인사 전에는 평상 안쪽으로 못 들어가고, 안에 있으면 바깥쪽으로만 움직일 수 있다
+      if (!elders.greeted) {
+        const dOld = eldersDist(p.x, p.z), dNew = eldersDist(nx, nz);
+        if (dNew < GATE_R && dNew < dOld + step * 0.3) { nx = p.x; nz = p.z; cancelTarget(); }
+      }
     }
     p.x = nx; p.z = nz;
     facing = Math.atan2(move.x, move.z);
@@ -292,6 +334,7 @@ function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: tr
 let saveTimer = 0;
 function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
+setInterval(() => mp.sendFarm(farmLook(farm.state, Date.now() / 1000)), 1000);   // 내 밭 모습을 이웃에게 (바뀐 때만 전송)
 addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
 
@@ -347,6 +390,7 @@ function arrive(i, kind) {
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
   if (area !== 'duchon') return null;
+  if (needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
   if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];
   const i = nearPlot();
   if (i >= 0) {
@@ -364,10 +408,11 @@ function currentAction() {
   }
   const chair = homes.spot('chair');
   const p = player.root.position;
-  if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 마음 편하게 쉬기', startRest];
+  if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
+  if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
   return null;
 }
-function startRest() { cancelTarget(); keys.clear(); playRest(weather.season); }
+function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); }
 
 let action = null;
 function updateAction(dt) {
@@ -379,6 +424,7 @@ function updateAction(dt) {
   action = playing ? currentAction() : null;
   actBtn.classList.toggle('hidden', !action);
   if (action && actBtn.textContent !== action[0]) actBtn.textContent = action[0];
+  actBtn.classList.toggle('polite', !!action?.[2]);
 }
 actBtn.addEventListener('click', () => { action?.[1](); actBtn.blur(); });
 
@@ -440,7 +486,8 @@ const mp = createMultiplayer({
   onStatus: (st) => { showMp(st); homes.set('me', mySlot, st.name); },
   lot: () => mySlot, onLot: moveHome,
   onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
-  onHomeGone: (id) => homes.remove(id),
+  onHomeGone: (id) => { homes.remove(id); neighborFarms.drop(id); },
+  onFarm: (id, slot, look) => { if (validSlot(slot) && slot !== mySlot && typeof look === 'string') neighborFarms.set(id, slot, look); },
 });
 homes.set('me', mySlot, mp.name);
 showMp({ status: mp.enabled ? 'connecting' : 'solo', count: 1, name: mp.name });
@@ -472,6 +519,7 @@ function enterRegion(r) {
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : 'duchon';
   const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1;
+  standUp(); elders.reset(); nearElders = false;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
@@ -577,9 +625,10 @@ function frame() {
   weather.update(dt);
   seasonscape.update(dt);
   mp.update(dt);
+  updateElderGate(dt);
   if (playing) {
     updatePlayer(dt);
-    mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y);
+    mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
     placeCamera(false);
     marker.rotation.z += dt * 2;
@@ -595,6 +644,8 @@ function frame() {
   farm.updateLabels(camera, playing && area === 'duchon', player.root.position);
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
+  elders.updateLabels(camera, playing && area === 'duchon');
+  neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
@@ -604,7 +655,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  player, farm, homes, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
+  player, farm, homes, elders, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },

@@ -50,3 +50,17 @@ for (const a of LOTS) {
 }
 assert(fallbackSlot('abc12345') < LOT_COUNT);
 console.log('farm rules OK');
+
+// 이웃에게 보여 줄 밭 모습 글자
+{
+  const g = R.newFarm(); const now = 5000;
+  const s = R.farmLook(g, now);
+  assert.equal(s.length, 6);
+  assert(/^[0-~]{6}$/.test(s));
+  assert.deepEqual(R.parseLook(s)[0], { phase: 'wild', stage: -1 });
+  g.plots[1] = { rocks: 0, weeds: 0, compost: 1, mulch: 2, crop: { id: 'corn', t0: now - R.SPROUT_SEC - R.GROW_SEC - 1, water: 1, weather: 'clear' } };
+  assert.deepEqual(R.parseLook(R.farmLook(g, now))[1], { phase: 'ripe', stage: 3 });
+  assert.deepEqual(R.parseLook('~~~~~~')[2], { phase: 'wild', stage: -1 });
+  assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1 });
+  console.log('farm look ok');
+}
