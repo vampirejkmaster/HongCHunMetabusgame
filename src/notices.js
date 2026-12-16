@@ -68,6 +68,36 @@ export function parseFestivals(html) {
   return out;
 }
 
+// 한국관광공사 TourAPI 행사(내 중계의 /festivals가 홍천 것만 골라 줌). 그림·링크는 관광공사 주소(https)만 허용.
+function tourImg(src) {
+  try {
+    const u = new URL(String(src).replace(/^http:/, 'https:'));
+    return u.protocol === 'https:' && /(^|\.)visitkorea\.or\.kr$/.test(u.hostname) ? u.href : null;
+  } catch { return null; }
+}
+const dotted = (d) => (/^\d{8}$/.test(d) ? `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}` : '');
+export async function fetchTourFestivals() {
+  if (!NOTICE_CONFIG.relayUrl) return [];
+  const base = new URL(NOTICE_CONFIG.relayUrl).origin;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), NOTICE_CONFIG.timeoutMs);
+  try {
+    const res = await fetch(base + '/festivals', { credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (Array.isArray(data.items) ? data.items : []).slice(0, 4).map((it) => {
+      const period = [dotted(it.start), dotted(it.end)].filter(Boolean).join(' ~ ');
+      const id = /^\d{1,12}$/.test(String(it.id)) ? it.id : '';
+      return {
+        title: String(it.title || '').slice(0, 60),
+        sub: [period, String(it.place || '').replace(/^강원특별자치도\s*/, '')].filter(Boolean).join(' · ').slice(0, 80),
+        url: id ? `https://korean.visitkorea.or.kr/kfes/detail/fstvlDetail.do?cmsCntntsId=${id}` : NOTICE_CONFIG.homeUrl,
+        img: tourImg(it.img),
+      };
+    }).filter((x) => x.title);
+  } catch { return []; } finally { clearTimeout(timer); }
+}
+
 async function getHtml(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), NOTICE_CONFIG.timeoutMs);   // 너무 오래 걸리면 포기
@@ -92,7 +122,10 @@ export async function fetchNotices(onFestivals) {
     try {
       const list = parseNotices(await getHtml(via(NOTICE_CONFIG.listUrl)));
       if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
-      if (onFestivals) getHtml(via(NOTICE_CONFIG.homeUrl)).then((h) => onFestivals(parseFestivals(h))).catch(() => {});
+      if (onFestivals) {
+        // 행사: 관광공사 자료를 먼저, 없으면 홍천군 홈페이지 메인 팝업의 축제 포스터로
+        fetchTourFestivals().then((f) => (f.length ? f : getHtml(via(NOTICE_CONFIG.homeUrl)).then(parseFestivals))).then(onFestivals).catch(() => {});
+      }
       return list;
     } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
   }
@@ -121,10 +154,13 @@ export function createNoticeUI(root, onClose) {
       wall.append(el('div', 'board-label', '🎪 지역 축제·행사'));
       fest.forEach((it, i) => {
         const n = note(i + 1, [1.8, -1.6, 1.2, -2][i % 4]); n.href = it.url; n.classList.add('big');
-        const im = document.createElement('img');
-        im.className = 'postit-img'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.img;
-        im.addEventListener('error', () => n.remove());          // 그림이 안 불러와지면 쪽지를 빼기
-        n.append(im, el('b', '', it.title));
+        if (it.img) {
+          const im = document.createElement('img');
+          im.className = 'postit-img'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.img;
+          im.addEventListener('error', () => im.remove());       // 그림이 안 불러와지면 글자 쪽지로
+          n.append(im);
+        }
+        n.append(el('b', '', it.title));
         if (it.sub) n.append(el('small', '', it.sub));
         wall.append(n);
       });
@@ -153,7 +189,7 @@ export function createNoticeUI(root, onClose) {
     const l1 = note(3, 1.2); l1.href = NOTICE_CONFIG.listUrl; l1.append(el('b', '', '📋 공지사항 전체 보기'), el('small', '', '홍천군 홈페이지에서 열기'));
     const l2 = note(4, -1.2); l2.href = NOTICE_CONFIG.homeUrl; l2.append(el('b', '', '🏛️ 홍천군 홈페이지'), el('small', '', '새 탭으로 열려요'));
     wall.append(l1, l2);
-    root.querySelector('.board-src').textContent = '출처: 홍천군 홈페이지(hongcheon.go.kr) 공지사항 · 쪽지를 누르면 해당 글로 이동해요';
+    root.querySelector('.board-src').textContent = '출처: 홍천군 홈페이지 공지사항 · 행사 정보는 한국관광공사(TourAPI) · 쪽지를 누르면 해당 글로 이동해요';
   }
   async function load() {
     if (state === 'loading') return;
