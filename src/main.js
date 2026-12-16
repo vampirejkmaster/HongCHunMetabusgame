@@ -3,6 +3,7 @@ import { REGIONS } from './regions.js';
 import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
 import { createMinimap } from './minimap.js';
+import { createPlaces } from './places.js';
 import { createFarm, CROPS, totalSeconds } from './farm.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -47,6 +48,7 @@ player.root.position.set(0, heightAt(0, 4), 4);
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
 const farm = createFarm(scene, world, () => refreshFarmUI());
+const places = createPlaces(scene);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
 // 클릭한 곳에 뜨는 목적지 표시
@@ -374,6 +376,7 @@ function frame() {
   }
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing);
+  places.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }
 placeCamera(true);

@@ -1,6 +1,9 @@
 // 미니맵: 위에서 내려다본 지도. 내 위치는 가운데, 화면이 향한 쪽이 위쪽이다.
 // 탭하면 가까이 보기 / 전체 보기가 바뀐다.
-import { heightAt, streamX, FARM, LANDMARKS, WALK_RADIUS } from './world.js';
+import { heightAt, streamX, FARM, LANDMARKS as BASE_MARKS, WALK_RADIUS } from './world.js';
+import { PLACES } from './places.js';
+
+const LANDMARKS = [...BASE_MARKS, ...PLACES];
 
 const SIZE = 132;
 const HALF = 50;            // 지도에 그려 둔 범위: 가운데에서 ±50
@@ -37,7 +40,9 @@ function paintBackground() {
 // 지금 있는 곳 이름
 export function placeName(x, z) {
   if (x > FARM.minX - 1.5 && x < FARM.maxX + 1.5 && z > FARM.minZ - 1.5 && z < FARM.maxZ + 1.5) return '농지';
-  const home = LANDMARKS[0];
+  for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return p.name + ' 앞';
+  if (x > 20 && Math.abs(z) < 16) return '자은리 마을';
+  const home = BASE_MARKS[0];
   if (Math.hypot(x - home.x, z - home.z) < 8) return '농가 앞';
   if (Math.abs(x - streamX(z)) < 4) return '냇가';
   if (Math.hypot(x, z) > 34) return '산자락';

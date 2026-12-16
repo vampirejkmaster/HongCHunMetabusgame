@@ -117,12 +117,13 @@ export function buildWorld(scene) {
     const r = 38 + rand() * 30;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) > WORLD_SIZE / 2 - 2 || Math.abs(z) > WORLD_SIZE / 2 - 2) continue;
+    if (x > 18 && Math.abs(z) < 18 && r < 47) continue; // 자은리 마을 자리는 비워 둠
     addPine(x, z, 1.1 + rand() * 1.2);
   }
   // 들판에 드문드문 둥근 나무
   for (let i = 0; i < 14; i++) {
     const x = (rand() - 0.5) * 70, z = (rand() - 0.5) * 70;
-    if (Math.hypot(x, z) < 10 || Math.abs(x - streamX(z)) < 4 || Math.abs(z + 2) < 4) continue;
+    if (Math.hypot(x, z) < 10 || Math.abs(x - streamX(z)) < 4 || Math.abs(z + 2) < 4 || (x > 20 && Math.abs(z) < 18)) continue;
     addRoundTree(x, z, 1 + rand() * 0.5);
   }
 
@@ -130,7 +131,7 @@ export function buildWorld(scene) {
   const rockMat = mat('#9a9589');
   for (let i = 0; i < 25; i++) {
     const x = (rand() - 0.5) * 80, z = (rand() - 0.5) * 80;
-    if (Math.hypot(x, z) < 8) continue;
+    if (Math.hypot(x, z) < 8 || (x > 20 && Math.abs(z) < 18)) continue;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + rand() * 0.6, 0), rockMat);
     rock.position.set(x, heightAt(x, z), z);
     rock.rotation.set(rand(), rand(), rand());

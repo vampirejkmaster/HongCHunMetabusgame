@@ -161,3 +161,6 @@ html, body {
   display: inline-block; margin-top: 6px; background: var(--cream); border-radius: 999px;
   padding: 4px 12px; font-size: 12px; box-shadow: 0 3px 8px rgba(40,35,20,.2); white-space: nowrap;
 }
+
+#hud > * { z-index: 3; }
+#labels { z-index: 1; }

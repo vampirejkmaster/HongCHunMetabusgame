@@ -1,0 +1,118 @@
+// 두촌면 중심 마을(자은리)의 명소 3곳.
+// 세 곳 모두 실제로 자은리 자은로 일대에 모여 있다(주소 기준).
+// 게임 안 위치는 "한 마을에 모여 있다"는 것만 살린 대략 배치이고, 실제 거리·방향은 아직 반영하지 않았다.
+import * as THREE from 'three';
+import { heightAt } from './world.js';
+
+export const PLACES = [
+  { id: 'school', name: '두촌초등학교', emoji: '🏫', x: 26, z: -11, rot: 0.15 },
+  { id: 'coop', name: '두촌농협', emoji: '🏪', x: 29, z: 8, rot: Math.PI - 0.1 },
+  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 36, z: -3, rot: -Math.PI / 2 },
+];
+
+const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  b.position.set(x, y, z);
+  return b;
+};
+
+function windowsRow(g, n, w, y, z, m) {
+  for (let i = 0; i < n; i++) g.add(box(0.9, 0.7, 0.08, m, -w / 2 + (i + 0.5) * (w / n), y, z));
+}
+
+// 학교: 2층 긴 교사 + 운동장 + 국기 게양대 + 축구 골대
+function buildSchool() {
+  const g = new THREE.Group();
+  const wall = mat('#f1ead8'), roof = mat('#c8664a'), glass = mat('#a9cbe0');
+  g.add(box(10, 4.4, 3.4, wall, 0, 2.2, 0));
+  g.add(box(10.4, 0.35, 3.8, roof, 0, 4.55, 0));
+  windowsRow(g, 6, 10, 1.4, 1.72, glass);
+  windowsRow(g, 6, 10, 3.2, 1.72, glass);
+  g.add(box(1.4, 1.8, 0.1, mat('#7a5534'), 0, 0.9, 1.73));
+  // 운동장(흙) + 골대
+  g.add(box(10, 0.06, 7, mat('#cdb78f'), 0, 0.03, 6));
+  const white = mat('#ffffff');
+  [-4.6, 4.6].forEach((x) => {
+    g.add(box(0.1, 1.2, 0.1, white, x, 0.6, 5));
+    g.add(box(0.1, 1.2, 0.1, white, x, 0.6, 7));
+    g.add(box(0.1, 0.1, 2.1, white, x, 1.2, 6));
+  });
+  // 국기 게양대
+  g.add(box(0.1, 5, 0.1, mat('#cfcfcf'), 5.6, 2.5, 2.6));
+  g.add(box(0.9, 0.6, 0.03, white, 6.05, 4.6, 2.6));
+  return g;
+}
+
+// 농협: 단층 건물 + 넓은 처마 + 앞 주차 공간 + 쌓인 포대
+function buildCoop() {
+  const g = new THREE.Group();
+  const wall = mat('#e9e4d6'), roof = mat('#5d7d6a'), glass = mat('#a9cbe0');
+  g.add(box(7, 3, 4, wall, 0, 1.5, 0));
+  g.add(box(7.6, 0.3, 5.2, roof, 0, 3.15, 0.4));
+  g.add(box(4.5, 1.6, 0.08, glass, -0.6, 1.1, 2.02));
+  g.add(box(1.2, 2, 0.08, mat('#8aa8b8'), 2.3, 1, 2.02));
+  g.add(box(4.4, 0.7, 0.1, mat('#f7f3ea'), 0, 2.55, 2.06));   // 간판 자리(글자는 화면 이름표로)
+  g.add(box(7, 0.05, 3, mat('#9d9a90'), 0, 0.03, 3.6));         // 앞마당
+  const sack = mat('#d9cfae');
+  [[-3, 2.6], [-2.4, 2.6], [-2.7, 3.2]].forEach(([x, z], i) => g.add(box(0.55, 0.3, 0.8, sack, x, 0.18 + (i === 2 ? 0.3 : 0), z)));
+  return g;
+}
+
+// 버스터미널: 작은 대합실 + 지붕 있는 승강장 + 시골 버스 한 대
+function buildTerminal() {
+  const g = new THREE.Group();
+  const wall = mat('#efe2c4'), roof = mat('#6f6a7a');
+  g.add(box(4, 2.6, 3, wall, -2, 1.3, 0));
+  g.add(box(4.4, 0.25, 3.4, roof, -2, 2.72, 0));
+  g.add(box(1.6, 1.1, 0.08, mat('#a9cbe0'), -2.4, 1.4, 1.52));
+  // 승강장 지붕
+  const post = mat('#8d8d8d');
+  [[1, 1.4], [4.5, 1.4]].forEach(([x, z]) => g.add(box(0.15, 2.4, 0.15, post, x, 1.2, z)));
+  g.add(box(4.2, 0.12, 2.2, roof, 2.75, 2.45, 0.6));
+  g.add(box(3, 0.4, 0.5, mat('#8a6440'), 2.75, 0.25, -0.1)); // 대기 의자
+  // 버스
+  const bus = new THREE.Group();
+  bus.add(box(5.6, 2, 2.1, mat('#3f8f6b'), 0, 1.2, 0));
+  bus.add(box(5.62, 0.6, 2.12, mat('#f0e7d0'), 0, 1.55, 0));
+  bus.add(box(5.64, 0.5, 2.14, mat('#a9cbe0'), 0, 1.6, 0));
+  const tire = mat('#2b2b2b');
+  [[-1.8, 1.05], [1.8, 1.05], [-1.8, -1.05], [1.8, -1.05]].forEach(([x, z]) => {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10), tire);
+    t.rotation.x = Math.PI / 2; t.position.set(x, 0.4, z); bus.add(t);
+  });
+  bus.position.set(2.8, 0, 3.6);
+  g.add(bus);
+  g.add(box(9, 0.05, 6.5, mat('#9d9a90'), 1, 0.03, 2));          // 아스팔트 마당
+  return g;
+}
+
+const BUILDERS = { school: buildSchool, coop: buildCoop, terminal: buildTerminal };
+
+export function createPlaces(scene) {
+  const labelsEl = document.getElementById('labels');
+  const items = PLACES.map((p) => {
+    const g = BUILDERS[p.id]();
+    g.position.set(p.x, heightAt(p.x, p.z) - 0.05, p.z);
+    g.rotation.y = p.rot;
+    g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    scene.add(g);
+    const el = document.createElement('div');
+    el.className = 'tag sign';
+    el.textContent = `${p.emoji} ${p.name}`;
+    labelsEl.appendChild(el);
+    return { ...p, el, pos: new THREE.Vector3(p.x, heightAt(p.x, p.z) + 6, p.z) };
+  });
+
+  const v = new THREE.Vector3();
+  function updateLabels(camera, show) {
+    for (const it of items) {
+      v.copy(it.pos).project(camera);
+      const dist = camera.position.distanceTo(it.pos);
+      const visible = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist < 60;
+      it.el.style.display = visible ? '' : 'none';
+      if (visible) it.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
+    }
+  }
+  return { updateLabels };
+}
