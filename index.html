@@ -60,10 +60,11 @@
     <p class="hint small">테스트용이에요. 다른 사용자는 가상 인물이고, 포인트는 진짜 돈이 아니에요.</p>
   </section>
 
-  <!-- 군청 공지 게시판 -->
-  <section id="notice-panel" class="sheet hidden">
-    <div class="sheet-head"><b>📋 군청 공지 게시판</b><button id="notice-close" class="x" aria-label="닫기">✕</button></div>
-    <div id="notice-body"></div>
+  <!-- 군청 공지 게시판: 전체 화면 -->
+  <section id="board-view" class="hidden" aria-label="군청 공지 게시판">
+    <div class="board-head"><b>📋 군청 공지 게시판</b><button class="board-close" aria-label="닫기">✕</button></div>
+    <div class="board-wall"></div>
+    <p class="board-src"></p>
   </section>
 
   <!-- 터미널 매표소 -->

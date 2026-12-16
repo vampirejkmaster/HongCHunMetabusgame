@@ -6,7 +6,9 @@ export const NOTICE_CONFIG = {
   site: 'https://www.hongcheon.go.kr',
   homeUrl: 'https://www.hongcheon.go.kr/www/index.do',
   listUrl: 'https://www.hongcheon.go.kr/www/selectBbsNttList.do?bbsNo=1&key=255',   // 소식·알림 > 공지사항
-  relayUrl: '',        // 예: 'https://내-중계.workers.dev/?url=' (비워 두면 바로 시도)
+  relayUrl: '',        // 예: 'https://내-중계.workers.dev/?url=' (내 중계가 있으면 가장 먼저 씀)
+  fallbackRelay: 'https://api.allorigins.win/raw?url=',   // 바로 읽기가 막혔을 때 쓰는 무료 공개 중계. 보내는 건 공개된 공지 목록 주소뿐이고, 받은 글에서는 제목·날짜·홍천군 주소만 뽑아 써요
+  timeoutMs: 8000,
   max: 10,
 };
 
@@ -34,47 +36,67 @@ export function parseNotices(html) {
   return out;
 }
 
-export async function fetchNotices() {
-  const url = NOTICE_CONFIG.relayUrl ? NOTICE_CONFIG.relayUrl + encodeURIComponent(NOTICE_CONFIG.listUrl) : NOTICE_CONFIG.listUrl;
-  const res = await fetch(url, { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer' });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const list = parseNotices(await res.text());
-  if (!list.length) throw new Error('목록을 찾지 못했어요');
-  return list;
+async function getHtml(url) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), NOTICE_CONFIG.timeoutMs);   // 너무 오래 걸리면 포기
+  try {
+    const res = await fetch(url, { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.text();
+  } finally { clearTimeout(timer); }
 }
 
-export function createNoticeUI(body) {
-  let state = 'idle';   // idle | loading | ok | fail
-  let list = [];
-  function link(text, href, cls) {
-    const a = document.createElement('a');
-    a.textContent = text; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = cls || '';
-    return a;
+// 순서: 내 중계(있으면) → 바로 읽기 → 공개 중계. 앞에서 목록을 얻으면 멈춘다.
+export async function fetchNotices() {
+  const enc = encodeURIComponent(NOTICE_CONFIG.listUrl);
+  const tries = [];
+  if (NOTICE_CONFIG.relayUrl) tries.push(NOTICE_CONFIG.relayUrl + enc);
+  tries.push(NOTICE_CONFIG.listUrl);
+  if (NOTICE_CONFIG.fallbackRelay) tries.push(NOTICE_CONFIG.fallbackRelay + enc);
+  for (const url of tries) {
+    try {
+      const list = parseNotices(await getHtml(url));
+      if (list.length) return list;
+    } catch { /* 다음 방법으로 */ }
+  }
+  throw new Error('공지를 가져오지 못했어요');
+}
+
+// 게시판 화면: 코르크 판 위에 공지를 포스트잇으로 붙여 보여 준다. 글자는 모두 textContent로만 넣는다(HTML로 해석하지 않음).
+const NOTE_COLORS = ['#fff3a3', '#ffd1dc', '#c9e8ff', '#d4f0c0', '#ffe0b3'];
+export function createNoticeUI(root, onClose) {
+  const head = root.querySelector('.board-head b');
+  const wall = root.querySelector('.board-wall');
+  root.querySelector('.board-close').addEventListener('click', () => api.close());
+  let state = 'idle', list = [];
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  function note(i, tilt) {
+    const n = el('a', 'postit'); n.style.background = NOTE_COLORS[i % NOTE_COLORS.length]; n.style.setProperty('--tilt', `${tilt}deg`);
+    n.target = '_blank'; n.rel = 'noopener noreferrer';
+    n.append(el('i', 'pin'));
+    return n;
   }
   function render() {
-    body.replaceChildren();
-    if (state === 'loading') { const p = document.createElement('p'); p.className = 'hint'; p.textContent = '⏳ 공지를 불러오는 중이에요…'; body.append(p); }
-    if (state === 'ok') {
-      const ul = document.createElement('div');
-      list.forEach((n) => {
-        const row = link('', n.url, 'nrow');
-        const t = document.createElement('b'); t.textContent = n.title;
-        const d = document.createElement('small'); d.textContent = n.date;
-        row.append(t, d); ul.append(row);
-      });
-      body.append(ul);
-    }
+    wall.replaceChildren();
+    if (state === 'loading') { const n = note(0, -1.5); n.removeAttribute('href'); n.append(el('b', '', '⏳ 공지를 붙이는 중…'), el('small', '', '홍천군 홈페이지에서 가져와요')); wall.append(n); }
+    if (state === 'ok') list.forEach((it, i) => {
+      const n = note(i, [-2.2, 1.6, -1, 2.4, -1.8, 1][i % 6]); n.href = it.url;
+      n.append(el('b', '', it.title), el('small', '', it.date || '공지'));
+      wall.append(n);
+    });
     if (state === 'fail') {
-      const p = document.createElement('p'); p.className = 'hint';
-      p.textContent = '📭 지금은 공지 목록을 바로 가져오지 못했어요. (웹 브라우저는 다른 사이트 글을 직접 읽는 것을 막는 경우가 많아요.) 아래 버튼으로 홈페이지에서 볼 수 있어요.';
-      body.append(p);
+      const n = note(2, -1.6); n.removeAttribute('href');
+      n.append(el('b', '', '📭 공지를 가져오지 못했어요'), el('small', '', '인터넷이 막혔거나 홈페이지가 응답하지 않았어요. 아래 쪽지로 홈페이지에서 볼 수 있어요.'));
+      wall.append(n);
+      const r = el('a', 'postit retry', '🔄 다시 시도'); r.style.background = NOTE_COLORS[0]; r.style.setProperty('--tilt', '1.4deg'); r.append(el('i', 'pin'));
+      r.addEventListener('click', (e) => { e.preventDefault(); load(); });
+      wall.append(r);
     }
-    const btns = document.createElement('div'); btns.className = 'btns';
-    btns.append(link('📋 공지사항 전체 보기', NOTICE_CONFIG.listUrl, 'primary'), link('🏛️ 홍천군 홈페이지', NOTICE_CONFIG.homeUrl));
-    body.append(btns);
-    const src = document.createElement('p'); src.className = 'hint small';
-    src.textContent = '출처: 홍천군 홈페이지(hongcheon.go.kr) 공지사항. 제목을 누르면 해당 글 페이지로 이동해요.';
-    body.append(src);
+    // 항상 붙어 있는 안내 쪽지 (진짜 홈페이지 링크)
+    const l1 = note(3, 1.2); l1.href = NOTICE_CONFIG.listUrl; l1.append(el('b', '', '📋 공지사항 전체 보기'), el('small', '', '홍천군 홈페이지에서 열기'));
+    const l2 = note(4, -1.2); l2.href = NOTICE_CONFIG.homeUrl; l2.append(el('b', '', '🏛️ 홍천군 홈페이지'), el('small', '', '새 탭으로 열려요'));
+    wall.append(l1, l2);
+    root.querySelector('.board-src').textContent = '출처: 홍천군 홈페이지(hongcheon.go.kr) 공지사항 · 쪽지를 누르면 해당 글로 이동해요';
   }
   async function load() {
     if (state === 'loading') return;
@@ -82,5 +104,15 @@ export function createNoticeUI(body) {
     try { list = await fetchNotices(); state = 'ok'; } catch { state = 'fail'; }
     render();
   }
-  return { open() { render(); if (state !== 'ok') load(); }, reload: load };
+  const api = {
+    open() {
+      root.classList.remove('hidden');
+      requestAnimationFrame(() => root.classList.add('show'));   // 서서히 나타남
+      head.textContent = '📋 군청 공지 게시판';
+      if (state !== 'ok') load(); else render();
+    },
+    close() { root.classList.remove('show'); setTimeout(() => root.classList.add('hidden'), 220); onClose(); },
+    get isOpen() { return !root.classList.contains('hidden'); },
+  };
+  return api;
 }

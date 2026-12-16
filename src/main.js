@@ -324,18 +324,16 @@ function doPlotAction(plot) {
   }
 }
 const tradePanel = document.getElementById('trade-panel');
-const noticePanel = document.getElementById('notice-panel');
 const ticketPanel = document.getElementById('ticket-panel');
-const noticeUI = createNoticeUI(document.getElementById('notice-body'));
+const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 매표소)
-const SHEETS = { farm: farmPanel, trade: tradePanel, notice: noticePanel, ticket: ticketPanel };
+const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
-  if (name === 'notice') noticeUI.open();
   if (name === 'ticket') ticketUI.render();
   document.body.classList.toggle('sheet-open', !!name);
   if (name === 'farm') { lastInFarm = null; refreshFarmUI(); refreshHint(); }
@@ -344,7 +342,6 @@ function setSheet(name) {
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
-document.getElementById('notice-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 
 // ---------- 지역 선택 화면 ----------
@@ -400,7 +397,7 @@ function boardTo(id) {
 
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
 const SPOTS = [
-  { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => setSheet('notice') },
+  { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
   { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🎫 터미널 매표소예요', 1400); setSheet('ticket'); } },
 ];
 const armed = new Set();
