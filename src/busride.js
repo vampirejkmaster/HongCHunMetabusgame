@@ -15,13 +15,15 @@ const LOOK = {
   autumn: { skyTop: '#f6c9a0', skyBot: '#fff1d2', sun: '#fff8dc', ridge: ['#d9b98a', '#c58a4a', '#a8532c'], river: ['#f2c98f', '#8fb6c4'], bank: '#7a5a2e', trunk: '#4a3626', crowns: ['#d9822b', '#c4452d', '#e2b233'], shape: 'round', fall: 'leaf', warm: 'rgba(255,170,90,.16)', cap: '단풍 든 산과 고요한 홍천강' },
   winter: { skyTop: '#dfe8f0', skyBot: '#f4f7fa', sun: '#fffdf4', ridge: ['#d4dde6', '#b7c4d0', '#93a5b5'], river: ['#cfe0e8', '#8fb0c0'], bank: '#eef3f6', trunk: '#4a3a2c', crowns: ['#2f4a31', '#35523a', '#2b4430'], shape: 'pine', fall: 'snow', warm: 'rgba(210,225,255,.10)', cap: '눈 덮인 산과 고요한 홍천강' },
 };
+// 인트로 전용: 계절·날씨와 상관없이 늘 맑고 경쾌한 여행 풍경
+LOOK.intro = { skyTop: '#6fc0f0', skyBot: '#e6f6ff', sun: '#fffbe0', ridge: ['#a6d8b0', '#6cbf6c', '#3f9f4c'], river: ['#8fe0f2', '#4fb4dc'], bank: '#5fb352', trunk: '#6a4a30', crowns: ['#5fc255', '#7fd262', '#4fb04c'], shape: 'round', fall: 'petal', warm: 'rgba(255,246,200,.10)', cap: '푸른 산과 반짝이는 홍천강' };
 const CAP_BY_KIND = { rain: '빗소리 속의 산과 홍천강', snow: '소복소복 눈 내리는 산과 홍천강', fog: '안개 낀 고요한 산과 홍천강' };
 
 export function playBusRide(fromName, toName, env = {}) {
-  const season = LOOK[env.season] ? env.season : 'autumn';
-  const kind = env.kind || 'clear';
-  const L = LOOK[season];
-  const intro = !!env.intro;                 // 처음 접속할 때의 인트로: 끝에 홍천터미널에 서행하며 도착
+  const intro = !!env.intro;
+  const season = intro ? 'intro' : (LOOK[env.season] ? env.season : 'autumn');
+  const kind = intro ? 'clear' : (env.kind || 'clear');
+  const L = LOOK[season];                 // 처음 접속할 때의 인트로: 끝에 홍천터미널에 서행하며 도착
   const DUR = intro ? INTRO_DURATION : DURATION;
   // 날씨를 풍경 색에 섞는다
   const grey = '#9aa8b0', white = '#f4f7fa', fogc = '#e6e9ea';
@@ -46,7 +48,7 @@ export function playBusRide(fromName, toName, env = {}) {
     const g = cv.getContext('2d');
     const start = performance.now();
     let done = false, raf;
-    const music = playScenery({ season, kind });
+    const music = playScenery({ season, kind, travel: intro });
 
     const ridge = (t, speed, base, amp, color, seed) => {
       g.fillStyle = color;

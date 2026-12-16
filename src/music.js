@@ -55,6 +55,45 @@ export function scheduleScenery(ctx, out, { season = 'spring', kind = 'clear' } 
   }
 }
 
+// 여행 가는 편안하고 경쾌한 곡 (인트로 전용, 계절·날씨와 무관). 밝은 장조(C-G-Am-F), 약 100박자, 가벼운 아르페지오와 통통 튀는 베이스.
+export function scheduleTravel(ctx, out, from = 0, to = 12) {
+  const beat = 0.6, bar = beat * 4;
+  const CH = [[48, 55, 64, 67], [43, 55, 62, 67], [45, 52, 60, 64], [41, 53, 60, 65]];   // C G Am F
+  const tone = (freq, t, len, type, vol, attack = 0.01) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.05);
+  };
+  const MEL = [76, 79, 81, 79, 76, 74, 72, 74, 76, 79, 76, 74, 72, 71, 72, 74];       // 밝은 선율 (한 마디에 4음)
+  for (let b = 0; b * bar < to; b++) {
+    const t0 = b * bar; if (t0 + bar < from) continue;
+    const c = CH[b % 4];
+    tone(midi(c[0] - 12), t0, beat * 1.6, 'sine', 0.2);                               // 통통 튀는 베이스: 1박, 3박
+    tone(midi(c[1] - 12), t0 + beat * 2, beat * 1.6, 'sine', 0.16);
+    c.forEach((n, i) => tone(midi(n), t0, bar, 'triangle', 0.035 + i * 0.002, 0.25)); // 포근한 받침 화음
+    for (let k = 0; k < 8; k++) {                                                     // 8분음표 아르페지오
+      const t = t0 + k * beat / 2; if (t < from) continue;
+      tone(midi(c[1 + (k % 3)] + 12), t, 0.5, 'triangle', 0.05);
+    }
+    for (let k = 0; k < 4; k++) {                                                     // 선율
+      const t = t0 + k * beat; if (t < from || (b % 4 === 3 && k === 3)) continue;
+      tone(midi(MEL[(b * 4 + k) % MEL.length]), t, beat * 1.3, 'sine', 0.085, 0.015);
+    }
+    for (let k = 1; k < 8; k += 2) {                                                  // 가벼운 박자 (셰이커 느낌 잡음)
+      const t = t0 + k * beat / 2; if (t < from) continue;
+      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6000;
+      const g = ctx.createGain(); g.gain.value = 0.03;
+      src.connect(f); f.connect(g); g.connect(out); src.start(t);
+    }
+  }
+}
+
 // 재생: 부드럽게 커졌다가 stop() 하면 부드럽게 사라짐. 브라우저가 소리를 막으면 조용히 건너뜀.
 export function playScenery(opts) {
   let ctx;
@@ -73,7 +112,7 @@ export function playScenery(opts) {
   bus.connect(master); bus.connect(echo); echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(master);
   master.connect(ctx.destination);
   const t0 = ctx.currentTime;
-  try { scheduleScenery(ctx, bus, opts, 0, 12); } catch { /* 소리가 안 나도 게임은 계속 */ }
+  try { if (opts && opts.travel) scheduleTravel(ctx, bus, 0, 12); else scheduleScenery(ctx, bus, opts, 0, 12); } catch { /* 소리가 안 나도 게임은 계속 */ }
   let stopped = false;
   return {
     stop(fade = 0.8) {
