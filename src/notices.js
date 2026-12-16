@@ -43,23 +43,6 @@ export function parseNotices(html) {
   return out;
 }
 
-// 홈페이지 첫 화면의 배너·소식 그림(그림이 든 링크)을 쪽지용으로 뽑는다
-export function parseBanners(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const out = [], seen = new Set();
-  for (const a of doc.querySelectorAll('a[href]')) {
-    const im = a.querySelector('img');
-    const img = im && safeImg(im.getAttribute('src'));
-    const url = safeLink(a.getAttribute('href'));
-    if (!img || !url || seen.has(img)) continue;
-    seen.add(img);
-    const title = ((im.getAttribute('alt') || a.getAttribute('title') || a.textContent || '').replace(/\s+/g, ' ').trim() || '홍천군 소식').slice(0, 80);
-    out.push({ title, url, date: '홍천군 소식', img });
-    if (out.length >= 4) break;
-  }
-  return out;
-}
-
 async function getHtml(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), NOTICE_CONFIG.timeoutMs);   // 너무 오래 걸리면 포기
@@ -71,8 +54,7 @@ async function getHtml(url) {
 }
 
 // 순서: 내 중계(있으면) → 바로 읽기 → 공개 중계. 앞에서 목록을 얻으면 멈춘다.
-// onBanners(목록): 홈페이지 첫 화면 그림 쪽지는 공지가 뜬 뒤에 따로 가져와 덧붙인다(기다리지 않음).
-export async function fetchNotices(onBanners) {
+export async function fetchNotices() {
   const enc = encodeURIComponent(NOTICE_CONFIG.listUrl);
   const tries = [];
   if (NOTICE_CONFIG.relayUrl) tries.push(['내 중계', NOTICE_CONFIG.relayUrl, true]);
@@ -84,7 +66,6 @@ export async function fetchNotices(onBanners) {
     try {
       const list = parseNotices(await getHtml(via(NOTICE_CONFIG.listUrl)));
       if (!list.length) { why.push(`${name}: 목록 없음`); continue; }
-      if (onBanners) getHtml(via(NOTICE_CONFIG.homeUrl)).then((h) => onBanners(parseBanners(h))).catch(() => {});
       return list;
     } catch (e) { why.push(`${name}: ${e.name === 'AbortError' ? '시간 초과' : e.message === 'Failed to fetch' ? '막힘(CORS 등)' : e.message}`); }
   }
@@ -138,7 +119,7 @@ export function createNoticeUI(root, onClose) {
     if (state === 'loading') return;
     state = 'loading'; render();
     try {
-      list = await fetchNotices((banners) => { if (state === 'ok' && banners.length) { list = [...banners, ...list]; render(); } });
+      list = await fetchNotices();
       state = 'ok';
     } catch (e) { state = 'fail'; reason = e.why || ''; }
     render();
