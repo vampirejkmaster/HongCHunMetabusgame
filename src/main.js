@@ -22,7 +22,7 @@ import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
-import { CAUGHT_SECONDS, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
+import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -257,7 +257,7 @@ function greetElders() {
   elders.greet(); player.bow(2.4); player.holdBow(false);
   toast('🙇 안녕하세요, 어르신! 이제 지나가도 돼요', 2200);
 }
-// 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 1분 동안 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
+// 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 한동안(랜덤) 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
 let caught = null;        // { left: 남은 초 }
 let caughtOnce = false;   // 처음 붙잡힐 때는 첫 이야기부터 들려준다
 let catchCool = 0, catchZone = false;
@@ -275,7 +275,7 @@ function tryEscape(i) {
   if (!caught || caught.left > 0) return;
   const free = TEST_RULE ? i === ESCAPES.length - 1 : Math.random() < FREE_CHANCE;
   if (free) { escapeBox.classList.add('hidden'); releaseCaught(); return; }
-  caught.left = CAUGHT_SECONDS; escapeBox.classList.add('hidden');
+  caught.left = caughtSeconds(); escapeBox.classList.add('hidden');
   elders.shout(GRAB_AGAIN); elders.startStory(); player.bow(0.6);
   toast(`😠 "${GRAB_AGAIN}" 다시 붙잡혔어요`, 2600);
 }
@@ -297,7 +297,7 @@ function updateElderGate(dt) {
   } else if (playing && area === 'duchon' && elders.greeted) {
     const inZone = eldersDist(p.x, p.z) < 3.6;
     if (inZone && !catchZone && catchCool <= 0 && Math.random() < CATCH_CHANCE) {
-      caught = { left: CAUGHT_SECONDS }; cancelTarget(); keys.clear(); standUp();
+      caught = { left: caughtSeconds() }; cancelTarget(); keys.clear(); standUp();
       elders.startStory(caughtOnce ? -1 : 0); caughtOnce = true;
       toast('😮 어르신이 손을 붙잡으셨어요! 이야기를 끝까지 들어야 해요', 3600);
     }
@@ -442,7 +442,7 @@ function currentAction() {
   if (area !== 'duchon') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
-    return null;                                                   // 1분이 지나면 아래 선택지 창이 뜬다
+    return null;                                                   // 듣는 시간이 지나면 아래 선택지 창이 뜬다
   }
   if (needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
   if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];
