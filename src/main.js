@@ -4,6 +4,7 @@ import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
 import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
+import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
 import { GRADES } from './farm-rules.js';
 import { createHomes } from './home.js';
@@ -87,6 +88,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
+const chickenShop = createChicken(scene);
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
@@ -388,7 +390,7 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 
 // 내 농장·포인트를 5초마다, 동작 직후, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned }); }
+function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten }); }
 let saveTimer = 0;
 function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
@@ -504,6 +506,9 @@ const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {})
 const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
+const chickenPanel = document.getElementById('chicken-panel');
+const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.8); });
+chickenUI.restore(save.data.meals);
 const shopBody = document.getElementById('shop-body');
 const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); saveAllSoon(); });
 document.querySelectorAll('[data-term]').forEach((b) => b.addEventListener('click', () => {
@@ -514,7 +519,7 @@ document.querySelectorAll('[data-term]').forEach((b) => b.addEventListener('clic
 }));
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
-const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel };
+const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -523,11 +528,13 @@ function setSheet(name) {
   document.body.classList.toggle('sheet-open', !!name);
   if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
   if (name === 'trade') tradeUI.render();
+  if (name === 'chicken') chickenUI.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
+document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
 document.getElementById('name-close').addEventListener('click', () => setSheet(null));
 
 // ---------- 친구와 만나기 ----------
@@ -625,6 +632,7 @@ function boardTo(id) {
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
   { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요 (매표소·종묘사)', 1400); setSheet('ticket'); } },
+  { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 const armed = new Set();
 function checkSpots() {
@@ -736,6 +744,7 @@ function frame() {
   farm.updateLabels(camera, playing && area === 'duchon', player.root.position);
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
+  chickenShop.updateLabels(camera, playing && area === 'duchon');
   elders.updateLabels(camera, playing && area === 'duchon');
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
