@@ -10,6 +10,7 @@ const LOOK = {
 };
 
 let open = false;
+export const isResting = () => open;
 export function playRest(season) {
   if (open) return;
   open = true;
