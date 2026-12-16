@@ -6,7 +6,7 @@ export const NOTICE_CONFIG = {
   site: 'https://www.hongcheon.go.kr',
   homeUrl: 'https://www.hongcheon.go.kr/www/index.do',
   listUrl: 'https://www.hongcheon.go.kr/www/selectBbsNttList.do?bbsNo=1&key=255',   // 소식·알림 > 공지사항
-  relayUrl: '',        // 예: 'https://내-중계.workers.dev/?url=' (내 중계가 있으면 가장 먼저 씀)
+  relayUrl: 'https://plain-night-25f3.vampirejk1112.workers.dev/?url=',   // 내가 만든 중계 (가장 먼저 씀)
   fallbackRelay: 'https://api.allorigins.win/raw?url=',   // 바로 읽기가 막혔을 때 쓰는 무료 공개 중계. 보내는 건 공개된 공지 목록 주소뿐이고, 받은 글에서는 제목·날짜·홍천군 주소만 뽑아 써요
   timeoutMs: 8000,
   max: 10,
