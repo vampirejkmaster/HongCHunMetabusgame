@@ -10,7 +10,7 @@ import { createHomes } from './home.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
 import { playScenery } from './music.js';
-import { LOTS, HOME_SPOTS, fallbackSlot, validSlot } from './lots.js';
+import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
@@ -148,9 +148,9 @@ window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP
 window.addEventListener('blur', () => keys.clear());
 
 let target = null;
-let pending = null;       // 걸어간 뒤에 할 일: { i: 밭 칸, kind: 'rocks'|'weeds'|undefined }
+let pending = null;       // 걸어간 뒤에 할 일: { i: 밭, kind: 'rocks'|'weeds'|undefined }
 let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
-let busy = null;          // 돌·잡초 치우는 중: { i, kind, left }
+let busy = null;          // 밭 가는 중(이동 불가): { i, left }
 function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
 // 한 손가락: 짧게 탭 = 걸어가기, 드래그 = 시점 돌리기. 두 손가락 벌리기 = 확대·축소. 마우스 휠도 확대·축소.
@@ -206,20 +206,19 @@ function setTarget(x, z) {
 }
 
 function handleTap(cx, cy) {
-  if (!playing) return;
+  if (!playing || busy) return;
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
-  // 밭·돌·잡초를 눌렀으면: 그 칸까지 걸어간다. 돌·잡초는 도착하면 바로 치우기 시작
-  const plotHit = area === 'duchon' && raycaster.intersectObjects(farm.meshes.filter((m) => m.visible), false)[0];
+  // 밭·돌·풀을 눌렀으면: 밭 앞까지 걸어간다. 돌·풀을 눌렀으면 도착해서 바로 갈기 시작
+  const plotHit = area === 'duchon' && raycaster.intersectObjects(farm.meshes.filter((m) => m.visible && m.parent.visible), false)[0];
   if (plotHit) {
     const { plot: i, kind } = plotHit.object.userData;
     const v = farm.plots[i];
     cancelTarget();
-    busy = null;
     focusPlot = i;
     pending = { i, kind };
-    setTarget(v.x, v.z + 0.9);
+    setTarget(clamp(plotHit.point.x, v.x - FIELD.w / 2, v.x + FIELD.w / 2), v.z + FIELD.d / 2 + 0.3);
     return;
   }
   focusPlot = -1;
@@ -322,10 +321,18 @@ function updatePlayer(dt) {
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     cancelTarget(); player.update(dt, 0); return;                  // 붙잡혀서 움직일 수 없다
   }
+  if (busy) {                                                      // 밭을 다 갈 때까지 못 움직인다
+    cancelTarget(); keys.clear();
+    const v = farm.plots[busy.i];
+    facing = Math.atan2(v.x - p.x, v.z - p.z);
+    let diff = facing - player.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    player.root.rotation.y += diff * Math.min(1, dt * 8);
+    player.update(dt, 0); return;
+  }
   if (sitting) { if (keys.size || target) standUp(); else { player.update(dt, 0); return; } }
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
-  if (pending && Math.hypot(p.x - farm.plots[pending.i].x, p.z - farm.plots[pending.i].z) < 1.3) {
+  if (pending && fieldDist(farm.plots[pending.i], p) < 0.6) {
     const { i, kind } = pending;
     cancelTarget();
     arrive(i, kind);
@@ -396,7 +403,7 @@ function refreshHud() {
 function refreshFarmUI() {
   refreshHud();
   const { seeds, items, storage } = farm.state;
-  const tools = [items.shovel && '삽', items.fork && '쇠스랑', items.hoe && '괭이'].filter(Boolean).join('·') || '없음';
+  const tools = ['hoe', 'fork', 'shovel'].filter((id) => items[id]).map((id) => `${TOOL_NAME[id]} ${items[id]}개`).join(' · ') || '없음 (맨손)';
   const lines = [
     ['👒', '밀짚모자', '착용 중 (기본 지급)'],
     [CROPS.corn.emoji, '옥수수씨앗', `${seeds.corn}개`],
@@ -416,24 +423,25 @@ function refreshFarmUI() {
 const actBtn = document.getElementById('act-btn');
 const needShop = (what) => toast(`${what} 없어요.<br><b>터미널 → 종묘사</b>를 선택하세요`, 3200);
 
-// 눌러서 고른 칸(가까이 있으면) 또는 가장 가까운 칸. 없으면 -1
+// 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
   const p = player.root.position;
-  const dist = (v) => Math.hypot(v.x - p.x, v.z - p.z);
-  if (focusPlot >= 0 && dist(farm.plots[focusPlot]) < 1.7) return focusPlot;
+  const dist = (v) => fieldDist(v, p);
+  if (focusPlot >= 0 && dist(farm.plots[focusPlot]) < 0.9) return focusPlot;
   const best = farm.plots.reduce((x, y) => (dist(y) < dist(x) ? y : x));
-  return dist(best) < 1.7 ? best.i : -1;
+  return dist(best) < 0.9 ? best.i : -1;
 }
-function startClear(i, kind) {
-  const plot = farm.state.plots[i];
-  const k = kind && plot[kind] > 0 ? kind : plot.rocks > 0 ? 'rocks' : 'weeds';
-  busy = { i, kind: k, left: farm.clearSeconds() };
+const TOOL_NAME = { shovel: '삽', fork: '쇠스랑', hoe: '괭이' };
+function startTill(i) {
+  if (sitting) standUp();
+  cancelTarget(); keys.clear();
+  busy = { i, left: farm.tillSeconds() };
 }
 function arrive(i, kind) {
   const ph = farm.phase(i);
   if (ph === 'wild') {
-    if (kind) startClear(i, kind);
-    else toast(`돌, 잡초를 뽑아야 합니다${farm.clearSeconds() > 1 ? '<br>종묘사에서 도구를 사면 더 빨리 치워요' : ''}`, 2600);
+    if (kind) startTill(i);
+    else toast(`밭을 갈아야 합니다${farm.bestTool() ? '' : '<br>종묘사에서 도구를 사면 더 빨리 갈아요'}`, 2600);
   } else if (ph === 'cleared' && !farm.state.items.compost) needShop('퇴비가');
   else if (ph === 'composted' && !farm.state.items.mulch) needShop('멀칭 비닐이');
   else if (ph === 'mulched' && !farm.state.seeds.corn) needShop('옥수수씨앗이');
@@ -446,11 +454,11 @@ function currentAction() {
     return null;                                                   // 듣는 시간이 지나면 아래 선택지 창이 뜬다
   }
   if (needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
-  if (busy) return [`⏳ ${busy.kind === 'rocks' ? '돌' : '잡초'} 치우는 중…`, () => {}];
+  if (busy) return [`⏳ 밭 가는 중… ${Math.ceil(busy.left)}초`, () => {}];
   const i = nearPlot();
   if (i >= 0) {
     const ph = farm.phase(i);
-    if (ph === 'wild') return [farm.state.plots[i].rocks > 0 ? '⛏️ 돌 치우기' : '🌿 잡초 뽑기', () => startClear(i)];
+    if (ph === 'wild') return ['⛏️ 밭 갈기', () => startTill(i)];
     if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); }];
     if (ph === 'composted') return ['⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); }];
     if (ph === 'mulched') return ['🌱 옥수수 심기', () => { if (!farm.plant(i, 'corn', weather.kind)) needShop('옥수수씨앗이'); }];
@@ -472,10 +480,16 @@ function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); pl
 let action = null;
 function updateAction(dt) {
   if (busy) {
-    const v = farm.plots[busy.i], p = player.root.position;
-    if (!playing || Math.hypot(p.x - v.x, p.z - v.z) > 1.8) busy = null;     // 자리를 뜨면 취소
-    else if ((busy.left -= dt) <= 0) { farm.clearOne(busy.i, busy.kind); busy = null; }
+    if (!playing) busy = null;                                     // 지역 화면으로 나가면 취소
+    else if ((busy.left -= dt) <= 0) {
+      const r = farm.till(busy.i); busy = null;
+      if (r?.broke) toast(`💥 ${TOOL_NAME[r.broke]}${r.broke === 'hoe' ? '가' : '이'} 부서졌어요 (남은 ${farm.state.items[r.broke]}개)`, 2800);
+    }
   }
+  // 도구는 밭에 가서 갈아야 할 때만 손에 든다
+  const at = playing && area === 'duchon' ? nearPlot() : -1;
+  player.setTool(at >= 0 && farm.phase(at) === 'wild' ? farm.bestTool() : null);
+  player.till(!!busy);
   action = playing ? currentAction() : null;
   actBtn.classList.toggle('hidden', !action);
   if (action && actBtn.textContent !== action[0]) actBtn.textContent = action[0];
@@ -592,7 +606,7 @@ function enterRegion(r) {
   refreshFarmUI();
   toast(area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
-    : '🏡 우리 집과 밭 <b>6칸</b>이에요. 밭의 <b>돌·잡초</b>부터 눌러 치워 보세요', 4200);
+    : '🏡 우리 집과 <b>넓은 밭</b>이에요. 밭에 가서 <b>밭 갈기</b>부터 해 보세요', 4200);
 }
 // 표를 쓰고 읍·면으로 이동. 갈 수 있는 곳이면 true
 let riding = false;
@@ -646,7 +660,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
   });
 });
 document.getElementById('btn-help').addEventListener('click', () =>
-  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 돌·잡초 → 퇴비 → 멀칭 → 심기 → 수확<br>재료: 터미널 → 종묘사', 5000));
+  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 밭 갈기 → 퇴비 → 멀칭 → 심기 → 수확<br>재료: 터미널 → 종묘사', 5000));
 
 // ---------- 처음 접속 인트로 ----------
 // 처음 한 번만: 시작하기(소리 허용용 첫 터치) → 버스 창밖 풍경 → 홍천터미널 도착 → 제목과 지역 선택. ?intro=1 이면 다시 봄.
@@ -695,6 +709,7 @@ const clock = new THREE.Clock();
 let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   homes.setBoxes(farm.state.storage.boxes.length, `📦 ${CROPS.corn.boxName}`);
   trade.update(dt);

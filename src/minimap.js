@@ -72,10 +72,10 @@ export function createMinimap(canvas, tagEl) {
     // 내 밭: 흙색, 자라는 중은 연두, 수확 가능은 노랑
     for (const p of plots) {
       g.fillStyle = '#8a6440';
-      g.fillRect(p.x - 0.9, p.z - 0.6, 1.8, 1.2);
+      g.fillRect(p.x - 3.3, p.z - 1.8, 6.6, 3.6);
       if (!p.crop) continue;
       g.fillStyle = p.stage >= 3 ? '#f6d860' : '#7cb34a';
-      g.fillRect(p.x - 0.9, p.z - 0.6, 1.8, 1.2);
+      g.fillRect(p.x - 3.3, p.z - 1.8, 6.6, 3.6);
     }
     g.restore();
 

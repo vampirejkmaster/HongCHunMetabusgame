@@ -1,16 +1,16 @@
 // 농사 5단계 규칙, 시간·가격 상수, 보관함. THREE 를 쓰지 않는다 (시험: node tools/test-farm-rules.mjs).
 
 // ---- 시간(초). 수확까지 걸리는 시간(GROW)은 아직 미정이라 임시 값 ----
-export const CLEAR_SEC = 2, CLEAR_SEC_TOOL = 0.5;
+export const TILL_SEC = 4, TILL_SEC_HAND = 10;   // 밭갈기: 도구 / 맨손
+export const CYCLE_SEC = 3600;     // 농사를 시작하고 이 시간 안에 수확하지 못하면 돌·풀밭으로 돌아간다
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
 export const MULCH_SEC = 10;
 export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 이 동안 물을 줄 수 있다
 export const GROW_SEC = 15;        // 임시
-export const ROCKS = 3, WEEDS = 3; // 밭 한 칸마다
 export const WATER_MAX = 2;
 
 export const CROPS = {
-  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 2, basePrice: 10 }, // basePrice = 장터 기본 시세(P)
+  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 12, basePrice: 10 }, // basePrice = 장터 기본 시세(P)
 };
 
 // ---- 품질 4등급. 가격 반영은 아직 안 함(자리표시) ----
@@ -24,13 +24,22 @@ export const SHOP = [
   { id: 'compost', name: '퇴비', emoji: '💩', price: 5 },
   { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 5 },
   { id: 'seed', name: '옥수수씨앗', emoji: '🌽', price: 5 },
-  { id: 'shovel', name: '삽', emoji: '🛠️', price: 30, tool: true },
-  { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 30, tool: true },
-  { id: 'hoe', name: '괭이', emoji: '⛏️', price: 30, tool: true },
+  { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3 },
+  { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2 },
+  { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1 },
 ];
 
-export const PLOT_COUNT = 6;
-export const newPlot = () => ({ rocks: ROCKS, weeds: WEEDS, compost: null, mulch: null, crop: null });
+export const PLOT_COUNT = 1;       // 밭 수. 늘리면 밭마다 시간(t0)을 따로 잰다 (lots.js 의 PLOT_OFFSETS 도 함께)
+// seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
+export const newPlot = () => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null });
+
+// 밭 위의 돌·풀 자리(밭 가운데 기준). 같은 seed 면 항상 같은 모습
+export function litterOf(seed) {
+  let a = seed >>> 0;
+  const rand = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };
+  return ['rocks', 'weeds'].flatMap((kind) => Array.from({ length: 4 + Math.floor(rand() * 5) },
+    () => ({ kind, x: (rand() - 0.5) * 6, z: (rand() - 0.5) * 3 })));
+}
 export function newFarm() {
   return {
     items: { compost: 0, mulch: 0, shovel: 0, fork: 0, hoe: 0 },
@@ -43,7 +52,7 @@ export function newFarm() {
 }
 
 export function phaseOf(p, now) {
-  if (p.rocks > 0 || p.weeds > 0) return 'wild';
+  if (!p.tilled) return 'wild';
   if (p.compost === null) return 'cleared';
   if (now - p.compost < COMPOST_SEC) return 'composting';
   if (p.mulch === null) return 'composted';
@@ -70,20 +79,31 @@ export function cropStage(p, now) {
   return -1;
 }
 
-export const hasTool = (f) => f.items.shovel + f.items.fork + f.items.hoe > 0;
-export const clearSeconds = (f) => (hasTool(f) ? CLEAR_SEC_TOOL : CLEAR_SEC);
+// 가장 비싼 도구부터. 없으면 null
+export const bestTool = (f) => ['hoe', 'fork', 'shovel'].find((id) => f.items[id] > 0) ?? null;
+export const tillSeconds = (f) => (bestTool(f) ? TILL_SEC : TILL_SEC_HAND);
 
-// 아래 동작들은 순서가 맞을 때만 true 를 돌려준다
-export function clearOne(f, i, kind) {
+// 아래 동작들은 순서가 맞을 때만 참(true 또는 결과)을 돌려준다
+export function till(f, i, now, random = Math.random) {
   const p = f.plots[i];
-  if ((kind !== 'rocks' && kind !== 'weeds') || !p || p[kind] <= 0) return false;
-  p[kind]--;
-  return true;
+  if (!p || p.tilled) return null;
+  p.tilled = true; p.t0 = now;
+  const tool = bestTool(f);
+  const broke = tool && random() < SHOP.find((s) => s.id === tool).breakRate ? tool : null;
+  if (broke) f.items[broke]--;
+  return { tool, broke };
+}
+// 시간 안에 수확하지 못한 밭을 처음으로 되돌린다. 되돌린 밭 수
+export function expire(f, now) {
+  let n = 0;
+  f.plots.forEach((p, i) => { if (p.t0 !== null && now - p.t0 >= CYCLE_SEC) { f.plots[i] = newPlot(); n++; } });
+  return n;
 }
 export function spreadCompost(f, i, now) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'cleared' || f.items.compost <= 0) return false;
   f.items.compost--; p.compost = now;
+  p.t0 ??= now;            // 수확한 뒤 다시 시작하는 농사
   return true;
 }
 export function layMulch(f, i, now) {
@@ -104,13 +124,13 @@ export function water(f, i, now) {
   p.crop.water++;
   return true;
 }
-// 수확하면 박스 하나. 돌·잡초는 다시 나지 않고 퇴비부터 다시 한다
+// 수확하면 박스 하나. 시간 안에 거뒀으므로 돌·풀 없이 퇴비부터 다시 한다
 export function harvest(f, i, now) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'ripe') return null;
   const box = { crop: p.crop.id, grade: gradeOf(p.crop.water, p.crop.weather), qty: CROPS[p.crop.id].yield };
   f.storage.boxes.push(box);
-  p.compost = p.mulch = p.crop = null;
+  p.compost = p.mulch = p.crop = p.t0 = null;
   return box;
 }
 
@@ -133,7 +153,7 @@ export function takeStock(f, crop, n) {
 }
 
 // ---- 저장 ----
-export const snapshot = (f) => ({ v: 2, ...JSON.parse(JSON.stringify(f)) });
+export const snapshot = (f) => ({ v: 3, ...JSON.parse(JSON.stringify(f)) });
 export function restore(snap, now) {
   const f = newFarm();
   if (!snap || typeof snap !== 'object') return f;
@@ -147,7 +167,7 @@ export function restore(snap, now) {
     }
     return f;
   }
-  if (snap.v !== 2) return f;
+  if (snap.v !== 2 && snap.v !== 3) return f;
   for (const k of Object.keys(f.items)) f.items[k] = int(snap.items?.[k]);
   for (const id of Object.keys(CROPS)) {
     if (snap.seeds && id in snap.seeds) f.seeds[id] = int(snap.seeds[id]);
@@ -158,21 +178,25 @@ export function restore(snap, now) {
     if (CROPS[b?.crop] && int(b.qty) > 0) f.storage.boxes.push({ crop: b.crop, grade: int(b.grade, 3), qty: int(b.qty) });
   }
   const time = (t) => (Number.isFinite(t) ? Math.min(t, now) : null);
+  if (snap.v === 2) {                  // 6칸 밭: 심어 둔 작물은 씨앗으로 돌려주고 넓은 밭 하나로 새로 시작
+    for (const p of Array.isArray(snap.plots) ? snap.plots : []) if (CROPS[p?.crop?.id]) f.seeds[p.crop.id]++;
+    return f;
+  }
   f.plots = f.plots.map((blank, i) => {
     const s = snap.plots?.[i];
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
       ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), weather: String(c.weather) } : null;
-    return { rocks: int(s.rocks, ROCKS), weeds: int(s.weeds, WEEDS), compost: time(s.compost), mulch: time(s.mulch), crop };
+    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop };
   });
   return f;
 }
 
-// ---- 이웃에게 보여 줄 밭 모습: 칸마다 글자 하나(밭 단계 + 작물 크기), 6칸이면 글자 6개 ----
+// ---- 이웃에게 보여 줄 밭 모습: 밭마다 글자 하나(밭 단계 + 작물 크기). 서버가 6글자만 받아서 남는 자리는 0 으로 채운다 ----
 const PHASES = ['wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched', 'planting', 'growing', 'ripe'];
 export function farmLook(f, now) {
-  return f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('');
+  return f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(6, '0');
 }
 // 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
 export function parseLook(str) {

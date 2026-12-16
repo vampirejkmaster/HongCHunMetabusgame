@@ -9,7 +9,10 @@ export const LOT_COUNT = LOTS.length;
 export const HOMELAND = { minX: -30.5, maxX: 20, minZ: -32, maxZ: 39 };
 export const LOT_HALF = { w: 5.7, d: 3.6 };
 // 아래 좌표는 집터 가운데 기준. +z 가 집 앞.
-export const PLOT_OFFSETS = [0, 1].flatMap((row) => [0, 1, 2].map((col) => ({ x: col * 2.3, z: -1 + row * 2 })));
+export const PLOT_OFFSETS = [{ x: 2.3, z: 0 }];     // 밭 가운데
+export const FIELD = { w: 6.6, d: 3.6 };
+// 밭 가장자리에서 떨어진 거리 (밭 안이면 0)
+export const fieldDist = (c, p) => Math.hypot(Math.max(0, Math.abs(p.x - c.x) - FIELD.w / 2), Math.max(0, Math.abs(p.z - c.z) - FIELD.d / 2));
 export const HOME_SPOTS = {
   house: { x: -3.2, z: -1.4 }, spawn: { x: -2.3, z: 3.2 },
   chair: { x: -4.6, z: 2 }, fan: { x: -3.4, z: 2.2 }, boxes: { x: -5.4, z: 0 },
