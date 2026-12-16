@@ -367,7 +367,7 @@ function enterRegion(r) {
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
-  if (area === 'hongcheon') { camDist = 34; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
+  if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
   document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : r.name;

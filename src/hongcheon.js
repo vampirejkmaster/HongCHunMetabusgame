@@ -60,6 +60,45 @@ function tree(x, z, s = 1) {
   return g;
 }
 
+// 군청 지붕 위 캐릭터 한 쌍. 사진 속 마스코트를 흉내 내 새로 만든 낮은 폴리곤 모형이다
+// (검은 몸·큰 눈·회색 부리, 한 마리는 분홍 꽃, 다른 한 마리는 초록 깃). 공식 그림과 배의 무늬(로고)는 넣지 않았다.
+function buildBird(kind) {
+  const g = new THREE.Group();
+  const navy = mat('#1f2a3a'), white = mat('#f6f6f2'), black = mat('#0d0d10'), grey = mat('#8a8d93');
+  const sph = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const o = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), m);
+    o.position.set(x, y, z); o.scale.set(sx, sy, sz); return o;
+  };
+  g.add(sph(0.7, navy, 0, 1.0, 0, 1, 1.15, 0.9));                  // 몸
+  g.add(sph(0.42, white, 0, 0.95, 0.5, 1, 1.1, 0.5));               // 하얀 배
+  g.add(sph(0.95, navy, 0, 2.35, 0, 1.15, 1, 1));                   // 큰 머리
+  [-0.42, 0.42].forEach((x) => {
+    g.add(sph(0.3, white, x, 2.4, 0.78, 1, 1.2, 0.5));              // 눈 흰자
+    g.add(sph(0.18, black, x, 2.4, 0.95, 1, 1.25, 0.5));            // 눈동자
+    g.add(sph(0.14, kind === 'flower' ? mat('#e99bb8') : white, x * 1.5, 1.95, 0.82, 1, 0.7, 0.4)); // 볼
+  });
+  g.add(sph(0.26, grey, 0, 2.05, 1.0, 1.3, 0.8, 0.9));              // 부리
+  [-0.75, 0.75].forEach((x) => g.add(sph(0.3, white, x, 1.1, 0.1, 0.5, 1.3, 1)));   // 날개 끝
+  [-0.3, 0.3].forEach((x) => g.add(box(0.28, 0.5, 0.3, navy, x, 0.25, 0.1)));       // 다리
+  g.add(box(0.15, 0.1, 1.0, white, 0, 0.8, -0.9));                  // 꼬리
+  if (kind === 'flower') {
+    const pink = mat('#e99bb8');
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      g.add(sph(0.32, pink, 0.55 + Math.cos(a) * 0.3, 3.15 + Math.sin(a) * 0.3, 0.1, 1, 1, 0.5));
+    }
+    g.add(sph(0.12, mat('#f0c63c'), 0.55, 3.15, 0.3));
+  } else {
+    const green = mat('#2f7a46');
+    [-0.35, 0, 0.35].forEach((x, i) => {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9 - Math.abs(x) * 0.8, 5), green);
+      c.position.set(x, 3.55 - Math.abs(x) * 0.4, 0); c.rotation.z = -x * 0.6; g.add(c);
+    });
+  }
+  g.scale.setScalar(1.25);
+  return g;
+}
+
 function buildBoard() {
   const g = new THREE.Group();
   const wood = mat('#8a6440');
@@ -87,6 +126,9 @@ export function createHongcheon(scene) {
   for (let x = -50; x <= 50; x += 6) root.add(box(2.4, 0.07, 0.25, mat('#f1f1f1'), x, 0.07, 23));
   // 군청과 정문, 담장
   const office = buildOffice(); office.position.set(0, 0, -6); root.add(office);
+  [['flower', -6.5], ['crest', 6.5]].forEach(([k, x]) => {
+    const b = buildBird(k); b.position.set(x, 6.5, -4.5); root.add(b);   // 지붕 위, 건물 앞쪽 가장자리
+  });
   const g1 = buildGate(-13), g2 = buildGate(13);
   [g1, g2].forEach((g) => { g.position.z = 13; root.add(g); });
   const wallM = mat('#b2afa4');

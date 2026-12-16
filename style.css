@@ -197,3 +197,43 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #ticket-body .trow { flex-direction: column; align-items: stretch; gap: 6px; }
 #ticket-body .btns button { flex: 1; white-space: nowrap; padding: 9px 4px; }
 #ticket-body .btns .primary { width: auto; margin: 0; font-size: 14px; }
+
+/* ---------- 컴팩트 정리: 화면 UI를 작게 해서 게임 화면이 넓게 보이도록 ---------- */
+.pill { padding: 6px 14px; font-size: 13px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
+.pill .sub { margin-left: 6px; font-size: 12px; }
+.top-left { top: max(10px, env(safe-area-inset-top)); left: 10px; }
+.top-left2 { top: calc(max(10px, env(safe-area-inset-top)) + 38px); left: 10px; padding: 4px 12px; font-size: 12px; }
+.round-btn { width: 36px; height: 36px; font-size: 15px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
+.top-right { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+
+.bottom-menu { bottom: max(10px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 20px)); padding: 4px 6px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
+.bottom-menu button { font-size: 10.5px; padding: 2px 6px; gap: 0; }
+.bottom-menu .emoji { font-size: 19px; }
+
+.toast { bottom: 76px; padding: 8px 16px; border-radius: 16px; font-size: 13px; line-height: 1.45; }
+.sheet-open .toast { bottom: auto; top: 90px; }
+
+.sheet { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); width: min(360px, calc(100% - 20px)); padding: 10px 12px 8px; border-radius: 18px; max-height: 42vh; overflow-y: auto; }
+.sheet-head { font-size: 14px; }
+.x { width: 26px; height: 26px; font-size: 12px; }
+.hint { margin: 6px 0; font-size: 12.5px; }
+.hint.small { font-size: 11px; margin-top: 6px; }
+.crop-card { padding: 7px 10px; gap: 9px; border-radius: 14px; }
+.crop-card .emoji { font-size: 26px; }
+.crop-card b { font-size: 14px; }
+.crop-card small, .trow small, a.nrow small { font-size: 11px; }
+.tabs { margin: 6px 0 0; }
+.tabs button { padding: 6px; font-size: 13px; }
+.trow { padding: 6px 9px; border-radius: 12px; }
+.trow b, a.nrow b { font-size: 13px; }
+.btns button, .srow button, .primary { padding: 6px 10px; font-size: 12px; }
+.primary { padding: 8px; font-size: 13px; }
+.srow span { font-size: 12.5px; }
+#trade-body, #notice-body, #ticket-body { max-height: 30vh; }
+
+#minimap-wrap { right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 46px); width: 92px; }
+#minimap { width: 92px; height: 92px; border-width: 3px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
+.tag-static { margin-top: 4px; padding: 2px 8px; font-size: 11px; }
+
+.tag { font-size: 11px; padding: 2px 8px; }
+.tag.sign { font-size: 12px; padding: 3px 9px; }
