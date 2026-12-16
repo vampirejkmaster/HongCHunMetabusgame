@@ -32,7 +32,7 @@ export function pickHongcheon(json, today) {
     }));
 }
 
-async function festivals(env) {
+async function festivals(env, debug) {
   if (!env.TOUR_API_KEY) return cors(JSON.stringify({ error: 'no key' }), 501, undefined, 60);
   const now = new Date(Date.now() + 9 * 3600 * 1000);                  // 한국 시간 기준 오늘
   const today = ymd(now);
@@ -44,13 +44,26 @@ async function festivals(env) {
   if (!r.ok) { const t = (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200); return cors(JSON.stringify({ error: 'upstream ' + r.status, detail: t, keyInfo: { length: raw.length, percentEncoded: raw.includes('%'), hadOuterSpace: raw !== String(env.TOUR_API_KEY), nonAscii: /[^\x21-\x7e]/.test(raw) } }), 502, undefined, 10); }
   let json;
   try { json = await r.json(); } catch { return cors(JSON.stringify({ error: 'bad response' }), 502, undefined, 60); }
+  if (debug) {                                                          // /festivals?debug=1 : 받은 응답이 어떻게 생겼는지 요약 (공개 정보만, 키는 없음)
+    let all = json?.response?.body?.items?.item ?? [];
+    if (!Array.isArray(all)) all = [all];
+    const hc = all.filter((it) => String(it.addr1 || '').includes('홍천'));
+    return cors(JSON.stringify({
+      resultCode: json?.response?.header?.resultCode, resultMsg: json?.response?.header?.resultMsg,
+      totalCount: json?.response?.body?.totalCount, received: all.length, hongcheonInReceived: hc.length,
+      fields: all[0] ? Object.keys(all[0]) : [],
+      sample: all.slice(0, 5).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
+      hongcheon: hc.slice(0, 5).map((it) => ({ title: it.title, addr1: it.addr1, start: it.eventstartdate, end: it.eventenddate })),
+      today, since,
+    }), 200, undefined, 10);
+  }
   return cors(JSON.stringify({ source: '한국관광공사 TourAPI', items: pickHongcheon(json, today) }), 200, undefined, 3600);
 }
 
 export default {
   async fetch(request, env) {
     const reqUrl = new URL(request.url);
-    if (reqUrl.pathname === '/festivals') return festivals(env);
+    if (reqUrl.pathname === '/festivals') return festivals(env, reqUrl.searchParams.get('debug') === '1');
     const target = reqUrl.searchParams.get('url') || '';
     let u;
     try { u = new URL(target); } catch { return cors('bad url', 400, 'text/plain'); }
