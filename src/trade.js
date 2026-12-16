@@ -28,7 +28,7 @@ export function createTrade(farm, onChange, notify) {
 
   const sellable = (l) => l.price <= Math.round(ref[l.crop] * SELL_LIMIT);
 
-  function stock(crop) { return farm.harvested[crop] || 0; }
+  const stock = (crop) => farm.stock(crop);
 
   function buy(id, qty) {
     const l = listings.find((x) => x.id === id && !x.mine);
@@ -37,7 +37,7 @@ export function createTrade(farm, onChange, notify) {
     const cost = n * l.price;
     if (cost > wallet.points) return { ok: false, msg: `포인트가 부족해요 (${cost}P 필요)` };
     wallet.points -= cost;
-    farm.harvested[l.crop] = stock(l.crop) + n;
+    farm.addStock(l.crop, n);
     l.qty -= n;
     if (l.qty <= 0) listings.splice(listings.indexOf(l), 1);
     onChange();
@@ -47,7 +47,7 @@ export function createTrade(farm, onChange, notify) {
   function sell(crop, qty, price) {
     if (qty < 1 || qty > stock(crop)) return { ok: false, msg: '수확물이 부족해요' };
     if (price < PRICE_MIN || price > PRICE_MAX) return { ok: false, msg: `가격은 ${PRICE_MIN}~${PRICE_MAX}P예요` };
-    farm.harvested[crop] -= qty;
+    farm.takeStock(crop, qty);
     const l = { id: nextId++, seller: '나', mine: true, crop, qty, price, readyAt: null };
     if (sellable(l)) l.readyAt = now() + rnd(4, 10);
     listings.push(l);
@@ -58,7 +58,7 @@ export function createTrade(farm, onChange, notify) {
   function cancel(id) {
     const l = listings.find((x) => x.id === id && x.mine);
     if (!l) return { ok: false, msg: '이미 팔렸어요' };
-    farm.harvested[l.crop] = stock(l.crop) + l.qty;
+    farm.addStock(l.crop, l.qty);
     listings.splice(listings.indexOf(l), 1);
     onChange();
     return { ok: true, msg: '판매를 취소하고 수확물을 돌려받았어요' };

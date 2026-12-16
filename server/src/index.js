@@ -1,6 +1,7 @@
-// 홍천 마을 "무전기 중계소": 같은 지역 방에 들어온 사람끼리 위치·이름만 전달한다. 서버에는 아무것도 저장하지 않는다.
+// 홍천 마을 "무전기 중계소": 같은 지역 방에 들어온 사람끼리 위치·이름만 전달한다. 저장하는 것은 집터 번호(겉 아이디 → 자리, 마지막 접속 시각)뿐이다.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanName, autoName } from './names.js';
+import { assignLot } from './lots.js';
 
 const ROOM_IDS = new Set(['duchon', 'hongcheon']);                  // 방 이름 (지역 id)
 const MAX_PLAYERS = 8;                                             // 방 하나에 최대 8명
@@ -59,19 +60,32 @@ export class Room extends DurableObject {
       try { w.close(replaced ? 4000 : 4001, replaced ? 'replaced' : 'idle'); } catch {}
     }
 
+    const full = others.length >= MAX_PLAYERS || (ip && others.filter((x) => x.ip === ip).length >= MAX_PER_IP);
+    // 집터는 두촌면 방에서만 나눠 준다. 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
+    let lot = null;
+    if (!full && u.pathname === '/room/duchon') {
+      const kv = this.ctx.storage.kv;
+      const records = new Map([...kv.list({ prefix: 'lot:' })].map(([k, v]) => [k.slice(4), v]));
+      const prefer = u.searchParams.has('lot') ? Number(u.searchParams.get('lot')) : NaN;
+      const r = assignLot(records, pid, prefer, now, new Set(others.map((x) => x.pid)));
+      for (const id of r.evict) kv.delete('lot:' + id);
+      lot = r.slot;
+      if (lot !== null) kv.put('lot:' + pid, { slot: lot, seen: now });
+    }
+
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    if (others.length >= MAX_PLAYERS || (ip && others.filter((x) => x.ip === ip).length >= MAX_PER_IP)) {
+    if (full) {
       server.serializeAttachment({ gone: true });
       server.send(JSON.stringify({ t: 'full' }));
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ pid, name, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    server.serializeAttachment({ pid, name, lot, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has)
-      .map((a) => ({ id: a.pid, name: a.name, x: a.x, z: a.z, ry: a.ry }));
-    server.send(JSON.stringify({ t: 'hello', you: pid, name, players }));
+      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, x: a.x, z: a.z, ry: a.ry }));
+    server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, players }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -95,7 +109,7 @@ export class Room extends DurableObject {
       const first = !a.has;
       Object.assign(a, { x, z, ry, has: true, last: now });
       ws.serializeAttachment(a);
-      this.broadcast(ws, first ? { t: 'join', p: { id: a.pid, name: a.name, x, z, ry } } : { t: 'pos', id: a.pid, x, z, ry });
+      this.broadcast(ws, first ? { t: 'join', p: { id: a.pid, name: a.name, lot: a.lot, x, z, ry } } : { t: 'pos', id: a.pid, x, z, ry });
     } else if (d.t === 'hi') {
       if (now - a.lastHi < 1000) return;
       a.lastHi = now; ws.serializeAttachment(a);

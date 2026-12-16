@@ -13,7 +13,6 @@ const SEND_MS = 120;            // 위치 보내는 간격
 const PING_MS = 25000;
 const MAX_TRIES = 6;
 const SHIRTS = ['#d9774a', '#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f'];
-const HATS = ['#9cbf5a', '#e8c24a', '#e07a7a', '#7ab6e0', '#b79ae0', '#f0f0e0'];
 
 function store(key, val) {
   try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch {}
@@ -22,7 +21,8 @@ function store(key, val) {
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
+// lot(): 내가 쓰던 집터 번호, onLot: 서버가 정해 준 번호, onHome/onHomeGone: 이웃 집 보이기·치우기
+export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
   const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
@@ -45,7 +45,6 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
       if (!o.isMesh || !o.material || !o.material.color) return;
       const hex = o.material.color.getHexString();
       if (hex === 'd9774a') { o.material = o.material.clone(); o.material.color.set(SHIRTS[h % SHIRTS.length]); }
-      else if (hex === '9cbf5a') { o.material = o.material.clone(); o.material.color.set(HATS[(h >> 3) % HATS.length]); }
     });
   }
   function addRemote(p) {
@@ -55,15 +54,18 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
     tag.textContent = cleanName(p.name) || '이웃';
     labels.appendChild(tag);
     scene.add(ch.root);
-    const r = { ch, tag, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
+    const r = { ch, tag, lot: p.lot, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
     ch.root.position.set(r.tx, getGround()(r.tx, r.tz), r.tz); ch.root.rotation.y = r.ty;
     remotes.set(p.id, r);
+    onHome?.(p.id, p.lot, tag.textContent);
     setStatus('online');
   }
   function dropRemote(pid) {
     const r = remotes.get(pid); if (!r) return;
+    onHomeGone?.(pid);
     scene.remove(r.ch.root); r.tag.remove();
-    r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다 remotes.delete(pid);
+    r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다
+    remotes.delete(pid);
     setStatus('online');
   }
   function clearRemotes() { for (const pid of [...remotes.keys()]) dropRemote(pid); }
@@ -73,6 +75,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
     let d; try { d = JSON.parse(ev.data); } catch { return; }
     if (d.t === 'hello') {
       if (typeof d.name === 'string' && d.name !== name) { name = d.name; store('hc.name', name); }
+      onLot?.(d.lot);
       (Array.isArray(d.players) ? d.players : []).slice(0, 8).forEach(addRemote);
       setStatus('online');
     } else if (d.t === 'join') addRemote(d.p);
@@ -81,7 +84,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
       if (r && Number.isFinite(d.x) && Number.isFinite(d.z)) { r.tx = d.x; r.tz = d.z; r.ty = Number.isFinite(d.ry) ? d.ry : r.ty; }
     } else if (d.t === 'leave') dropRemote(d.id);
     else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
-    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) r.tag.textContent = cleanName(d.name) || '이웃'; }
+    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; onHome?.(d.id, r.lot, r.tag.textContent); } }
     else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
     else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
     else if (d.t === 'badname') onToast && onToast('그 이름은 쓸 수 없어요. 다른 이름을 입력해 주세요');
@@ -93,7 +96,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast }) {
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; setStatus('online'); sendPos(true); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };

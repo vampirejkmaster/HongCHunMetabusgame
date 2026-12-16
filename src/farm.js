@@ -1,22 +1,21 @@
-// 재배 규칙: 보유 작물, 심기, 자라는 단계, 수확
+// 내 밭 6칸의 모양과 화면 글자. 규칙·시간·저장 형식은 farm-rules.js 에 있다.
 import * as THREE from 'three';
+import * as R from './farm-rules.js';
+import { heightAt } from './world.js';
+import { LOTS, PLOT_OFFSETS } from './lots.js';
 
-// 작물 설정. stages = 단계별로 걸리는 시간(초).
-// 지금은 테스트용으로 짧게 (총 15초). 나중에 실제 재배 시간으로 늘리면 된다.
-export const CROPS = {
-  corn: { name: '옥수수', emoji: '🌽', stages: [4, 5, 6], yield: 2, basePrice: 10 }, // basePrice = 장터 기본 시세(포인트)
-};
-export const totalSeconds = (id) => CROPS[id].stages.reduce((a, b) => a + b, 0);
-
-// 테스트용 보유 작물 (상점이 아직 없어서 처음부터 들고 시작)
-const START_INVENTORY = { corn: 5 };
+export { CROPS } from './farm-rules.js';
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const M = {
-  seed: mat('#5a3d22'), leaf: mat('#5f9a3c'), leaf2: mat('#7cb34a'),
+  seed: mat('#e8d9a0'), leaf: mat('#5f9a3c'), leaf2: mat('#7cb34a'),
   stalk: mat('#6f9f3f'), husk: mat('#8fbf55'), cob: mat('#f2c335'),
+  rock: mat('#9a9589'), weed: mat('#4f8a34'), mulch: mat('#17171b'),
 };
+const SOIL = new THREE.Color('#c4a374');      // 처음 땅: 연한 갈색
+const COMPOST = ['#f4f1e8', '#5c9a3c', '#2b1d14'].map((c) => new THREE.Color(c));   // 흰색 → 초록 → 흑갈색
 const SPOTS = [[-0.55, -0.35], [0.55, -0.35], [-0.55, 0.35], [0.55, 0.35]];
+const ITEM_SPOTS = { rocks: [[-0.7, -0.4], [0.2, 0.45], [0.7, -0.15]], weeds: [[-0.6, 0.4], [0, -0.35], [0.65, 0.45]] };
 
 // 단계 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능
 function buildCrop(stage) {
@@ -26,7 +25,7 @@ function buildCrop(stage) {
     s.position.set(x, 0, z);
     if (stage === 0) {
       const seed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), M.seed);
-      seed.scale.y = 0.6; seed.position.y = 0.03;
+      seed.scale.y = 0.6; seed.position.y = 0.05;
       s.add(seed);
     } else if (stage === 1) {
       const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 5), M.leaf2);
@@ -61,162 +60,127 @@ function buildCrop(stage) {
   return g;
 }
 
-export function createFarm(scene, world, onChange) {
-  const { plots, plotMeshes, farm: zone } = world;
-  const inventory = { ...START_INVENTORY };
-  const harvested = {};
+export function createFarm(scene, onChange) {
+  let state = R.newFarm();
   const labelsEl = document.getElementById('labels');
-  const now = () => Date.now() / 1000;          // 실제 시간 기준: 창을 닫아도 작물이 계속 자란다(저장해 두었다가 다시 열면 그만큼 자라 있음)
+  const now = () => Date.now() / 1000;   // 실제 시간 기준: 창을 닫아도 계속 진행된다
 
-  // 농지 안에 있는지 (울타리 둘레 1.5m 여유)
-  const inFarm = (x, z) =>
-    x > zone.minX - 1.5 && x < zone.maxX + 1.5 && z > zone.minZ - 1.5 && z < zone.maxZ + 1.5;
+  const meshes = [];                     // 눌러 볼 수 있는 것: 흙, 돌, 잡초, 멀칭
+  const views = state.plots.map((_, i) => {
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.3, 1.6), mat(SOIL));
+    soil.receiveShadow = true;
+    soil.userData.plot = i;
+    const mulch = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.05, 1.5), M.mulch);
+    mulch.userData.plot = i;
+    mulch.receiveShadow = true;
+    const items = {};
+    for (const kind of ['rocks', 'weeds']) {
+      items[kind] = ITEM_SPOTS[kind].map(([x, z]) => {
+        const m = kind === 'rocks'
+          ? new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), M.rock)
+          : new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 5), M.weed);
+        m.userData = { plot: i, kind, dx: x, dz: z, dy: kind === 'rocks' ? 0.12 : 0.25 };
+        m.castShadow = true;
+        return m;
+      });
+    }
+    scene.add(soil, mulch, ...items.rocks, ...items.weeds);
+    meshes.push(soil, mulch, ...items.rocks, ...items.weeds);
+    const label = document.createElement('div');
+    label.className = 'tag';
+    label.style.display = 'none';
+    labelsEl.appendChild(label);
+    return { i, x: 0, y: 0, z: 0, soil, mulch, items, label, crop: null, stage: -1 };
+  });
 
-  function stageOf(plot) {
-    const c = plot.crop;
-    const st = CROPS[c.id].stages;
-    const e = now() - c.t0;
-    if (e < st[0]) return { stage: 0, remain: totalSeconds(c.id) - e };
-    if (e < st[0] + st[1]) return { stage: 1, remain: totalSeconds(c.id) - e };
-    if (e < totalSeconds(c.id)) return { stage: 2, remain: totalSeconds(c.id) - e };
-    return { stage: 3, remain: 0 };
+  // 집터가 정해지거나 바뀌면 밭을 통째로 옮긴다 (밭 상태는 칸 번호로 들고 있어서 그대로)
+  function setLot(slot) {
+    const lot = LOTS[slot];
+    views.forEach((v, i) => {
+      v.x = lot.x + PLOT_OFFSETS[i].x; v.z = lot.z + PLOT_OFFSETS[i].z;
+      v.y = heightAt(v.x, v.z) + 0.25;
+      v.soil.position.set(v.x, v.y - 0.15, v.z);
+      v.mulch.position.set(v.x, v.y + 0.03, v.z);
+      for (const m of [...v.items.rocks, ...v.items.weeds]) m.position.set(v.x + m.userData.dx, v.y + m.userData.dy, v.z + m.userData.dz);
+      if (v.crop) v.crop.position.set(v.x, v.y, v.z);
+    });
   }
 
-  function setVisual(plot, stage) {
-    if (plot.visual) {
-      scene.remove(plot.visual);
-      plot.visual.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });   // 재질(M)은 함께 쓰므로 남긴다
-      plot.visual = null;
+  function setCrop(v, stage) {
+    if (v.stage === stage) return;
+    if (v.crop) {
+      scene.remove(v.crop);
+      v.crop.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });   // 재질(M)은 함께 쓰므로 남긴다
+      v.crop = null;
     }
-    plot.stage = stage;
+    v.stage = stage;
     if (stage < 0) return;
-    plot.visual = buildCrop(stage);
-    plot.visual.position.set(plot.x, plot.y, plot.z);
-    scene.add(plot.visual);
+    v.crop = buildCrop(stage);
+    v.crop.position.set(v.x, v.y, v.z);
+    scene.add(v.crop);
   }
 
-  function makeLabel(text, cls = '') {
-    const el = document.createElement('div');
-    el.className = 'tag ' + cls;
-    el.textContent = text;
-    labelsEl.appendChild(el);
-    return el;
-  }
-  const sign = makeLabel('🚜 내 농장', 'sign');
-  const signPos = new THREE.Vector3(-6.2, world.plots[0].y + 3.6, 15);
+  const LABEL = {
+    wild: (p) => `돌 ${p.rocks} · 풀 ${p.weeds}`,
+    cleared: () => '💩 퇴비 필요',
+    composting: (p, t) => `⏳ 퇴비 ${Math.ceil(R.remainOf(p, t))}초`,
+    composted: () => '⬛ 멀칭 필요',
+    mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
+    mulched: () => '🌱 심기 가능',
+    planting: (p, t) => `💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
+    growing: (p, t) => `⏳ ${Math.ceil(R.remainOf(p, t))}초`,
+    ripe: () => '🌽 수확!',
+  };
 
-  // 내 땅: 처음엔 왼쪽 두 줄(6칸). 나머지는 잠긴 풀밭이고, 나중에 포인트로 한 줄씩 넓힌다.
-  const START_COLS = 2, MAX_COLS = 4;
-  const lockedMat = mat('#6f9a45');
-  let ownedCols = START_COLS;
-  const lockTag = makeLabel('🔒 넓힐 수 있는 땅', '');
-  const lockPos = new THREE.Vector3(-8.2, world.plots[0].y + 1.2, 10.5);
-  function applyOwned() {
-    for (const p of plots) {
-      p.locked = p.col >= ownedCols;
-      p.soil.material = p.locked ? lockedMat : world.soilMat;
-      p.soil.scale.y = p.locked ? 0.45 : 1;
-    }
-    const lockedLeft = ownedCols < MAX_COLS;
-    lockTag.style.visibility = lockedLeft ? '' : 'hidden';
-    lockPos.x = -15.25 + ((ownedCols + MAX_COLS - 1) / 2) * 2.5;    // 잠긴 줄들의 가운데
-  }
-  applyOwned();
-
-  function nearestEmpty(x, z) {
-    let best = null, bd = Infinity;
-    for (const p of plots) {
-      if (p.crop || p.locked) continue;
-      const d = Math.hypot(p.x - x, p.z - z);
-      if (d < bd) { bd = d; best = p; }
-    }
-    return best;
-  }
-
-  function plant(plot, id) {
-    if (plot.locked || plot.crop || (inventory[id] || 0) <= 0) return false;
-    inventory[id]--;
-    plot.crop = { id, t0: now() };
-    setVisual(plot, 0);
-    plot.label = makeLabel('', '');
-    onChange();
-    return true;
-  }
-
-  function harvest(plot) {
-    if (!plot.crop || stageOf(plot).stage < 3) return 0;
-    const id = plot.crop.id;
-    const n = CROPS[id].yield;
-    harvested[id] = (harvested[id] || 0) + n;
-    plot.crop = null;
-    setVisual(plot, -1);
-    plot.label.remove(); plot.label = null;
-    onChange();
-    return n;
-  }
-
-  function status(plot) { return plot.crop ? stageOf(plot) : null; }
-
-  // 매 프레임: 자라는 단계가 바뀌면 모양 교체
   function update() {
-    for (const p of plots) {
-      if (!p.crop) continue;
-      const { stage, remain } = stageOf(p);
-      if (stage !== p.stage) setVisual(p, stage);
-      p.label.textContent = stage === 3 ? '🌽 수확!' : `⏳ ${Math.ceil(remain)}초`;
-      p.label.classList.toggle('ripe', stage === 3);
+    const t = now();
+    for (const v of views) {
+      const p = state.plots[v.i];
+      const ph = R.phaseOf(p, t);
+      for (const kind of ['rocks', 'weeds']) v.items[kind].forEach((m, k) => { m.visible = k < p[kind]; });
+      if (p.compost === null) v.soil.material.color.copy(SOIL);
+      else {
+        const k = Math.min(1, (t - p.compost) / R.COMPOST_SEC) * 2;   // 0~2
+        const a = k < 1 ? 0 : 1;
+        v.soil.material.color.lerpColors(COMPOST[a], COMPOST[a + 1], k - a);
+      }
+      v.mulch.visible = p.mulch !== null;
+      setCrop(v, R.cropStage(p, t));
+      const text = LABEL[ph](p, t);
+      if (v.label.textContent !== text) v.label.textContent = text;
+      v.label.classList.toggle('ripe', ph === 'ripe');
     }
   }
 
-  const v = new THREE.Vector3();
-  function place(el, pos, camera, show) {
-    v.copy(pos).project(camera);
-    const visible = show && v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
-    el.style.display = visible ? '' : 'none';
-    if (visible) el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
-  }
-  const lp = new THREE.Vector3();
-  function updateLabels(camera, show) {
-    place(sign, signPos, camera, show);
-    place(lockTag, lockPos, camera, show && ownedCols < MAX_COLS);
-    for (const p of plots) {
-      if (!p.label) continue;
-      lp.set(p.x, p.y + (p.stage >= 3 ? 2.1 : 1.3), p.z);
-      place(p.label, lp, camera, show);
+  const v3 = new THREE.Vector3();
+  // 가까이 있는 칸의 글자만 띄운다 (6칸이 겹쳐 보이지 않게)
+  function updateLabels(camera, show, near) {
+    for (const v of views) {
+      v3.set(v.x, v.y + (v.stage >= 3 ? 2.1 : 0.9), v.z).project(camera);
+      const vis = show && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
+      v.label.style.display = vis ? '' : 'none';
+      if (vis) v.label.style.transform = `translate(-50%, -100%) translate(${(v3.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v3.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
 
-  // ---- 저장·불러오기 (내 농장은 아이디별로 이 브라우저에 저장된다) ----
-  function snapshot() {
-    return {
-      v: 1, ownedCols, inventory: { ...inventory }, harvested: { ...harvested },
-      plots: plots.map((p, i) => (p.crop ? { i, id: p.crop.id, t0: p.crop.t0 } : null)).filter(Boolean),
-    };
-  }
-  function restore(snap) {
-    if (!snap || snap.v !== 1) return false;
-    const num = (x) => (Number.isFinite(x) ? x : 0);
-    if (Number.isInteger(snap.ownedCols)) ownedCols = Math.max(START_COLS, Math.min(MAX_COLS, snap.ownedCols));
-    for (const k of Object.keys(CROPS)) {
-      if (snap.inventory && k in snap.inventory) inventory[k] = Math.max(0, Math.floor(num(snap.inventory[k])));
-      if (snap.harvested && k in snap.harvested) harvested[k] = Math.max(0, Math.floor(num(snap.harvested[k])));
-    }
-    applyOwned();
-    for (const e of Array.isArray(snap.plots) ? snap.plots : []) {
-      const p = plots[e && e.i];
-      if (!p || p.locked || p.crop || !CROPS[e.id] || !Number.isFinite(e.t0)) continue;
-      p.crop = { id: e.id, t0: Math.min(e.t0, now()) };
-      setVisual(p, stageOf(p).stage);
-      p.label = makeLabel('', '');
-    }
-    return true;
-  }
-  // 땅 한 줄 넓히기 (포인트 결제는 아직 없음. 나중에 장터·포인트와 연결)
-  function expand() {
-    if (ownedCols >= MAX_COLS) return false;
-    ownedCols++; applyOwned(); onChange();
-    return true;
-  }
+  // 동작은 규칙에 맡기고, 성공하면 저장·화면 갱신을 알린다
+  const act = (fn) => (...args) => { const r = fn(...args); if (r) onChange(); return r; };
 
-  return { inventory, harvested, plots, plotMeshes, inFarm, nearestEmpty, plant, harvest, status, update, updateLabels, snapshot, restore, expand, get ownedCols() { return ownedCols; }, get ownedCount() { return plots.filter((p) => !p.locked).length; } };
+  return {
+    get state() { return state; },
+    plots: views, meshes, setLot, update, updateLabels,
+    phase: (i) => R.phaseOf(state.plots[i], now()),
+    clearSeconds: () => R.clearSeconds(state),
+    clearOne: act((i, kind) => R.clearOne(state, i, kind)),
+    spreadCompost: act((i) => R.spreadCompost(state, i, now())),
+    layMulch: act((i) => R.layMulch(state, i, now())),
+    plant: act((i, id, weather) => R.plant(state, i, id, now(), weather)),
+    water: act((i) => R.water(state, i, now())),
+    harvest: act((i) => R.harvest(state, i, now())),
+    stock: (crop) => R.stock(state, crop),
+    addStock: (crop, n) => R.addStock(state, crop, n),
+    takeStock: (crop, n) => R.takeStock(state, crop, n),
+    snapshot: () => R.snapshot(state),
+    restore(snap) { state = R.restore(snap, now()); },
+  };
 }
