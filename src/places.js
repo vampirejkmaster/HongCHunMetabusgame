@@ -1,13 +1,14 @@
 // 두촌면 중심 마을(자은리)의 명소 3곳.
 // 세 곳 모두 실제로 자은리 자은로 일대에 모여 있다(주소 기준).
 // 게임 안 위치는 "한 마을에 모여 있다"는 것만 살린 대략 배치이고, 실제 거리·방향은 아직 반영하지 않았다.
+// (농협만 실제 기준점이다: 게임 좌표 x=29, z=8)
 import * as THREE from 'three';
 import { heightAt } from './world.js';
 
 export const PLACES = [
-  { id: 'school', name: '두촌초등학교', emoji: '🏫', x: 26, z: -11, rot: 0.15 },
+  { id: 'school', name: '두촌초등학교', emoji: '🏫', x: 20, z: 19, rot: 0.15 },
   { id: 'coop', name: '두촌농협', emoji: '🏪', x: 29, z: 8, rot: Math.PI - 0.1 },
-  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 36, z: -3, rot: -Math.PI / 2 },
+  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 34, z: -4, rot: -Math.PI / 2 },
 ];
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });

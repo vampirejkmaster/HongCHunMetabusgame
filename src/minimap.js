@@ -6,7 +6,7 @@ import { PLACES } from './places.js';
 const LANDMARKS = [...BASE_MARKS, ...PLACES];
 
 const SIZE = 132;
-const HALF = 50;            // 지도에 그려 둔 범위: 가운데에서 ±50
+const HALF = 70;            // 지도에 그려 둔 범위: 가운데에서 ±70
 const PX = 4;               // 지도 1칸당 그림 픽셀
 
 // 지형 그림은 한 번만 그려 두고 매 프레임 돌려서 붙인다 (그림판에 미리 그려 둔 지도를 돌리는 것과 같음)
@@ -21,7 +21,7 @@ function paintBackground() {
       const x = i / PX - HALF, z = j / PX - HALF;
       const h = heightAt(x, z);
       let col = [150, 170, 100];                                   // 들판
-      if (h > 2) { const t = Math.min(1, (h - 2) / 6); col = col.map((v, k) => v + ([84, 120, 70][k] - v) * t); } // 산
+      if (h > 2.5) { const t = Math.min(1, (h - 2.5) / 7); col = col.map((v, k) => v + ([84, 120, 70][k] - v) * t); } // 산
       if (Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2.2 && Math.abs(x) < 40) col = [205, 188, 145];   // 흙길
       else if (Math.abs(x - streamX(z)) < 1.8) col = [111, 166, 192];                                   // 냇물
       g.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`;
@@ -41,11 +41,11 @@ function paintBackground() {
 export function placeName(x, z) {
   if (x > FARM.minX - 1.5 && x < FARM.maxX + 1.5 && z > FARM.minZ - 1.5 && z < FARM.maxZ + 1.5) return '농지';
   for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return p.name + ' 앞';
-  if (x > 20 && Math.abs(z) < 16) return '자은리 마을';
+  if (Math.hypot(x - 28, z - 8) < 24) return '자은리 마을';
   const home = BASE_MARKS[0];
   if (Math.hypot(x - home.x, z - home.z) < 8) return '농가 앞';
   if (Math.abs(x - streamX(z)) < 4) return '냇가';
-  if (Math.hypot(x, z) > 34) return '산자락';
+  if (heightAt(x, z) > 4) return '산자락';
   return '들판';
 }
 

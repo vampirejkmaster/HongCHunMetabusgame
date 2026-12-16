@@ -1,25 +1,54 @@
-// 두촌면 자리표시 풍경.
-// 실제 지도 데이터가 아니라, 산으로 둘러싸인 시골 마을 느낌만 낸 임시 지형이다.
+// 두촌면 자은리 풍경.
+// 땅의 "높낮이"만 실제 자료(국토지리정보원 공개 DEM, 90m 간격)를 쓴다.
+// 나무·냇물·밭·건물 위치는 아직 임시 배치다.
 import * as THREE from 'three';
+import { TERRAIN } from './terrain-data.js';
 
-export const WORLD_SIZE = 140;      // 땅 한 변 길이
+export const WORLD_SIZE = 140;      // 땅 한 변 길이 (게임 1칸 = 실제 약 10m)
 export const WALK_RADIUS = 42;      // 캐릭터가 걸을 수 있는 반지름
 // 농지(울타리 친 밭) 범위. 이 안에 있어야 재배를 시작할 수 있다.
 export const FARM = { minX: -17, maxX: -6, minZ: 6.5, maxZ: 14.5 };
 
-// 지형 높이: 가운데는 평평한 들판, 바깥으로 갈수록 산이 솟는다.
-export function heightAt(x, z) {
-  const r = Math.hypot(x, z);
-  const bumps =
-    Math.sin(x * 0.11) * Math.cos(z * 0.09) * 0.6 +
-    Math.sin(x * 0.05 + 1.3) * Math.sin(z * 0.07 + 0.4) * 0.8;
-  const mountain = Math.max(0, r - 40);
-  const ridge = mountain * mountain * 0.045 * (1 + 0.35 * Math.sin(Math.atan2(z, x) * 5));
-  return bumps + ridge;
+// 구운 높이 표에서 값을 읽는다 (칸 사이는 부드럽게 이어 붙임)
+function baseHeight(x, z) {
+  const { x0, step, n, data } = TERRAIN;
+  const fx = Math.min(n - 1.001, Math.max(0, (x - x0) / step));
+  const fz = Math.min(n - 1.001, Math.max(0, (z - x0) / step));
+  const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+  const h = (i, j) => data[j * n + i];
+  const top = h(ix, iz) * (1 - tx) + h(ix + 1, iz) * tx;
+  const bot = h(ix, iz + 1) * (1 - tx) + h(ix + 1, iz + 1) * tx;
+  return top * (1 - tz) + bot * tz + Math.sin(x * 0.7) * Math.cos(z * 0.6) * 0.06; // 잔무늬
 }
 
-// 시내(냇물)가 지나가는 선. 들판을 비스듬히 가로지른다.
-export function streamX(z) { return 18 + Math.sin(z * 0.08) * 5; }
+// 건물·밭 자리는 평평하게 다진다 (flat 안은 완전 평지, blend까지 서서히 원래 지형으로)
+const PADS = [
+  { x: 28, z: 8, flat: 17, blend: 28, h: 0 },     // 마을(농협·학교·터미널), 기준 고도
+  { x: -12, z: 10.5, flat: 8, blend: 15, h: null }, // 농지
+  { x: -14, z: -12, flat: 5, blend: 10, h: null },  // 농가
+];
+PADS.forEach((p) => { if (p.h === null) p.h = baseHeight(p.x, p.z); });
+const smooth = (t) => t * t * (3 - 2 * t);
+
+// 하천(임시 위치): 실제 골짜기 바닥을 따라 동쪽으로 흐르게 두었다
+export function streamX(z) { return 55 + Math.sin(z * 0.06) * 4; }
+const nearStream = (x, z) => Math.abs(x - streamX(z));
+
+// 지형 높이
+export function heightAt(x, z) {
+  let h = baseHeight(x, z);
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d >= p.blend) continue;
+    const t = d <= p.flat ? 1 : 1 - smooth((d - p.flat) / (p.blend - p.flat));
+    h += (p.h - h) * t;
+  }
+  const c = nearStream(x, z);
+  if (c < 3.5) h -= 0.5 * (1 - smooth(c / 3.5));   // 하천 바닥을 살짝 판다
+  return h;
+}
+// 하천을 판 자국을 뺀 높이 (물 높이 계산용)
+function bankHeight(x, z) { return heightAt(x, z) + (nearStream(x, z) < 3.5 ? 0.5 * (1 - smooth(nearStream(x, z) / 3.5)) : 0); }
 
 // 정해진 씨앗으로 매번 같은 배치를 만드는 난수
 function seeded(seed) {
@@ -48,7 +77,7 @@ export function buildWorld(scene) {
     const h = heightAt(x, z);
     pos.setY(i, h);
     let c = cGrass.clone().lerp(cMeadow, 0.5 + 0.5 * Math.sin(x * 0.2 + z * 0.13));
-    if (h > 2) c = c.lerp(cHill, Math.min(1, (h - 2) / 6));
+    if (h > 2.5) c = c.lerp(cHill, Math.min(1, (h - 2.5) / 7));
     if (Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2.2 && Math.abs(x) < 40) c = cPath.clone(); // 흙길
     colors.push(c.r, c.g, c.b);
   }
@@ -63,22 +92,15 @@ export function buildWorld(scene) {
   // ---------- 냇물 ----------
   const water = new THREE.Group();
   const wMat = new THREE.MeshStandardMaterial({ color: '#6fa6c0', flatShading: true, roughness: 0.3, transparent: true, opacity: 0.85 });
-  for (let z = -40; z < 40; z += 4) {
+  for (let z = -68; z < 68; z += 4) {
     const x = streamX(z);
-    const piece = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 6), wMat);
-    piece.position.set(x, heightAt(x, z) + 0.05, z + 2);
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 6), wMat);
+    piece.position.set(x, bankHeight(x, z) - 0.22, z + 2);
     piece.rotation.y = Math.cos(z * 0.08) * 0.35;
     piece.receiveShadow = true;
     water.add(piece);
   }
   scene.add(water);
-
-  // 작은 나무다리 (흙길이 냇물을 건너는 곳)
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 3), mat('#9b7448'));
-  const bz = -2 + Math.sin(streamX(-2) * 0.07) * 3;
-  bridge.position.set(streamX(-2), heightAt(streamX(-2), bz) + 0.25, bz);
-  bridge.castShadow = bridge.receiveShadow = true;
-  scene.add(bridge);
 
   // ---------- 나무 ----------
   const trunkMat = mat('#6b4a2e');
@@ -111,19 +133,19 @@ export function buildWorld(scene) {
     g.position.set(x, heightAt(x, z) - 0.05, z);
     scene.add(g);
   }
-  // 산자락에 소나무 숲
-  for (let i = 0; i < 260; i++) {
-    const a = rand() * Math.PI * 2;
-    const r = 38 + rand() * 30;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) > WORLD_SIZE / 2 - 2 || Math.abs(z) > WORLD_SIZE / 2 - 2) continue;
-    if (x > 18 && Math.abs(z) < 18 && r < 47) continue; // 자은리 마을 자리는 비워 둠
+  // 산자락에 소나무 숲: 경사지에만 심고, 마을·밭·하천 근처는 비움
+  const clearZone = (x, z) =>
+    nearStream(x, z) < 6 || Math.hypot(x - 28, z - 8) < 30 || Math.hypot(x + 12, z - 10.5) < 14 || Math.hypot(x + 14, z + 12) < 9 || Math.hypot(x, z - 4) < 6;
+  for (let i = 0; i < 1100; i++) {
+    const x = (rand() - 0.5) * (WORLD_SIZE - 4), z = (rand() - 0.5) * (WORLD_SIZE - 4);
+    const h = heightAt(x, z);
+    if (h < 3 || clearZone(x, z)) continue;
     addPine(x, z, 1.1 + rand() * 1.2);
   }
   // 들판에 드문드문 둥근 나무
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 60; i++) {
     const x = (rand() - 0.5) * 70, z = (rand() - 0.5) * 70;
-    if (Math.hypot(x, z) < 10 || Math.abs(x - streamX(z)) < 4 || Math.abs(z + 2) < 4 || (x > 20 && Math.abs(z) < 18)) continue;
+    if (Math.hypot(x, z) < 8 || clearZone(x, z) || heightAt(x, z) > 3) continue;
     addRoundTree(x, z, 1 + rand() * 0.5);
   }
 
@@ -131,7 +153,7 @@ export function buildWorld(scene) {
   const rockMat = mat('#9a9589');
   for (let i = 0; i < 25; i++) {
     const x = (rand() - 0.5) * 80, z = (rand() - 0.5) * 80;
-    if (Math.hypot(x, z) < 8 || (x > 20 && Math.abs(z) < 18)) continue;
+    if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18) continue;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + rand() * 0.6, 0), rockMat);
     rock.position.set(x, heightAt(x, z), z);
     rock.rotation.set(rand(), rand(), rand());
@@ -218,12 +240,11 @@ export function buildWorld(scene) {
     scene.add(hay);
   });
 
-  return { groundMeshes, plots, plotMeshes, farm: FARM, isWater: (x, z) => Math.abs(x - streamX(z)) < 1.6 && !(Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2) };
+  return { groundMeshes, plots, plotMeshes, farm: FARM, isWater: (x, z) => nearStream(x, z) < 1.8 };
 }
 
 // 주요 장소 (미니맵과 위치 이름표가 같이 쓴다)
 export const LANDMARKS = [
   { name: '농가', emoji: '🏠', x: -14, z: -12 },
   { name: '농지', emoji: '🌾', x: -11.5, z: 10.5 },
-  { name: '다리', emoji: '🌉', x: streamX(-2), z: -2 + Math.sin(streamX(-2) * 0.07) * 3 },
 ];

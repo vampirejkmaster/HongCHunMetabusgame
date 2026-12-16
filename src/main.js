@@ -43,7 +43,7 @@ scene.add(sun, sun.target);
 const world = buildWorld(scene);
 const player = createCharacter();
 scene.add(player.root);
-player.root.position.set(0, heightAt(0, 4), 4);
+player.root.position.set(27, heightAt(27, 17), 17);
 
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
