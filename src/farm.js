@@ -1,12 +1,12 @@
 // 내 밭의 모양과 화면 글자. 규칙·시간·저장 형식은 farm-rules.js 에 있다.
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
 import * as R from './farm-rules.js';
 import { heightAt } from './world.js';
 import { LOTS, PLOT_OFFSETS, FIELD } from './lots.js';
 
 export { CROPS } from './farm-rules.js';
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const M = {
   seed: mat('#e8d9a0'), leaf: mat('#5f9a3c'), leaf2: mat('#7cb34a'),
   stalk: mat('#6f9f3f'), husk: mat('#8fbf55'), cob: mat('#f2c335'),

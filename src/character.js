@@ -1,7 +1,7 @@
 // 플레이어 캐릭터: 둥근 몸통에 챙 넓은 모자를 쓴 농부 (자체 디자인)
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
 
-const mat = (color) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.8 });
 
 // opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기)
 export function createCharacter(opts = {}) {

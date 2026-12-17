@@ -2,6 +2,7 @@
 // 땅의 "높낮이"만 실제 자료(국토지리정보원 공개 DEM, 90m 간격)를 쓴다.
 // 나무·냇물·밭·건물 위치는 아직 임시 배치다.
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
 import { TERRAIN } from './terrain-data.js';
 import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
 import { buildRoadsOverlay, inRiver } from './roads.js';
@@ -51,7 +52,6 @@ function seeded(seed) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-const mat = (color) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95 });
 
 export function buildWorld(scene) {
   const rand = seeded(42);

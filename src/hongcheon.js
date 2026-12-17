@@ -1,13 +1,13 @@
 // 홍천읍 군청 앞 장면. 두촌면 땅과 멀리(x=400) 떨어진 별도 마당에 지어 둔다.
 // 건물 모양은 군청 사진을 참고해 낮은 폴리곤으로 새로 만들었다(사진 파일·공식 로고는 쓰지 않음, 글자는 화면 이름표로만 표시).
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
 
 export const HC = { cx: 400, cz: 0 };
 export const HC_BOUNDS = { minX: HC.cx - 24, maxX: HC.cx + 24, minZ: HC.cz - 0.5, maxZ: HC.cz + 27 };
 export const HC_SPAWN = { x: HC.cx, z: HC.cz + 9 };
 export const BOARD_POS = { x: HC.cx + 7, z: HC.cz + 9 };
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   b.position.set(x, y, z);

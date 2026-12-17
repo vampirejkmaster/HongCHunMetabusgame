@@ -1,6 +1,8 @@
 // 🏞️ 홍천강 낚시터 장면(하류·중류·상류): 별도 마당(x=1200)에 강과 둑을 코드로 그린다. 실제 지형이 아니라 분위기만 본뜬 모형이에요.
 // 강은 가운데 선을 따라 굽이치는 띠 모양이고 inWater(x, z)로 물인지 안다. 땅은 평평(높이 0), 물은 살짝 낮게 흐른다.
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
+import { useModel } from './models.js';
 
 export const FR = { cx: 1200, cz: 0 };
 export const FR_BOUNDS = { minX: FR.cx - 58, maxX: FR.cx + 58, minZ: -52, maxZ: 64 };
@@ -10,7 +12,6 @@ const REACH = {
   mid: { name: '홍천강 중류', A: 7, k: 0.07, hw: 17, grass: '#7fa05a', water: '#5fa7bf', flow: 0.4, rocks: 16, reeds: 30, pines: 24 },
   up: { name: '홍천강 상류', A: 5, k: 0.11, hw: 12, grass: '#6f9450', water: '#58a3c9', flow: 0.9, rocks: 34, reeds: 10, pines: 50 },
 };
-const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, ...o });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 
@@ -93,7 +94,7 @@ export function createFishRiver(scene) {
     for (const sx of [-1, 1]) hut.add(box(0.1, 2.4, 0.1, mat('#6e5232'), sx * 2.3, 1.2, 2.2));
     hut.add(box(4.8, 0.12, 1.6, mat('#e0a83a'), 0, 2.4, 2.2));
     hut.add(box(1.8, 0.8, 0.6, mat('#9a7448'), 0, 0.4, 2.1));      // 계산대
-    hut.position.set(hx, 0, hz); g.add(hut);
+    hut.position.set(hx, 0, hz); g.add(hut); useModel('fishshop', hut);
     addTag(`🎣 ${R.name} 매점`, hx, 4.2, hz);
     addTag(`🏞️ ${R.name}`, hx + 8, 3.4, hz - 2);
     for (const sx of [0, 1.8]) g.add(box(0.12, 1.5, 0.12, mat('#6e5232'), hx + 8 + sx - 0.9, 0.75, hz - 2));

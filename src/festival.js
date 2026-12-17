@@ -2,11 +2,11 @@
 // 별도 마당(x=1600)에 코드로 그린 모형이에요(실제 축제장과 같지 않아요). 겨울(게임 계절)에만 열려요.
 // 이웃 낚시꾼 10명은 가상 인물이고, 가끔 "잡았다!" 하고 외쳐요. 마스코트·로고는 쓰지 않았어요.
 import * as THREE from 'three';
+import { toy as mat } from './graphics.js';
 
 export const FEST = { cx: 1600, cz: 0 };
 export const FEST_BOUNDS = { minX: FEST.cx - 29, maxX: FEST.cx + 29, minZ: -22, maxZ: 30 };
 export const GRID = { cols: 12, rows: 7, step: 3.4 };           // 구멍 12×7 = 84개
-const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, ...o });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const LOOKS = [

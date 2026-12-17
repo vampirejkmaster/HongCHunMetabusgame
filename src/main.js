@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createLights, followSun } from './graphics.js';
 import { REGIONS } from './regions.js';
 import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
@@ -70,14 +71,7 @@ scene.fog = new THREE.Fog(sky, 60, 150);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 
-const hemi = new THREE.HemisphereLight('#eef3f5', '#6d6a48', 1.3);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight('#fff4dd', 1.6);
-sun.position.set(20, 30, 12);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 80 });
-scene.add(sun, sun.target);
+const { hemi, sun } = createLights(scene);
 
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
@@ -471,8 +465,7 @@ function updatePlayer(dt) {
   p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : area === 'fishing' && fr.inWater(p.x, p.z) ? 0.45 : 0);
   player.update(dt, speed01);
 
-  sun.position.set(p.x + 20, p.y + 30, p.z + 12);
-  sun.target.position.copy(p);
+  followSun(sun, p, camDist);
 }
 
 // ---------- 재배 창 ----------
@@ -504,6 +497,7 @@ function refreshHud() {
   harvestCountEl.textContent = Object.keys(CROPS).reduce((n, id) => n + farm.stock(id), 0);
   document.getElementById('points').textContent = trade.wallet.points;
 }
+refreshHud();   // 시작할 때 저장된 포인트를 바로 보여줘요
 let seedPick = 'corn';
 const SEASON_KO = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 function refreshFarmUI() {
