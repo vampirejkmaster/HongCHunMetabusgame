@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { heightAt } from './world.js';
 import { recommendLine } from './game-season.js';
+import { loadModel } from './gfx.js';
+import { assetUrl } from './gfx-rules.js';
 
 export const NEAR_R = 9;
 
@@ -11,6 +13,17 @@ export function createCoopStaff(scene, createCharacter, spot, getSeason) {
   ch.root.position.set(spot.x, y, spot.z);
   ch.root.rotation.y = spot.rot;
   scene.add(ch.root);
+  // AI로 만든 농부 모델(GLB)이 있으면 코드 모형 대신 보여준다. 없거나 실패하면 코드 모형 그대로. NPC 전용(플레이어·접속자는 그대로)
+  let glb = null, glbT = 0;
+  loadModel(assetUrl('hongchunFarmer-lite.glb'), null).then((m) => {
+    if (!m || !m.children.length) return;
+    const box = new THREE.Box3().setFromObject(m), h = box.max.y - box.min.y;
+    if (!(h > 0.05)) return;
+    m.scale.setScalar(1.7 / h);
+    m.position.set(spot.x, y - box.min.y * (1.7 / h), spot.z);
+    m.rotation.y = spot.rot;
+    scene.add(m); ch.root.visible = false; glb = m;
+  });
   const bubble = document.createElement('div');
   bubble.className = 'speech'; bubble.style.display = 'none';
   document.getElementById('labels').appendChild(bubble);
@@ -21,6 +34,7 @@ export function createCoopStaff(scene, createCharacter, spot, getSeason) {
     recommend: () => recommendLine(getSeason()),
     update(dt, playerPos) {
       ch.update(dt, 0);
+      if (glb) { glbT += dt; glb.rotation.y = spot.rot + Math.sin(glbT * 0.8) * 0.06; }   // 가만히 서서 살짝 몸을 흔들어요
       const near = Math.hypot(playerPos.x - spot.x, playerPos.z - spot.z) < NEAR_R;
       if (near && !wasNear) ch.wave();
       wasNear = near;
