@@ -274,6 +274,11 @@ function handleTap(cx, cy) {
 // ---------- 낚시터 누르기 ----------
 // 강: 물을 누르면 던지고 땅을 누르면 걷는다 / 꽁꽁낚시터: 얼음구멍을 누르면 던지고 얼음을 누르면 걷는다
 function tapFishing() {
+  if (raycaster.intersectObject(player.root, true).length) {      // 캐릭터를 누르면 헤드랜턴 켜고 끄기
+    if (gear.owned.headlamp > 0) { lampOn = !lampOn; toast(lampOn ? '🔦 헤드랜턴을 켰어요 (바라보는 쪽을 비춰요)' : '🔦 헤드랜턴을 껐어요', 1600); }
+    else toast('🔦 헤드랜턴이 없어요. 낚시터 매점에서 살 수 있어요', 2000);
+    return;
+  }
   if (fishing.busy || fishing.active) return;
   const q = player.root.position;
   if (area === 'fishing') {
@@ -287,14 +292,15 @@ function tapFishing() {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
     if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { const a = aimHole(hole); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
     if (!fest.walkable(p.x, p.z)) return;
-  } else if (!fr.walkable(p.x, p.z)) { toast('🌊 물속으로는 못 들어가요. 물가에서 강을 눌러 던져 보세요', 2200); return; }
+  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.owned.waders > 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : fr.wadeable(p.x, p.z) ? '🥾 웨이더가 있으면 얕은 물에 들어갈 수 있어요 (매점)' : '🌊 너무 깊어서 못 들어가요. 물가에서 강을 눌러 던져 보세요', 2400); return; }
   cancelTarget(); setTarget(p.x, p.z);
 }
 function aimRiver(x, z) {
   const q = player.root.position;
   if (!fr.inWater(x, z)) return { ok: false, msg: '🌊 강이 아닌 곳에는 던질 수 없어요. 강을 눌러 보세요' };
+  if (Math.hypot(x - q.x, z - q.z) < 2.5) return { ok: false, msg: '🎣 너무 가까워요. 조금 더 먼 곳을 눌러 보세요' };
   if (!fr.atShore(q.x, q.z)) return { ok: false, msg: '🎣 강가로 가까이 가서 던져 보세요' };
-  if (Math.hypot(x - q.x, z - q.z) > 15) return { ok: false, msg: '🎣 너무 멀어요. 조금 더 가까운 곳을 눌러 보세요' };
+  if (Math.hypot(x - q.x, z - q.z) > 24) return { ok: false, msg: '🎣 너무 멀어요. 조금 더 가까운 곳을 눌러 보세요' };
   return { ok: true, x, z };
 }
 function aimHole(h) {
@@ -308,7 +314,7 @@ function aimButton() {
   const q = player.root.position;
   if (area === 'festival') { const h = fest.nearestHole(q.x, q.z, 3.6); return h ? { ok: true, x: h.x, z: h.z } : { ok: false, msg: '🧊 얼음구멍 가까이 가 주세요 (또는 구멍을 눌러요)' }; }
   const f = player.root.rotation.y;
-  for (let d = 1; d <= 15; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
+  for (let d = 3; d <= 24; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
   return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요 (또는 강을 눌러요)' };
 }
 
@@ -438,7 +444,8 @@ function updatePlayer(dt) {
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
     if (area === 'fishing') {
       // 강 속으로는 못 들어간다: 막히면 그대로 서 있고, 한쪽 축으로만 막히면 미끄러지듯 따라 걷는다
-      if (!fr.walkable(nx, nz)) { if (fr.walkable(nx, p.z)) nz = p.z; else if (fr.walkable(p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
+      const wd = canWade();
+      if (!fr.walkable(nx, nz, wd)) { if (fr.walkable(nx, p.z, wd)) nz = p.z; else if (fr.walkable(p.x, nz, wd)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
     } else if (area === 'festival') {
       nx = clamp(nx, FEST_BOUNDS.minX, FEST_BOUNDS.maxX); nz = clamp(nz, FEST_BOUNDS.minZ, FEST_BOUNDS.maxZ);
     } else if (area === 'hongcheon') {
@@ -461,7 +468,7 @@ function updatePlayer(dt) {
   let diff = facing - player.root.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.root.rotation.y += diff * Math.min(1, dt * 12);
-  p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : 0);
+  p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : area === 'fishing' && fr.inWater(p.x, p.z) ? 0.45 : 0);
   player.update(dt, speed01);
 
   sun.position.set(p.x + 20, p.y + 30, p.z + 12);
@@ -770,6 +777,27 @@ function boardTo(id) {
 }
 
 // ---------- 낚시 ----------
+// 밤(한국 시간 19~6시, 주소 끝 ?night=1 로 미리 보기). 밤엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
+const nightNow = () => new URLSearchParams(location.search).get('night') === '1' || (() => { const h = new Date(Date.now() + 9 * 3600000).getUTCHours(); return h >= 19 || h < 6; })();
+const canWade = () => gear.owned.waders > 0 && (!nightNow() || gear.owned.headlamp > 0);
+let lampOn = true;
+const lamp = new THREE.SpotLight('#fff3c8', 700, 45, 0.55, 0.6, 1.4);
+lamp.visible = false; scene.add(lamp, lamp.target);
+let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
+function updateNight() {
+  const inFish = playing && (area === 'fishing' || area === 'festival');
+  const night = inFish && nightNow();
+  if (night && !dimmed) { dimmed = { hemi: hemi.intensity, sun: sun.intensity, bg: scene.background.clone(), fog: scene.fog.color.clone() }; }
+  if (night) {
+    hemi.intensity = 0.45; sun.intensity = 0.2; scene.background.set('#141b2b'); scene.fog.color.set('#141b2b');
+  } else if (dimmed) { hemi.intensity = dimmed.hemi; sun.intensity = dimmed.sun; scene.background.copy(dimmed.bg); scene.fog.color.copy(dimmed.fog); dimmed = null; }
+  const on = night && lampOn && gear.owned.headlamp > 0;
+  lamp.visible = on;
+  if (on) {
+    const p = player.root.position;
+    lamp.position.set(p.x, p.y + 1.7, p.z); lamp.target.position.set(p.x + Math.sin(facing) * 12, p.y, p.z + Math.cos(facing) * 12);
+  }
+}
 // 꽁꽁낚시터는 겨울(게임 계절)에 열려요. 주소 끝에 ?festival=1 을 붙이면 아무 때나 미리 볼 수 있어요.
 const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 열어 둬요 (실제 일정에 맞추려면 gameSeason(Date.now()) === 'winter' 로)
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
@@ -783,14 +811,17 @@ const fishing = createFishing({
   onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); },
   onSnap: () => saveAllSoon(),
   onCatch: (r) => showCatch(r),
+  getNight: () => (nightNow() ? 1 : 0),
+  isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
   const b = document.getElementById('fish-btn');
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); fishing.press(true, aimButton); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; b.setPointerCapture?.(e.pointerId); fishing.press(true, aimButton); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
+document.getElementById('fish-dex').addEventListener('click', () => { fishUI.openRec(); setSheet('fish'); });
 let pendingCard = null;
 const catchCard = document.getElementById('catch-card'), catchCanvas = document.getElementById('catch-canvas');
 const bestEl = document.getElementById('fish-best');
@@ -975,6 +1006,7 @@ function frame() {
   farm.update();
   homes.setBoxes(farm.state.storage.boxes.length, '📦 수확 박스');
   weather.update(dt);
+  updateNight();
   seasonscape.update(dt);
   mp.update(dt);
   updateElderGate(dt);

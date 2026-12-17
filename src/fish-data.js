@@ -35,15 +35,16 @@ export const METHODS = {
 export const BAITS = { worm: { name: '지렁이', big: 1.4, bite: 1 }, maggot: { name: '구더기', big: 0.8, bite: 0.7 } };
 
 // 무엇이 얼마나 큰 놈이 잡히는지. rand 는 0~1 값을 돌려주는 함수(시험에서 바꿔 끼움)
-export function rollCatch(spotId, method, bait, rand = Math.random) {
+export function rollCatch(spotId, method, bait, rand = Math.random, opts = {}) {
   const spot = SPOTS[spotId], m = METHODS[method];
   if (!spot || !m) return null;
   if (spotId === 'ice' && rand() < GOLD_CHANCE) return { id: 'goldginseng', cm: Math.round((SPECIES.goldginseng.min + rand() * (SPECIES.goldginseng.max - SPECIES.goldginseng.min)) * 10) / 10 };
-  const entries = Object.entries(spot.w).map(([id, w]) => [id, w * (m.mult[id] ?? 1) * (bait && SPECIES[id].power > 0.5 ? BAITS[bait].big : 1)]).filter(([, w]) => w > 0);
+  const entries = Object.entries(spot.w).map(([id, w]) => [id, w * (m.mult[id] ?? 1) * (bait && SPECIES[id].power > 0.5 ? BAITS[bait].big : 1) * (opts.wade && SPECIES[id].power > 0.5 ? 2 : 1)]).filter(([, w]) => w > 0);
   let t = rand() * entries.reduce((s, [, w]) => s + w, 0), id = entries[0][0];
   for (const [k, w] of entries) { if ((t -= w) < 0) { id = k; break; } }
   const sp = SPECIES[id];
-  const f = Math.pow(rand(), 1.6);                       // 작은 놈이 훨씬 흔하고 큰 놈은 드물다
+  let f = Math.pow(rand(), 1.6);                         // 작은 놈이 훨씬 흔하고 큰 놈은 드물다
+  if (opts.wade) f = Math.max(f, Math.pow(rand(), 1.6)); // 물속에 들어가 깊은 곳까지 던지면 더 큰 놈을 노려요
   return { id, cm: Math.round((sp.min + f * (sp.max - sp.min)) * 10) / 10 };
 }
 // 크기에 따른 품질: 하(0) 중(1) 상(2) 최상(3) — 창고·장터에서 쓰는 등급과 같다
