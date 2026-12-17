@@ -2,7 +2,7 @@
 // 사진을 그대로 옮긴 것이 아니라 "파란 간판 · 노란 글씨 · 단층 상가 · 앞의 자전거와 꽃" 분위기만 따왔어요.
 // 전화번호 같은 연락처는 일부러 넣지 않았고, 가격은 임시 값이에요. 실제 가게와 관계없는 비공식 모형입니다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { heightAt } from './world.js';
 
 export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', x: 41, z: 6, rot: -Math.PI / 2 };
@@ -13,7 +13,7 @@ export const MENU = [
 
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const b = new THREE.Mesh(softBox(w, h, d), m);
   b.position.set(x, y, z);
   return b;
 };

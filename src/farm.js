@@ -1,6 +1,6 @@
 // 내 밭의 모양과 화면 글자. 규칙·시간·저장 형식은 farm-rules.js 에 있다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import * as R from './farm-rules.js';
 import { heightAt } from './world.js';
 import { LOTS, PLOT_OFFSETS, FIELD } from './lots.js';
@@ -23,7 +23,7 @@ const RIDGES = [-1.28, -0.43, 0.43, 1.28];    // 이랑(비닐 두둑)의 z 자�
 const RIDGE_TOP = 0.19;
 const SPOTS = RIDGES.flatMap((z) => [-2.1, 0, 2.1].map((x) => [x, z]));   // 옥수수 12포기
 
-const soilGeo = new THREE.BoxGeometry(FIELD.w, 0.3, FIELD.d);
+const soilGeo = softBox(FIELD.w, 0.3, FIELD.d);
 const ridgeGeo = new THREE.CylinderGeometry(0.3, 0.3, FIELD.w - 0.3, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);   // 눕힌 반원통
 const rockGeo = new THREE.DodecahedronGeometry(0.2, 0);
 const weedGeo = new THREE.ConeGeometry(0.16, 0.46, 5);
@@ -71,7 +71,7 @@ export function buildField(plot = 0) {
 }
 
 // 단계 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능. 작물마다 모양이 다르다 (옥수수=키 큰 줄기, 감자=낮은 덤불+흙 위 알, 배추=겹겹 잎+둥근 속)
-const flat = (w, d, m, x, y, z, ry, rz) => { const l = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), m); l.position.set(x, y, z); l.rotation.set(0, ry, rz); return l; };
+const flat = (w, d, m, x, y, z, ry, rz) => { const l = new THREE.Mesh(softBox(w, 0.03, d), m); l.position.set(x, y, z); l.rotation.set(0, ry, rz); return l; };
 
 function cornPlant(stage, i) {
   const s = new THREE.Group();
@@ -90,7 +90,7 @@ function cornPlant(stage, i) {
     s.add(stalk);
     [0.4, 0.65, 0.9].forEach((k, n) => {
       if (k * h / 0.9 > h - 0.1) return;
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.14), n % 2 ? M.leaf : M.leaf2);
+      const leaf = new THREE.Mesh(softBox(0.55, 0.03, 0.14), n % 2 ? M.leaf : M.leaf2);
       const dir = n % 2 ? -1 : 1;
       leaf.position.set(0.25 * dir, h * k / 0.9 * (stage === 3 ? 0.85 : 1), 0);
       leaf.rotation.z = 0.55 * dir;
@@ -203,7 +203,7 @@ function garlicPlant(stage, i) {
     const n = stage === 1 ? 2 : stage === 2 ? 4 : 5, h = stage === 1 ? 0.28 : stage === 2 ? 0.6 : 0.85;
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + i;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.014), stage === 3 && k % 2 ? M.garlicY : M.garlicG);
+      const b = new THREE.Mesh(softBox(0.05, h, 0.014), stage === 3 && k % 2 ? M.garlicY : M.garlicG);
       b.position.set(Math.cos(a) * 0.05, h / 2 + 0.02, Math.sin(a) * 0.05); b.rotation.set(Math.sin(a) * 0.22, a, -Math.cos(a) * 0.22);
       s.add(b);
     }

@@ -32,7 +32,7 @@ import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js'
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
-import { currentQuality, saveQuality, applyQuality } from './gfx.js';
+import { currentQuality, saveQuality, applyQuality, shadeScene } from './gfx.js';
 import { QUALITY, nextQuality } from './gfx-rules.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
@@ -83,6 +83,7 @@ Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, n
 scene.add(sun, sun.target);
 // 그래픽 품질(낮음·보통·높음): 화면 배율과 그림자 해상도·범위. 위쪽 🖼️ 버튼으로 바꾸고 기기에 저장해요
 let quality = currentQuality();
+setInterval(() => shadeScene(scene), 1000);   // 나중에 생기는 모형(작물·이웃 등)까지
 applyQuality(renderer, sun, quality);
 document.getElementById('btn-quality').addEventListener('click', () => {
   quality = nextQuality(quality); saveQuality(quality); applyQuality(renderer, sun, quality);

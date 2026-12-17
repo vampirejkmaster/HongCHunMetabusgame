@@ -2,7 +2,7 @@
 // 땅의 "높낮이"만 실제 자료(국토지리정보원 공개 DEM, 90m 간격)를 쓴다.
 // 나무·냇물·밭·건물 위치는 아직 임시 배치다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { TERRAIN } from './terrain-data.js';
 import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
 import { buildRoadsOverlay, inRiver } from './roads.js';
@@ -149,7 +149,7 @@ export function buildWorld(scene) {
   // ---------- 집터: 집과 밭이 놓일 빈 터 (누가 어디에 사는지는 main.js·서버가 정한다) ----------
   const lotMat = mat('#b7a676');
   for (const lot of LOTS) {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(LOT_HALF.w * 2 - 0.4, 0.04, LOT_HALF.d * 2 - 0.4), lotMat);
+    const pad = new THREE.Mesh(softBox(LOT_HALF.w * 2 - 0.4, 0.04, LOT_HALF.d * 2 - 0.4), lotMat);
     pad.position.set(lot.x, heightAt(lot.x, lot.z) + 0.01, lot.z);
     pad.receiveShadow = true;
     scene.add(pad);

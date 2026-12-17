@@ -1,6 +1,6 @@
 // 집 한 채: 집, 명패, 쉬는 의자, 선풍기, (내 집이면) 수확 박스. 내 집과 접속 중인 이웃 집을 같이 다룬다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { heightAt } from './world.js';
 import { LOTS, HOME_SPOTS } from './lots.js';
 
@@ -11,7 +11,7 @@ const M = {
   box: mat('#c49a62'), tape: mat('#8a6440'),
 };
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const b = new THREE.Mesh(softBox(w, h, d), m);
   b.position.set(x, y, z);
   return b;
 };

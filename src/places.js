@@ -3,7 +3,7 @@
 // 게임 안 위치는 "한 마을에 모여 있다"는 것만 살린 대략 배치이고, 실제 거리·방향은 아직 반영하지 않았다.
 // (농협만 실제 기준점이다: 게임 좌표 x=29, z=8)
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { heightAt } from './world.js';
 
 export const PLACES = [
@@ -14,7 +14,7 @@ export const PLACES = [
 
 const mat = (c) => makeMat(c);
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const b = new THREE.Mesh(softBox(w, h, d), m);
   b.position.set(x, y, z);
   return b;
 };

@@ -1,7 +1,7 @@
 // 평상 어르신 5분(할아버지 3, 할머니 2): 두촌면 가운데 길가 평상에 둘러앉아 이야기를 나눈다. 모두 게임 속 가상 인물이다.
 // 가까이 가면 공손히 두 손을 모으고, "안녕하세요 어르신" 인사를 하기 전에는 평상 가까이로 지나갈 수 없다(둘레는 얼마든지 돌아갈 수 있다).
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { heightAt } from './world.js';
 import { CHATS, STORIES, HELLO_REPLIES, RELEASE_REPLY, lineSeconds } from './elder-talk.js';
 
@@ -30,16 +30,16 @@ export function createElders(scene, createCharacter) {
   scene.add(root);
 
   // 평상: 네모난 나무 마루 + 다리 + 가운데 쟁반(과일·차)
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(PLAT.w, 0.12, PLAT.d), WOOD);
+  const deck = new THREE.Mesh(softBox(PLAT.w, 0.12, PLAT.d), WOOD);
   deck.position.y = PLAT.h - 0.06;
   root.add(deck);
   for (let i = -3; i <= 3; i++) {
-    const gap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.125, PLAT.d), WOOD_D);   // 널빤지 틈
+    const gap = new THREE.Mesh(softBox(0.03, 0.125, PLAT.d), WOOD_D);   // 널빤지 틈
     gap.position.set(i * 0.62, PLAT.h - 0.06, 0);
     root.add(gap);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, PLAT.h - 0.1, 0.2), WOOD_D);
+    const leg = new THREE.Mesh(softBox(0.2, PLAT.h - 0.1, 0.2), WOOD_D);
     leg.position.set(sx * (PLAT.w / 2 - 0.2), (PLAT.h - 0.1) / 2, sz * (PLAT.d / 2 - 0.2));
     root.add(leg);
   }

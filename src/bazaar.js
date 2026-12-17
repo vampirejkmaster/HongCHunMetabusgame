@@ -2,7 +2,7 @@
 // 좌판 5곳에는 지금 장터에 올라온 물건(내 것 포함)이 실제로 놓여 보이고, 먹거리 노점 4곳에서는 포인트로 간식을 사 먹어요.
 // 이 파일은 그림과 자리만 맡고, 장 시간·물건 목록·값은 market.js / snacks.js 가 정해요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { heightAt } from './world.js';
 import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
@@ -14,7 +14,7 @@ const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cuc
 const AWNING = ['#d9534f', '#3f7fbf', '#e0a83a', '#4f9a6a', '#9a6bd9'];
 
 const mat = makeMat;
-const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(softBox(w, h, d), m); b.position.set(x, y, z); return b; };
 const WOOD = mat('#9a7448'), WOOD_D = mat('#6e5232'), CLOTH = mat('#f4efe2'), POT = mat('#8d9299');
 
 // 천막 좌판 하나 (바라보는 쪽이 +z)

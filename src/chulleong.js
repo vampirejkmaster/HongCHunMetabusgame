@@ -2,7 +2,7 @@
 // 사용자가 지번으로 알려 준 가게 4곳(철정상회·에덴슈퍼·철정정류장·뚜레한우)만 세운다.
 // 땅은 평지로 두었다(철정리 높낮이는 아직 없음). 도로·하천은 가진 자료 범위 안에서만 그린다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, softBox } from './gfx.js';
 import { SHOP_BUILDINGS } from './chulleong-data.js';
 import { CL_ROADS, CL_RIVERS } from './chulleong-roads-data.js';
 import { buildRoadsOverlay } from './roads.js';
@@ -26,7 +26,7 @@ export function createChulleong(scene) {
   const overlay = buildRoadsOverlay(scene, () => 0, { roads: CL_ROADS, rivers: CL_RIVERS });
   scene.remove(overlay); root.add(overlay);
 
-  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
+  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(softBox(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
   const labelsEl = document.getElementById('labels');
   const tags = [];
   const addTag = (text, x, y, z) => {

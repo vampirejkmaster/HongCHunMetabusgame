@@ -11,6 +11,38 @@ export function enableShadows(root, { cast = true, receive = false } = {}) {
   return root;
 }
 
+// 모서리를 살짝 둥글린 상자(장난감 느낌). 아주 얇은 판은 그대로 둬요
+export function softBox(w, h, d) {
+  const r = Math.min(0.08, Math.min(w, h, d) * 0.25);
+  if (r < 0.02) return new THREE.BoxGeometry(w, h, d);
+  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, half = [w / 2, h / 2, d / 2];
+  const v = new THREE.Vector3(), core = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    for (let k = 0; k < 3; k++) {
+      const a = v.getComponent(k), H = half[k];
+      const moved = Math.abs(a) < H * 0.5 ? Math.sign(a) * (H - r) : a;   // 안쪽 분할선을 모서리 가까이로
+      v.setComponent(k, moved); core.setComponent(k, THREE.MathUtils.clamp(moved, r - H, H - r));
+    }
+    v.sub(core).setLength(r).add(core);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// 장면의 모든 모형에 그림자를 켜요. 새로 생긴 것만 손대요. 바닥 평면·투명한 것은 받기만 해요
+export function shadeScene(scene) {
+  scene.traverse((m) => {
+    if (!m.isMesh || m.userData.shaded) return;
+    m.userData.shaded = true;
+    const x = [m.material].flat()[0];
+    if (!x?.isMeshStandardMaterial) return;
+    m.receiveShadow = true;
+    if (!x.transparent && m.geometry.type !== 'PlaneGeometry') m.castShadow = true;
+  });
+}
+
 // ---- 그래픽 품질 ----
 const KEY = 'hc.quality';
 export function currentQuality() {
