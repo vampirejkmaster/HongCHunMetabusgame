@@ -5,7 +5,8 @@
 ## 1. 모델과 재질
 - 재질은 `src/graphics.js` 의 `toy(색)` 을 써요(거칠기 0.9, 반사 없음, 각진 면). 물·유리·비닐처럼 반짝여야 하는 것만 따로 만들어요.
 - 캐릭터·소품은 구·캡슐·원기둥·상자를 조합한 로우폴리.
-- 복잡한 캐릭터·소품은 GLB 로: `assets/models/이름.glb` 를 넣고 `src/models.js` 목록에 적은 뒤, 도형 묶음에 `useModel('이름', 묶음)`. 지금 연결된 자리: 낚시터 매점(`fishshop`).
+- 복잡한 캐릭터·소품은 GLB 로: `assets/models/이름.glb` 를 넣고 `src/models.js` 목록에 적은 뒤, 도형 묶음에 `useModel('이름', 묶음)`. 연결된 자리: 태클박스(`tacklebox`, 샘플 파일은 `tools/make_sample_glb.py` 로 만듦), 낚시터 매점(`fishshop`, 파일 없음).
+- 불러오는 도구를 넣은 뒤 `src/models.js` 의 `LOADER_READY` 를 true 로 바꿔요.
 - GLB 는 원점이 바닥 가운데, 1 단위 = 1m, 앞면이 +Z.
 
 ## 2. 조명과 그림자

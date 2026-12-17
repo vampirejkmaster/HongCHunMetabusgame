@@ -2,7 +2,7 @@
 // 강은 가운데 선을 따라 굽이치는 띠 모양이고 inWater(x, z)로 물인지 안다. 땅은 평평(높이 0), 물은 살짝 낮게 흐른다.
 import * as THREE from 'three';
 import { toy as mat } from './graphics.js';
-import { useModel } from './models.js';
+import { useModel, disposeTree } from './models.js';
 
 export const FR = { cx: 1200, cz: 0 };
 export const FR_BOUNDS = { minX: FR.cx - 58, maxX: FR.cx + 58, minZ: -52, maxZ: 64 };
@@ -29,7 +29,7 @@ export function createFishRiver(scene) {
   function clearContent() {
     if (!content) return;
     root.remove(content);
-    content.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    disposeTree(content);
     tags.forEach((t) => t.el.remove()); tags = [];
     content = null;
   }
@@ -100,6 +100,10 @@ export function createFishRiver(scene) {
     for (const sx of [0, 1.8]) g.add(box(0.12, 1.5, 0.12, mat('#6e5232'), hx + 8 + sx - 0.9, 0.75, hz - 2));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
+    // 태클박스: GLB 샘플 배치 자리(낚시 자리 옆). 모델을 못 읽으면 이 상자가 대신 보여요
+    const tackle = new THREE.Group(); tackle.position.set(-6.6, 0, zc(-6.6) + hwAt(-6.6) + 3.2);
+    tackle.add(box(0.6, 0.26, 0.34, mat('#3f8256'), 0, 0.13, 0), box(0.62, 0.08, 0.36, mat('#549a6c'), 0, 0.3, 0), box(0.24, 0.04, 0.06, mat('#333333'), 0, 0.4, 0));
+    g.add(tackle); useModel('tacklebox', tackle);
   }
   let shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
   show('mid');
