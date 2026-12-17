@@ -22,6 +22,7 @@ import { createWeather } from './weather.js';
 import { playBusRide } from './busride.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createSave, getUserId } from './save.js';
+import { testPoints } from './testmode.js'; // [TESTMODE] 출시 전 삭제
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
@@ -88,6 +89,7 @@ farm.setLot(mySlot);
 const spawnPoint = () => ({ x: LOTS[mySlot].x + HOME_SPOTS.spawn.x, z: LOTS[mySlot].z + HOME_SPOTS.spawn.z });
 const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
+{ const tp = testPoints(); if (tp !== null) trade.wallet.points = tp; } // [TESTMODE] 출시 전 삭제
 trade.restore(save.data.listings);
 const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
