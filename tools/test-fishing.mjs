@@ -77,6 +77,15 @@ console.log('gear OK');
   assert.ok(g.buy('waders').ok); assert.ok(!g.buy('waders').ok); assert.ok(g.buy('headlamp').ok);
   const avg = (wade) => { let s = 0; for (let i = 0; i < 4000; i++) { const r = rollCatch('mid', 'minnow', null, Math.random, { wade }); s += (r.cm - SPECIES[r.id].min) / (SPECIES[r.id].max - SPECIES[r.id].min); } return s / 4000; };
   assert.ok(avg(true) > avg(false), '물속 낚시가 더 큰 어종');
+  { // 웨이더 입기/벗기: 사면 바로 입고, 버튼으로 벗고 입고, 저장·불러오기도 된다
+    const w2 = { points: 1000 }; const g2 = createGear(w2);
+    assert.ok(!g2.toggleWaders().ok && !g2.wadersOn);
+    g2.buy('waders'); assert.ok(g2.wadersOn);
+    const off = g2.toggleWaders(); assert.ok(off.ok && !off.on && !g2.wadersOn);
+    assert.ok(g2.toggleWaders().on && g2.wadersOn);
+    const g3 = createGear({ points: 0 }); g3.restore(JSON.parse(JSON.stringify(g2.snapshot()))); assert.ok(g3.wadersOn);
+    const g4 = createGear({ points: 0 }); g4.restore({ wadersOn: true }); assert.ok(!g4.wadersOn);   // 없는데 입었다고 해도 무시
+  }
   console.log('wade OK');
 }
 { // 쏘가리는 쉽게 잡히지 않는다: 중류 미노우에서 입질의 20% 이하, 그중 바늘에 걸리는 건 60% 이하
