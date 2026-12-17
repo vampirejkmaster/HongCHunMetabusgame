@@ -94,3 +94,21 @@ console.log('farm rules OK');
   assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1 });
   console.log('farm look ok');
 }
+
+// 창고: 작물 박스·낱개 + 물고기 쌓기, 저장·복원
+{
+  const g = R.newFarm();
+  assert.deepEqual(R.warehouse(g), []);
+  g.storage.boxes.push({ crop: 'corn', grade: 2, qty: 12 }, { crop: 'corn', grade: 2, qty: 12 }, { crop: 'corn', grade: 0, qty: 12 });
+  R.addStock(g, 'corn', 3);
+  assert(R.addItem(g, 'sweetfish', 3, 2));
+  assert(R.addItem(g, 'sweetfish', 1, 1));
+  assert(!R.addItem(g, 'nothing', 0, 1));
+  assert.deepEqual(R.warehouse(g), [
+    { id: 'corn', grade: 2, qty: 24 }, { id: 'corn', grade: 0, qty: 12 }, { id: 'corn', grade: -1, qty: 3 },
+    { id: 'sweetfish', grade: 3, qty: 2 }, { id: 'sweetfish', grade: 1, qty: 1 }]);
+  const h = R.restore(R.snapshot(g), 100);
+  assert.deepEqual(R.warehouse(h), R.warehouse(g));
+  assert.deepEqual(R.warehouse(R.restore({ v: 3, storage: { stacks: { zz: [1, 1, 1, 1], sweetfish: [-5, 'x', 2.7] } } }, 1)), [{ id: 'sweetfish', grade: 2, qty: 2 }]);
+  console.log('warehouse ok');
+}

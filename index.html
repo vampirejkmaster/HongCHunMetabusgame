@@ -61,6 +61,7 @@
       <button data-action="wave"><span class="emoji">👋</span>인사</button>
       <button data-action="camera"><span class="emoji">🔭</span>시점</button>
       <button data-action="farm"><span class="emoji">🌱</span>재배</button>
+      <button data-action="warehouse"><span class="emoji">📦</span>창고</button>
       <button data-action="trade"><span class="emoji">🧺</span>거래</button>
       <button data-action="map"><span class="emoji">🗺️</span>지역</button>
     </nav>
@@ -72,6 +73,12 @@
     <p id="farm-hint" class="hint"></p>
     <div id="crop-list"></div>
     <p class="hint small">순서: 밭 갈기 → 퇴비 → 멀칭 → 심기(물 주기) → 수확. 재료는 두촌터미널의 종묘사에서 사요.</p>
+  </section>
+
+  <!-- 창고 창: 작물·물고기 보관 목록 -->
+  <section id="warehouse-panel" class="sheet hidden">
+    <div class="sheet-head"><b>📦 내 창고</b><button id="warehouse-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="warehouse-body"></div>
   </section>
 
   <!-- 장터 창: 수확물 사고팔기 -->

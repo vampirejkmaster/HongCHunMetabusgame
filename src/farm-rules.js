@@ -1,4 +1,5 @@
 // 농사 5단계 규칙, 시간·가격 상수, 보관함. THREE 를 쓰지 않는다 (시험: node tools/test-farm-rules.mjs).
+import { ITEMS } from './items.js';
 
 // ---- 시간(초). 수확까지 걸리는 시간(GROW)은 아직 미정이라 임시 값 ----
 export const TILL_SEC = 4, TILL_SEC_HAND = 10;   // 밭갈기: 도구 / 맨손
@@ -46,7 +47,7 @@ export function newFarm() {
     seeds: { corn: 5 },
     wear: { hat: 'straw' },                       // 갈색 밀짚모자(기본 지급, 착용)
     // 보관함: 수확 박스 + 낱개(산 것·돌려받은 것). capacity 는 나중에 창고를 살 때 쓴다 (null = 제한 없음)
-    storage: { boxes: [], loose: {}, capacity: null },
+    storage: { boxes: [], loose: {}, stacks: {}, capacity: null },   // stacks: 창고에 쌓는 물건(물고기 등) { 아이디: [하,중,상,최상 개수] }
     plots: Array.from({ length: PLOT_COUNT }, newPlot),
   };
 }
@@ -152,6 +153,28 @@ export function takeStock(f, crop, n) {
   return true;
 }
 
+// ---- 창고(작물·물고기 공용). 작물은 박스·낱개, 그 밖의 물건은 stacks 에 품질별로 쌓는다 ----
+export function addItem(f, id, grade, n) {
+  if (!ITEMS[id] || !(n > 0)) return false;
+  if (CROPS[id]) { f.storage.boxes.push({ crop: id, grade: Math.max(0, Math.min(3, grade | 0)), qty: n }); return true; }
+  const a = (f.storage.stacks[id] ??= [0, 0, 0, 0]);
+  a[Math.max(0, Math.min(3, grade | 0))] += n;
+  return true;
+}
+// 창고에 있는 것을 [{id, grade(-1=등급 없음), qty}] 로. 물건 정의 순서, 품질 높은 것부터
+export function warehouse(f) {
+  const out = [];
+  for (const id of Object.keys(ITEMS)) {
+    const q = [0, 0, 0, 0];
+    for (const b of f.storage.boxes) if (b.crop === id) q[b.grade] += b.qty;
+    (f.storage.stacks[id] || []).forEach((n, g) => { q[g] += n; });
+    for (let g = 3; g >= 0; g--) if (q[g] > 0) out.push({ id, grade: g, qty: q[g] });
+    const loose = f.storage.loose[id] || 0;
+    if (loose > 0) out.push({ id, grade: -1, qty: loose });
+  }
+  return out;
+}
+
 // ---- 저장 ----
 export const snapshot = (f) => ({ v: 3, ...JSON.parse(JSON.stringify(f)) });
 export function restore(snap, now) {
@@ -176,6 +199,10 @@ export function restore(snap, now) {
   }
   for (const b of Array.isArray(snap.storage?.boxes) ? snap.storage.boxes : []) {
     if (CROPS[b?.crop] && int(b.qty) > 0) f.storage.boxes.push({ crop: b.crop, grade: int(b.grade, 3), qty: int(b.qty) });
+  }
+  for (const id of Object.keys(ITEMS)) {
+    const a = snap.storage?.stacks?.[id];
+    if (!CROPS[id] && Array.isArray(a)) { const q = [0, 1, 2, 3].map((g) => int(a[g])); if (q.some(Boolean)) f.storage.stacks[id] = q; }
   }
   const time = (t) => (Number.isFinite(t) ? Math.min(t, now) : null);
   if (snap.v === 2) {                  // 6칸 밭: 심어 둔 작물은 씨앗으로 돌려주고 넓은 밭 하나로 새로 시작
