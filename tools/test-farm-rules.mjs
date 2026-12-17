@@ -135,11 +135,14 @@ console.log('farm rules OK');
   const s = R.farmLook(g, now);
   assert.equal(s.length, 6);
   assert(/^[0-~]{6}$/.test(s));
-  assert.deepEqual(R.parseLook(s)[0], { phase: 'wild', stage: -1 });
+  assert.deepEqual(R.parseLook(s)[0], { phase: 'wild', stage: -1, crop: 'corn' });
   g.plots[0] = { tilled: true, compost: 1, mulch: 2, crop: { id: 'corn', t0: now - R.SPROUT_SEC - R.growSecOf('corn', false) - 1, water: 1, off: false } };
-  assert.deepEqual(R.parseLook(R.farmLook(g, now))[0], { phase: 'ripe', stage: 3 });
-  assert.deepEqual(R.parseLook('~~~~~~')[0], { phase: 'wild', stage: -1 });
-  assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1 });
+  assert.deepEqual(R.parseLook(R.farmLook(g, now))[0], { phase: 'ripe', stage: 3, crop: 'corn' });
+  // 작물 종류도 이웃에게 전해진다 (감자·배추가 옥수수로 보이던 문제)
+  for (const id of Object.keys(R.CROPS)) { g.plots[0].crop.id = id; assert.equal(R.parseLook(R.farmLook(g, now))[0].crop, id); assert(/^[0-~]{6}$/.test(R.farmLook(g, now))); }
+  assert.equal(R.parseLook('0Y5')[0].crop, 'corn', '옛 3글자 모양도 읽는다');
+  assert.deepEqual(R.parseLook('~~~~~~')[0], { phase: 'wild', stage: -1, crop: 'corn' });
+  assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1, crop: 'corn' });
   console.log('farm look ok');
 }
 
@@ -158,5 +161,15 @@ console.log('farm rules OK');
   const h = R.restore(R.snapshot(g), 100);
   assert.deepEqual(R.warehouse(h), R.warehouse(g));
   assert.deepEqual(R.warehouse(R.restore({ v: 3, storage: { stacks: { zz: [1, 1, 1, 1], sweetfish: [-5, 'x', 2.7] } } }, 1)), [{ id: 'sweetfish', grade: 2, qty: 2 }]);
+    // 품질을 지정해 꺼내고 돌려주기
+  const k = R.newFarm();
+  R.addItem(k, 'potato', 2, 10); R.addItem(k, 'potato', 0, 4); R.addStock(k, 'potato', 3); R.addItem(k, 'sweetfish', 1, 5);
+  assert.equal(R.takeItem(k, 'potato', 2, 11), false, '모자라면 그대로');
+  assert(R.takeItem(k, 'potato', 2, 4)); assert(R.takeItem(k, 'potato', -1, 3)); assert(R.takeItem(k, 'sweetfish', 1, 2));
+  assert.equal(R.takeItem(k, 'potato', -1, 1), false);
+  assert.deepEqual(R.warehouse(k), [{ id: 'potato', grade: 2, qty: 6 }, { id: 'potato', grade: 0, qty: 4 }, { id: 'sweetfish', grade: 1, qty: 3 }]);
+  assert(R.giveItem(k, 'potato', 2, 4)); assert(R.giveItem(k, 'potato', -1, 3));
+  assert.equal(R.stock(k, 'potato'), 17);
+  assert.equal(R.takeItem(k, 'zz', 0, 1), false); assert.equal(R.takeItem(k, 'potato', 9, 1), false); assert.equal(R.takeItem(k, 'potato', 0, 1.5), false);
   console.log('warehouse ok');
 }

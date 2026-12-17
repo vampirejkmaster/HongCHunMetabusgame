@@ -22,7 +22,7 @@ const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // lot(): 내가 쓰던 집터 번호, onLot: 서버가 정해 준 번호, onHome/onHomeGone: 이웃 집 보이기·치우기
-export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone, onFarm }) {
+export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone, onFarm, onMarket, onOpen }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
   const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
@@ -75,6 +75,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
   function onMessage(ev) {
     if (typeof ev.data !== 'string' || ev.data === 'pong') return;
     let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (typeof d.t === 'string' && d.t.startsWith('mk-')) { onMarket?.(d); return; }
     if (d.t === 'hello') {
       if (typeof d.name === 'string' && d.name !== name) { name = d.name; store('hc.name', name); }
       onLot?.(d.lot);
@@ -104,7 +105,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
-    sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
+    sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
     sock.onmessage = onMessage;
     sock.onerror = () => {};
     sock.onclose = (ev) => {
@@ -145,6 +146,9 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       if (!ws || ws.readyState !== 1 || (str === lastFarm && now - lastFarmAt < 15000)) return;   // 바뀌지 않아도 가끔 다시 보낸다(서버가 놓쳤을 때 대비)
       lastFarm = str; lastFarmAt = now; ws.send(JSON.stringify({ t: 'farm', s: str }));
     },
+    // 5일장 같은 서버 요청 보내기. 연결돼 있으면 true
+    send(obj) { if (!ws || ws.readyState !== 1) return false; try { ws.send(JSON.stringify(obj)); return true; } catch { return false; } },
+    get room() { return ws && ws.readyState === 1 ? room : null; },
     wave() { if (ws && ws.readyState === 1) ws.send('{"t":"hi"}'); },
     // 이름 바꾸기: 규칙에 안 맞으면 false
     rename(raw) {

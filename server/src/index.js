@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cleanName, autoName } from './names.js';
 import { assignLot } from './lots.js';
+import * as MK from './market.js';
 
 const ROOM_IDS = new Set(['duchon', 'hongcheon']);                  // 방 이름 (지역 id)
 const MAX_PLAYERS = 8;                                             // 방 하나에 최대 8명
@@ -16,6 +17,7 @@ const IDLE_MS = 10000;                                             // 접속하�
 const FARM_GAP_MS = 500;                                           // 밭 모습 메시지 최소 간격
 const FARM_RE = /^[0-~]{6}$/;                                      // 밭 6칸 = 글자 6개
 const NAME_GAP_MS = 2000;                                          // 이름 바꾸기 최소 간격
+const MK_GAP_MS = 250;                                             // 장터 요청 최소 간격
 
 async function publicId(secret) {                                  // 비밀 아이디는 저장·전달하지 않고, 해시 앞부분만 "겉 아이디"로 쓴다
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hc:' + secret));
@@ -84,7 +86,7 @@ export class Room extends DurableObject {
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ pid, name, lot, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    server.serializeAttachment({ room: u.pathname.slice(6), pid, name, lot, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has)
       .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
     server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, players }));
@@ -104,6 +106,7 @@ export class Room extends DurableObject {
     let d; try { d = JSON.parse(message); } catch { return; }
     const a = ws.deserializeAttachment(); if (!a || a.gone) return;
     const now = Date.now();
+    if (typeof d.t === 'string' && d.t.startsWith('mk-')) { this.market(ws, a, d, now); return; }
     if (d.t === 'pos') {
       if (now - a.last < MIN_POS_GAP_MS) return;
       const { x, z, ry } = d;
@@ -131,6 +134,42 @@ export class Room extends DurableObject {
       this.broadcast(ws, { t: 'name', id: a.pid, name: n });
     }
   }
+
+  // ---- 5일장 (두촌면 방에서만) ----
+  sendTo(pid, obj) {
+    const s = JSON.stringify(obj);
+    for (const w of this.ctx.getWebSockets()) { const x = w.deserializeAttachment(); if (x && !x.gone && x.pid === pid) { try { w.send(s); } catch {} } }
+  }
+  market(ws, a, d, now) {
+    if (a.room !== 'duchon') return;
+    if (this.env.MARKET_ALWAYS_OPEN) MK.alwaysOpen();
+    if (now - (a.lastMk || 0) < MK_GAP_MS) { if (typeof d.rid === 'string') ws.send(JSON.stringify({ t: 'mk-res', rid: d.rid, ok: false, retry: true, msg: '잠시 뒤에 다시 눌러 주세요' })); return; }
+    a.lastMk = now; ws.serializeAttachment(a);
+    const kv = this.ctx.storage.kv;
+    this.sweep(now);
+    if (d.t === 'mk-get') {
+      if (Array.isArray(d.ack)) MK.ackMail(kv, a.pid, d.ack.slice(0, 8));
+      const c = MK.marketClock(now);
+      ws.send(JSON.stringify({ t: 'mk-list', open: c.open, ms: c.ms, now, items: MK.listings(kv).map((l) => ({ lid: l.lid, seller: l.pid === a.pid ? '나' : l.seller, mine: l.pid === a.pid, id: l.crop, grade: l.grade, qty: l.qty, price: l.price })), mail: MK.mailOf(kv, a.pid).slice(0, 20) }));
+      return;
+    }
+    const r = MK.handle(kv, a.pid, a.name, d, now);
+    if (!r) return;
+    ws.send(JSON.stringify({ t: 'mk-res', ...r.res }));
+    for (const m of r.mails) this.sendTo(m.to, { t: 'mk-mail', mail: [m.mail] });
+    if (r.res.ok) { this.broadcast(null, { t: 'mk-changed' }); this.arm(now); }
+    if (Math.random() < 0.02) MK.purge(kv, now);
+  }
+  sweep(now) {
+    const { out } = MK.merchantSweep(this.ctx.storage.kv, now);
+    for (const m of out) this.sendTo(m.to, { t: 'mk-mail', mail: [m.mail] });
+    if (out.length) this.broadcast(null, { t: 'mk-changed' });
+  }
+  arm(now) {   // 가상 상인이 다음에 사 갈 때 깨어나도록 알람을 맞춘다
+    const next = MK.nextDue(this.ctx.storage.kv, now);
+    if (next !== null) this.ctx.storage.setAlarm(next + 50);
+  }
+  alarm() { if (this.env.MARKET_ALWAYS_OPEN) MK.alwaysOpen(); const now = Date.now(); this.sweep(now); this.arm(now); }
 
   leave(ws) {
     const a = ws.deserializeAttachment();

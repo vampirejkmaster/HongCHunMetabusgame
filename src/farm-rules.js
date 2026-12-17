@@ -198,6 +198,26 @@ export function warehouse(f) {
   return out;
 }
 
+// 창고에서 (물건, 품질) 지정해 꺼낸다. grade -1 = 등급 없는 낱개. 모자라면 아무것도 건드리지 않고 false
+export function takeItem(f, id, grade, n) {
+  if (!ITEMS[id] || !Number.isInteger(n) || n < 1 || !Number.isInteger(grade) || grade < -1 || grade > 3) return false;
+  const have = warehouse(f).find((e) => e.id === id && e.grade === grade);
+  if (!have || have.qty < n) return false;
+  if (grade === -1) { f.storage.loose[id] -= n; if (!f.storage.loose[id]) delete f.storage.loose[id]; return true; }
+  let left = n;
+  if (CROPS[id]) {
+    for (const b of f.storage.boxes) { if (!left) break; if (b.crop !== id || b.grade !== grade) continue; const k = Math.min(left, b.qty); b.qty -= k; left -= k; }
+    f.storage.boxes = f.storage.boxes.filter((b) => b.qty > 0);
+  } else { f.storage.stacks[id][grade] -= left; }
+  return true;
+}
+// 되돌려 받은 물건을 같은 품질로 창고에 넣는다 (grade -1 이면 낱개)
+export function giveItem(f, id, grade, n) {
+  if (!ITEMS[id] || !(n > 0)) return false;
+  if (grade === -1) { if (!CROPS[id]) return false; addStock(f, id, n); return true; }
+  return addItem(f, id, grade, n);
+}
+
 // ---- 저장 ----
 export const snapshot = (f) => ({ v: 3, ...JSON.parse(JSON.stringify(f)) });
 export function restore(snap, now) {
@@ -245,14 +265,20 @@ export function restore(snap, now) {
 
 // ---- 이웃에게 보여 줄 밭 모습: 밭마다 글자 하나(밭 단계 + 작물 크기). 서버가 6글자만 받아서 남는 자리는 0 으로 채운다 ----
 const PHASES = ['wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched', 'planting', 'growing', 'ripe'];
+// 글자 0~2번째 = 밭 단계, 3~5번째 = 그 밭에 심은 작물 종류(CROPS 순서, 0=옥수수). 옛 접속자는 3번째 이후가 '0'이라 옥수수로 보인다
 export function farmLook(f, now) {
-  return f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(6, '0');
+  const ids = Object.keys(CROPS);
+  const ph = f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(3, '0');
+  const cr = f.plots.map((p) => String.fromCharCode(48 + Math.max(0, ids.indexOf(p.crop?.id)))).join('').padEnd(3, '0');
+  return ph + cr;
 }
 // 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
 export function parseLook(str) {
   return Array.from({ length: PLOT_COUNT }, (_, i) => {
     const n = (String(str).charCodeAt(i) || 48) - 48;
-    if (!(n >= 0 && n < PHASES.length * 5)) return { phase: 'wild', stage: -1 };
-    return { phase: PHASES[Math.floor(n / 5)], stage: (n % 5) - 1 };
+    const ids = Object.keys(CROPS), c = (String(str).charCodeAt(3 + i) || 48) - 48;
+    const crop = ids[c >= 0 && c < ids.length ? c : 0];
+    if (!(n >= 0 && n < PHASES.length * 5)) return { phase: 'wild', stage: -1, crop };
+    return { phase: PHASES[Math.floor(n / 5)], stage: (n % 5) - 1, crop };
   });
 }

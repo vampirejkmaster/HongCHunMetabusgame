@@ -15,7 +15,8 @@ import { playRest, isResting } from './rest.js';
 import { playScenery } from './music.js';
 import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
-import { createTradeUI } from './trade-ui.js';
+import { createMarket } from './market.js';
+import { createMarketUI } from './market-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
@@ -88,11 +89,16 @@ const homes = createHomes(scene, weather.season);
 let mySlot = validSlot(save.data.lot) ? save.data.lot : fallbackSlot(getUserId());
 farm.setLot(mySlot);
 const spawnPoint = () => ({ x: LOTS[mySlot].x + HOME_SPOTS.spawn.x, z: LOTS[mySlot].z + HOME_SPOTS.spawn.z });
-const trade = createTrade(farm, () => { refreshHud(); tradeUI.render(); }, (msg) => toast(msg, 2600));
+const trade = createTrade(farm);
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
 { const tp = testPoints(); if (tp !== null) trade.wallet.points = tp; } // [TESTMODE] 출시 전 삭제
 trade.restore(save.data.listings);
-const tradeUI = createTradeUI(trade, document.getElementById('trade-body'), toast);
+const market = createMarket({
+  farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.room,
+  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); saveAllSoon(); },
+});
+market.restore(save.data.market);
+const marketUI = createMarketUI(market, trade.wallet, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
 const chickenShop = createChicken(scene);
 const neighborFarms = createNeighborFarms(scene);
@@ -398,7 +404,7 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 
 // 내 농장·포인트를 5초마다, 동작 직후, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: trade.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten }); }
+function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: [], market: market.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten }); }
 let saveTimer = 0;
 function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
@@ -563,7 +569,7 @@ function setSheet(name) {
   if (name === 'coop') shop.render();
   document.body.classList.toggle('sheet-open', !!name);
   if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
-  if (name === 'trade') tradeUI.render();
+  if (name === 'trade') { marketUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') chickenUI.render();
 }
@@ -603,6 +609,7 @@ const mp = createMultiplayer({
   lot: () => mySlot, onLot: moveHome,
   onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
   onHomeGone: (id) => { homes.remove(id); neighborFarms.drop(id); },
+  onOpen: () => market.sync(), onMarket: (d) => market.onMessage(d),
   onFarm: (id, slot, look) => { if (validSlot(slot) && slot !== mySlot && typeof look === 'string') neighborFarms.set(id, slot, look); },
 });
 homes.set('me', mySlot, mp.name);
@@ -764,7 +771,6 @@ function frame() {
   if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   homes.setBoxes(farm.state.storage.boxes.length, '📦 수확 박스');
-  trade.update(dt);
   weather.update(dt);
   seasonscape.update(dt);
   mp.update(dt);
