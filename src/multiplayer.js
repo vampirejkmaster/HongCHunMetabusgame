@@ -134,6 +134,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
     setRoom(r) {
       if (!server) { setStatus('solo'); return; }
+      if (!r) { room = null; stopped = true; clearTimeout(timer); clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; } clearRemotes(); setStatus('solo'); return; }   // 방 없는 지역은 혼자 둘러본다
       if (r === room && ws && ws.readyState <= 1) return;
       room = r; stopped = false; tries = 0; clearRemotes(); connect();
     },
