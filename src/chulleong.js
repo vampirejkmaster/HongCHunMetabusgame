@@ -7,7 +7,7 @@ import { CANDIDATES } from './chulleong-data.js';
 
 export const CL = { cx: 800, cz: 0 };
 export const CL_BOUNDS = { minX: CL.cx - 66, maxX: CL.cx + 66, minZ: CL.cz - 66, maxZ: CL.cz + 66 };
-export const CL_SPAWN = { x: CL.cx + 15, z: CL.cz - 36 };   // 가게 후보가 모인 곳 바로 남쪽
+export const CL_SPAWN = { x: CL.cx + 5, z: CL.cz - 40 };   // 가게 후보가 모인 곳 바로 남쪽
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const USE_COLOR = { '1종근생': '#e7c88f', '2종근생': '#e0b07a', '근생': '#e7c88f', 판매: '#d99a8b', 운수: '#8fb3d9', 숙박: '#b9a6d9', 문화집회: '#a9d6b4', 교육: '#9ec5e8', 공공: '#9ec5e8', 종교: '#d8d0c0', 노유자: '#f0c4d0', 업무: '#c8c8c8' };
@@ -41,6 +41,32 @@ export function createChulleong(scene) {
     labelsEl.appendChild(el);
     tags.push({ el, n: i + 1, b, pos: new THREE.Vector3(CL.cx + cx, h + 0.8, CL.cz + cz) });
   });
+  // ---- 데이터에 건물이 없는 두 곳은 위치만 비슷하게 잡아 새로 세운다(정확한 위치 아님, 사용자가 고칠 수 있게 아래 값만 바꾸면 된다) ----
+  const ADDED = [
+    { name: '철정상회', no: '1135-2', x: -16.5, z: -52, kind: 'shop' },      // 지번 1135-2는 건물 자료에 없음 → 이웃 필지 1135-1(-14,-49) 근처
+    { name: '철정터미널', no: '855-5', x: 23, z: -64, kind: 'stop' },        // 네이버 지도의 '철정정류소' 지번 → 855번대(학교·상가 건물) 근처 길가
+  ];
+  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
+  for (const a of ADDED) {
+    const g = new THREE.Group();
+    if (a.kind === 'shop') {
+      g.add(box(1.2, 1.7, 0.9, mat(NAMED_COLOR), 0, 0.85, 0));            // 단층 가게
+      g.add(box(1.4, 0.12, 1.1, mat('#7a4a3a'), 0, 1.76, 0));              // 지붕
+      g.add(box(0.5, 0.9, 0.05, mat('#8a6440'), 0.2, 0.45, 0.46));         // 문
+    } else {
+      const roof = mat('#5d7d6a');
+      [[-1, -0.5], [1, -0.5], [-1, 0.5], [1, 0.5]].forEach(([x, z]) => g.add(box(0.1, 1.6, 0.1, mat('#8d8d8d'), x, 0.8, z)));
+      g.add(box(2.4, 0.12, 1.4, roof, 0, 1.65, 0));                         // 승차장 지붕
+      g.add(box(1.6, 0.18, 0.4, mat('#8a6440'), 0, 0.4, -0.3));             // 대기 의자
+      g.add(box(0.5, 1.3, 0.08, mat('#e8735a'), 1.4, 0.65, 0.5));           // 정류소 표지
+    }
+    g.position.set(a.x, 0, a.z);
+    root.add(g);
+    const el = document.createElement('div');
+    el.className = 'tag sign';
+    labelsEl.appendChild(el);
+    tags.push({ el, n: 0, b: { name: a.name, no: a.no, use: '', area: 0 }, pos: new THREE.Vector3(CL.cx + a.x, 2.6, CL.cz + a.z) });
+  }
   scene.add(root);
 
   const v = new THREE.Vector3();
@@ -51,9 +77,9 @@ export function createChulleong(scene) {
       t.el.style.display = vis ? '' : 'none';
       if (!vis) continue;
       const near = playerPos && Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z) < 14;
-      t.el.textContent = t.b.name ? `🏪 ${t.b.name}${near ? ` · 지번 ${t.b.no}` : ''}` : near ? `#${t.n} · ${t.b.use} · 지번 ${t.b.no} · ${t.b.area}㎡` : `#${t.n}`;
+      t.el.textContent = t.b.name ? `${t.b.no === '855-5' ? '🚌' : '🏪'} ${t.b.name}${near ? ` · 지번 ${t.b.no}` : ''}` : near ? `#${t.n} · ${t.b.use} · 지번 ${t.b.no} · ${t.b.area}㎡` : `#${t.n}`;
       t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { root, ground, count: tags.length, candidates: tags.map((t) => ({ n: t.n, ...t.b })), updateLabels };
+  return { root, ground, count: CANDIDATES.length, candidates: tags.filter((t) => t.n).map((t) => ({ n: t.n, ...t.b })), updateLabels };
 }
