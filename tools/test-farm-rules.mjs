@@ -59,7 +59,10 @@ assert.equal(R.phaseOf(f.plots[0], t + 99), 'cleared');
 }
 // 작물 3종: 제철·성장 시간·수확량, 씨앗·종묘사
 {
-  assert.deepEqual(Object.keys(R.CROPS), ['corn', 'potato', 'cabbage']);
+  assert.deepEqual(Object.keys(R.CROPS), ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic']);
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) assert(R.cropsInSeason(season).length >= 1, season + ' 제철 작물이 있다');
+  assert.deepEqual(R.cropsInSeason('winter'), ['garlic']);
+  assert(R.SHOP.every((it) => ['seed', 'fert', 'tool'].includes(it.cat)), '종묘사 물건은 모두 탭이 있다');
   assert(R.isInSeason('corn', 'summer') && !R.isInSeason('corn', 'winter'));
   assert(R.isInSeason('potato', 'autumn') && R.isInSeason('cabbage', 'autumn') && !R.isInSeason('cabbage', 'summer'));
   for (const id of Object.keys(R.CROPS)) {

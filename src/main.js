@@ -27,6 +27,7 @@ import { testPoints } from './testmode.js'; // [TESTMODE] 출시 전 삭제
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
+import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
 import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
@@ -97,6 +98,7 @@ const places = createPlaces(scene);
 const chickenShop = createChicken(scene);
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
+const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
 // 클릭한 곳에 뜨는 목적지 표시
@@ -320,6 +322,7 @@ function updateElderGate(dt) {
   nearElders = near;
   player.holdBow(near && !elders.greeted);
   elders.update(dt, playing && area === 'duchon' && eldersDist(p.x, p.z) < 40);
+  coopStaff.update(dt, p);
 }
 
 function updatePlayer(dt) {
@@ -674,7 +677,7 @@ function boardTo(id) {
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
   { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 표를 골라 보세요', 1400); setSheet('ticket'); } },
-  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. 씨앗·퇴비·도구를 골라 보세요', 1800); setSheet('coop'); } },
+  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. ' + coopStaff.recommend(), 3200); setSheet('coop'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 const armed = new Set();
@@ -790,6 +793,7 @@ function frame() {
   places.updateLabels(camera, playing && area === 'duchon');
   chickenShop.updateLabels(camera, playing && area === 'duchon');
   elders.updateLabels(camera, playing && area === 'duchon');
+  coopStaff.updateLabels(camera, playing && area === 'duchon', player.root.position);
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
@@ -802,7 +806,7 @@ frame();
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
   get bgm() { return bgm; },
-  player, farm, homes, elders, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
+  player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   get caught() { return caught; },
   get playing() { return playing; },

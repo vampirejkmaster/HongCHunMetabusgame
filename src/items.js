@@ -6,6 +6,10 @@ export const ITEMS = {
   corn: { kind: 'crop', name: '옥수수', emoji: '🌽', live: true },
   potato: { kind: 'crop', name: '감자', emoji: '🥔', live: true },
   cabbage: { kind: 'crop', name: '배추', emoji: '🥬', live: true },
+  cucumber: { kind: 'crop', name: '오이', emoji: '🥒', live: true },
+  pumpkin: { kind: 'crop', name: '호박', emoji: '🎃', live: true },
+  carrot: { kind: 'crop', name: '당근', emoji: '🥕', live: true },
+  garlic: { kind: 'crop', name: '마늘', emoji: '🧄', live: true },
   // 고구마: 물을 많이 주면 안 되는 품종이라 나중에 이 특성을 넣을 예정. 지금은 카드 뼈대만 (심을 수 없음)
   sweetpotato: { kind: 'crop', name: '고구마', emoji: '🍠', live: false },
   // 아래 물고기는 홍천강 낚시를 넣을 때 쓸 자리표시예요(지금은 얻을 수 없음)

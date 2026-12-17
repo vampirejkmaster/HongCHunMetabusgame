@@ -1,6 +1,7 @@
-// 날씨·계절 연출. 계절은 오늘 날짜로 정하고, 현재 날씨는 무료 공개 날씨 서비스(Open-Meteo, 열쇠 불필요)에서 홍천읍 좌표로 읽어 와요.
+// 날씨·계절 연출. 계절은 실제 달력과 상관없이 실제 시간 일주일마다 봄→여름→가을→겨울로 돌고(game-season.js), 현재 날씨는 무료 공개 날씨 서비스(Open-Meteo, 열쇠 불필요)에서 홍천읍 좌표로 읽어 와요.
 // 날씨를 못 읽어 오면 계절 분위기만 적용해요. 주소 끝에 ?weather=snow (rain, clear, cloud, fog) ?season=autumn 을 붙이면 미리 볼 수 있어요.
 import * as THREE from 'three';
+import { gameSeason, daysLeft } from './game-season.js';
 
 const LAT = 37.69, LON = 127.89;   // 홍천읍 근처
 const SEASONS = {
@@ -9,7 +10,6 @@ const SEASONS = {
   autumn: { name: '가을', sky: '#e0cfae', ground: '#8a6d3a', sun: 1.5 },
   winter: { name: '겨울', sky: '#dde5ec', ground: '#8a8f94', sun: 1.3 },
 };
-const seasonOf = (month) => (month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter');
 
 // 날씨 코드 → 우리 분류 (clear / cloud / fog / rain / snow)
 function kindOf(code) {
@@ -24,7 +24,7 @@ const KIND_TEXT = { clear: ['☀️', '맑음'], cloud: ['⛅', '흐림'], fog: 
 
 export function createWeather({ scene, camera, hemi, sun, onText }) {
   const q = new URLSearchParams(location.search);
-  const season = SEASONS[q.get('season')] ? q.get('season') : seasonOf(new Date().getMonth() + 1);
+  const season = SEASONS[q.get('season')] ? q.get('season') : gameSeason(Date.now());
   let kind = 'clear', isDay = true, temp = null, live = false;
 
   const S = SEASONS[season];
@@ -67,7 +67,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     rain.visible = kind === 'rain';
     snow.visible = kind === 'snow';
     const [emoji, label] = KIND_TEXT[kind];
-    onText(`${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name}${live ? '' : ' (날씨는 미반영)'}`);
+    onText(`${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name}${q.get('season') ? '' : ` (${daysLeft(Date.now())}일 남음)`}${live ? '' : ' (날씨는 미반영)'}`);
   }
 
   async function load() {
