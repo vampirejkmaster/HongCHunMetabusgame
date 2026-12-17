@@ -213,6 +213,8 @@ export function createFarm(scene, onChange) {
     stock: (crop) => R.stock(state, crop),
     addStock: (crop, n) => R.addStock(state, crop, n),
     takeStock: (crop, n) => R.takeStock(state, crop, n),
+    addItem: act((id, grade, n) => R.addItem(state, id, grade, n)),
+    warehouse: () => R.warehouse(state),
     snapshot: () => R.snapshot(state),
     restore(snap) { state = R.restore(snap, now()); },
   };

@@ -7,6 +7,7 @@ import { createPlaces } from './places.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
 import { GRADES } from './farm-rules.js';
+import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
@@ -523,7 +524,9 @@ document.querySelectorAll('[data-term]').forEach((b) => b.addEventListener('clic
 }));
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
-const SHEETS = { farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
+const warehousePanel = document.getElementById('warehouse-panel');
+const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
+const SHEETS = { warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -532,10 +535,12 @@ function setSheet(name) {
   document.body.classList.toggle('sheet-open', !!name);
   if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
   if (name === 'trade') tradeUI.render();
+  if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') chickenUI.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
+document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
@@ -664,6 +669,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         toast(`🔭 시점: ${CAMERA_VIEWS[viewIndex].name}`, 1200);
         break;
       case 'farm': toggleSheet('farm'); break;
+      case 'warehouse': toggleSheet('warehouse'); break;
       case 'trade': toggleSheet('trade'); break;
       case 'map':
         playing = false; cancelTarget(); keys.clear();

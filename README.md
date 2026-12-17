@@ -79,6 +79,7 @@
 | `tools/notice-relay-worker.js` | (선택) 공지 가져오기용 작은 중계 |
 | `src/weather.js` | 날씨·계절 연출(하늘색, 비·눈) |
 | `src/busride.js` | 버스 창밖 풍경 장면 |
+| `src/items.js`·`src/warehouse-ui.js` | 📦 창고: 물건 카드(작물·물고기 종류 구분) 정의와 창고 화면. 지금은 옥수수만 쌓이고 물고기(은어)는 구조만 준비 |
 | `src/farm-rules.js` | 농사 5단계 규칙, 시간·가격 상수, 품질, 보관함(박스), 저장 형식. 화면 없이 `node tools/test-farm-rules.mjs` 로 시험 |
 | `src/farm.js` | 내 밭의 모양(이랑·돌·풀·옥수수)과 글자표 |
 | `src/lots.js` | 집터 20곳과 집터 안 배치 |

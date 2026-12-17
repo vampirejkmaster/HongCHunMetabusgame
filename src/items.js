@@ -1,0 +1,11 @@
+// 창고에 넣을 수 있는 물건의 "카드"(정의). 새 물건은 여기에 한 줄 더하면 창고 화면에 나와요. THREE 를 쓰지 않는다.
+// kind: crop(작물) | fish(물고기). live: false 면 아직 얻을 방법이 없고 구조만 준비된 물건
+// 작물의 실제 수확·가격 값은 farm-rules.js 의 CROPS 가 가지고 있고, 여기서는 창고에 보이는 모습만 정해요.
+export const KINDS = { crop: { name: '작물', emoji: '🌾' }, fish: { name: '물고기', emoji: '🐟' } };
+export const ITEMS = {
+  corn: { kind: 'crop', name: '옥수수', emoji: '🌽', live: true },
+  // 아래 물고기는 홍천강 낚시를 넣을 때 쓸 자리표시예요(지금은 얻을 수 없음)
+  sweetfish: { kind: 'fish', name: '은어', emoji: '🐟', live: false },
+};
+export const GRADES = ['하', '중', '상', '최상'];
+export const itemIds = (kind) => Object.keys(ITEMS).filter((id) => !kind || ITEMS[id].kind === kind);
