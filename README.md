@@ -70,6 +70,7 @@
 | `src/minimap.js` | 오른쪽 위 미니맵과 현재 위치 이름 |
 | `src/terrain-data.js` | 실제 DEM에서 구워 낸 높이 표(자동 생성) |
 | `tools/bake_terrain.py` | DEM을 위 높이 표로 바꾸는 스크립트 |
+| `src/fishing-rules.js` · `src/fishing.js` · `src/fishing-places.js` | 🎣 홍천강(상류·중류·하류)·꽁꽁낚시터: 규칙 / 버튼·매점·잡은 화면 / 장면. 꽁꽁낚시터는 게임 계절이 겨울일 때 열려요(시험: 주소 끝에 `?festival=1`). 규칙 시험 `node tools/test-fishing.mjs` |
 | `src/places.js` | 자은리 명소 3곳 건물과 이름표 |
 | `src/trade.js` | 포인트 지갑(시작 100P) |
 | `src/market-rules.js` · `src/market.js` · `src/market-ui.js` | 5일장 시간표·가격 한도 / 서버와 주고받기(요청 번호 rid 로 한 번만 처리) / 장터 창 |
