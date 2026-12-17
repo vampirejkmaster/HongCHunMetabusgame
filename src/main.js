@@ -661,6 +661,7 @@ function setSheet(name) {
   if (name === 'ticket') ticketUI.render();
   if (name === 'coop') shop.render();
   document.body.classList.toggle('sheet-open', !!name);
+  document.getElementById('fish-hud').style.visibility = name ? 'hidden' : '';     // 스타일 파일이 옛 것이어도 낚시 버튼이 창을 가리지 않게
   if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
   if (name === 'trade') { marketUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();

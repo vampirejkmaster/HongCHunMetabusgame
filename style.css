@@ -399,7 +399,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-side button, #fish-dex { width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--cream); color: var(--ink); font: inherit; font-size: 22px; line-height: 1; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; }
 #fish-side button small, #fish-dex small { font-size: 10px; font-weight: 800; }
 #fish-side button.hidden { display: none; }
-#fish-dex { position: absolute; right: 10px; top: 140px; background: #f4d23a; }
+#fish-dex { position: absolute; right: 10px; top: 218px; background: #f4d23a; }
 
 /* 창(매점·장비 등)이 열려 있으면 낚시 버튼을 숨겨 창 버튼을 가리지 않아요 */
 body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-dex, body.sheet-open #fish-best { display: none; }
