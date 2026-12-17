@@ -12,8 +12,19 @@ export const ITEMS = {
   garlic: { kind: 'crop', name: '마늘', emoji: '🧄', live: true },
   // 고구마: 물을 많이 주면 안 되는 품종이라 나중에 이 특성을 넣을 예정. 지금은 카드 뼈대만 (심을 수 없음)
   sweetpotato: { kind: 'crop', name: '고구마', emoji: '🍠', live: false },
-  // 아래 물고기는 홍천강 낚시를 넣을 때 쓸 자리표시예요(지금은 얻을 수 없음)
-  sweetfish: { kind: 'fish', name: '은어', emoji: '🐟', live: false },
+  // 물고기: 홍천강 낚시(src/fish-data.js 의 SPECIES 와 아이디가 같아야 해요)
+  sogari: { kind: 'fish', name: '쏘가리', emoji: '🐟', live: true },
+  kkeokji: { kind: 'fish', name: '꺽지', emoji: '🐟', live: true },
+  pirami: { kind: 'fish', name: '피라미', emoji: '🐟', live: true },
+  galgyeoni: { kind: 'fish', name: '갈겨니', emoji: '🐟', live: true },
+  kkuri: { kind: 'fish', name: '끄리', emoji: '🐟', live: true },
+  megi: { kind: 'fish', name: '메기', emoji: '🐟', live: true },
+  moraemuji: { kind: 'fish', name: '모래무지', emoji: '🐟', live: true },
+  ayu: { kind: 'fish', name: '은어', emoji: '🐠', live: true },
+  shiri: { kind: 'fish', name: '쉬리', emoji: '🐟', live: true },
+  trout: { kind: 'fish', name: '무지개송어', emoji: '🐟', live: true },
+  ginseng: { kind: 'fish', name: '인삼송어', emoji: '🐠', live: true },
+  sweetfish: { kind: 'fish', name: '은어(옛)', emoji: '🐟', live: false },
 };
 export const GRADES = ['하', '중', '상', '최상'];
 export const itemIds = (kind) => Object.keys(ITEMS).filter((id) => !kind || ITEMS[id].kind === kind);

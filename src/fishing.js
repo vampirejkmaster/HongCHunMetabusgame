@@ -1,0 +1,134 @@
+// 🎣 낚시 진행: 던지기 → 입질 기다리기 → 입질(HIT) → 릴링 줄다리기 → 잡기. 규칙은 fishing-rules.js, 어종은 fish-data.js,
+// 여기서는 화면(찌·물결·줄·물고기 그림자)과 버튼·진동만 맡는다. 강과 얼음구멍 모두 같은 흐름을 쓴다.
+import * as THREE from 'three';
+import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD } from './fish-data.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_WINDOW } from './fishing-rules.js';
+
+const $ = (id) => document.getElementById(id);
+
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast }) {
+  const hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
+  let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
+  let state = 'idle', cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0;
+
+  // ---- 장면 물건 ----
+  const group = new THREE.Group(); group.visible = false; scene.add(group);
+  const bobber = new THREE.Group();
+  bobber.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: '#e8e4d8' })));
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: '#d9453a' })); top.position.y = 0.12; bobber.add(top);
+  group.add(bobber);
+  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#f4f4f4' })); line.frustumCulled = false; group.add(line);
+  const rings = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; group.add(m); return m; });
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), new THREE.MeshBasicMaterial({ color: '#1f3b4d', transparent: true, opacity: 0.4, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.visible = false; group.add(shadow);
+  let ringT = 0;
+  const water = 0.06;
+
+  function setMsg(text, cls = '') { msg.textContent = text; msg.className = cls; }
+  function showHud() { hud.classList.toggle('hidden', !place); }
+  function setBtn(icon, label, cls = '') { btn.innerHTML = `${icon}<small>${label}</small>`; btn.className = cls; }
+  function vibrate(p) { try { navigator.vibrate?.(p); } catch { /* 지원하지 않는 기기 */ } }
+  function ripple(strength, at = 0.5) { ringT += at; }
+
+  function reset(keepMsg) {
+    state = 'idle'; cast = null; fight = null; roll = null; reeling = false;
+    group.visible = false; shadow.visible = false; hit.classList.add('hidden'); gauge.classList.add('hidden');
+    btn.classList.remove('hot');
+    setBtn('🎣', '캐스팅');
+    if (!keepMsg) setMsg('');
+  }
+  function setPlace(p) { place = p; reset(); showHud(); }
+
+  // ---- 던지기 ----
+  function castTo(x, z) {
+    if (!place || state !== 'idle') return false;
+    const ok = gear.ready(place.kind === 'ice' ? 'ice' : 'river');
+    if (!ok.ok) { toast(`🎣 ${ok.msg}`, 2600); return false; }
+    method = ok.method;
+    bait = gear.useBait(method);
+    tx = x; tz = z; onCast?.(x, z);
+    cast = createCast(METHODS[method].biteSec, bait ? BAITS[bait]?.bite ?? 1 : 1);
+    state = 'wait'; t = 0;
+    group.visible = true; bobber.position.set(x, water, z);
+    setBtn('🪢', '감기'); setMsg('찌를 지켜봐요… 입질이 오면 바로 감으세요!');
+    toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}로 던졌어요`, 1800);
+    return true;
+  }
+  // 버튼: 던지기 / 감기
+  function press(down) {
+    reeling = down;
+    if (!down) return;
+    if (state === 'idle') { const a = place?.aim?.(); if (a) { if (a.ok) castTo(a.x, a.z); else toast(a.msg, 2400); } return; }
+    if (state === 'wait') { toast('아직 입질이 없어요. 줄을 다시 감았어요', 1600); reset(); return; }
+    if (state === 'bite') hook();
+  }
+  function hook() {
+    roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait);
+    fight = createFight(strengthOf(roll.id, roll.cm));
+    state = 'fight'; hit.classList.add('hidden');
+    gauge.classList.remove('hidden');
+    shadow.visible = true; shadow.scale.setScalar(0.5 + roll.cm / 40);
+    setMsg('걸렸다! 누르고 있으면 감겨요. 세게 당기면 잠깐 놓으세요!');
+    setBtn('🪢', '꾹 눌러 감기', 'hot'); vibrate(40);
+  }
+
+  function finish(kind) {
+    const r = roll; const m = method;
+    reset(true);
+    if (kind === 'win') { setMsg(''); onCatch({ id: r.id, cm: r.cm, grade: gradeOfSize(r.id, r.cm), gold: r.id === 'goldginseng', method: m, place: place.id }); }
+    else if (kind === 'snap') { const lost = gear.onSnap(m); setMsg('줄이 끊어졌어요!', 'bad'); toast(`💥 줄이 끊어졌어요!${lost ? ' 루어를 잃어버렸어요' : ''}`, 2600); vibrate([60, 40, 60]); onSnap?.(lost); }
+    else { setMsg('놓쳤어요…', 'bad'); toast('🐟 놓쳤어요… 다시 도전해 보세요', 2200); }
+  }
+
+  const tip = new THREE.Vector3();
+  function update(dt) {
+    if (!place) return;
+    t += dt;
+    if (state === 'idle') return;
+    const p = getPlayer();
+    rodTip(tip);
+    // 줄: 낚싯대 끝에서 찌까지(감기는 만큼 짧아짐)
+    let bx = tx, bz = tz;
+    if (state === 'fight') { const k = Math.min(0.92, fight.progress); bx = tx + (p.x - tx) * k * 0.9; bz = tz + (p.z - tz) * k * 0.9; }
+    bobber.position.set(bx, water + (state === 'bite' ? -0.05 * Math.abs(Math.sin(t * 22)) : Math.sin(t * 2.4) * 0.02), bz);
+    const a = lineGeo.attributes.position; a.setXYZ(0, tip.x, tip.y, tip.z); a.setXYZ(1, bx, bobber.position.y + 0.1, bz); a.needsUpdate = true;
+    // 물결: 입질·줄다리기 땐 더 크고 자주, 큰 놈일수록 강하게
+    const s = state === 'fight' ? fight.s : state === 'bite' ? 0.5 : 0.08;
+    ringT += dt * (0.5 + 3.5 * s * (state === 'fight' && isSurging(fight) ? 1.6 : 1));
+    rings.forEach((r, i) => {
+      const ph = (ringT + i / 3) % 1;
+      r.position.set(bx, water + 0.02, bz); r.scale.setScalar(0.25 + ph * (0.9 + 2.4 * s));
+      r.material.opacity = (1 - ph) * (0.2 + 0.5 * s) * (state === 'wait' ? 0.5 : 1);
+    });
+
+    if (state === 'wait') {
+      cast.t += dt;
+      const ph = castPhase(cast);
+      if (ph === 'bite') {
+        state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait);
+        hit.classList.remove('hidden'); setMsg('입질이다! 지금 감으세요!', 'hot'); setBtn('❗', '지금 감기!', 'hot'); vibrate([30, 30, 30]);
+      }
+    } else if (state === 'bite') {
+      cast.t += dt;
+      if (castPhase(cast) === 'miss') { hit.classList.add('hidden'); finish('lost'); }
+    } else if (state === 'fight') {
+      stepFight(fight, dt, reeling);
+      const sg = isSurging(fight);
+      prog.style.width = `${Math.round(fight.progress * 100)}%`;
+      tens.style.width = `${Math.round(fight.tension * 100)}%`;
+      tens.className = fight.tension > 0.75 ? 'danger' : '';
+      gauge.classList.toggle('surge', sg);
+      setMsg(sg ? '⚠️ 세게 당겨요! 잠깐 놓으세요!' : fight.tension > 0.75 ? '줄이 팽팽해요, 잠깐 놓으세요' : '지금이에요! 꾹 눌러 감으세요', sg ? 'hot' : '');
+      if (sg && t - vibeAt > 0.25) { vibeAt = t; vibrate(vibeMs(fight.s)); }                       // 큰 놈일수록 길게 진동
+      // 물고기 그림자: 찌 아래에서 좌우로 요동 (surge 땐 크게)
+      shadow.position.set(bx + Math.sin(t * (sg ? 14 : 5)) * (sg ? 0.5 : 0.2) * (0.5 + fight.s), water + 0.01, bz);
+      bobber.position.x += Math.sin(t * 30) * (sg ? 0.08 * (0.5 + fight.s) : 0);
+      if (fight.status !== 'fight') finish(fight.status);
+    }
+  }
+  return {
+    setPlace, castTo, press, update, reset,
+    get state() { return state; }, get active() { return state !== 'idle'; }, get place() { return place; },
+    get busy() { return state === 'fight' || state === 'bite'; },
+  };
+}
