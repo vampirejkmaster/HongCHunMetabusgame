@@ -104,6 +104,7 @@ export function createPlaces(scene) {
     g.updateMatrixWorld(true);
     if (p.id === 'terminal') { const e = g.localToWorld(new THREE.Vector3(-1.1, 0, 2.6)); entrances.terminal = { x: e.x, z: e.z }; }
     if (p.id === 'coop') { const e = g.localToWorld(new THREE.Vector3(2.3, 0, 3.6)); entrances.coop = { x: e.x, z: e.z }; }   // 출입문 앞
+    if (p.id === 'coop') { const e = g.localToWorld(new THREE.Vector3(0.6, 0, 4.4)); entrances.coopStaff = { x: e.x, z: e.z, rot: p.rot }; }   // 안내 직원 자리(출입문 옆, 길 쪽을 본다)
     const el = document.createElement('div');
     el.className = 'tag sign';
     el.textContent = `${p.emoji} ${p.name}`;
