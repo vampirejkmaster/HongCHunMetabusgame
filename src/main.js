@@ -17,6 +17,9 @@ import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './l
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
 import { createMarketUI } from './market-ui.js';
+import { createBazaar, BAZAAR } from './bazaar.js';
+import { createSnacks } from './snacks.js';
+import { createSnackUI } from './snack-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
@@ -99,9 +102,12 @@ const market = createMarket({
   notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
+const snacks = createSnacks({ wallet: trade.wallet });
+snacks.restore(save.data.snacks);
 const marketUI = createMarketUI(market, trade.wallet, document.getElementById('trade-body'), toast);
 const places = createPlaces(scene);
 const chickenShop = createChicken(scene);
+const bazaar = createBazaar(scene);
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
@@ -252,7 +258,7 @@ function handleTap(cx, cy) {
 }
 
 // ---------- 이동 ----------
-const SPEED = 5;
+const SPEED = 5;     // 걷는 빠르기 (장터 간식을 먹으면 잠깐 빨라져요: snacks.speedMul)
 const move = new THREE.Vector3();
 let facing = 0;
 let sitting = false;      // 의자에 앉아 있는 중
@@ -372,7 +378,7 @@ function updatePlayer(dt) {
   let speed01 = 0;
   if (move.lengthSq() > 0) {
     move.normalize();
-    const step = Math.min(SPEED * dt, target && !keys.size ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
+    const step = Math.min(SPEED * snacks.speedMul() * dt, target && !keys.size ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
     if (area === 'hongcheon') {
       nx = clamp(nx, HC_BOUNDS.minX, HC_BOUNDS.maxX); nz = clamp(nz, HC_BOUNDS.minZ, HC_BOUNDS.maxZ);
@@ -407,10 +413,21 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 
 // 내 농장·포인트를 5초마다, 동작 직후, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: [], market: market.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten }); }
+function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: [], market: market.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten, snacks: snacks.eaten }); }
 let saveTimer = 0;
 function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
+// 장터 마당: 장이 열렸는지, 올라온 물건이 좌판에 보이는지 1초마다 맞추고, 마당 근처에 있으면 8초마다 목록을 새로 받는다
+function syncBazaar() {
+  const c = market.clock();
+  bazaar.setOpen(c.open, `${Math.ceil(c.ms / 60000)}분 뒤 열려요`);
+  bazaar.setStalls(market.items);
+  const q = player.root.position;
+  if (sheetName === 'trade' && !(area === 'duchon' && bazaar.inside(q.x, q.z, 10))) setSheet(null);   // 마당을 벗어나면 거래 창을 닫는다
+  if (playing && area === 'duchon' && bazaar.inside(q.x, q.z, 25)) { if (Date.now() - lastBazaarPull > 8000) { lastBazaarPull = Date.now(); market.refresh(); } }
+}
+let lastBazaarPull = 0;
+setInterval(syncBazaar, 1000);
 setInterval(() => mp.sendFarm(farmLook(farm.state, Date.now() / 1000)), 1000);   // 내 밭 모습을 이웃에게 (바뀐 때만 전송)
 addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
@@ -509,7 +526,10 @@ function currentAction() {
       }];
     }
     if (ph === 'planting' || ph === 'growing') return [`💧 물 주기 (${farm.state.plots[i].crop.water}/${WATER_MAX})`, () => {
-      if (farm.water(i)) toast(waterToast(farm.state.plots[i].crop.water), 1800); else toast('물은 더 줄 수 없어요', 1200);
+      if (farm.water(i)) {
+        const bonus = snacks.useWaterSave() && farm.water(i);   // 찐옥수수·메밀전병 혜택: 한 번 눌러도 두 번 줘요
+        toast((bonus ? '🌽 간식 힘! 물이 두 번 줘졌어요<br>' : '') + waterToast(farm.state.plots[i].crop.water), 1800);
+      } else toast('물은 더 줄 수 없어요', 1200);
     }];
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
@@ -554,6 +574,8 @@ const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : 'duchon'));
 const chickenPanel = document.getElementById('chicken-panel');
+const snackPanel = document.getElementById('snack-panel');
+const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.8); });
 chickenUI.restore(save.data.meals);
 const shopBody = document.getElementById('shop-body');
@@ -563,7 +585,7 @@ const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
-const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
+const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, snack: snackPanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -575,6 +597,7 @@ function setSheet(name) {
   if (name === 'trade') { marketUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') chickenUI.render();
+  if (name === 'snack') snackUI.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
@@ -583,6 +606,7 @@ document.getElementById('trade-close').addEventListener('click', () => setSheet(
 document.getElementById('coop-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
+document.getElementById('snack-close').addEventListener('click', () => setSheet(null));
 document.getElementById('name-close').addEventListener('click', () => setSheet(null));
 
 // ---------- 친구와 만나기 ----------
@@ -687,11 +711,14 @@ const SPOTS = [
   { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. ' + coopStaff.recommend(), 3200); setSheet('coop'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
+// 5일장 마당: 거래소(늘 열림, 장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
+SPOTS.push({ area: 'duchon', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.clock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 매시 정각부터 20분 열려요 · ${Math.ceil(c.ms / 60000)}분 뒤에 다시 와 주세요`, 3200); } } });
+bazaar.food.forEach((f) => SPOTS.push({ area: 'duchon', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 const armed = new Set();
 function checkSpots() {
   const p = player.root.position;
   SPOTS.forEach((sp, i) => {
-    if (sp.area !== area) return;
+    if (sp.area !== area || (sp.active && !sp.active())) return;
     const d = Math.hypot(p.x - sp.x, p.z - sp.z);
     if (d < sp.r && !armed.has(i)) { armed.add(i); sp.open(); }
     else if (d > sp.r + 2.5) armed.delete(i);
@@ -711,7 +738,14 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         break;
       case 'farm': toggleSheet('farm'); break;
       case 'warehouse': toggleSheet('warehouse'); break;
-      case 'trade': toggleSheet('trade'); break;
+      case 'trade': {
+        // 장터 창은 장터 마당 안에서 열려요. 멀리 있으면 마당 입구까지 걸어가요
+        const q = player.root.position;
+        if (area === 'duchon' && bazaar.inside(q.x, q.z, 6)) toggleSheet('trade');
+        else if (area === 'duchon') { setSheet(null); cancelTarget(); setTarget(bazaar.gate.x, bazaar.gate.z); toast('🧺 5일장 마당으로 걸어가요 (마을 가운데 길 서쪽)', 2600); }
+        else toast('🧺 5일장은 두촌면에서 열려요', 2200);
+        break;
+      }
       case 'map':
         playing = false; cancelTarget(); keys.clear();
         setSheet(null);
@@ -798,6 +832,7 @@ function frame() {
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
   chickenShop.updateLabels(camera, playing && area === 'duchon');
+  bazaar.updateLabels(camera, playing && area === 'duchon', player.root.position);
   elders.updateLabels(camera, playing && area === 'duchon');
   coopStaff.updateLabels(camera, playing && area === 'duchon', player.root.position);
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
