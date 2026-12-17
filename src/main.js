@@ -609,7 +609,7 @@ function enterRegion(r) {
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
   mp.setRoom(area === 'chulleong' ? null : area);     // 철정리는 아직 서버 방이 없어 혼자 둘러본다
-  document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리 · 후보 건물' : r.name;
+  document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : r.name;
   document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
   regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -617,7 +617,7 @@ function enterRegion(r) {
   placeCamera(true);
   refreshFarmUI();
   toast(area === 'chulleong'
-    ? '🏘️ 철정리예요. 번호 붙은 건물이 가게 후보예요. 가까이 가면 주소가 보여요'
+    ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
     : area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
     : '🏡 우리 집과 <b>넓은 밭</b>이에요. 밭에 가서 <b>밭 갈기</b>부터 해 보세요', 4200);
@@ -755,7 +755,7 @@ function frame() {
   elders.updateLabels(camera, playing && area === 'duchon');
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
-  cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
+  cl.updateLabels(camera, playing && area === 'chulleong');
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }
