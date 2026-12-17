@@ -103,6 +103,7 @@ export function createPlaces(scene) {
     scene.add(g);
     g.updateMatrixWorld(true);
     if (p.id === 'terminal') { const e = g.localToWorld(new THREE.Vector3(-1.1, 0, 2.6)); entrances.terminal = { x: e.x, z: e.z }; }
+    if (p.id === 'coop') { const e = g.localToWorld(new THREE.Vector3(2.3, 0, 3.6)); entrances.coop = { x: e.x, z: e.z }; }   // 출입문 앞
     const el = document.createElement('div');
     el.className = 'tag sign';
     el.textContent = `${p.emoji} ${p.name}`;

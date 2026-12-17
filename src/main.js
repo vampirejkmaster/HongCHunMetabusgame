@@ -6,6 +6,7 @@ import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
+import { isInSeason, WATER_MAX, ROT_WATER } from './farm-rules.js';
 import { GRADES } from './farm-rules.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
@@ -406,23 +407,28 @@ addEventListener('pagehide', saveAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
 
 function refreshHud() {
-  harvestCountEl.textContent = farm.stock('corn');
+  harvestCountEl.textContent = Object.keys(CROPS).reduce((n, id) => n + farm.stock(id), 0);
   document.getElementById('points').textContent = trade.wallet.points;
 }
+let seedPick = 'corn';
+const SEASON_KO = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 function refreshFarmUI() {
   refreshHud();
   const { seeds, items, storage } = farm.state;
   const tools = ['hoe', 'fork', 'shovel'].filter((id) => items[id]).map((id) => `${TOOL_NAME[id]} ${items[id]}개`).join(' · ') || '없음 (맨손)';
   const lines = [
     ['👒', '밀짚모자', '착용 중 (기본 지급)'],
-    [CROPS.corn.emoji, '옥수수씨앗', `${seeds.corn}개`],
+    ...Object.entries(CROPS).map(([id, c]) => [c.emoji, `${c.name}씨앗${id === seedChoice() ? ' ✔ 심을 씨앗' : ''}`, `${seeds[id]}개 · 제철 ${SEASON_KO[c.seasons[0]]}${c.seasons[1] ? '·' + SEASON_KO[c.seasons[1]] : ''}`]),
     ['💩', '퇴비', `${items.compost}개`],
     ['⬛', '멀칭 비닐', `${items.mulch}개`],
     ['⛏️', '도구', tools],
-    ['📦', '보관함', `박스 ${storage.boxes.length}개 · 옥수수 ${farm.stock('corn')}개`],
+    ['📦', '보관함', `박스 ${storage.boxes.length}개 · ` + Object.entries(CROPS).map(([id, c]) => `${c.name} ${farm.stock(id)}개`).join(' · ')],
   ];
-  cropList.replaceChildren(...lines.map(([emoji, name, text]) => {
+  const seedIds = Object.keys(CROPS);
+  cropList.replaceChildren(...lines.map(([emoji, name, text], n) => {
     const row = document.createElement('div'); row.className = 'trow';
+    const sid = seedIds[n - 1];
+    if (sid && seeds[sid] > 0) { row.style.cursor = 'pointer'; row.onclick = () => { seedPick = sid; refreshFarmUI(); }; }
     row.innerHTML = `<span class="emoji">${emoji}</span><div><b>${name}</b><small>${text}</small></div>`;
     return row;
   }));
@@ -430,7 +436,7 @@ function refreshFarmUI() {
 
 // ---------- 농사 행동 ----------
 const actBtn = document.getElementById('act-btn');
-const needShop = (what) => toast(`${what} 없어요.<br><b>터미널 → 종묘사</b>를 선택하세요`, 3200);
+const needShop = (what) => toast(`${what} 없어요.<br><b>두촌농협</b>을 방문하세요`, 3200);
 
 // 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
@@ -439,6 +445,20 @@ function nearPlot() {
   if (focusPlot >= 0 && dist(farm.plots[focusPlot]) < 0.9) return focusPlot;
   const best = farm.plots.reduce((x, y) => (dist(y) < dist(x) ? y : x));
   return dist(best) < 0.9 ? best.i : -1;
+}
+// 심을 작물: 가진 씨앗 중 지금 계절 제철인 것을 먼저, 없으면 가진 것 아무거나. 씨앗이 없으면 null
+// (여러 종류를 가졌으면 재배 창의 씨앗 줄을 눌러 고른다)
+function seedChoice() {
+  const have = Object.keys(CROPS).filter((id) => farm.state.seeds[id] > 0);
+  if (!have.length) return null;
+  if (!have.includes(seedPick)) seedPick = have.find((id) => isInSeason(id, weather.season)) ?? have[0];
+  return seedPick;
+}
+function waterToast(n) {
+  if (n >= ROT_WATER) return '💧 물을 10번 다 줬어요… 너무 많이 준 것 같아요';
+  if (n === ROT_WATER - 1) return `💧 ${n}/${WATER_MAX} · 더 주면 작물이 썩을지도 몰라요`;
+  if (n >= 7) return `💧 ${n}/${WATER_MAX} · 물이 조금 많아요`;
+  return `💧 물을 줬어요 (${n}/${WATER_MAX})`;
 }
 const TOOL_NAME = { shovel: '삽', fork: '쇠스랑', hoe: '괭이' };
 function startTill(i) {
@@ -450,10 +470,10 @@ function arrive(i, kind) {
   const ph = farm.phase(i);
   if (ph === 'wild') {
     if (kind) startTill(i);
-    else toast(`밭을 갈아야 합니다${farm.bestTool() ? '' : '<br>종묘사에서 도구를 사면 더 빨리 갈아요'}`, 2600);
+    else toast(`밭을 갈아야 합니다${farm.bestTool() ? '' : '<br>농협에서 도구를 사면 더 빨리 갈아요'}`, 2600);
   } else if (ph === 'cleared' && !farm.state.items.compost) needShop('퇴비가');
   else if (ph === 'composted' && !farm.state.items.mulch) needShop('멀칭 비닐이');
-  else if (ph === 'mulched' && !farm.state.seeds.corn) needShop('옥수수씨앗이');
+  else if (ph === 'mulched' && !seedChoice()) needShop('씨앗이');
 }
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
@@ -470,11 +490,22 @@ function currentAction() {
     if (ph === 'wild') return ['⛏️ 밭 갈기', () => startTill(i)];
     if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); }];
     if (ph === 'composted') return ['⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); }];
-    if (ph === 'mulched') return ['🌱 옥수수 심기', () => { if (!farm.plant(i, 'corn', weather.kind)) needShop('옥수수씨앗이'); }];
-    if (ph === 'planting') return ['💧 물 주기', () => toast(farm.water(i) ? '💧 물을 줬어요' : '물은 충분해요', 1200)];
-    if (ph === 'ripe') return ['🧺 수확하기', () => {
+    if (ph === 'mulched') {
+      const id = seedChoice();
+      if (!id) return ['🌱 씨앗이 없어요 · 농협으로', () => needShop('씨앗이')];
+      const c = CROPS[id];
+      return [`🌱 ${c.emoji}${c.name} 심기${isInSeason(id, weather.season) ? '' : ' (비제철)'}`, () => {
+        if (!farm.plant(i, id, weather.season)) needShop('씨앗이');
+        else if (!isInSeason(id, weather.season)) toast('🍂 제철이 아니라 더디 자라고 수확도 적어요', 2600);
+      }];
+    }
+    if (ph === 'planting' || ph === 'growing') return [`💧 물 주기 (${farm.state.plots[i].crop.water}/${WATER_MAX})`, () => {
+      if (farm.water(i)) toast(waterToast(farm.state.plots[i].crop.water), 1800); else toast('물은 더 줄 수 없어요', 1200);
+    }];
+    if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
-      if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})`, 2600);
+      if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
+      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})`, 2600);
     }];
     return null;
   }
@@ -517,23 +548,19 @@ const chickenPanel = document.getElementById('chicken-panel');
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.8); });
 chickenUI.restore(save.data.meals);
 const shopBody = document.getElementById('shop-body');
-const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); saveAllSoon(); });
-document.querySelectorAll('[data-term]').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('[data-term]').forEach((x) => x.classList.toggle('on', x === b));
-  document.getElementById('ticket-body').classList.toggle('hidden', b.dataset.term !== 'ticket');
-  shopBody.classList.toggle('hidden', b.dataset.term !== 'shop');
-  if (b.dataset.term === 'shop') shop.render(); else ticketUI.render();
-}));
+const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); saveAllSoon(); }, () => weather.season);
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
-const SHEETS = { warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
+const coopPanel = document.getElementById('coop-panel');
+const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
-  if (name === 'ticket') { ticketUI.render(); shop.render(); }
+  if (name === 'ticket') ticketUI.render();
+  if (name === 'coop') shop.render();
   document.body.classList.toggle('sheet-open', !!name);
   if (name === 'farm') { farmHint.textContent = '우리 집 밭으로 가면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
   if (name === 'trade') tradeUI.render();
@@ -544,6 +571,7 @@ const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
+document.getElementById('coop-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
 document.getElementById('name-close').addEventListener('click', () => setSheet(null));
@@ -645,7 +673,8 @@ function boardTo(id) {
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
-  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요 (매표소·종묘사)', 1400); setSheet('ticket'); } },
+  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 표를 골라 보세요', 1400); setSheet('ticket'); } },
+  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. 씨앗·퇴비·도구를 골라 보세요', 1800); setSheet('coop'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 const armed = new Set();
@@ -683,7 +712,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
   });
 });
 document.getElementById('btn-help').addEventListener('click', () =>
-  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 밭 갈기 → 퇴비 → 멀칭 → 심기 → 수확<br>재료: 터미널 → 종묘사', 5000));
+  toast('이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 밭 갈기 → 퇴비 → 멀칭 → 심기 → 수확<br>재료·씨앗: 두촌농협 종묘사', 5000));
 
 // ---------- 처음 접속 인트로 ----------
 // 처음 한 번만: 시작하기(소리 허용용 첫 터치) → 버스 창밖 풍경 → 홍천터미널 도착 → 제목과 지역 선택. ?intro=1 이면 다시 봄.
@@ -734,7 +763,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
-  homes.setBoxes(farm.state.storage.boxes.length, `📦 ${CROPS.corn.boxName}`);
+  homes.setBoxes(farm.state.storage.boxes.length, '📦 수확 박스');
   trade.update(dt);
   weather.update(dt);
   seasonscape.update(dt);
