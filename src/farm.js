@@ -11,6 +11,7 @@ const M = {
   seed: mat('#e8d9a0'), leaf: mat('#5f9a3c'), leaf2: mat('#7cb34a'),
   stalk: mat('#6f9f3f'), husk: mat('#8fbf55'), cob: mat('#f2c335'),
   tuber: mat('#b98b5a'), leafY: mat('#c9b04a'), leafDark: mat('#3f7d33'), head: mat('#bcd98a'), headIn: mat('#e6f0b8'), cabSeed: mat('#4a3a2c'),
+  cuke: mat('#4e9a3a'), vine: mat('#78a845'), gourd: mat('#e08a2a'), gourdG: mat('#7fa84a'), carrotO: mat('#ee8a2c'), feather: mat('#59a63f'), garlicW: mat('#f1ece0'), garlicG: mat('#6fae52'), garlicY: mat('#c9bb62'),
   rock: mat('#9a9589'), weed: mat('#4f8a34'),
   mulch: new THREE.MeshStandardMaterial({ color: '#343c4c', roughness: 0.28, metalness: 0.25 }),   // 반들거리는 검은 비닐
 };
@@ -156,7 +157,60 @@ function cabbagePlant(stage, i) {
   }
   return s;
 }
-const PLANTS = { corn: cornPlant, potato: potatoPlant, cabbage: cabbagePlant };
+// 오이: 지지대 없이 낮게 뻗는 덩굴 잎 + 수확 때 초록 오이가 달린다
+function cucumberPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) { const sd = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), M.seed); sd.scale.y = 0.5; sd.position.y = 0.03; s.add(sd); }
+  else if (stage === 1) { for (let k = 0; k < 2; k++) s.add(flat(0.17, 0.14, M.leaf2, 0.06 * (k ? 1 : -1), 0.12, 0, k * 1.6, 0.6 * (k ? -1 : 1))); }
+  else {
+    const n = stage === 2 ? 4 : 6;
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i; s.add(flat(0.3, 0.26, k % 2 ? M.leaf : M.vine, Math.cos(a) * 0.17, 0.3 + (k % 3) * 0.12, Math.sin(a) * 0.17, -a, 0.3)); }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, stage === 2 ? 0.45 : 0.75, 5), M.stalk); stem.position.y = stage === 2 ? 0.22 : 0.37; s.add(stem);
+    if (stage === 3) for (let k = 0; k < 2; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.4, 7), M.cuke); c.position.set(0.15 * (k ? 1 : -1), 0.3, 0.08); c.rotation.z = 0.12 * (k ? 1 : -1); s.add(c); }
+  }
+  return s;
+}
+// 호박: 큰 잎이 땅에 넓게 퍼지고 수확 때 주황 호박이 앉는다
+function pumpkinPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) { const sd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), M.seed); sd.scale.y = 0.5; sd.position.y = 0.03; s.add(sd); }
+  else if (stage === 1) { for (let k = 0; k < 2; k++) s.add(flat(0.2, 0.16, M.leaf2, 0.07 * (k ? 1 : -1), 0.1, 0, k * 1.4, 0.5 * (k ? -1 : 1))); }
+  else {
+    const n = stage === 2 ? 4 : 6;
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i; s.add(flat(stage === 2 ? 0.36 : 0.5, 0.36, k % 2 ? M.leafDark : M.leaf, Math.cos(a) * 0.22, 0.12 + (k % 2) * 0.06, Math.sin(a) * 0.22, -a, 0.25)); }
+    if (stage === 3) { const g = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), M.gourd); g.scale.y = 0.75; g.position.set(0.08, 0.17, 0.12); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.1, 5), M.stalk); t.position.set(0.08, 0.34, 0.12); s.add(g, t); }
+  }
+  return s;
+}
+// 당근: 깃털 같은 잎, 수확 때 흙 위로 주황 머리가 보인다
+function carrotPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) { const sd = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), M.cabSeed); sd.position.y = 0.03; s.add(sd); }
+  else if (stage === 1) { for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.22, 4), M.leaf2); b.position.set((k - 1) * 0.06, 0.12, 0); b.rotation.z = (k - 1) * 0.35; s.add(b); } }
+  else {
+    const n = stage === 2 ? 5 : 7, h = stage === 2 ? 0.34 : 0.5;
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i; const b = new THREE.Mesh(new THREE.ConeGeometry(0.035, h, 4), k % 2 ? M.feather : M.leaf2); b.position.set(Math.cos(a) * 0.08, h / 2 + 0.05, Math.sin(a) * 0.08); b.rotation.set(Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3); s.add(b); }
+    if (stage === 3) { const top = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 5), M.carrotO); top.scale.y = 0.55; top.position.y = 0.02; s.add(top); }
+  }
+  return s;
+}
+// 마늘: 멀칭 비닐 구멍을 뚫고 올라온 좁고 곧은 잎. 수확 때는 잎 끝이 누렇고 하얀 마늘통이 비닐 위로 살짝 보인다
+function garlicPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), M.garlicW); c.scale.y = 0.7; c.position.y = 0.03; s.add(c); }   // 비닐 구멍에 심은 쪽
+  else {
+    const n = stage === 1 ? 2 : stage === 2 ? 4 : 5, h = stage === 1 ? 0.28 : stage === 2 ? 0.6 : 0.85;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + i;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.014), stage === 3 && k % 2 ? M.garlicY : M.garlicG);
+      b.position.set(Math.cos(a) * 0.05, h / 2 + 0.02, Math.sin(a) * 0.05); b.rotation.set(Math.sin(a) * 0.22, a, -Math.cos(a) * 0.22);
+      s.add(b);
+    }
+    if (stage === 3) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 7, 6), M.garlicW); bulb.scale.y = 0.75; bulb.position.y = 0.03; s.add(bulb); }
+  }
+  return s;
+}
+const PLANTS = { corn: cornPlant, potato: potatoPlant, cabbage: cabbagePlant, cucumber: cucumberPlant, pumpkin: pumpkinPlant, carrot: carrotPlant, garlic: garlicPlant };
 
 export function buildCrop(stage, id = 'corn') {
   const g = new THREE.Group();

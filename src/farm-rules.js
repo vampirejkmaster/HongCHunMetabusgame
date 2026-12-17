@@ -17,8 +17,16 @@ export const CROPS = {
   corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 12, basePrice: 10, growSec: 30, seasons: ['summer'], seedPrice: 5 },
   potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', yield: 10, basePrice: 8, growSec: 40, seasons: ['summer', 'autumn'], seedPrice: 5 },   // 초가을 수확
   cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', yield: 8, basePrice: 12, growSec: 50, seasons: ['autumn'], seedPrice: 6 },
+  // 계절 작물 추가: 봄 오이, 여름 호박, 가을 당근, 겨울 마늘 (값은 모두 임시)
+  cucumber: { name: '오이', boxName: '홍천오이', emoji: '🥒', yield: 10, basePrice: 9, growSec: 35, seasons: ['spring'], seedPrice: 5 },
+  pumpkin: { name: '호박', boxName: '홍천호박', emoji: '🎃', yield: 8, basePrice: 13, growSec: 55, seasons: ['summer'], seedPrice: 6 },
+  carrot: { name: '당근', boxName: '홍천당근', emoji: '🥕', yield: 10, basePrice: 9, growSec: 45, seasons: ['autumn'], seedPrice: 5 },
+  garlic: { name: '마늘', boxName: '홍천마늘', emoji: '🧄', yield: 12, basePrice: 11, growSec: 60, seasons: ['winter'], seedPrice: 6 },   // 멀칭 비닐을 뚫고 올라오는 겨울 작물
 };
+
 export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
+// 지금 계절에 제철인 작물 아이디들 (농협 직원 추천·종묘사 정렬에 쓴다)
+export const cropsInSeason = (season) => Object.keys(CROPS).filter((id) => isInSeason(id, season));
 export const growSecOf = (id, off) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1);
 export const yieldOf = (id, off) => (off ? Math.max(1, Math.floor(CROPS[id].yield * OFF_SEASON_YIELD)) : CROPS[id].yield);
 
@@ -39,13 +47,15 @@ export function gradeOf(water, random = Math.random) {
 
 // ---- 종묘사 (값은 임시) ----
 export const SHOP = [
-  { id: 'compost', name: '퇴비', emoji: '💩', price: 5 },
-  { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 5 },
-  ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice })),
-  { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3 },
-  { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2 },
-  { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1 },
+  { id: 'compost', name: '퇴비', emoji: '💩', price: 5, cat: 'fert' },
+  { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 5, cat: 'fert' },
+  ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice, cat: 'seed' })),
+  { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3, cat: 'tool' },
+  { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2, cat: 'tool' },
+  { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1, cat: 'tool' },
 ];
+// 종묘사 탭 (구매 창을 갈래별로 나눈다)
+export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', name: '💩 비료' }, { id: 'tool', name: '⛏️ 도구' }];
 
 export const PLOT_COUNT = 1;       // 밭 수. 늘리면 밭마다 시간(t0)을 따로 잰다 (lots.js 의 PLOT_OFFSETS 도 함께)
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
@@ -61,7 +71,7 @@ export function litterOf(seed) {
 export function newFarm() {
   return {
     items: { compost: 0, mulch: 0, shovel: 0, fork: 0, hoe: 0 },
-    seeds: { corn: 5, potato: 0, cabbage: 0 },
+    seeds: Object.fromEntries(Object.keys(CROPS).map((id) => [id, id === 'corn' ? 5 : 0])),
     wear: { hat: 'straw' },                       // 갈색 밀짚모자(기본 지급, 착용)
     // 보관함: 수확 박스 + 낱개(산 것·돌려받은 것). capacity 는 나중에 창고를 살 때 쓴다 (null = 제한 없음)
     storage: { boxes: [], loose: {}, stacks: {}, capacity: null },   // stacks: 창고에 쌓는 물건(물고기 등) { 아이디: [하,중,상,최상 개수] }
