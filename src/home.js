@@ -1,9 +1,10 @@
 // 집 한 채: 집, 명패, 쉬는 의자, 선풍기, (내 집이면) 수확 박스. 내 집과 접속 중인 이웃 집을 같이 다룬다.
 import * as THREE from 'three';
+import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 import { LOTS, HOME_SPOTS } from './lots.js';
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
+const mat = (c) => makeMat(c);
 const M = {
   wall: mat('#efe6d2'), roof: mat('#5a7f9e'), door: mat('#7a5534'), glass: mat('#a9cbe0'),
   wood: mat('#a47c4f'), fan: mat('#dfe6ea'), blade: mat('#7ab6e0'), cloth: mat('#c9b99a'),

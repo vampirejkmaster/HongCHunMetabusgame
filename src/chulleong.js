@@ -2,6 +2,7 @@
 // 사용자가 지번으로 알려 준 가게 4곳(철정상회·에덴슈퍼·철정정류장·뚜레한우)만 세운다.
 // 땅은 평지로 두었다(철정리 높낮이는 아직 없음). 도로·하천은 가진 자료 범위 안에서만 그린다.
 import * as THREE from 'three';
+import { makeMat } from './gfx.js';
 import { SHOP_BUILDINGS } from './chulleong-data.js';
 import { CL_ROADS, CL_RIVERS } from './chulleong-roads-data.js';
 import { buildRoadsOverlay } from './roads.js';
@@ -10,7 +11,7 @@ export const CL = { cx: 800, cz: 0 };
 export const CL_BOUNDS = { minX: CL.cx - 66, maxX: CL.cx + 66, minZ: CL.cz - 66, maxZ: CL.cz + 66 };
 export const CL_SPAWN = { x: CL.cx - 6, z: CL.cz - 44 };   // 가게 4곳이 모인 곳 바로 남쪽
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
+const mat = (c) => makeMat(c);
 const COLORS = { 뚜레한우: '#e8c46a', 에덴슈퍼: '#e8735a' };   // 뚜레한우 외관은 노란 벽, 에덴슈퍼는 임시 색
 const HEIGHT = { 뚜레한우: 2.4, 에덴슈퍼: 1.8 };   // 1칸=10m라 실제 높이의 약 3배로 키웠다
 
