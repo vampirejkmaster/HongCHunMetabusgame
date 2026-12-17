@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TERRAIN } from './terrain-data.js';
 import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
+import { buildRoadsOverlay, inRiver } from './roads.js';
 
 export const WORLD_SIZE = 140;      // 땅 한 변 길이 (게임 1칸 = 실제 약 10m)
 export const WALK_RADIUS = 42;      // 캐릭터가 걸을 수 있는 반지름
@@ -27,9 +28,7 @@ const PADS = [
 PADS.forEach((p) => { if (p.h === null) p.h = baseHeight(p.x, p.z); });
 const smooth = (t) => t * t * (3 - 2 * t);
 
-// 하천(임시 위치): 실제 골짜기 바닥을 따라 동쪽으로 흐르게 두었다
-export function streamX(z) { return 55 + Math.sin(z * 0.06) * 4; }
-const nearStream = (x, z) => Math.abs(x - streamX(z));
+// 도로·하천은 실제 모양(src/roads-data.js)을 땅 위에 입힌다. 하천 안인지는 inRiver(x, z)로 안다.
 
 // 지형 높이
 export function heightAt(x, z) {
@@ -43,12 +42,8 @@ export function heightAt(x, z) {
   // 집터 마을은 네모나게 평평히 다진다
   const out = Math.hypot(Math.max(HOMELAND.minX - x, 0, x - HOMELAND.maxX), Math.max(HOMELAND.minZ - z, 0, z - HOMELAND.maxZ));
   if (out < 9) h *= smooth(out / 9);
-  const c = nearStream(x, z);
-  if (c < 3.5) h -= 0.5 * (1 - smooth(c / 3.5));   // 하천 바닥을 살짝 판다
   return h;
 }
-// 하천을 판 자국을 뺀 높이 (물 높이 계산용)
-function bankHeight(x, z) { return heightAt(x, z) + (nearStream(x, z) < 3.5 ? 0.5 * (1 - smooth(nearStream(x, z) / 3.5)) : 0); }
 
 // 정해진 씨앗으로 매번 같은 배치를 만드는 난수
 function seeded(seed) {
@@ -71,14 +66,12 @@ export function buildWorld(scene) {
   const cGrass = new THREE.Color('#7f9a52');
   const cMeadow = new THREE.Color('#a9a56e');
   const cHill = new THREE.Color('#4e6b3c');
-  const cPath = new THREE.Color('#bfae86');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const h = heightAt(x, z);
     pos.setY(i, h);
     let c = cGrass.clone().lerp(cMeadow, 0.5 + 0.5 * Math.sin(x * 0.2 + z * 0.13));
     if (h > 2.5) c = c.lerp(cHill, Math.min(1, (h - 2.5) / 7));
-    if (Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2.2 && Math.abs(x) < 40) c = cPath.clone(); // 흙길
     colors.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -89,18 +82,8 @@ export function buildWorld(scene) {
   scene.add(ground);
   groundMeshes.push(ground);
 
-  // ---------- 냇물 ----------
-  const water = new THREE.Group();
-  const wMat = new THREE.MeshStandardMaterial({ color: '#6fa6c0', flatShading: true, roughness: 0.3, transparent: true, opacity: 0.85 });
-  for (let z = -68; z < 68; z += 4) {
-    const x = streamX(z);
-    const piece = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.1, 6), wMat);
-    piece.position.set(x, bankHeight(x, z) - 0.22, z + 2);
-    piece.rotation.y = Math.cos(z * 0.08) * 0.35;
-    piece.receiveShadow = true;
-    water.add(piece);
-  }
-  scene.add(water);
+  // ---------- 실제 도로·하천 (얇은 판) ----------
+  buildRoadsOverlay(scene, heightAt);
 
   // ---------- 나무 ----------
   const trunkMat = mat('#6b4a2e');
@@ -136,7 +119,7 @@ export function buildWorld(scene) {
   // 산자락에 소나무 숲: 경사지에만 심고, 마을·밭·하천 근처는 비움
   const inLot = (x, z) => LOTS.some((l) => Math.abs(x - l.x) < LOT_HALF.w + 2 && Math.abs(z - l.z) < LOT_HALF.d + 2);
   const clearZone = (x, z) =>
-    nearStream(x, z) < 6 || Math.hypot(x - 28, z - 8) < 30 || inLot(x, z) || Math.hypot(x, z - 4) < 6;
+    inRiver(x, z) || Math.hypot(x - 28, z - 8) < 30 || inLot(x, z) || Math.hypot(x, z - 4) < 6;
   for (let i = 0; i < 1100; i++) {
     const x = (rand() - 0.5) * (WORLD_SIZE - 4), z = (rand() - 0.5) * (WORLD_SIZE - 4);
     const h = heightAt(x, z);
@@ -172,5 +155,5 @@ export function buildWorld(scene) {
     groundMeshes.push(pad);
   }
 
-  return { groundMeshes, ground, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => nearStream(x, z) < 1.8 };
+  return { groundMeshes, ground, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => inRiver(x, z) };
 }
