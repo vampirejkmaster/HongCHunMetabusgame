@@ -66,9 +66,6 @@ export function createElders(scene, createCharacter) {
     document.getElementById('labels').appendChild(bubble);
     return { ch, bubble, say: '', until: 0, head: new THREE.Vector3(cx + pe.x, y0 + PLAT.h + 1.75, cz + z) };
   });
-  const sign = document.createElement('div');
-  sign.className = 'tag sign'; sign.style.display = 'none'; sign.textContent = '🪵 마을 평상';
-  document.getElementById('labels').appendChild(sign);
 
   // 이야기 돌리기: 한 묶음을 한 줄씩 말하고, 잠깐 쉰 뒤 다른 이야기
   let chat = null, line = 0, timer = 2, last = -1, clock = 0, story = false, first = -1;
@@ -129,8 +126,6 @@ export function createElders(scene, createCharacter) {
       }
       v.set(cx, y0 + 2.6, cz).project(camera);
       const vis = close && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-      sign.style.display = vis ? '' : 'none';
-      if (vis) sign.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     },
   };
 }

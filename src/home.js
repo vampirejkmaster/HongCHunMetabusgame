@@ -60,10 +60,7 @@ export function createHomes(scene, season) {
   const homes = new Map();           // key('me' 또는 이웃 id) → { slot, group, tag }
   const boxes = new THREE.Group();
   scene.add(boxes);
-  const boxTag = document.createElement('div');
-  boxTag.className = 'tag'; boxTag.style.display = 'none';
-  labelsEl.appendChild(boxTag);
-  let boxKey = '', boxPos = null;
+  let boxKey = '';
 
   function remove(key) {
     const h = homes.get(key); if (!h) return;
@@ -86,6 +83,7 @@ export function createHomes(scene, season) {
       homes.set(key, h);
     }
     h.tag.textContent = `🏠 ${name}`;
+    h.mine = key === 'me';                     // 이름표는 우리 집만 띄워요
   }
 
   // 내 집 안 자리(의자·박스 등)의 월드 좌표
@@ -96,7 +94,7 @@ export function createHomes(scene, season) {
   }
 
   // 수확 박스: 밭 하나 수확할 때마다 하나씩 집 옆에 쌓인다
-  function setBoxes(count, label) {
+  function setBoxes(count) {
     const mine = homes.get('me'); if (!mine) return;
     const key = `${mine.slot}:${count}`;
     if (key === boxKey) return;
@@ -111,8 +109,6 @@ export function createHomes(scene, season) {
       g.traverse((m) => { m.castShadow = true; });
       boxes.add(g);
     }
-    boxTag.textContent = `${label} × ${count}`;
-    boxPos = count ? { x: p.x, y: y + 1.4, z: p.z } : null;
   }
 
   const v = new THREE.Vector3();
@@ -125,9 +121,8 @@ export function createHomes(scene, season) {
   function updateLabels(camera, show) {
     for (const h of homes.values()) {
       const p = h.group.position;
-      place(h.tag, p.x + HOME_SPOTS.house.x + 1.5, p.y + 1.9, p.z + HOME_SPOTS.house.z + 1.9, camera, show && camera.position.distanceTo(p) < 45);
+      place(h.tag, p.x + HOME_SPOTS.house.x + 1.5, p.y + 1.9, p.z + HOME_SPOTS.house.z + 1.9, camera, show && h.mine && camera.position.distanceTo(p) < 45);
     }
-    place(boxTag, boxPos?.x || 0, boxPos?.y || 0, boxPos?.z || 0, camera, show && !!boxPos);
   }
 
   return {

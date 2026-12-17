@@ -8,7 +8,7 @@
   <meta property="og:title" content="홍천 한 달 살이" />
   <meta property="og:description" content="홍천에서 한 달 살아 보는 3D 농촌 체험 게임" />
   <meta name="application-name" content="홍천 한 달 살이" />
-  <link rel="stylesheet" href="style.css?v=20261217x" />
+  <link rel="stylesheet" href="style.css?v=20261218a" />
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
   </script>
@@ -87,7 +87,7 @@
   <section id="trade-panel" class="sheet hidden">
     <div class="sheet-head"><b>🧺 5일장 장터</b><button id="trade-close" class="x" aria-label="닫기">✕</button></div>
     <div id="trade-body"></div>
-    <p class="hint small">매시 정각부터 20분 동안 장이 서요(한국 시간). 마을 가운데 길 서쪽 장터 마당에서 열려요. 포인트는 진짜 돈이 아니에요.</p>
+    <p class="hint small">매시 정각부터 20분 동안 장이 서요(한국 시간). 아래 🧺 장터 버튼으로 5일장에 가요. 포인트는 진짜 돈이 아니에요.</p>
   </section>
 
   <!-- 군청 공지 게시판: 전체 화면 -->
@@ -138,7 +138,7 @@
     <div id="fish-msg"></div>
     <div id="fish-hit" class="hidden">❗ HIT!</div>
     <div id="fish-side"><button id="fish-chum" type="button" class="hidden">🍚<small>떡밥 0</small></button><button id="fish-pull" type="button" class="hidden">🪢<small>거두기</small></button><button id="fish-wear" type="button" class="hidden" data-on="false">🥾<small>입기</small></button></div>
-    <button id="fish-dex" type="button">📒<small>도감</small></button>
+    <div id="fish-pad"><button type="button" data-dir="up" aria-label="위으로 걷기">▲</button><button type="button" data-dir="left" aria-label="왼쪽으로 걷기">◀</button><button type="button" data-dir="right" aria-label="오른쪽으로 걷기">▶</button><button type="button" data-dir="down" aria-label="아래으로 걷기">▼</button></div>
     <button id="fish-btn" type="button">🎣<small>캐스팅</small></button>
   </div>
   <div id="catch-card" class="hidden" role="dialog" aria-label="잡은 물고기">
@@ -173,6 +173,6 @@
   <!-- 잠깐 떴다가 사라지는 알림 -->
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="src/main.js?v=20261217x"></script>
+  <script type="module" src="src/main.js?v=20261218a"></script>
 </body>
 </html>

@@ -358,11 +358,11 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 /* ---------- 낚시 ---------- */
 #fish-hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
 #fish-btn {
-  position: absolute; right: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); width: 82px; height: 82px; border-radius: 50%;
-  border: 0; background: #4f7a3a; color: #fff; font: inherit; font-size: 30px; line-height: 1; box-shadow: 0 5px 0 #3a5c2a, var(--shadow);
+  position: absolute; right: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); width: 74px; height: 74px; border-radius: 50%;
+  border: 0; background: #4f7a3a; color: #fff; font: inherit; font-size: 27px; line-height: 1; box-shadow: 0 5px 0 #3a5c2a, var(--shadow);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
 }
-#fish-btn small { font-size: 12px; font-weight: 800; }
+#fish-btn small { font-size: 11px; font-weight: 800; }
 #fish-btn.hot { background: #d9453a; box-shadow: 0 5px 0 #a32e26, var(--shadow); animation: fishpulse .5s infinite alternate; }
 #fish-btn:active { transform: translateY(3px); }
 @keyframes fishpulse { to { transform: scale(1.07); } }
@@ -397,11 +397,14 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .catch-box h3 { margin: 4px 0 8px; font-size: 20px; color: var(--ink); }
 #catch-note div { margin: 2px 0; }
 
-#fish-side { position: absolute; right: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 168px); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-#fish-side button, #fish-dex { width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--cream); color: var(--ink); font: inherit; font-size: 22px; line-height: 1; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; }
-#fish-side button small, #fish-dex small { font-size: 10px; font-weight: 800; }
+#fish-side { position: absolute; right: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 160px); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#fish-side button { width: 41px; height: 41px; border-radius: 50%; border: 0; background: var(--cream); color: var(--ink); font: inherit; font-size: 15px; line-height: 1; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; }
+#fish-side button small { font-size: 8px; white-space: nowrap; font-weight: 800; }
 #fish-side button.hidden { display: none; }
-#fish-dex { position: absolute; right: 10px; top: 218px; background: #f4d23a; }
+#fish-pad { position: absolute; left: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); display: grid; grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); }
+#fish-pad button { border: 0; border-radius: 10px; background: rgba(255, 253, 242, .85); color: var(--ink); font-size: 13px; box-shadow: var(--shadow); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; padding: 0; }
+#fish-pad button:active { background: #f6d860; }
+#fish-pad [data-dir=up] { grid-area: 1 / 2; } #fish-pad [data-dir=left] { grid-area: 2 / 1; } #fish-pad [data-dir=right] { grid-area: 2 / 3; } #fish-pad [data-dir=down] { grid-area: 3 / 2; }
 
 /* 창(매점·장비 등)이 열려 있으면 낚시 버튼을 숨겨 창 버튼을 가리지 않아요 */
-body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-dex, body.sheet-open #fish-best { display: none; }
+body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-pad, body.sheet-open #fish-best { display: none; }
