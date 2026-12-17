@@ -10,6 +10,8 @@ import { createMarket } from '../src/market.js';
 assert.deepEqual(MK.MARKET, MR.MARKET);
 for (const k of ['PRICE_MIN', 'PRICE_MAX', 'QTY_MAX', 'MAX_MY_LISTINGS', 'MERCHANT_SEC', 'MERCHANT_LIMIT']) assert.deepEqual(MK[k], MR[k], k);
 assert.deepEqual(MK.BASE_PRICE, MR.BASE_PRICE);
+import { SPECIES } from '../src/fish-data.js';
+for (const [id, s] of Object.entries(SPECIES)) if (id !== 'goldginseng') assert.equal(MR.BASE_PRICE[id], s.price, `${id} 물고기 시세`);
 for (const id of Object.keys(CROPS)) assert.equal(MR.BASE_PRICE[id], CROPS[id].basePrice, `${id} 시세가 farm-rules 와 같아야 한다`);
 
 // 시간표: 한국 시간 정각부터 20분

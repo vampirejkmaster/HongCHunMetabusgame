@@ -1,0 +1,100 @@
+// 🎣 낚시 장비·미끼·기록과 꽁꽁축제 먹거리. THREE·DOM 을 쓰지 않는다. 값은 모두 임시.
+import { BAITS } from './fish-data.js';
+
+// cat: 매점 칸(river: 쏘가리/견지, ice: 꽁꽁축제 낚시용품). pack: 미끼는 묶음으로 팔아요
+export const GEAR = {
+  minnow: { name: '미노우 루어', emoji: '🪝', price: 30, cat: 'sogari', method: 'minnow', desc: '물에 뜨는 물고기 모양 루어. 쏘가리·끄리를 노려요 (줄이 끊기면 가끔 잃어버려요)' },
+  jighead: { name: '지그헤드+그럽웜', emoji: '🪱', price: 25, cat: 'sogari', method: 'jighead', desc: '바닥을 훑는 채비. 꺽지·쏘가리에 좋아요 (줄이 끊기면 가끔 잃어버려요)' },
+  kyunji: { name: '견지대', emoji: '🎣', price: 40, cat: 'kyunji', method: 'kyunji', desc: '손으로 줄을 감는 전통 견지낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
+  worm: { name: '지렁이 10마리', emoji: '🪱', price: 8, cat: 'kyunji', pack: 10, bait: 'worm', desc: '큰 고기도 잘 물어요' },
+  maggot: { name: '구더기 10마리', emoji: '🐛', price: 10, cat: 'kyunji', pack: 10, bait: 'maggot', desc: '입질이 빨라요' },
+  icerod: { name: '얼음낚싯대', emoji: '🎣', price: 20, cat: 'ice', method: 'ice', desc: '얼음구멍용 짧은 낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
+  icebait: { name: '송어 미끼 10개', emoji: '🪱', price: 8, cat: 'ice', pack: 10, bait: 'icebait', desc: '송어가 좋아하는 미끼' },
+};
+export const SHOP_CATS = {
+  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시']],
+  ice: [['ice', '🧊 낚시용품'], ['food', '🍢 먹거리']],
+};
+// 꽁꽁축제 먹거리: 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
+export const FOODS = [
+  { id: 'troutgrill', name: '송어구이', emoji: '🐟', price: 12, desc: '숯불에 노릇노릇' },
+  { id: 'troutsashimi', name: '송어회', emoji: '🍣', price: 15, desc: '쫄깃한 송어회' },
+  { id: 'eomuk', name: '어묵', emoji: '🍢', price: 3, desc: '뜨끈한 국물과 함께' },
+  { id: 'hotteok', name: '호떡', emoji: '🥞', price: 4, desc: '달콤한 씨앗 호떡' },
+  { id: 'bungeoppang', name: '붕어빵', emoji: '🐟', price: 3, desc: '바삭한 팥 붕어빵' },
+  { id: 'ramyeon', name: '컵라면', emoji: '🍜', price: 4, desc: '얼음 위에서 먹는 라면' },
+  { id: 'yuja', name: '유자차', emoji: '🍵', price: 3, desc: '몸이 사르르 녹아요' },
+];
+const RECORD_MAX = 200;
+
+const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '을' : '를'; };
+const eun = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '은' : '는'; };
+export function createGear(wallet) {
+  const owned = Object.fromEntries(Object.keys(GEAR).map((k) => [k, 0]));
+  const eaten = Object.fromEntries(FOODS.map((f) => [f.id, 0]));
+  const records = {};                         // { 어종: { cm, at } }
+  let method = 'minnow', bait = 'worm';
+  const int = (x, max = 9999) => (Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0);
+
+  function buy(id) {
+    const g = GEAR[id];
+    if (!g) return { ok: false, msg: '그런 물건은 없어요' };
+    if (wallet.points < g.price) return { ok: false, msg: `포인트가 모자라요 (${g.price}P 필요)` };
+    if ((g.method === 'kyunji' || g.method === 'ice') && owned[id] > 0) return { ok: false, msg: `${g.name}${eun(g.name)} 이미 있어요` };
+    wallet.points -= g.price; owned[id] += g.pack || 1;
+    return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀어요 (-${g.price}P)` };
+  }
+  function eat(id) {
+    const f = FOODS.find((x) => x.id === id);
+    if (!f) return { ok: false, msg: '그런 음식은 없어요' };
+    if (wallet.points < f.price) return { ok: false, msg: `포인트가 모자라요 (${f.price}P 필요)` };
+    wallet.points -= f.price; eaten[id]++;
+    return { ok: true, msg: `${f.emoji} ${f.name} 냠냠! 몸이 따뜻해져요 (-${f.price}P)` };
+  }
+  // 지금 쓸 수 있는 낚시 방법(장비가 있어야 하고 미끼가 필요한 것은 미끼도 있어야 한다)
+  const hasBait = (m) => (m === 'kyunji' ? owned.worm + owned.maggot > 0 : m === 'ice' ? owned.icebait > 0 : true);
+  const hasRod = (m) => owned[m === 'ice' ? 'icerod' : m] > 0;
+  const methodsFor = (place) => (place === 'ice' ? ['ice'] : ['minnow', 'jighead', 'kyunji']);
+  const available = (place) => methodsFor(place).filter((m) => hasRod(m));
+  // 이번에 던질 수 있는지. 방법을 지정하지 않으면 고른 방법(없으면 가진 것 중 하나)
+  function ready(place) {
+    const list = available(place);
+    if (!list.length) return { ok: false, msg: place === 'ice' ? '얼음낚싯대가 없어요. 매점에서 사 주세요' : '낚싯대가 없어요. 낚시터 매점에서 사 주세요' };
+    const m = list.includes(method) ? method : list[0];
+    if (!hasBait(m)) return { ok: false, msg: '미끼가 떨어졌어요. 매점에서 사 주세요' };
+    return { ok: true, method: m };
+  }
+  // 던질 때 미끼를 하나 쓴다. 쓴 미끼 이름(없으면 null)
+  function useBait(m) {
+    if (m === 'ice') { owned.icebait--; return 'icebait'; }
+    if (m !== 'kyunji') return null;
+    const pick = owned[bait] > 0 ? bait : bait === 'worm' ? 'maggot' : 'worm';
+    owned[pick]--; return pick;
+  }
+  // 줄이 끊겼을 때: 루어는 가끔 잃어버린다. 잃어버렸으면 true
+  function onSnap(m, rand = Math.random) {
+    if ((m === 'minnow' || m === 'jighead') && rand() < 0.15) { owned[m]--; return true; }
+    return false;
+  }
+  // 기록: 그 어종에서 가장 큰 것이면 새 기록
+  function record(id, cm, at = Date.now()) {
+    const old = records[id]?.cm ?? 0;
+    return { isNew: cm > old, old, save() { if (cm > (records[id]?.cm ?? 0)) records[id] = { cm, at }; } };
+  }
+  const snapshot = () => ({ owned: { ...owned }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait });
+  function restore(s) {
+    if (!s || typeof s !== 'object') return;
+    for (const k of Object.keys(owned)) owned[k] = int(s.owned?.[k]);
+    for (const k of Object.keys(eaten)) eaten[k] = int(s.eaten?.[k]);
+    for (const [id, r] of Object.entries(s.records && typeof s.records === 'object' ? s.records : {}).slice(0, RECORD_MAX)) {
+      if (/^[a-z]{2,16}$/.test(id) && Number.isFinite(r?.cm) && r.cm > 0 && r.cm < 300) records[id] = { cm: Math.round(r.cm * 10) / 10, at: Number.isFinite(r.at) ? r.at : 0 };
+    }
+    if (['minnow', 'jighead', 'kyunji'].includes(s.method)) method = s.method;
+    if (BAITS[s.bait]) bait = s.bait;
+  }
+  return {
+    owned, eaten, records, buy, eat, ready, available, useBait, onSnap, record, snapshot, restore, hasBait,
+    get method() { return method; }, set method(m) { method = m; },
+    get bait() { return bait; }, set bait(b) { bait = b; },
+  };
+}

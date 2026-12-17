@@ -352,3 +352,40 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #map-credit { position: fixed; right: 8px; top: 176px; width: 132px; text-align: right; font-size: 9px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.7); pointer-events: none; line-height: 1.3; }
 
 .tag.speech { background: #fff7e6; color: #6b3f1d; border: 2px solid #f0b57a; border-radius: 16px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.2); pointer-events: none; }
+
+/* ---------- 낚시 ---------- */
+#fish-hud { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+#fish-btn {
+  position: absolute; right: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); width: 82px; height: 82px; border-radius: 50%;
+  border: 0; background: #4f7a3a; color: #fff; font: inherit; font-size: 30px; line-height: 1; box-shadow: 0 5px 0 #3a5c2a, var(--shadow);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer;
+}
+#fish-btn small { font-size: 12px; font-weight: 800; }
+#fish-btn.hot { background: #d9453a; box-shadow: 0 5px 0 #a32e26, var(--shadow); animation: fishpulse .5s infinite alternate; }
+#fish-btn:active { transform: translateY(3px); }
+@keyframes fishpulse { to { transform: scale(1.07); } }
+#fish-hit { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 0 6px #d9453a, 0 3px 0 #a32e26; animation: fishpulse .3s infinite alternate; }
+#fish-msg { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); max-width: 86%; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--ink); background: rgba(255, 253, 242, .92); padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow); }
+#fish-msg:empty { display: none; }
+#fish-msg.hot, #fish-msg.bad { background: #ffe1dc; color: #a32e26; }
+#fish-gauge { position: absolute; left: 50%; top: 188px; transform: translateX(-50%); width: min(300px, 80%); display: flex; flex-direction: column; gap: 5px; }
+#fish-gauge.surge { animation: shake .12s infinite; }
+@keyframes shake { 0% { transform: translateX(-50%) translateX(-3px); } 100% { transform: translateX(-50%) translateX(3px); } }
+#fish-gauge .bar { position: relative; height: 16px; border-radius: 9px; background: rgba(255, 255, 255, .75); overflow: hidden; box-shadow: inset 0 0 0 2px rgba(60, 60, 50, .25); }
+#fish-gauge .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #5fa0d0; transition: width .08s linear; }
+#fish-gauge .bar.tens i { background: #e0b43a; }
+#fish-gauge .bar.tens i.danger { background: #d9453a; }
+#fish-gauge .bar span { position: absolute; inset: 0; text-align: center; font-size: 10.5px; line-height: 16px; font-weight: 800; color: #3b3a33; }
+#catch-card { position: fixed; inset: 0; z-index: 30; background: rgba(30, 35, 25, .55); display: flex; align-items: center; justify-content: center; }
+#catch-card.hidden { display: none; }
+.catch-box { background: var(--cream); border-radius: 20px; padding: 12px; width: min(420px, 94vw); box-shadow: var(--shadow); text-align: center; }
+.catch-box canvas { width: 100%; height: auto; border-radius: 14px; display: block; }
+#catch-note { margin: 8px 0 4px; font-size: 13px; color: var(--ink); min-height: 1.2em; }
+.catch-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.catch-btns button { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; background: var(--cream-dim); color: var(--ink); cursor: pointer; }
+.catch-btns .primary { background: var(--green); color: #fff; }
+.catch-btns .hidden { display: none; }
+.fish-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.fish-pick button { text-align: left; border: 0; border-radius: 14px; padding: 9px 12px; font: inherit; background: var(--cream-dim); color: var(--ink); cursor: pointer; }
+.fish-pick button b { display: block; font-size: 14px; } .fish-pick button small { color: var(--ink-soft); font-size: 11.5px; }
+.fish-banner { background: #dff0fb; color: #1f4a6a; border-radius: 12px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin-top: 6px; }

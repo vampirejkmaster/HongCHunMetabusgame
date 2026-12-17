@@ -25,7 +25,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
 
   const connected = () => getRoom() === 'duchon';
   const clock = (now = Date.now()) => marketClock(now);
-  const sellable = () => farm.warehouse().filter((e) => ITEMS[e.id].kind === 'crop' && ITEMS[e.id].live);
+  const sellable = () => farm.warehouse().filter((e) => (ITEMS[e.id].kind === 'crop' || ITEMS[e.id].kind === 'fish') && ITEMS[e.id].live);
 
   // 서버에 접속했을 때: 못 끝낸 요청을 다시 보내고 장터 목록·우편을 받는다
   function sync() {

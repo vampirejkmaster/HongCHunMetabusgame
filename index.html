@@ -63,6 +63,7 @@
       <button data-action="farm"><span class="emoji">🌱</span>재배</button>
       <button data-action="warehouse"><span class="emoji">📦</span>창고</button>
       <button data-action="trade"><span class="emoji">🧺</span>장터</button>
+      <button data-action="fish"><span class="emoji">🎣</span>낚시터</button>
       <button data-action="map"><span class="emoji">🗺️</span>지역</button>
     </nav>
   </div>
@@ -119,6 +120,30 @@
     <div id="shop-body"></div>
     <p class="hint small">씨앗·퇴비·멀칭 비닐·도구값은 임시 값이에요. 포인트로만 사고, 진짜 돈은 쓰지 않아요.</p>
   </section>
+
+  <!-- 낚시: 낚시터 고르기·장비·기록 / 매점 / 낚시 중 버튼 / 잡은 물고기 카드 -->
+  <section id="fish-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🎣 낚시터</b><button id="fish-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="fish-body"></div>
+  </section>
+  <section id="fishshop-panel" class="sheet hidden">
+    <div class="sheet-head"><b id="fishshop-title">🎣 낚시터 매점</b><button id="fishshop-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="fishshop-body"></div>
+    <p class="hint small">값은 임시예요. 포인트로만 사요.</p>
+  </section>
+  <div id="fish-hud" class="hidden">
+    <div id="fish-gauge" class="hidden"><div class="bar"><i id="fish-prog"></i><span>거리</span></div><div class="bar tens"><i id="fish-tens"></i><span>줄 팽팽함</span></div></div>
+    <div id="fish-msg"></div>
+    <div id="fish-hit" class="hidden">❗ HIT!</div>
+    <button id="fish-btn" type="button">🎣<small>캐스팅</small></button>
+  </div>
+  <div id="catch-card" class="hidden" role="dialog" aria-label="잡은 물고기">
+    <div class="catch-box">
+      <canvas id="catch-canvas" width="480" height="320"></canvas>
+      <p id="catch-note"></p>
+      <div class="catch-btns"><button id="catch-save" type="button" class="primary">📸 기록하고 이미지 저장</button><button id="catch-close" type="button">닫기</button></div>
+    </div>
+  </div>
 
   <!-- 5일장 먹거리 노점 -->
   <section id="snack-panel" class="sheet hidden">

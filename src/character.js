@@ -119,6 +119,13 @@ export function createCharacter(opts = {}) {
     arms[1].add(g);
     tools[id] = g;
   }
+  // 낚싯대: 오른손에 쥐고 앞쪽 위로 뻗는다. tip 은 줄이 시작되는 끝 점
+  const rod = new THREE.Group();
+  rod.add(part(0.05, 0.5, 0.05, mat('#3b3b3b'), 0, -0.1, 0), part(0.03, 1.9, 0.03, mat('#2f5d50'), 0, -1.3, 0));
+  const tip = new THREE.Object3D(); tip.position.set(0, -2.25, 0); rod.add(tip);
+  rod.position.y = -0.42; rod.rotation.x = -2.35; rod.visible = false;
+  arms[1].add(rod);
+  tools.rod = rod;
   let tillOn = false, tillPhase = 0;
 
   // ---------- 동작 ----------
@@ -179,6 +186,7 @@ export function createCharacter(opts = {}) {
   return {
     root, update: updateTill, wave,
     till(on) { if (on && !tillOn) tillPhase = 0; tillOn = !!on; },
+    rodTip(out) { return tip.getWorldPosition(out); },
     setTool(id) { for (const [k, g] of Object.entries(tools)) g.visible = k === id; },
     sit(on, mode = 'chair') { sitWant = !!on; if (SIT[mode]) sitMode = mode; },
     get sitting() { return sitWant; },
