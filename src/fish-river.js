@@ -97,8 +97,6 @@ export function createFishRiver(scene) {
     hut.add(box(1.8, 0.8, 0.6, mat('#9a7448'), 0, 0.4, 2.1));      // 계산대
     hut.position.set(hx, 0, hz); g.add(hut);
     addTag(`🎣 ${R.name} 매점`, hx, 4.2, hz);
-    addTag(`🏞️ ${R.name}`, hx + 8, 3.4, hz - 2);
-    for (const sx of [0, 1.8]) g.add(box(0.12, 1.5, 0.12, mat('#6e5232'), hx + 8 + sx - 0.9, 0.75, hz - 2));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }

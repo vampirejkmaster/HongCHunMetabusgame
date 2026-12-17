@@ -70,7 +70,7 @@ export function createFishUI({ gear, body, toast, festivalOpen, travel, getArea,
     const wrap = [tabs(), tab === 'place' ? placeTab() : tab === 'gear' ? gearTab() : recTab()];
     body.replaceChildren(...wrap);
   }
-  return { render, reset() { step = 'root'; }, openRec() { tab = 'rec'; render(); } };
+  return { render, reset() { step = 'root'; } };
 }
 
 // 낚시터 매점: 칸(쏘가리/견지/낚시용품/먹거리)별로 보여 줘요

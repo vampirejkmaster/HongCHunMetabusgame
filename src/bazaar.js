@@ -1,13 +1,16 @@
-// 🧺 5일장 장터 마당: 두촌면 마을 가운데 길가에 장이 서는 마당. 장이 열리면 천막과 좌판이 펼쳐지고, 닫히면 사무소와 안내판만 남아요.
+// 🧺 5일장 장터: 두촌면 지도와 떨어진 별도 맵(x=2000). 상인·손님·천막은 늘 북적이고, 사고팔기·먹거리는 장이 열린 동안만 돼요.
 // 좌판 5곳에는 지금 장터에 올라온 물건(내 것 포함)이 실제로 놓여 보이고, 먹거리 노점 4곳에서는 포인트로 간식을 사 먹어요.
 // 이 파일은 그림과 자리만 맡고, 장 시간·물건 목록·값은 market.js / snacks.js 가 정해요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
-import { heightAt } from './world.js';
 import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 
-export const BAZAAR = { x: 16, z: -1, w: 24, d: 13 };          // 마당 가운데와 크기
+export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
+export const BZ_BOUNDS = { minX: BAZAAR.x - 17, maxX: BAZAAR.x + 17, minZ: -10, maxZ: 15 };
+export const BZ_SPAWN = { x: BAZAAR.x, z: 10.5 };              // 입구(남쪽)
+const SHOUTS = ['골라골라! 싸다 싸!', '뻥이요~ 💥', '홍천 찰옥수수 왔어요!', '덤 하나 더 드릴게!', '뜨끈한 어묵 잡숴 봐요', '오늘 장 마지막 떨이!', '아이고 반가워요!', '한 봉지에 삼천 원!'];
+const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f', '#c8554a'];
 export const SELLER_STALLS = 5;
 const ROW_Z = 3.9, STEP = 4.3;
 const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8' };
@@ -65,66 +68,108 @@ function buildOffice() {
   return g;
 }
 
-function groundPad() {
-  const { w, d } = BAZAAR;
-  const geo = new THREE.PlaneGeometry(w, d, 24, 12); geo.rotateX(-Math.PI / 2);
-  const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, heightAt(BAZAAR.x + p.getX(i), BAZAAR.z + p.getZ(i)) + 0.05 - heightAt(BAZAAR.x, BAZAAR.z));
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, mat('#cdb88f')); m.receiveShadow = true;
-  return m;
+function addGround(root) {
+  const flat = (w, d, color, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; root.add(m); return m; };
+  const outer = flat(160, 140, '#a9b57a', 0);
+  flat(36, 26, '#cdb88f', 0.02).position.z = 2;
+  return outer;
 }
 
-export function createBazaar(scene, { onChange } = {}) {
+export function createBazaar(scene, createCharacter) {
   const root = new THREE.Group();
-  root.position.set(BAZAAR.x, heightAt(BAZAAR.x, BAZAAR.z), BAZAAR.z);
-  root.add(groundPad());
-  const stallsGroup = new THREE.Group(); root.add(stallsGroup);          // 장이 서는 동안만 보임
+  root.position.set(BAZAAR.x, 0, BAZAAR.z);
+  const ground = addGround(root);
   const labelsEl = document.getElementById('labels');
   const tags = [];
   function tag(text, pos, cls = 'tag sign') {
     const el = document.createElement('div'); el.className = cls; el.textContent = text; el.style.display = 'none'; labelsEl.appendChild(el);
-    const t = { el, pos, always: false, stall: true, text }; tags.push(t); return t;
+    const t = { el, pos, always: false, text }; tags.push(t); return t;
   }
-  const place = (obj, lx, lz, ry) => { obj.position.set(lx, heightAt(BAZAAR.x + lx, BAZAAR.z + lz) - root.position.y - 0.02, lz); obj.rotation.y = ry; return obj; };
+  const place = (obj, lx, lz, ry) => { obj.position.set(lx, 0, lz); obj.rotation.y = ry; return obj; };
   const world = (lx, lz) => ({ x: BAZAAR.x + lx, z: BAZAAR.z + lz });
 
   // 사무소: 서쪽 끝, 남쪽을 바라봄
   const office = place(buildOffice(), -BAZAAR.w / 2 + 1.7, -2.2, 0); root.add(office);
   const officeFront = world(-BAZAAR.w / 2 + 1.7, -0.2);
-  const officeTag = tag('🧺 5일장 거래소', new THREE.Vector3(-BAZAAR.w / 2 + 1.7, 3.4, -2.2)); officeTag.stall = false;
+  tag('🧺 5일장 거래소', new THREE.Vector3(-BAZAAR.w / 2 + 1.7, 3.4, -2.2));
 
   // 북쪽 줄: 먹거리 4곳 (사무소와 겹치지 않게 동쪽으로), 남쪽 줄: 물건 파는 좌판 5곳
+  const vendors = [];
+  function addVendor(lx, lz, ry) {
+    const ch = createCharacter({ shirt: SHIRTS[vendors.length % SHIRTS.length], hat: vendors.length % 2 === 0, hair: '#4a4038' });
+    place(ch.root, lx, lz, ry); root.add(ch.root); vendors.push(ch);
+  }
   const food = SNACKS.map((s, i) => {
     const lx = -BAZAAR.w / 2 + 5.6 + i * STEP, lz = -ROW_Z + 0.4;
     const st = buildStall(AWNING[i % AWNING.length]); place(st, lx, lz, 0);
-    const props = snackProps(s.id); st.add(props);
-    stallsGroup.add(st);
-    tag(`${s.emoji} ${s.name} ${s.price}P`, new THREE.Vector3(lx, 3.2, lz));
+    st.add(snackProps(s.id)); root.add(st);
+    addVendor(lx, lz - 0.55, 0);
+    tag(`${s.emoji} ${s.name} ${s.price}P`, new THREE.Vector3(lx, 3.2, lz)).stall = true;
     return { snack: s, ...world(lx, lz + 1.9) };
   });
   const sellers = Array.from({ length: SELLER_STALLS }, (_, i) => {
     const lx = -BAZAAR.w / 2 + 6.6 + i * STEP, lz = ROW_Z - 0.4;
     const st = buildStall(AWNING[(i + 2) % AWNING.length], false); place(st, lx, lz, Math.PI);
     const goods = new THREE.Group(); st.add(goods);
-    stallsGroup.add(st);
-    const t = tag('', new THREE.Vector3(lx, 3.2, lz));
+    root.add(st);
+    addVendor(lx, lz + 0.8, Math.PI);
+    const t = tag('', new THREE.Vector3(lx, 3.2, lz)); t.stall = true;
     return { st, goods, tag: t, sig: '' };
   });
 
-  // 입구 안내판 (늘 보임)
-  const gate = tag('🧺 두촌 5일장', new THREE.Vector3(0, 4.2, ROW_Z + 3.2), 'tag sign'); gate.stall = false; gate.always = true;
-  for (const sx of [-1, 1]) root.add(place(box(0.14, 3, 0.14, WOOD_D, 0, 1.5, 0), sx * 2.2, ROW_Z + 3.2, 0));
-  const banner = place(box(4.7, 0.5, 0.08, mat('#e8a23a'), 0, 3.1, 0), 0, ROW_Z + 3.2, 0); root.add(banner);
+  // 장터 구색: 뒷줄 천막(채소 바구니)
+  for (let i = 0; i < 5; i++) {
+    const st = buildStall(AWNING[(i + 1) % AWNING.length]); place(st, -10 + i * 5.4, -8, 0);
+    const colors = Object.values(CROP_COLOR);
+    for (let j = 0; j < 4; j++) st.add(box(0.6, 0.35, 0.6, mat(colors[(i + j) % colors.length]), -1.2 + j * 0.8, 1.03, 0.2));
+    root.add(st);
+  }
+  // 만국기 줄
+  for (const z of [-1.2, 1.4, 9]) {
+    for (const sx of [-14, 14]) root.add(box(0.14, 4.6, 0.14, WOOD_D, sx, 2.3, z));
+    root.add(box(28, 0.03, 0.03, WOOD_D, 0, 4.55, z));
+    for (let i = 0; i < 34; i++) root.add(box(0.36, 0.3, 0.02, mat(AWNING[i % AWNING.length]), -13.4 + i * 0.81, 4.36, z));
+  }
+  // 오가는 손님
+  const shoppers = [-1, 0.2, 1.2, -0.4, 7.2, 8.4, -6, 0.7].map((lz, i) => {
+    const ch = createCharacter({ shirt: SHIRTS[(i + 3) % SHIRTS.length], hat: i % 3 === 0, hair: i % 3 ? '#2f2a26' : null, scale: i === 5 ? 0.75 : 1 });
+    ch.root.position.set(-12 + ((i * 7) % 24), 0, lz); root.add(ch.root);
+    return { ch, dir: i % 2 ? 1 : -1, speed: 0.9 + (i % 4) * 0.35 };
+  });
+  // 상인들이 외치는 소리 (말풍선)
+  const shouts = [0, 2, 4, 6, 8].map((i, k) => {
+    const p = vendors[i].root.position;
+    const t = tag('', new THREE.Vector3(p.x, 2.7, p.z), 'tag speech');
+    return { t, ch: vendors[i], next: 0.5 + k * 1.3, until: 0 };
+  });
+
+  // 입구 안내판
+  const gate = tag('🧺 두촌 5일장', new THREE.Vector3(0, 4.2, ROW_Z + 7), 'tag sign'); gate.always = true;
+  for (const sx of [-1, 1]) root.add(box(0.14, 3, 0.14, WOOD_D, sx * 2.2, 1.5, ROW_Z + 7));
+  root.add(box(4.7, 0.5, 0.08, mat('#e8a23a'), 0, 3.1, ROW_Z + 7));
 
   scene.add(root);
-  root.traverse((m) => { if (m.isMesh) { m.castShadow = true; } });
-  let open = false;
+  root.traverse((m) => { if (m.isMesh && m !== ground) m.castShadow = true; });
+  let open = false, clock = 0;
 
   function setOpen(v, closedText = '') {
-    if (v !== open) { open = v; stallsGroup.visible = v; }
+    open = v;
     gate.text = v ? '🧺 두촌 5일장 · 장이 섰어요!' : `🧺 두촌 5일장 · ${closedText || '장이 닫혔어요'}`;
-    stallsGroup.visible = open;
+  }
+  function update(dt) {
+    clock += dt;
+    for (const ch of vendors) ch.update(dt, 0);
+    for (const s of shoppers) {
+      const p = s.ch.root.position;
+      p.x += s.dir * s.speed * dt;
+      if (Math.abs(p.x) > 13) { s.dir = -Math.sign(p.x); p.x = Math.sign(p.x) * 13; }
+      s.ch.root.rotation.y = s.dir * Math.PI / 2;
+      s.ch.update(dt, 0.8);
+    }
+    for (const s of shouts) {
+      if ((s.next -= dt) <= 0) { s.next = 5 + Math.random() * 6; s.until = clock + 2.6; s.t.text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]; s.ch.wave(); }
+      else if (s.until < clock) s.t.text = '';
+    }
   }
 
   // 올라온 물건을 판매자별 좌판에 놓는다. listings: [{seller, mine, id, grade, qty, price}]
@@ -147,15 +192,14 @@ export function createBazaar(scene, { onChange } = {}) {
         : `${mine ? '⭐ 내 좌판' : `🧺 ${who}`} · ${ls.map((l) => `${ITEMS[l.id]?.emoji ?? '📦'}${l.qty}`).join(' ')}${rest > 0 ? ` (외 ${rest}명)` : ''}`;
       s.empty = !who;
     });
-    onChange?.();
   }
 
   const v = new THREE.Vector3();
   function updateLabels(camera, show, near) {
     for (const t of tags) {
-      const p = v.set(BAZAAR.x + t.pos.x, root.position.y + t.pos.y, BAZAAR.z + t.pos.z);
+      const p = v.set(BAZAAR.x + t.pos.x, t.pos.y, BAZAAR.z + t.pos.z);
       const dist = Math.hypot(p.x - near.x, p.z - near.z);
-      const wanted = show && (t.stall ? open : true) && dist < (t.always ? 38 : 11);
+      const wanted = show && (!t.stall || open) && dist < (t.always ? 38 : t.stall ? 11 : 16);   // 좌판 이름표는 장이 열렸을 때 가까이서만
       const text = t.text;
       if (t.el.textContent !== text) t.el.textContent = text;
       p.project(camera);
@@ -164,11 +208,9 @@ export function createBazaar(scene, { onChange } = {}) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(p.x * 0.5 + 0.5) * window.innerWidth}px, ${(-p.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  const inside = (x, z, margin = 0) => Math.abs(x - BAZAAR.x) < BAZAAR.w / 2 + margin && Math.abs(z - BAZAAR.z) < BAZAAR.d / 2 + margin;
   return {
-    setOpen, setStalls, updateLabels, inside,
+    setOpen, setStalls, updateLabels, update, ground,
     get open() { return open; },
-    gate: world(0, ROW_Z + 3.2 + 1.5),
     office: officeFront,
     food,                                  // [{snack, x, z}]
   };
