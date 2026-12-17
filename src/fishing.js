@@ -1,7 +1,7 @@
 // 🎣 낚시 진행: 던지기 → 입질 기다리기 → 입질(HIT) → 릴링 줄다리기 → 잡기. 규칙은 fishing-rules.js, 어종은 fish-data.js,
 // 여기서는 화면(찌·물결·줄·물고기 그림자)과 버튼·진동만 맡는다. 강과 얼음구멍 모두 같은 흐름을 쓴다.
 import * as THREE from 'three';
-import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD } from './fish-data.js';
+import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD, hookChance, biteWindowOf } from './fish-data.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_WINDOW } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -91,6 +91,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   }
   function hook() {
     roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
+    if (Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
     fight = createFight(strengthOf(roll.id, roll.cm));
     state = 'fight'; hit.classList.add('hidden');
     gauge.classList.remove('hidden');
@@ -152,6 +153,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       const ph = castPhase(cast);
       if (ph === 'bite') {
         state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
+        cast.window = biteWindowOf(roll.id);
         hit.classList.remove('hidden'); setMsg('입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
       }
     } else if (state === 'bite') {

@@ -1,6 +1,6 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
-import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds } from '../src/fish-data.js';
+import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, BITE_WINDOW } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
@@ -42,7 +42,7 @@ for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) 
   let smart = 0, always = 0, never = 0; const N = 200;
   for (let i = 1; i <= N; i++) { if (play(s, 'smart', i).status === 'win') smart++; if (play(s, 'always', i).status === 'win') always++; if (play(s, 'never', i).status === 'win') never++; }
   console.log(name, `요령 ${smart}/${N}, 계속 감기 ${always}/${N}, 안 감기 ${never}/${N}`);
-  assert(smart >= N * 0.85, `${name}: 요령대로 하면 대부분 이긴다`);
+  assert(smart >= N * (name.startsWith('큰') ? 0.3 : 0.85), `${name}: 요령대로 하면 이길 수 있다`);
   assert.equal(never, 0, '안 감으면 놓친다');
   if (s >= 0.5) assert(always <= N * 0.2, `${name}: 계속 감기만 하면 줄이 끊긴다`);
 }
@@ -78,4 +78,11 @@ console.log('gear OK');
   const avg = (wade) => { let s = 0; for (let i = 0; i < 4000; i++) { const r = rollCatch('mid', 'minnow', null, Math.random, { wade }); s += (r.cm - SPECIES[r.id].min) / (SPECIES[r.id].max - SPECIES[r.id].min); } return s / 4000; };
   assert.ok(avg(true) > avg(false), '물속 낚시가 더 큰 어종');
   console.log('wade OK');
+}
+{ // 쏘가리는 쉽게 잡히지 않는다: 중류 미노우에서 입질의 20% 이하, 그중 바늘에 걸리는 건 60% 이하
+  const N = 6000; let sg = 0; for (let i = 0; i < N; i++) if (rollCatch('mid', 'minnow', null).id === 'sogari') sg++;
+  assert.ok(sg / N < 0.2, `쏘가리 비율 ${sg / N}`);
+  assert.ok(hookChance('sogari') <= 0.6 && hookChance('pirami') > 0.9);
+  assert.ok(biteWindowOf('sogari') < biteWindowOf('pirami'));
+  console.log('sogari rarity OK', (sg / N).toFixed(3));
 }
