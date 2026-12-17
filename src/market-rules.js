@@ -13,4 +13,4 @@ export function marketClock(nowMs, m = MARKET) {
   return t < open ? { open: true, ms: open - t } : { open: false, ms: cyc - t };
 }
 // 시세(개당 P). 작물 값은 farm-rules.js 의 basePrice 와 같아야 한다
-export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12 };
+export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11 };

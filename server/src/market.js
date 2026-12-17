@@ -3,7 +3,7 @@
 export const MARKET = { cycleMin: 60, openMin: 20, tzOffsetMin: 9 * 60 };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99, MAX_MY_LISTINGS = 5, MAX_LISTINGS = 300;
 export const MERCHANT_SEC = [60, 120], MERCHANT_LIMIT = 1.0;
-export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12 };
+export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11 };
 export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작물을 넣을 때 BASE_PRICE 에도 한 줄 더할 것)
 export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
