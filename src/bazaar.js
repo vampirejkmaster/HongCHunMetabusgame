@@ -104,7 +104,7 @@ export function createBazaar(scene, createCharacter) {
     const st = buildStall(AWNING[i % AWNING.length]); place(st, lx, lz, 0);
     st.add(snackProps(s.id)); root.add(st);
     addVendor(lx, lz - 0.55, 0);
-    tag(`${s.emoji} ${s.name} ${s.price}P`, new THREE.Vector3(lx, 3.2, lz));
+    tag(`${s.emoji} ${s.name} ${s.price}P`, new THREE.Vector3(lx, 3.2, lz)).stall = true;
     return { snack: s, ...world(lx, lz + 1.9) };
   });
   const sellers = Array.from({ length: SELLER_STALLS }, (_, i) => {
@@ -113,7 +113,7 @@ export function createBazaar(scene, createCharacter) {
     const goods = new THREE.Group(); st.add(goods);
     root.add(st);
     addVendor(lx, lz + 0.8, Math.PI);
-    const t = tag('', new THREE.Vector3(lx, 3.2, lz));
+    const t = tag('', new THREE.Vector3(lx, 3.2, lz)); t.stall = true;
     return { st, goods, tag: t, sig: '' };
   });
 
@@ -199,7 +199,7 @@ export function createBazaar(scene, createCharacter) {
     for (const t of tags) {
       const p = v.set(BAZAAR.x + t.pos.x, t.pos.y, BAZAAR.z + t.pos.z);
       const dist = Math.hypot(p.x - near.x, p.z - near.z);
-      const wanted = show && dist < (t.always ? 38 : 16);
+      const wanted = show && (!t.stall || open) && dist < (t.always ? 38 : t.stall ? 11 : 16);   // 좌판 이름표는 장이 열렸을 때 가까이서만
       const text = t.text;
       if (t.el.textContent !== text) t.el.textContent = text;
       p.project(camera);

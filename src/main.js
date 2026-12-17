@@ -17,7 +17,7 @@ import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './l
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
 import { createMarketUI } from './market-ui.js';
-import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js';
+import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261218a';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
@@ -300,8 +300,8 @@ function tapFishing() {
   const q = player.root.position;
   if (area === 'fishing') {
     const wh = raycaster.intersectObjects([fr.water], false)[0];
-    // 웨이더를 입었으면 내가 선 쪽 물은 걸어 들어가고, 강 건너 쪽 물만 던지기
-    if (wh && !(gear.wadersOn && fr.sideOf(wh.point.x, wh.point.z) === fr.sideOf(q.x, q.z))) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
+    // 웨이더로 물에 들어갈 수 있으면 내가 선 쪽 물은 걸어 들어가고, 강 건너 쪽 물만 던지기
+    if (wh && !(canWade() && fr.sideOf(wh.point.x, wh.point.z) === fr.sideOf(q.x, q.z))) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
   }
   const gh = raycaster.intersectObjects([area === 'fishing' ? fr.ground : fest.ground], false)[0];
   if (!gh) return;
@@ -979,9 +979,9 @@ const SPOTS = [
   { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. ' + coopStaff.recommend(), 3200); setSheet('coop'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
-// 5일장 장터: 거래소와 먹거리 노점 4곳 (장이 닫혔으면 안내만)
+// 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
 SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.clock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 매시 정각부터 20분 열려요 · ${Math.ceil(c.ms / 60000)}분 뒤에 다시 와 주세요`, 3200); } } });
-bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', x: f.x, z: f.z, r: 1.8, open: () => { if (!bazaar.open) { toast('🍢 먹거리는 장이 서는 시간(매시 정각부터 20분)에 팔아요', 2600); return; } snackUI.show(f.snack.id); setSheet('snack'); } }));
+bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.food.x; }, get z() { return fest.shops.food.z; }, r: 2.2, open: () => { toast('🍢 먹거리 매점이에요. 따끈한 걸 드셔 보세요', 1800); fishShop.show('ice', 'food'); setSheet('fishshop'); } });
