@@ -24,11 +24,11 @@ export function createNeighborFarms(scene) {
       return { x, y, z, g: field.group, field, crop: null, stage: -2, label };
     });
   }
-  function setCrop(v, stage) {
-    if (v.stage === stage) return;
+  function setCrop(v, stage, id = 'corn') {
+    if (v.stage === stage && v.cropId === id) return;
     if (v.crop) { v.g.remove(v.crop); v.crop.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); v.crop = null; }
-    v.stage = stage;
-    if (stage >= 0) { v.crop = buildCrop(stage); v.g.add(v.crop); }
+    v.stage = stage; v.cropId = id;
+    if (stage >= 0) { v.crop = buildCrop(stage, id); v.g.add(v.crop); }
   }
   function drop(id) {
     const f = farms.get(id); if (!f) return;
@@ -46,7 +46,7 @@ export function createNeighborFarms(scene) {
       v.field.look(s.phase === 'wild', covered, slot);
       const dug = { composting: 0.5, composted: 1 }[s.phase];
       v.field.paint(dug ?? (s.phase === 'cleared' ? 'tilled' : null), covered);
-      setCrop(v, s.stage);
+      setCrop(v, s.stage, s.crop);
       v.note = NOTE[s.phase] || '';
     });
   }

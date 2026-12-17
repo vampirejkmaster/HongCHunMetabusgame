@@ -1,0 +1,63 @@
+// 🧺 5일장 창 화면
+import { ITEMS, GRADES } from './items.js';
+import { PRICE_MIN, PRICE_MAX, BASE_PRICE } from './market-rules.js';
+
+const gradeName = (g) => (g < 0 ? '낱개' : GRADES[g]);
+const clockText = (c) => {
+  const m = Math.ceil(c.ms / 60000);
+  return c.open ? `🟢 장이 섰어요! 앞으로 약 ${m}분` : `🔴 장이 닫혔어요. 약 ${m}분 뒤 매시 정각에 다시 열려요`;
+};
+
+export function createMarketUI(market, wallet, bodyEl, toast) {
+  let tab = 'buy', pick = null, qty = 1, price = 10;
+
+  function render() {
+    const c = market.clock();
+    const stock = market.sellable();
+    if (!pick || !stock.some((e) => e.id === pick.id && e.grade === pick.grade)) pick = stock[0] ? { id: stock[0].id, grade: stock[0].grade } : null;
+    const have = pick ? stock.find((e) => e.id === pick.id && e.grade === pick.grade).qty : 0;
+    qty = Math.min(Math.max(1, qty), Math.max(1, have, 1));
+    let html = `<p class="hint"><b>${clockText(c)}</b></p>
+      <div class="tabs"><button data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button><button data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button></div>
+      <p class="hint">💰 내 포인트 <b>${wallet.points}P</b></p>`;
+    if (!market.connected()) html += '<p class="hint">🔌 장터는 두촌면에서 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
+    if (market.pending.length) html += `<p class="hint small">⏳ 처리 중인 일 ${market.pending.length}건 (연결되면 마저 처리돼요)</p>`;
+    if (tab === 'buy') {
+      const rows = market.items.filter((l) => !l.mine);
+      html += rows.length ? rows.map((l) => `<div class="trow"><span class="emoji">${ITEMS[l.id]?.emoji ?? '📦'}</span>
+          <div><b>${ITEMS[l.id]?.name ?? l.id} ×${l.qty} <small>(${gradeName(l.grade)})</small></b><small>${l.seller} · 개당 ${l.price}P</small></div>
+          <div class="btns"><button data-buy="${l.lid}" data-n="1" ${!c.open || wallet.points < l.price ? 'disabled' : ''}>1개</button>
+          <button data-buy="${l.lid}" data-n="all" ${!c.open || wallet.points < l.price * l.qty ? 'disabled' : ''}>모두</button></div></div>`).join('')
+        : '<p class="hint">지금 올라온 물건이 없어요. 장이 서는 시간에 다시 와 주세요.</p>';
+    } else {
+      html += `<div class="sell-form">
+        <p class="hint">창고에서 내놓을 물건</p>
+        <div class="tabs">${stock.length ? stock.map((e) => `<button data-pick="${e.id}|${e.grade}" class="${pick && pick.id === e.id && pick.grade === e.grade ? 'on' : ''}">${ITEMS[e.id].emoji}${gradeName(e.grade)} ${e.qty}</button>`).join('') : '<span class="hint">창고에 팔 물건이 없어요</span>'}</div>
+        ${pick ? `<p class="hint">시세 약 <b>${BASE_PRICE[pick.id] ?? 8}P</b> (떠돌이 상인은 시세 이하만 사 가요)</p>
+        <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
+        <div class="srow"><span>개당 가격</span><button data-p="-1">−</button><b>${price}P</b><button data-p="1">＋</button></div>
+        <button class="primary" data-sell ${!c.open || !market.connected() ? 'disabled' : ''}>${c.open ? `내놓기 (합계 ${qty * price}P)` : '장이 닫혀 있어요'}</button>` : ''}</div>`;
+      const mine = market.items.filter((l) => l.mine);
+      html += '<h4>내 판매중</h4>' + (mine.length ? mine.map((l) => `<div class="trow"><span class="emoji">${ITEMS[l.id]?.emoji ?? '📦'}</span>
+          <div><b>${ITEMS[l.id]?.name ?? l.id} ×${l.qty} · 개당 ${l.price}P</b><small>${gradeName(l.grade)} · 구매자를 기다리는 중</small></div>
+          <div class="btns"><button data-cancel="${l.lid}">거두기</button></div></div>`).join('') : '<p class="hint small">판매 중인 물건이 없어요.</p>');
+    }
+    bodyEl.innerHTML = html;
+  }
+
+  const say = (r) => toast(r.msg, 2200);
+  bodyEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.tab) { tab = d.tab; market.refresh(); }
+    else if (d.buy) say(market.buy(d.buy, d.n === 'all' ? 'all' : Number(d.n)));
+    else if (d.pick) { const [id, g] = d.pick.split('|'); pick = { id, grade: Number(g) }; price = BASE_PRICE[id] ?? 8; qty = 1; }
+    else if (d.q) qty += Number(d.q);
+    else if (d.p) price = Math.min(PRICE_MAX, Math.max(PRICE_MIN, price + Number(d.p)));
+    else if (d.sell !== undefined && pick) { const r = market.list(pick.id, pick.grade, qty, price); say(r); if (r.ok) qty = 1; }
+    else if (d.cancel) say(market.cancel(d.cancel));
+    render();
+  });
+  return { render };
+}
