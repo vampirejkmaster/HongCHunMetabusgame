@@ -32,6 +32,9 @@ import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js'
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
+import { currentQuality, saveQuality, applyQuality } from './gfx.js';
+import { QUALITY, nextQuality } from './gfx-rules.js';
+import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createSave, getUserId } from './save.js';
@@ -78,6 +81,13 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 80 });
 scene.add(sun, sun.target);
+// 그래픽 품질(낮음·보통·높음): 화면 배율과 그림자 해상도·범위. 위쪽 🖼️ 버튼으로 바꾸고 기기에 저장해요
+let quality = currentQuality();
+applyQuality(renderer, sun, quality);
+document.getElementById('btn-quality').addEventListener('click', () => {
+  quality = nextQuality(quality); saveQuality(quality); applyQuality(renderer, sun, quality);
+  toast(`🖼️ 그래픽 품질: ${QUALITY[quality].name}`, 1600);
+});
 
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
@@ -879,9 +889,17 @@ function travelFish(id) {
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(REGIONS.find((r) => r.id === 'duchon')); else enterFishArea(id); });
 }
+// 낚시터 소품 자리(샘플): assets/models/ 에 tacklebox·cooler·bucket .glb 를 넣으면 자동으로 교체돼요. 없으면 코드로 만든 모형
+let propHolders = [];
+function placeFishProps() {
+  propHolders.forEach(removeAsset);
+  const { x, z } = fr.shop, gh = (px, pz) => 0;
+  propHolders = [placeAsset(scene, 'tacklebox', { x: x - 2.2, z: z + 1.4, ry: 0.4 }, gh), placeAsset(scene, 'cooler', { x: x - 3.2, z: z + 1.0, ry: -0.3 }, gh), placeAsset(scene, 'bucket', { x: x + 2.4, z: z + 1.2 }, gh)];
+}
 function enterFishArea(id) {
   area = FISH_AREA[id];
   const spawn = area === 'festival' ? fest.spawn : (fr.show(id), fr.spawn);
+  if (area !== 'festival') placeFishProps();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다

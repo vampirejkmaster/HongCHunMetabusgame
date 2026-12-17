@@ -1,6 +1,7 @@
 // 평상 어르신 5분(할아버지 3, 할머니 2): 두촌면 가운데 길가 평상에 둘러앉아 이야기를 나눈다. 모두 게임 속 가상 인물이다.
 // 가까이 가면 공손히 두 손을 모으고, "안녕하세요 어르신" 인사를 하기 전에는 평상 가까이로 지나갈 수 없다(둘레는 얼마든지 돌아갈 수 있다).
 import * as THREE from 'three';
+import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 import { CHATS, STORIES, HELLO_REPLIES, RELEASE_REPLY, lineSeconds } from './elder-talk.js';
 
@@ -9,7 +10,7 @@ export const GATE_R = 4.4;                       // 인사 전에는 이 안으�
 export const NEAR_R = 5.4;                       // 여기까지 오면 손을 모으고 인사 버튼이 뜬다
 const PLAT = { w: 4.8, d: 3.4, h: 0.4 };
 
-const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
+const mat = (c) => makeMat(c);
 const WOOD = mat('#b08a58'), WOOD_D = mat('#7a5a34');
 
 // 말하는 사람 번호별 모습과 자리 (평상 가운데 쟁반을 사이에 두고 마주 앉는다)

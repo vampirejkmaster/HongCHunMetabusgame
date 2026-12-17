@@ -122,3 +122,11 @@
 - 꽁꽁축제 매점 메뉴·가격과 낚시 시간·확률은 임시값이에요
 - 낚시 순서: 캐스팅 → 릴링(톡 누르면 짧게, 꾹 누르면 계속, 안 누르면 스테이) → 히트 → 회수. 찌가 앞까지 오도록 입질이 없으면 다시 캐스팅. 낮엔 스테이, 밤엔 빠른 릴링(쏘가리)에 입질이 잘 와요
 - 🥾 웨이더(120P)를 사면 홍천강 얕은 물에 들어가 더 큰 어종을 노릴 수 있고, 밤(19~6시, `?night=1`로 미리 보기)엔 🔦 헤드랜턴(40P)도 있어야 해요. 캐릭터를 누르면 헤드랜턴을 켜고 꺼요
+
+## 🎨 그래픽 기준 (뼈대)
+- `src/gfx-rules.js`: 색 팔레트, 재질 기본값(거칠기 높음·반짝임 없음), 그래픽 품질 낮음·보통·높음(화면 배율·그림자 해상도·범위). 시험 `node tools/test-gfx.mjs`
+- `src/gfx.js`: `makeMat`(모든 모형 재질 공용), `enableShadows`, `currentQuality/applyQuality`(위쪽 🖼️ 버튼, 주소 끝 `?quality=low|mid|high`, 기기에 저장), `loadModel(url, fallback)`(GLB 불러오기, 실패하면 코드 모형으로 대체)
+- GLB 불러오기: `vendor/jsm/loaders/GLTFLoader.js`(three r170 예제). 쓰는 모델 파일은 출처·라이선스를 기록할 것
+
+### 🧩 모델(GLB) 자리 배치
+`src/gfx-assets.js`의 `ASSETS`에 이름·파일·대체 모형을 적고 `placeAsset(parent, id, {x,z,ry,s})`로 놓아요. `assets/models/`에 파일이 있으면 교체, 없으면 코드 모형. 불러오는 중에도 대체 모형이 보이고, `removeAsset`이 메모리를 정리해요. Meshopt 압축 GLB 지원(Draco 미지원).

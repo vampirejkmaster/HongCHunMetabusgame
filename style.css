@@ -80,6 +80,7 @@ html, body {
 }
 .top-right { top: max(16px, env(safe-area-inset-top)); right: 16px; }
 .top-right2 { top: max(16px, env(safe-area-inset-top)); right: 70px; }
+.top-right3 { top: max(16px, env(safe-area-inset-top)); right: 124px; }
 
 .bottom-menu {
   position: fixed;
@@ -210,6 +211,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .round-btn { width: 36px; height: 36px; font-size: 15px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
 .top-right { top: max(10px, env(safe-area-inset-top)); right: 10px; }
   .top-right2 { top: max(10px, env(safe-area-inset-top)); right: 54px; }
+  .top-right3 { top: max(10px, env(safe-area-inset-top)); right: 98px; }
 
 .bottom-menu { bottom: max(10px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 20px)); padding: 4px 6px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
 .bottom-menu button { font-size: 10.5px; padding: 2px 6px; gap: 0; }
