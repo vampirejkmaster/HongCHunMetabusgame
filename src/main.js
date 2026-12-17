@@ -786,9 +786,9 @@ const fishing = createFishing({
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
   const b = document.getElementById('fish-btn');
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); fishing.press(true, aimButton); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; b.setPointerCapture?.(e.pointerId); fishing.press(true, aimButton); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
 document.getElementById('fish-dex').addEventListener('click', () => { fishUI.openRec(); setSheet('fish'); });

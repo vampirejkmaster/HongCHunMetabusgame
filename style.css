@@ -400,3 +400,6 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-side button small, #fish-dex small { font-size: 10px; font-weight: 800; }
 #fish-side button.hidden { display: none; }
 #fish-dex { position: absolute; right: 10px; top: 140px; background: #f4d23a; }
+
+/* 창(매점·장비 등)이 열려 있으면 낚시 버튼을 숨겨 창 버튼을 가리지 않아요 */
+body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-dex, body.sheet-open #fish-best { display: none; }
