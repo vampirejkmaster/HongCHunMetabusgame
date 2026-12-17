@@ -9,11 +9,13 @@ export const GEAR = {
   worm: { name: '지렁이 10마리', emoji: '🪱', price: 8, cat: 'kyunji', pack: 10, bait: 'worm', desc: '큰 고기도 잘 물어요' },
   maggot: { name: '구더기 10마리', emoji: '🐛', price: 10, cat: 'kyunji', pack: 10, bait: 'maggot', desc: '입질이 빨라요' },
   chum: { name: '떡밥 10개', emoji: '🍚', price: 5, cat: 'chum', pack: 10, desc: '찌 근처에 뿌리면 물고기가 모여 남은 기다림이 절반으로 줄어요 (강낚시)' },
+  waders: { name: '웨이더', emoji: '🥾', price: 120, cat: 'wear', once: true, desc: '가슴까지 오는 방수 장화. 얕은 물에 들어가 던지면 더 큰 어종을 노려요 (밤엔 헤드랜턴도 필요)' },
+  headlamp: { name: '헤드랜턴', emoji: '🔦', price: 40, cat: 'wear', once: true, desc: '밤에 물속에 들어가려면 꼭 필요해요. 캐릭터를 누르면 켜고 꺼요' },
   icerod: { name: '얼음낚싯대', emoji: '🎣', price: 20, cat: 'ice', method: 'ice', desc: '얼음구멍용 짧은 낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   icebait: { name: '송어 미끼 10개', emoji: '🪱', price: 8, cat: 'ice', pack: 10, bait: 'icebait', desc: '송어가 좋아하는 미끼' },
 };
 export const SHOP_CATS = {
-  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시'], ['chum', '🍚 떡밥']],
+  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시'], ['chum', '🍚 떡밥'], ['wear', '🥾 웨이더·헤드랜턴']],
   ice: [['ice', '🧊 낚시용품'], ['food', '🍢 먹거리']],
 };
 // 꽁꽁축제 먹거리: 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
@@ -41,7 +43,7 @@ export function createGear(wallet) {
     const g = GEAR[id];
     if (!g) return { ok: false, msg: '그런 물건은 없어요' };
     if (wallet.points < g.price) return { ok: false, msg: `포인트가 모자라요 (${g.price}P 필요)` };
-    if ((g.method === 'kyunji' || g.method === 'ice') && owned[id] > 0) return { ok: false, msg: `${g.name}${eun(g.name)} 이미 있어요` };
+    if ((g.method === 'kyunji' || g.method === 'ice' || g.once) && owned[id] > 0) return { ok: false, msg: `${g.name}${eun(g.name)} 이미 있어요` };
     wallet.points -= g.price; owned[id] += g.pack || 1;
     return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀어요 (-${g.price}P)` };
   }

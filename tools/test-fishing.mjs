@@ -72,3 +72,10 @@ import { createGear, GEAR, FOODS } from '../src/fish-gear.js';
 }
 console.log('gear OK');
 { const w = { points: 50 }; const g = createGear(w); assert.ok(g.buy('chum').ok); assert.equal(g.owned.chum, 10); assert.equal(w.points, 45); console.log('chum OK'); }
+{ // 웨이더: 한 번만 살 수 있고, 물속에서 던지면 큰 고기가 더 자주 나온다
+  const w = { points: 500 }; const g = createGear(w);
+  assert.ok(g.buy('waders').ok); assert.ok(!g.buy('waders').ok); assert.ok(g.buy('headlamp').ok);
+  const avg = (wade) => { let s = 0; for (let i = 0; i < 4000; i++) { const r = rollCatch('mid', 'minnow', null, Math.random, { wade }); s += (r.cm - SPECIES[r.id].min) / (SPECIES[r.id].max - SPECIES[r.id].min); } return s / 4000; };
+  assert.ok(avg(true) > avg(false), '물속 낚시가 더 큰 어종');
+  console.log('wade OK');
+}

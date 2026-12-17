@@ -6,11 +6,11 @@ import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0;
+  let state = 'idle', cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
 
   // ---- 장면 물건 ----
   const group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -72,7 +72,9 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     cast = createCast(METHODS[method].biteSec, bait ? BAITS[bait]?.bite ?? 1 : 1);
     state = 'wait'; t = 0;
     group.visible = true; bobber.position.set(x, water, z);
-    setBtn('🪢', '감기'); setMsg('찌를 지켜봐요… 입질이 오면 바로 감으세요!');
+    burst = 0; lastDist = -1;
+    if (place.kind === 'ice') { setBtn('🪢', '거두기'); setMsg('찌를 지켜봐요… 입질이 오면 바로 누르세요!'); }
+    else { setBtn('🪢', '릴링'); setMsg('가만히 두면 스테이 · 톡 누르면 짧게, 꾹 누르면 계속 감아요'); }
     toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}로 던졌어요`, 1800);
     return true;
   }
@@ -81,17 +83,20 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     reeling = down;
     if (!down) return;
     if (state === 'idle') { const a = place?.aim?.(); if (a) { if (a.ok) castTo(a.x, a.z); else toast(a.msg, 2400); } return; }
-    if (state === 'wait') { toast('아직 입질이 없어요. 줄을 다시 감았어요', 1600); reset(); return; }
+    if (state === 'wait') {
+      if (place.kind === 'ice') { toast('아직 입질이 없어요. 줄을 다시 감았어요', 1600); reset(); return; }
+      pressT = t; burst = 1.4; return;                  // 톡: 짧게 감기 / 꾹: update 에서 계속 감기
+    }
     if (state === 'bite') hook();
   }
   function hook() {
-    roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait);
+    roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
     fight = createFight(strengthOf(roll.id, roll.cm));
     state = 'fight'; hit.classList.add('hidden');
     gauge.classList.remove('hidden');
     shadow.visible = true; shadow.scale.setScalar(0.5 + roll.cm / 40);
     setMsg('걸렸다! 누르고 있으면 감겨요. 세게 당기면 잠깐 놓으세요!');
-    setBtn('🪢', '꾹 눌러 감기', 'hot'); vibrate(40);
+    setBtn('🪢', '회수', 'hot'); vibrate(40);
   }
 
   function finish(kind) {
@@ -125,11 +130,29 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     });
 
     if (state === 'wait') {
-      cast.t += dt;
+      // 스테이(가만히 두기)와 릴링(찌 끌어오기)에 따라 입질 빠르기가 달라요: 낮엔 스테이, 밤엔 빠른 릴링(쏘가리)에 반응이 좋아요
+      const river = place.kind === 'river';
+      const retrieving = river && (burst > 0 || (reeling && t - pressT > 0.3));
+      if (retrieving) {
+        cast.pulled = true;
+        const step = (burst > 0 ? 5 : 2.6) * dt; if (burst > 0) burst -= step;
+        const dx = p.x - tx, dz = p.z - tz, d = Math.hypot(dx, dz) || 1;
+        tx += (dx / d) * Math.min(step, d); tz += (dz / d) * Math.min(step, d);
+      }
+      const night = getNight();
+      const lure = method === 'minnow' || method === 'jighead';
+      const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) : (retrieving ? 0.5 : 1.3);
+      cast.t += dt * mult;
+      const dist = Math.hypot(p.x - tx, p.z - tz);
+      if (river) {
+        const dm = Math.round(dist);
+        if (dm !== lastDist) { lastDist = dm; setMsg(`찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
+        if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait') { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
+      }
       const ph = castPhase(cast);
       if (ph === 'bite') {
-        state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait);
-        hit.classList.remove('hidden'); setMsg('입질이다! 지금 감으세요!', 'hot'); setBtn('❗', '지금 감기!', 'hot'); vibrate([30, 30, 30]);
+        state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
+        hit.classList.remove('hidden'); setMsg('입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
       }
     } else if (state === 'bite') {
       cast.t += dt;
