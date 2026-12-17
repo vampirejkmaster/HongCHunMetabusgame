@@ -23,3 +23,13 @@ export function pickQuality({ mobile = false, cores = 4, dpr = 1 } = {}) {
 }
 export const nextQuality = (q) => QUALITY_ORDER[(QUALITY_ORDER.indexOf(q) + 1) % QUALITY_ORDER.length];
 export const isQuality = (q) => Object.prototype.hasOwnProperty.call(QUALITY, q);
+
+// ---- 외부 모델(GLB) 자리 배치 규칙 (THREE 없음) ----
+// 모델 파일은 원점·바닥 기준으로 정리돼 있다고 보고, 여기서는 놓을 자리·방향·크기만 다룬다.
+export const ASSET_FOLDER = './assets/models/';
+export function assetUrl(file) { return ASSET_FOLDER + String(file).replace(/^\/+/, ''); }
+// 자리 하나를 안전한 값으로: 빠진 값은 기본값, 크기는 0.05~20 사이
+export function normalizePlacement(p = {}) {
+  const n = (v, d) => (Number.isFinite(v) ? v : d);
+  return { x: n(p.x, 0), y: n(p.y, 0), z: n(p.z, 0), ry: n(p.ry, 0), s: Math.min(20, Math.max(0.05, n(p.s, 1))) };
+}

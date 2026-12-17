@@ -37,7 +37,8 @@ const cache = new Map();
 export async function loadModel(url, fallback) {
   try {
     if (!cache.has(url)) {
-      cache.set(url, import('../vendor/jsm/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url)).then((g) => {
+      cache.set(url, loadGltf(url).then((g) => {
+        if (!g.scene.children.length) throw new Error('빈 모델');
         g.scene.traverse((m) => { if (m.isMesh && m.material) { const ms = Array.isArray(m.material) ? m.material : [m.material]; for (const x of ms) { x.roughness = Math.max(x.roughness ?? 1, 0.8); x.metalness = 0; } } });
         return enableShadows(g.scene);
       }));
@@ -45,6 +46,21 @@ export async function loadModel(url, fallback) {
     return (await cache.get(url)).clone(true);
   } catch (e) {
     cache.delete(url);
-    return fallback ? fallback() : new THREE.Group();
+    return fallback ? fallback() : null;
   }
+}
+// 압축(Meshopt)된 GLB도 풀 수 있게 디코더를 연결한 로더. (Draco 는 디코더 파일이 따로 필요해 쓰지 않아요)
+async function loadGltf(url) {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../vendor/jsm/loaders/GLTFLoader.js'), import('../vendor/jsm/libs/meshopt_decoder.module.js')]);
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader.loadAsync(url);
+}
+// 메모리 해제: 모형 안의 모양·재질·그림을 모두 정리 (불러온 모델의 원본 캐시는 복제본과 모양을 나눠 쓰므로 복제본만 치울 땐 shared 를 켜요)
+export function disposeModel(root, { shared = false } = {}) {
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    if (!shared) m.geometry?.dispose();
+    for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (!x) continue; if (!shared) { for (const k of Object.keys(x)) if (x[k]?.isTexture) x[k].dispose(); x.dispose(); } }
+  });
 }
