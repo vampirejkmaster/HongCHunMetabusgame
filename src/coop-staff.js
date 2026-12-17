@@ -31,6 +31,7 @@ export function createCoopStaff(scene, createCharacter, spot, getSeason) {
   const v = new THREE.Vector3();
   let wasNear = false;
   return {
+    get model() { return glb; },
     recommend: () => recommendLine(getSeason()),
     update(dt, playerPos) {
       ch.update(dt, 0);
