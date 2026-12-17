@@ -30,21 +30,24 @@ assert(strengthOf('sogari', 55) > strengthOf('sogari', 25) && strengthOf('megi',
   assert(createCast([3, 8], 0.7, () => 0).biteAt < createCast([3, 8], 1, () => 0).biteAt, '구더기는 빨리 문다'); }
 
 // 줄다리기: 요령(당길 땐 놓기)을 쓰면 이기고, 계속 감으면 큰 놈에게 줄이 끊긴다
+// 'smart' 는 사람처럼 0.3초 늦게 반응해요(당기면 놓고, 느슨해지면 감기)
 function play(strength, strategy, seed) {
-  const f = createFight(strength, seeded(seed)); const dt = 1 / 30;
+  const f = createFight(strength, seeded(seed)); const dt = 1 / 30, seen = []; let r = true;
   for (let i = 0; i < 30 * 60 && f.status === 'fight'; i++) {
-    const reeling = strategy === 'always' ? true : strategy === 'never' ? false : strategy === 'smart' ? (!isSurging(f) && f.tension < 0.75) || (f.tension < 0.3) : Math.random() < 0.5;
-    stepFight(f, dt, reeling);
+    seen.push([isSurging(f), f.tension]);
+    const [sg, ten] = seen.length > 9 ? seen.shift() : [false, 0];
+    if (sg || ten > 0.7) r = false; else if (ten < 0.45) r = true;
+    stepFight(f, dt, strategy === 'always' ? true : strategy === 'never' ? false : r);
   }
   return f;
 }
-for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) {
+for (const [name, s, lo, hi] of [['작은놈', 0.1, 0.95, 1], ['중간', 0.5, 0.7, 1], ['큰 쏘가리', 0.95, 0.15, 0.55]]) {
   let smart = 0, always = 0, never = 0; const N = 200;
   for (let i = 1; i <= N; i++) { if (play(s, 'smart', i).status === 'win') smart++; if (play(s, 'always', i).status === 'win') always++; if (play(s, 'never', i).status === 'win') never++; }
   console.log(name, `요령 ${smart}/${N}, 계속 감기 ${always}/${N}, 안 감기 ${never}/${N}`);
-  assert(smart >= N * 0.85, `${name}: 요령대로 하면 대부분 이긴다`);
+  assert(smart >= N * lo && smart <= N * hi, `${name}: 요령대로일 때 이기는 비율 ${smart}/${N}`);
   assert.equal(never, 0, '안 감으면 놓친다');
-  if (s >= 0.5) assert(always <= N * 0.2, `${name}: 계속 감기만 하면 줄이 끊긴다`);
+  assert.equal(always, 0, `${name}: 계속 감기만 하면 줄이 끊긴다`);
 }
 { const f = createFight(0.9, seeded(5)); for (let i = 0; i < 300 && f.status === 'fight'; i++) stepFight(f, 1 / 30, true); assert(['snap', 'win'].includes(f.status)); stepFight(f, 1, false); }
 console.log('fishing OK');

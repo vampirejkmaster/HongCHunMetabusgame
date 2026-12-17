@@ -1,7 +1,7 @@
 // 🎣 낚시 한 판의 규칙: 입질 기다리기 → 입질(짧은 시간 안에 누르기) → 릴링 줄다리기. THREE·DOM 을 쓰지 않는다.
 // 릴링: 버튼을 누르고 있는 동안 줄이 감기지만 줄 팽팽함(tension)이 오른다. 물고기가 세게 당길 때(surge) 계속 감으면 줄이 끊겨요.
 // → 당길 때는 잠깐 놓고, 잠잠해지면 다시 감는 줄다리기. 큰 놈일수록 세게, 자주 당겨요.
-export const BITE_WINDOW = 1.6;     // 입질이 오고 이 시간 안에 릴을 눌러야 걸린다(초)
+export const BITE_WINDOW = 1.0;     // 입질이 오고 이 시간 안에 릴을 눌러야 걸린다(초)
 
 export function createCast(biteSec, baitBite = 1, rand = Math.random) {
   return { t: 0, biteAt: (biteSec[0] + rand() * (biteSec[1] - biteSec[0])) * baitBite, window: BITE_WINDOW };
@@ -15,7 +15,7 @@ export function createFight(strength, rand = Math.random) {
   return {
     s, progress: 0.18, tension: 0.1, status: 'fight', t: 0,
     surgeLeft: 0, nextSurge: 0.6 + rand() * 0.8, surge: 0, rand,
-    rate: 0.34 - 0.1 * s,                    // 큰 놈은 느리게 감긴다
+    rate: 0.25 - 0.06 * s,                    // 큰 놈은 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
@@ -29,10 +29,10 @@ export function stepFight(f, dt, reeling) {
   const surging = f.surgeLeft > 0;
   if (reeling) {
     f.progress += f.rate * (surging ? 0.25 : 1) * dt;
-    f.tension += (0.22 + (surging ? f.surge * 1.5 : 0.05 * f.s)) * dt;
+    f.tension += (0.3 + (surging ? f.surge * 1.5 : 0.05 * f.s)) * dt;
   } else {
     f.tension -= 0.8 * dt;
-    f.progress -= (surging ? 0.14 + 0.1 * f.s : 0.03) * dt;
+    f.progress -= (surging ? 0.04 + 0.04 * f.s : 0.03) * dt;
   }
   f.tension = Math.min(1, Math.max(0, f.tension));
   if (f.tension >= 1) f.status = 'snap';

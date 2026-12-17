@@ -1,7 +1,7 @@
 // 🐟 물고기 도감·잡히는 규칙. THREE·DOM 을 쓰지 않는다 (시험: node tools/test-fishing.mjs). 모든 크기·확률·값은 임시.
 // 어종 id 는 영문 소문자 2~16자(장터 서버가 그렇게만 받는다). 크기는 cm.
 export const SPECIES = {
-  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.8, price: 20, color: '#c9a64a', spot: '#5a4a24' },
+  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.95, price: 20, color: '#c9a64a', spot: '#5a4a24' },
   kkeokji: { name: '꺽지', min: 12, max: 28, power: 0.45, price: 9, color: '#8c8a5a', spot: '#3d3d28' },
   pirami: { name: '피라미', min: 8, max: 16, power: 0.12, price: 2, color: '#b9c7cf', spot: '#e0745a' },
   galgyeoni: { name: '갈겨니', min: 9, max: 20, power: 0.2, price: 3, color: '#a3b2a0', spot: '#d9c07a' },
@@ -26,10 +26,10 @@ export const SPOTS = {
 };
 // 낚시 방법: 어종 가중치 배수 (없으면 1). 쏘가리 낚시(미노우·지그헤드)와 견지낚시
 export const METHODS = {
-  minnow: { name: '루어낚시(미노우)', short: '미노우', mult: { sogari: 3, kkuri: 2.5, kkeokji: 1.5, megi: 1, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.1, ayu: 0 }, biteSec: [4, 10] },
-  jighead: { name: '지그헤드(그럽웜)', short: '지그헤드', mult: { sogari: 2.5, kkeokji: 3, megi: 1.5, kkuri: 0.5, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.3, ayu: 0 }, biteSec: [4, 10] },
-  kyunji: { name: '견지낚시', short: '견지', mult: { pirami: 3, galgyeoni: 3, shiri: 2, ayu: 2.5, moraemuji: 2, kkeokji: 1, sogari: 0.15, kkuri: 0.2, megi: 0.1 }, biteSec: [3, 8] },
-  ice: { name: '얼음낚시', short: '얼음낚시', mult: {}, biteSec: [3, 8] },
+  minnow: { name: '루어낚시(미노우)', short: '미노우', mult: { sogari: 0.8, kkuri: 2.5, kkeokji: 1.5, megi: 1, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.1, ayu: 0 }, biteSec: [9, 22] },
+  jighead: { name: '지그헤드(그럽웜)', short: '지그헤드', mult: { sogari: 0.7, kkeokji: 3, megi: 1.5, kkuri: 0.5, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.3, ayu: 0 }, biteSec: [9, 22] },
+  kyunji: { name: '견지낚시', short: '견지', mult: { pirami: 3, galgyeoni: 3, shiri: 2, ayu: 2.5, moraemuji: 2, kkeokji: 1, sogari: 0.03, kkuri: 0.2, megi: 0.1 }, biteSec: [6, 15] },
+  ice: { name: '얼음낚시', short: '얼음낚시', mult: {}, biteSec: [6, 15] },
 };
 // 견지낚시 미끼: 지렁이는 큰 고기에, 구더기는 입질이 빨라요
 export const BAITS = { worm: { name: '지렁이', big: 1.4, bite: 1 }, maggot: { name: '구더기', big: 0.8, bite: 0.7 } };
