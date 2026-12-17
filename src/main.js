@@ -755,7 +755,7 @@ function frame() {
   elders.updateLabels(camera, playing && area === 'duchon');
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
-  cl.updateLabels(camera, playing && area === 'chulleong');
+  cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }

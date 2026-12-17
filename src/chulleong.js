@@ -8,7 +8,7 @@ import { buildRoadsOverlay } from './roads.js';
 
 export const CL = { cx: 800, cz: 0 };
 export const CL_BOUNDS = { minX: CL.cx - 66, maxX: CL.cx + 66, minZ: CL.cz - 66, maxZ: CL.cz + 66 };
-export const CL_SPAWN = { x: CL.cx + 14, z: CL.cz - 38 };   // 가게 4곳이 모인 곳 바로 남쪽
+export const CL_SPAWN = { x: CL.cx - 6, z: CL.cz - 44 };   // 가게 4곳이 모인 곳 바로 남쪽
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const COLORS = { 뚜레한우: '#e8c46a', 에덴슈퍼: '#e8735a' };   // 뚜레한우 외관은 노란 벽, 에덴슈퍼는 임시 색
@@ -127,16 +127,86 @@ export function createChulleong(scene) {
     addTag('🚌 철정정류장', 16.5, 2.3, -48.5);
   }
 
+  // ---- 3층 펜션: 철정상회 맞은편(마주 보는 쪽). 철정리 길 자료가 없어 간격 약 10칸(100m 안쪽)을 두고 마주 보게 둔 대략 위치다 ----
+  const PEN = { x: -6, z: -52 };
+  {
+    const g = new THREE.Group();
+    const wall = mat('#f1e6d0'), trim = mat('#8a6440'), glassM = mat('#a9cbe0');
+    const W = 2.2, D = 1.5, FH = 1.0;                                       // 폭·깊이·한 층 높이(1칸=10m, 눈에 띄게 키움)
+    for (let f = 0; f < 3; f++) {
+      g.add(box(W, FH, D, wall, 0, FH / 2 + f * FH, 0));
+      g.add(box(W + 0.1, 0.06, D + 0.1, trim, 0, (f + 1) * FH, 0));         // 층 사이 띠
+      for (let i = 0; i < 3; i++) g.add(box(0.36, 0.42, 0.04, glassM, -0.7 + i * 0.7, f * FH + 0.6, D / 2 + 0.02));   // 창
+      if (f > 0) g.add(box(W, 0.08, 0.28, trim, 0, f * FH + 0.04, D / 2 + 0.14));                                      // 발코니
+    }
+    g.add(box(0.42, 0.7, 0.05, trim, 0, 0.35, D / 2 + 0.03));               // 현관문
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.8, 4), mat('#b5533c'));
+    roof.rotation.y = Math.PI / 4; roof.scale.set(1.05, 1, 0.78); roof.position.y = 3 * FH + 0.4; roof.castShadow = true;
+    g.add(roof);
+    g.position.set(PEN.x, 0, PEN.z);
+    g.rotation.y = Math.PI / 2 * -1;                                         // 정문이 서쪽(철정상회 쪽)을 보게
+    root.add(g);
+    addTag('🏨 3층 펜션', PEN.x, 3 * FH + 1.6, PEN.z);
+  }
+
+  // ---- 소린이: 펜션 앞에서 손님(아빠)을 기다리는 어린 아이 캐릭터(새로 만든 저폴리 모형) ----
+  const sorini = new THREE.Group();
+  {
+    const skin = mat('#f3cfae'), hair = mat('#4a3426'), dress = mat('#f08aa0'), shoe = mat('#e8d8b5');
+    sorini.add(box(0.34, 0.1, 0.34, mat('#9a9589'), 0, 0.02, 0));
+    [-0.07, 0.07].forEach((x) => sorini.add(box(0.1, 0.34, 0.1, skin, x, 0.22, 0)));          // 다리
+    [-0.07, 0.07].forEach((x) => sorini.add(box(0.12, 0.06, 0.16, shoe, x, 0.08, 0.02)));
+    sorini.add(box(0.3, 0.38, 0.22, dress, 0, 0.58, 0));                                       // 원피스
+    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), skin); head.position.set(0, 0.97, 0); head.castShadow = true; sorini.add(head);
+    const cap = new THREE.Mesh(new THREE.IcosahedronGeometry(0.235, 1), hair); cap.position.set(0, 1.02, -0.03); cap.scale.set(1, 0.8, 1); sorini.add(cap);
+    [-0.2, 0.2].forEach((x) => { const bun = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), hair); bun.position.set(x, 1.1, -0.02); sorini.add(bun); });   // 양갈래 머리
+    [-0.06, 0.06].forEach((x) => sorini.add(box(0.04, 0.05, 0.02, mat('#2b2b2b'), x, 0.97, 0.21)));   // 눈
+    sorini.add(box(0.06, 0.02, 0.02, mat('#e06a6a'), 0, 0.9, 0.21));                            // 입
+    const armL = box(0.08, 0.3, 0.08, skin, -0.2, 0.62, 0), armR = box(0.08, 0.3, 0.08, skin, 0.2, 0.62, 0);
+    armL.name = 'armL'; armR.name = 'armR';
+    sorini.add(armL, armR);
+    sorini.position.set(PEN.x - 1.7, 0, PEN.z + 0.3);       // 펜션 정문 앞(서쪽)
+    sorini.rotation.y = -Math.PI / 2;                       // 서쪽(길 쪽)을 보고 서 있다
+    root.add(sorini);
+  }
+  const sPos = new THREE.Vector3(CL.cx + PEN.x - 1.7, 1.6, CL.cz + PEN.z + 0.3);
+  const speech = document.createElement('div');
+  speech.className = 'tag speech';
+  speech.style.display = 'none';
+  labelsEl.appendChild(speech);
+  const LINES = [
+    '아빠 어서와~!', '오늘은 일찍 왔네~', '밥 먹었어?', '보고 싶었어, 아빠!', '아빠 오늘도 수고했어~',
+    '손 씻고 같이 밥 먹자!', '아빠 안아줘~', '오늘 하루 어땠어?', '아빠 오니까 너무 좋아!', '춥지? 따뜻한 데 들어와~',
+  ];
+  let lastLine = -1, nextAt = 0, wasNear = false;
+  const armL = sorini.getObjectByName('armL'), armR = sorini.getObjectByName('armR');
+
   scene.add(root);
 
   const v = new THREE.Vector3();
-  function updateLabels(camera, show) {
+  function updateLabels(camera, show, playerPos) {
     for (const t of tags) {
       v.copy(t.pos).project(camera);
       const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       t.el.style.display = vis ? '' : 'none';
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
+    // 소린이: 가까이 가면 반갑게 맞이하는 말을 돌아가며 랜덤으로 한다
+    const now = performance.now();
+    const near = !!(show && playerPos && Math.hypot(playerPos.x - sPos.x, playerPos.z - sPos.z) < 5);
+    if (near && (!wasNear || now > nextAt)) {
+      let i; do { i = Math.floor(Math.random() * LINES.length); } while (i === lastLine && LINES.length > 1);
+      lastLine = i; speech.textContent = LINES[i]; nextAt = now + 4000;
+    }
+    wasNear = near;
+    const t = now / 1000;
+    sorini.position.y = near ? Math.abs(Math.sin(t * 6)) * 0.08 : 0;       // 반가워서 콩콩 뛴다
+    armL.rotation.z = near ? Math.sin(t * 9) * 0.9 : 0; armR.rotation.z = near ? -Math.sin(t * 9) * 0.9 : 0;
+    if (near && playerPos) sorini.rotation.y = Math.atan2(playerPos.x - sPos.x, playerPos.z - sPos.z);   // 아빠 쪽을 바라본다
+    v.copy(sPos).project(camera);
+    const vis = near && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+    speech.style.display = vis ? '' : 'none';
+    if (vis) speech.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
   }
   return { root, ground, updateLabels };
 }

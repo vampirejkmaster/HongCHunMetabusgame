@@ -350,3 +350,5 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .escape-box.hidden { display: none; }
 
 #map-credit { position: fixed; right: 8px; top: 176px; width: 132px; text-align: right; font-size: 9px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.7); pointer-events: none; line-height: 1.3; }
+
+.tag.speech { background: #fff7e6; color: #6b3f1d; border: 2px solid #f0b57a; border-radius: 16px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.2); pointer-events: none; }
