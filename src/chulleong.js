@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { SHOP_BUILDINGS } from './chulleong-data.js';
 import { CL_ROADS, CL_RIVERS } from './chulleong-roads-data.js';
+import { CL_LANES, CL_STREAMS } from './chulleong-lanes-data.js';
 import { buildRoadsOverlay } from './roads.js';
 
 export const CL = { cx: 800, cz: 0 };
@@ -23,7 +24,7 @@ export function createChulleong(scene) {
   ground.receiveShadow = true;
   root.add(ground);
   // 실제 도로·하천(가진 자료 범위 안): 철정리 장면 안쪽 좌표로 평지 위에 입힌다
-  const overlay = buildRoadsOverlay(scene, () => 0, { roads: CL_ROADS, rivers: CL_RIVERS });
+  const overlay = buildRoadsOverlay(scene, () => 0, { roads: CL_ROADS, rivers: CL_RIVERS, lanes: CL_LANES, streams: CL_STREAMS });
   scene.remove(overlay); root.add(overlay);
 
   const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };

@@ -37,13 +37,25 @@ function paint(g, list, color, S) {
   }
 }
 
+// 선 모양(마을 안 길·작은 물길): 정해진 너비의 굵은 선으로 칠해요
+function stroke(g, lines, color, width, S) {
+  g.strokeStyle = color; g.lineWidth = width * S; g.lineCap = g.lineJoin = 'round';
+  for (const l of lines) {
+    g.beginPath();
+    for (let i = 0; i < l.length; i += 2) { const px = (l[i] / 10 + 70) * S, py = (l[i + 1] / 10 + 70) * S; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.stroke();
+  }
+}
+
 // data: { roads, rivers } 를 안 주면 두촌면 것. parent는 판을 붙일 곳(철정리는 자기 마당 그룹)
 export function buildRoadsOverlay(scene, heightAt, data = { roads: ROADS, rivers: RIVERS }) {
   const S = 8;                       // 그림 1칸당 8픽셀 (1칸=10m → 1.25m 정밀도)
   const N = 140 * S;
   const c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d');
+  stroke(g, data.streams ?? [], '#7fb3ca', 0.3, S);   // 너비 3m
   paint(g, data.rivers, '#6fa6c0', S);
+  stroke(g, data.lanes ?? [], '#c9b88f', 0.4, S);     // 너비 4m
   paint(g, data.roads, '#c9b88f', S);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
