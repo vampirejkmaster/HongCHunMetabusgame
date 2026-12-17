@@ -2,7 +2,7 @@
 // 옛 저장 데이터에 가상 장터에 내놓은 물건이 남아 있으면 restore() 가 수확물로 돌려준다.
 import { CROPS } from './farm.js';
 
-export const START_POINTS = 100;   // 테스트용 시작 포인트 (진짜 돈이 아님)
+export const START_POINTS = 1000;   // 테스트용 시작 포인트 (진짜 돈이 아님)
 
 export function createTrade(farm) {
   const wallet = { points: START_POINTS };

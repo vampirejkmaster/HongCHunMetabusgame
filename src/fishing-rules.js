@@ -15,7 +15,7 @@ export function createFight(strength, rand = Math.random) {
   return {
     s, progress: 0.18, tension: 0.1, status: 'fight', t: 0,
     surgeLeft: 0, nextSurge: 0.6 + rand() * 0.8, surge: 0, rand,
-    rate: 0.34 - 0.1 * s,                    // 큰 놈은 느리게 감긴다
+    rate: 0.29 - 0.08 * s,                    // 큰 놈은 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
@@ -24,14 +24,14 @@ export function stepFight(f, dt, reeling) {
   if (f.status !== 'fight') return f;
   f.t += dt;
   f.nextSurge -= dt;
-  if (f.surgeLeft > 0) { f.surgeLeft -= dt; if (f.surgeLeft <= 0) { f.surge = 0; f.nextSurge = (1.5 - 0.7 * f.s) + f.rand() * (1.4 - 0.5 * f.s); } }
+  if (f.surgeLeft > 0) { f.surgeLeft -= dt; if (f.surgeLeft <= 0) { f.surge = 0; f.nextSurge = (1.2 - 0.6 * f.s) + f.rand() * (1.2 - 0.5 * f.s); } }
   else if (f.nextSurge <= 0) { f.surgeLeft = 0.6 + f.rand() * (0.5 + 0.6 * f.s); f.surge = 0.12 + 0.88 * f.s * (0.7 + 0.3 * f.rand()); }
   const surging = f.surgeLeft > 0;
   if (reeling) {
     f.progress += f.rate * (surging ? 0.25 : 1) * dt;
-    f.tension += (0.22 + (surging ? f.surge * 1.5 : 0.05 * f.s)) * dt;
+    f.tension += (0.25 + (surging ? f.surge * 1.5 : 0.08 * f.s)) * dt;
   } else {
-    f.tension -= 0.8 * dt;
+    f.tension -= 0.65 * dt;
     f.progress -= (surging ? 0.14 + 0.1 * f.s : 0.03) * dt;
   }
   f.tension = Math.min(1, Math.max(0, f.tension));

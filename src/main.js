@@ -300,7 +300,7 @@ function aimRiver(x, z) {
   if (!fr.inWater(x, z)) return { ok: false, msg: '🌊 강이 아닌 곳에는 던질 수 없어요. 강을 눌러 보세요' };
   if (Math.hypot(x - q.x, z - q.z) < 2.5) return { ok: false, msg: '🎣 너무 가까워요. 조금 더 먼 곳을 눌러 보세요' };
   if (!fr.atShore(q.x, q.z)) return { ok: false, msg: '🎣 강가로 가까이 가서 던져 보세요' };
-  if (Math.hypot(x - q.x, z - q.z) > 24) return { ok: false, msg: '🎣 너무 멀어요. 조금 더 가까운 곳을 눌러 보세요' };
+  if (Math.hypot(x - q.x, z - q.z) > 30) return { ok: false, msg: '🎣 너무 멀어요. 조금 더 가까운 곳을 눌러 보세요' };
   return { ok: true, x, z };
 }
 function aimHole(h) {
@@ -314,7 +314,7 @@ function aimButton() {
   const q = player.root.position;
   if (area === 'festival') { const h = fest.nearestHole(q.x, q.z, 3.6); return h ? { ok: true, x: h.x, z: h.z } : { ok: false, msg: '🧊 얼음구멍 가까이 가 주세요 (또는 구멍을 눌러요)' }; }
   const f = player.root.rotation.y;
-  for (let d = 3; d <= 24; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
+  for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
   return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요 (또는 강을 눌러요)' };
 }
 

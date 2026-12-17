@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 
 export const FR = { cx: 1200, cz: 0 };
-export const FR_BOUNDS = { minX: FR.cx - 58, maxX: FR.cx + 58, minZ: -44, maxZ: 48 };
+export const FR_BOUNDS = { minX: FR.cx - 58, maxX: FR.cx + 58, minZ: -52, maxZ: 64 };
 // 구간마다 강 모양과 분위기
 const REACH = {
-  down: { name: '홍천강 하류', A: 6, k: 0.05, hw: 15, grass: '#8fae6a', water: '#6fb3b8', flow: 0.15, rocks: 5, reeds: 60, pines: 10 },
-  mid: { name: '홍천강 중류', A: 7, k: 0.07, hw: 11.5, grass: '#7fa05a', water: '#5fa7bf', flow: 0.4, rocks: 16, reeds: 30, pines: 24 },
-  up: { name: '홍천강 상류', A: 5, k: 0.11, hw: 8, grass: '#6f9450', water: '#58a3c9', flow: 0.9, rocks: 34, reeds: 10, pines: 50 },
+  down: { name: '홍천강 하류', A: 6, k: 0.05, hw: 22, grass: '#8fae6a', water: '#6fb3b8', flow: 0.15, rocks: 5, reeds: 60, pines: 10 },
+  mid: { name: '홍천강 중류', A: 7, k: 0.07, hw: 17, grass: '#7fa05a', water: '#5fa7bf', flow: 0.4, rocks: 16, reeds: 30, pines: 24 },
+  up: { name: '홍천강 상류', A: 5, k: 0.11, hw: 12, grass: '#6f9450', water: '#58a3c9', flow: 0.9, rocks: 34, reeds: 10, pines: 50 },
 };
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9, ...o });
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
@@ -43,7 +43,7 @@ export function createFishRiver(scene) {
     const g = new THREE.Group(); content = g; root.add(g);
     const rand = seeded(11 + reach.length * 7 + reach.charCodeAt(0));
     // 땅
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 170), mat(R.grass)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 2); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 200), mat(R.grass)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 6); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
     // 물: 가운데 선을 따라 만든 띠
     const N = 120, X0 = -95, X1 = 95, pos = [], uv = [], idx = [];
     for (let i = 0; i <= N; i++) {

@@ -1,7 +1,7 @@
 // 🐟 물고기 도감·잡히는 규칙. THREE·DOM 을 쓰지 않는다 (시험: node tools/test-fishing.mjs). 모든 크기·확률·값은 임시.
 // 어종 id 는 영문 소문자 2~16자(장터 서버가 그렇게만 받는다). 크기는 cm.
 export const SPECIES = {
-  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.8, price: 20, color: '#c9a64a', spot: '#5a4a24' },
+  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.9, price: 20, color: '#c9a64a', spot: '#5a4a24' },
   kkeokji: { name: '꺽지', min: 12, max: 28, power: 0.45, price: 9, color: '#8c8a5a', spot: '#3d3d28' },
   pirami: { name: '피라미', min: 8, max: 16, power: 0.12, price: 2, color: '#b9c7cf', spot: '#e0745a' },
   galgyeoni: { name: '갈겨니', min: 9, max: 20, power: 0.2, price: 3, color: '#a3b2a0', spot: '#d9c07a' },
@@ -19,16 +19,16 @@ export const GOLD_CHANCE = 0.003;        // 꽁꽁낚시터에서 한 번 낚을
 
 // 낚시터: 홍천강 구간 3곳과 꽁꽁축제. 값은 어종별 잡힐 가중치
 export const SPOTS = {
-  down: { name: '홍천강 하류', emoji: '🌊', blurb: '넓고 느린 물. 메기·끄리·쏘가리가 커요', w: { megi: 3, kkuri: 3, sogari: 2, moraemuji: 3, kkeokji: 1, pirami: 2, ayu: 1 } },
-  mid: { name: '홍천강 중류', emoji: '🏞️', blurb: '여울과 소가 번갈아 있어 여러 고기가 잡혀요', w: { sogari: 3, kkeokji: 3, kkuri: 2, galgyeoni: 3, pirami: 3, ayu: 2, megi: 1, moraemuji: 1 } },
-  up: { name: '홍천강 상류', emoji: '⛰️', blurb: '좁고 빠른 맑은 물. 작은 고기가 많아요', w: { kkeokji: 3, shiri: 3, galgyeoni: 3, pirami: 3, sogari: 1, ayu: 2 } },
+  down: { name: '홍천강 하류', emoji: '🌊', blurb: '넓고 느린 물. 메기·끄리·쏘가리가 커요', w: { megi: 3, kkuri: 3, sogari: 0.8, moraemuji: 3, kkeokji: 1, pirami: 2, ayu: 1 } },
+  mid: { name: '홍천강 중류', emoji: '🏞️', blurb: '여울과 소가 번갈아 있어 여러 고기가 잡혀요', w: { sogari: 1, kkeokji: 3, kkuri: 2, galgyeoni: 3, pirami: 3, ayu: 2, megi: 1, moraemuji: 1 } },
+  up: { name: '홍천강 상류', emoji: '⛰️', blurb: '좁고 빠른 맑은 물. 작은 고기가 많아요', w: { kkeokji: 3, shiri: 3, galgyeoni: 3, pirami: 3, sogari: 0.4, ayu: 2 } },
   ice: { name: '꽁꽁낚시터', emoji: '🧊', blurb: '홍천강 얼음 위 축제장. 송어가 잡혀요', w: { trout: 8, ginseng: 1 } },
 };
 // 낚시 방법: 어종 가중치 배수 (없으면 1). 쏘가리 낚시(미노우·지그헤드)와 견지낚시
 export const METHODS = {
-  minnow: { name: '루어낚시(미노우)', short: '미노우', mult: { sogari: 3, kkuri: 2.5, kkeokji: 1.5, megi: 1, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.1, ayu: 0 }, biteSec: [4, 10] },
-  jighead: { name: '지그헤드(그럽웜)', short: '지그헤드', mult: { sogari: 2.5, kkeokji: 3, megi: 1.5, kkuri: 0.5, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.3, ayu: 0 }, biteSec: [4, 10] },
-  kyunji: { name: '견지낚시', short: '견지', mult: { pirami: 3, galgyeoni: 3, shiri: 2, ayu: 2.5, moraemuji: 2, kkeokji: 1, sogari: 0.15, kkuri: 0.2, megi: 0.1 }, biteSec: [3, 8] },
+  minnow: { name: '루어낚시(미노우)', short: '미노우', mult: { sogari: 2, kkuri: 2.2, kkeokji: 1.5, megi: 1, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.1, ayu: 0 }, biteSec: [8, 20] },
+  jighead: { name: '지그헤드(그럽웜)', short: '지그헤드', mult: { sogari: 1.7, kkeokji: 3, megi: 1.5, kkuri: 0.5, pirami: 0.1, galgyeoni: 0.1, shiri: 0, moraemuji: 0.3, ayu: 0 }, biteSec: [8, 20] },
+  kyunji: { name: '견지낚시', short: '견지', mult: { pirami: 3, galgyeoni: 3, shiri: 2, ayu: 2.5, moraemuji: 2, kkeokji: 1, sogari: 0.15, kkuri: 0.2, megi: 0.1 }, biteSec: [6, 15] },
   ice: { name: '얼음낚시', short: '얼음낚시', mult: {}, biteSec: [3, 8] },
 };
 // 견지낚시 미끼: 지렁이는 큰 고기에, 구더기는 입질이 빨라요
@@ -58,3 +58,9 @@ export function strengthOf(id, cm) {
   return Math.min(1, sp.power * (0.55 + 0.45 * f) + (id === 'goldginseng' ? 0.15 : 0));
 }
 export const fishIds = () => Object.keys(SPECIES).filter((id) => id !== 'goldginseng');
+
+// 경계심(0~1): 높을수록 입질 후 짧은 시간 안에 눌러야 하고, 눌러도 바늘에 안 걸릴 때가 많다. 쏘가리는 쉽게 잡히지 않는 어종이에요
+export const WARY = { sogari: 0.75, kkuri: 0.5, kkeokji: 0.35, megi: 0.3, ginseng: 0.5, goldginseng: 0.8, ayu: 0.3, shiri: 0.3, moraemuji: 0.25 };
+export const waryOf = (id) => WARY[id] ?? 0.1;
+export const hookChance = (id) => 1 - 0.6 * waryOf(id);                         // 쏘가리 55%
+export const biteWindowOf = (id, base = 1.6) => base * (1 - 0.5 * waryOf(id));   // 쏘가리 약 1초
