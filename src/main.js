@@ -15,6 +15,7 @@ import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './l
 import { createTrade } from './trade.js';
 import { createTradeUI } from './trade-ui.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
+import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { playBusRide } from './busride.js';
@@ -65,10 +66,11 @@ scene.add(sun, sun.target);
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
 const hc = createHongcheon(scene);
+const cl = createChulleong(scene);
 const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
-const groundH = (x, z) => (area === 'hongcheon' ? 0 : heightAt(x, z));
+const groundH = (x, z) => (area === 'hongcheon' || area === 'chulleong' ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
 player.root.position.set(27, heightAt(27, 17), 17);
@@ -229,7 +231,7 @@ function handleTap(cx, cy) {
     const bh = raycaster.intersectObjects(hc.root.children, true).find((h) => h.object.userData.spot === 'board');
     if (bh) { cancelTarget(); setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
   }
-  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : world.groundMeshes)[0];
+  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
   if (area === 'duchon' && Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
@@ -361,6 +363,8 @@ function updatePlayer(dt) {
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
     if (area === 'hongcheon') {
       nx = clamp(nx, HC_BOUNDS.minX, HC_BOUNDS.maxX); nz = clamp(nz, HC_BOUNDS.minZ, HC_BOUNDS.maxZ);
+    } else if (area === 'chulleong') {
+      nx = clamp(nx, CL_BOUNDS.minX, CL_BOUNDS.maxX); nz = clamp(nz, CL_BOUNDS.minZ, CL_BOUNDS.maxZ);
     } else {
       const r = Math.hypot(nx, nz);
       if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
@@ -505,7 +509,7 @@ const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
-const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : 'duchon'));
+const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : 'duchon'));
 const chickenPanel = document.getElementById('chicken-panel');
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.8); });
 chickenUI.restore(save.data.meals);
@@ -593,25 +597,28 @@ REGIONS.forEach((r) => {
 });
 
 function enterRegion(r) {
-  area = r.id === 'hongcheon-eup' ? 'hongcheon' : 'duchon';
-  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : spawnPoint();
+  area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
+  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1;
   standUp(); elders.reset(); nearElders = false;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
-  if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
+  if (area === 'chulleong') { camDist = 30; camPitch = 0.6; viewIndex = 1; }
+  else if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
-  mp.setRoom(area);
-  document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : r.name;
-  document.getElementById('minimap-wrap').classList.toggle('hidden', area === 'hongcheon');
+  mp.setRoom(area === 'chulleong' ? null : area);     // 철정리는 아직 서버 방이 없어 혼자 둘러본다
+  document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리 · 후보 건물' : r.name;
+  document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
   regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playing = true;
   placeCamera(true);
   refreshFarmUI();
-  toast(area === 'hongcheon'
+  toast(area === 'chulleong'
+    ? '🏘️ 철정리예요. 번호 붙은 건물이 가게 후보예요. 가까이 가면 주소가 보여요'
+    : area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
     : '🏡 우리 집과 <b>넓은 밭</b>이에요. 밭에 가서 <b>밭 갈기</b>부터 해 보세요', 4200);
 }
@@ -621,7 +628,7 @@ function boardTo(id) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r || !r.open || riding) return false;
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : '두촌면';
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : '두촌면';
   setSheet(null); cancelTarget(); keys.clear();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
   playBusRide(fromName, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
@@ -748,6 +755,7 @@ function frame() {
   elders.updateLabels(camera, playing && area === 'duchon');
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
+  cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }

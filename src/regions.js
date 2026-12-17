@@ -4,6 +4,7 @@ export const REGIONS = [
   { id: 'hongcheon-eup', name: '홍천읍', open: true, wide: true },
   { id: 'hwachon', name: '화촌면', open: false },
   { id: 'duchon', name: '두촌면', open: true },
+  { id: 'chulleong', name: '두촌면 철정리', open: true },
   { id: 'naechon', name: '내촌면', open: false },
   { id: 'seoseok', name: '서석면', open: false },
   { id: 'yeonggwimi', name: '영귀미면', open: false },
