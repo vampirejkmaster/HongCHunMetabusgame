@@ -53,7 +53,7 @@ export function createRiver(scene) {
     for (let i = 0; i < L.rocks; i++) {
       const r = new THREE.Mesh(new THREE.DodecahedronGeometry(L.size * (0.3 + rand()), 0), stone);
       const bank = i % 2 === 0;
-      r.position.set((rand() - 0.5) * 70, 0.05, bank ? -0.3 - rand() * 1.2 : -4 - rand() * 22);
+      r.position.set((rand() - 0.5) * 70, 0.05, bank ? -0.3 - rand() * 1.2 : -15 - rand() * 14);
       r.rotation.set(rand(), rand(), rand()); r.castShadow = true; deco.add(r);
     }
     for (let i = 0; i < L.trees * 2; i++) {

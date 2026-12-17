@@ -591,7 +591,8 @@ function goFishing(to, spawn, name) {
   placeCamera(true);
 }
 // 잡았을 때: 캐릭터가 카메라를 보고 서고, 가까이에서 비춘다 (화면 드래그로 돌려 볼 수 있어요)
-goFishing.pose = () => { camDist = 5; camPitch = 0.2; facing = camYaw + Math.PI; player.root.rotation.y = facing; placeCamera(true); };
+goFishing.pose = () => { goFishing.view = [camDist, camPitch]; camDist = 5; camPitch = 0.2; facing = camYaw + Math.PI; player.root.rotation.y = facing; placeCamera(true); };
+goFishing.unpose = () => { [camDist, camPitch] = goFishing.view; facing = camYaw; player.root.rotation.y = facing; placeCamera(true); };   // 다시 물을 보고 선다
 const fishing = createFishing({
   scene, camera, renderer, player, farm, wallet: trade.wallet, toast, getSeason: () => weather.season, getArea: () => area, goTo: goFishing,
   setSheet: (n) => setSheet(n), onChange: () => { refreshHud(); saveAllSoon(); },
@@ -614,7 +615,7 @@ const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
-const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, snack: snackPanel, fishgo: document.getElementById('fishgo-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, snack: snackPanel, fishgo: document.getElementById('fishgo-panel'), fishshop: document.getElementById('fishshop-panel'), fishbook: document.getElementById('fishbook-panel') };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -628,6 +629,7 @@ function setSheet(name) {
   if (name === 'chicken') chickenUI.render();
   if (name === 'snack') snackUI.render();
   if (name === 'fishshop') fishing.renderShop();
+  if (name === 'fishbook') fishing.renderBook();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
@@ -640,6 +642,7 @@ document.getElementById('snack-close').addEventListener('click', () => setSheet(
 document.getElementById('name-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fishgo-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fishshop-close').addEventListener('click', () => setSheet(null));
+document.getElementById('fishbook-close').addEventListener('click', () => setSheet(null));
 
 // ---------- 친구와 만나기 ----------
 const mpPill = document.getElementById('mp-pill');

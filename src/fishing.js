@@ -9,7 +9,7 @@ const buzz = (p) => navigator.vibrate?.(p);   // 진동은 안드로이드 등�
 export function createFishing({ scene, camera, renderer, player, farm, wallet, toast, setSheet, onChange, getSeason, goTo, getArea }) {
   const river = createRiver(scene), ice = createIce(scene);
   const angler = createAngler({ wallet });
-  let zone = 'middle', cast = null, method = null, holding = false, shown = null;
+  let zone = 'middle', cast = null, method = null, holding = false, shown = null, pulling = 0;
   const castAt = new THREE.Vector3();
   const place = () => (getArea() === 'ice' ? ice : getArea() === 'river' ? river : null);
 
@@ -21,14 +21,27 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
   const [tensionBar, distBar] = bar.querySelectorAll('b');
   const hit = el('div', 'fish-hit hidden', '❗ HIT');
   hit.setAttribute('role', 'alert');
-  panel.append(bar, tackle, btn);
-  document.body.append(panel, hit);
+  const chum = el('button', 'fish-tackle'); chum.type = 'button';
+  panel.append(bar, chum, tackle, btn);
+  const best = el('div', 'fish-best hidden');
+  const bookBtn = el('button', 'round-btn fish-book hidden', '📒'); bookBtn.type = 'button'; bookBtn.setAttribute('aria-label', '물고기 도감');
+  const sizeTag = el('div', 'tag sign'); sizeTag.style.display = 'none';
+  document.getElementById('labels').appendChild(sizeTag);
+  document.body.append(panel, hit, best, bookBtn);
 
   // ---------- 낚싯대·낚싯줄·파장 ----------
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.035, 1.8, 6), new THREE.MeshStandardMaterial({ color: '#6b4a2e' }));
   rod.position.set(0.45, 1.25, 0.75); rod.rotation.x = 1.0; rod.visible = false;
   player.root.add(rod);
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#ffffff' }));
+  const line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffffff' }));
+  const curve = new THREE.QuadraticBezierCurve3();
+  const bob = new THREE.Group();   // 찌
+  const red = new THREE.MeshStandardMaterial({ color: '#e0472e' }), white = new THREE.MeshStandardMaterial({ color: '#fff6e0' });
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), white), stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 6), red);
+  stick.position.y = 0.2; bob.add(belly, stick); bob.visible = false; scene.add(bob);
+  const crumbs = new THREE.Group(); crumbs.visible = false; scene.add(crumbs);
+  const crumbGeo = new THREE.CircleGeometry(0.05, 6), crumbMat = new THREE.MeshBasicMaterial({ color: '#8a6030' });
+  for (let i = 0; i < 18; i++) { const c = new THREE.Mesh(crumbGeo, crumbMat); c.rotation.x = -Math.PI / 2; c.position.set(Math.cos(i * 2.4) * (0.2 + i * 0.04), 0, Math.sin(i * 2.4) * (0.2 + i * 0.04)); crumbs.add(c); }
   line.frustumCulled = false; line.visible = false;
   scene.add(line);
   const rings = [0, 1, 2].map(() => {
@@ -48,11 +61,12 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
 
   // ---------- 캐스팅 ----------
   function stop() {
-    cast = null; holding = false;
+    cast = null; holding = false; pulling = 0;
+    bob.visible = false; crumbs.visible = false;
     line.visible = false; rings.forEach((r) => { r.visible = false; });
     bar.classList.add('hidden'); hit.classList.add('hidden'); btn.classList.remove('shake');
   }
-  function closeCatch() { shown = null; card.classList.add('hidden'); held.clear(); rod.visible = false; }
+  function closeCatch() { if (shown) goTo.unpose(); shown = null; card.classList.add('hidden'); actions.classList.add('hidden'); sizeTag.style.display = 'none'; held.clear(); rod.visible = false; }
   function reset() { stop(); closeCatch(); }
   function chosen() {
     const list = angler.usable(zone);
@@ -76,12 +90,12 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     player.root.rotation.y = Math.atan2(castAt.x - p.x, castAt.z - p.z);
     cast = createCast(rollCatch(zone, method), { waitSec: angler.waitSec(zone) });
     player.bow(0.4);
-    rod.visible = line.visible = true;
+    rod.visible = line.visible = bob.visible = true;
   }
   function press() {
     if (shown) return;
     if (!cast) { startCast(); return; }
-    if (cast.phase === 'wait') { toast('입질을 기다려요… (걸으면 줄을 걷어요)', 1200); return; }
+    if (cast.phase === 'wait') { pulling ||= 0.001; return; }   // 거두기: 찌를 감아 들인다
     if (cast.hook()) { hit.classList.add('hidden'); if (METHODS[method].use === 'bite') { angler.spend(method); onChange(); } }
     holding = true;
   }
@@ -99,6 +113,27 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     if (!list.length) { openShop(); return; }
     method = list[(list.indexOf(chosen()) + 1) % list.length];
   });
+
+  chum.addEventListener('click', () => {
+    chum.blur();
+    if (!cast || pulling) { toast('🥣 찌를 던진 뒤에 뿌려요', 1400); return; }
+    if (!angler.count('paste')) { toast('🥣 떡밥이 없어요. 매점에서 살 수 있어요', 1800); return; }
+    if (!angler.useChum(cast)) { toast('이미 뿌렸어요', 1200); return; }
+    crumbs.position.set(castAt.x, 0.05, castAt.z); crumbs.visible = true;
+    toast('🥣 떡밥을 뿌렸어요. 물고기가 모여요', 1600); onChange();
+  });
+
+  // ---------- 도감 ----------
+  const bookBody = document.getElementById('fishbook-body');
+  function renderBook() {
+    bookBody.replaceChildren(...Object.entries(FISH).map(([id, fish]) => {
+      const cm = angler.records[id], row = el('div', 'trow'), info = el('div');
+      info.append(el('b', '', cm ? `${fish.name} · ${cm}cm` : '???'), el('small', '', cm ? fish.desc : '아직 못 만난 물고기예요'));
+      row.append(el('span', 'emoji', cm ? '🐟' : '❔'), info);
+      return row;
+    }));
+  }
+  bookBtn.addEventListener('click', () => { bookBtn.blur(); setSheet('fishbook'); });
 
   // ---------- 매점 ----------
   const shopBody = document.getElementById('fishshop-body');
@@ -142,13 +177,21 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
 
   // ---------- 잡은 화면 ----------
   const card = el('div', 'fish-catch hidden');
-  card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', '잡은 물고기');
+  card.setAttribute('role', 'status');
   const title = el('b'), sub = el('p', 'hint');
-  const rec = el('button', 'primary', '📸 어종 기록하기'); rec.type = 'button';
-  const ok = el('button', 'primary plain', '확인'); ok.type = 'button';
-  card.append(title, sub, rec, ok);
-  document.body.append(card);
-  ok.addEventListener('click', closeCatch);
+  card.append(title, sub);
+  const actions = el('div', 'fish-actions hidden');
+  const rec = el('button', 'primary plain', '📸 어종 기록하기'); rec.type = 'button';
+  const keep = el('button', 'primary', '🧺 어망에 담기'); keep.type = 'button';
+  const free = el('button', 'primary', '🐟 놓아주기'); free.type = 'button';
+  actions.append(rec, keep, free);
+  document.body.append(card, actions);
+  // 잡는 순간 창고에 넣어 두므로(창을 닫아도 안 잃어버림), 놓아줄 때만 꺼낸다
+  keep.addEventListener('click', () => { toast('🧺 창고에 담았어요', 1400); closeCatch(); });
+  free.addEventListener('click', () => {
+    if (farm.takeItem(shown.id, gradeOfSize(shown.id, shown.cm), 1)) { toast('👋 잘 가! 도감 기록은 남아요', 1600); onChange(); }
+    closeCatch();
+  });
   rec.addEventListener('click', () => {
     renderer.render(scene, camera);                       // 지금 모습을 바로 그려서 그대로 담는다
     const src = renderer.domElement, c = el('canvas');
@@ -164,7 +207,7 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     toast('🖼️ 기록 이미지를 저장했어요', 2000);
   });
   function landed() {
-    const fish = cast.fish, best = angler.land(fish);
+    const fish = cast.fish, result = angler.land(fish);
     farm.addItem(fish.id, gradeOfSize(fish.id, fish.cm), 1);
     stop(); onChange(); buzz([80, 40, 80]);
     shown = { ...fish, zone };
@@ -173,10 +216,12 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     held.add(model);
     const gold = fish.id === 'goldtrout';
     title.textContent = `${gold ? '🏆' : '🎉'} ${FISH[fish.id].name} ${fish.cm}cm`;
-    sub.textContent = (gold ? `아주 귀한 물고기예요! +${GOLDEN_POINTS}P · ` : '') + (best ? '새 최고 기록이에요!' : `내 최고 기록 ${angler.records[fish.id]}cm`) + ' · 창고에 넣었어요';
-    rec.classList.toggle('hidden', !best);
-    card.classList.remove('hidden');
-    ok.focus();
+    sub.replaceChildren(...[FISH[fish.id].desc, gold && `💰 +${GOLDEN_POINTS}P`, result.isNew && '📖 도감에 새로 올렸어요!',
+      result.biggest ? '🎉 지금까지 잡은 물고기 중 가장 커요!' : !result.best && `내 최고 기록 ${angler.records[fish.id]}cm`].filter(Boolean).map((text) => el('span', '', text)));
+    sizeTag.textContent = `${fish.cm}cm`;
+    rec.classList.toggle('hidden', !result.best);
+    card.classList.remove('hidden'); actions.classList.remove('hidden');
+    keep.focus();
     goTo.pose();
   }
 
@@ -186,19 +231,28 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
   function update(dt, active) {
     const pl = active ? place() : null;
     panel.classList.toggle('hidden', !pl || !!shown);
+    best.classList.toggle('hidden', !pl);
+    bookBtn.classList.toggle('hidden', !pl);
     if (!pl) { if (cast || shown || rod.visible) reset(); return; }
+    const top = Object.entries(angler.records).sort((a, b) => b[1] - a[1])[0];
+    const bestText = top ? `🏆 BEST · ${FISH[top[0]].name} ${top[1]}cm` : '🏆 BEST · 아직 없어요';
+    if (best.textContent !== bestText) best.textContent = bestText;
+    chum.classList.toggle('hidden', pl !== river);
+    const chumText = `🥣 떡밥 ${angler.count('paste')}`;
+    if (chum.textContent !== chumText) chum.textContent = chumText;
     if (pl === ice) ice.update(dt);
     t += dt;
     const m = chosen();
     const label = m ? `${METHODS[m].name} ×${angler.count(METHODS[m].bait)}` : '🏪 장비 사기';
     if (tackle.textContent !== label) tackle.textContent = label;
-    const face = !cast ? '🎣' : '🌀 릴링';
+    const face = !cast ? '🎣' : pulling ? '🌀 감는 중' : cast.phase === 'wait' ? '↩️ 거두기' : '🌀 릴링';
     if (btn.textContent !== face) {
       btn.textContent = face;
-      btn.setAttribute('aria-label', !cast ? '캐스팅' : '릴링 (누르고 있기)');
+      btn.setAttribute('aria-label', !cast ? '캐스팅' : cast.phase === 'wait' ? face : '릴링 (누르고 있기)');
     }
     if (!cast) return;
-    const before = cast.phase, ph = cast.update(dt, holding);
+    if (pulling && (pulling += dt / 0.8) >= 1) { stop(); rod.visible = false; return; }
+    const before = cast.phase, ph = pulling ? before : cast.update(dt, holding);   // 거두는 동안에는 입질이 없다
     if (ph === 'bite' && before === 'wait') { hit.classList.remove('hidden'); btn.classList.add('shake'); buzz([120, 60, 120]); }
     if (ph === 'caught') { landed(); return; }
     if (ph === 'missed' || ph === 'lost') {
@@ -223,9 +277,15 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
       lure.x = p.x + (castAt.x - p.x) * k + Math.sin(t * 5) * (0.15 + s * 0.8);
       lure.z = Math.min(p.z + (castAt.z - p.z) * k, river.root.position.z - 0.3);
     }
+    if (pulling) lure.lerp(p, pulling * 0.8).setY(0.05);
     player.root.updateMatrixWorld();
     tip.set(0, 0.9, 0); rod.localToWorld(tip);
-    line.geometry.setFromPoints([tip, lure]);
+    bob.position.copy(lure);
+    bob.position.y = ph === 'bite' ? -0.05 + Math.sin(t * 25) * 0.07 : 0.06 + Math.sin(t * 2.5) * 0.02;   // 입질 때 찌가 쑥쑥 잠긴다
+    curve.v0.copy(tip); curve.v2.copy(bob.position);
+    curve.v1.copy(tip).add(bob.position).multiplyScalar(0.5);
+    curve.v1.y -= reeling || pulling ? 0.1 : 0.9;           // 기다릴 때는 줄이 느슨하게 처진다
+    line.geometry.setFromPoints(curve.getPoints(12));
     const power = ph === 'wait' ? 0.25 : ph === 'bite' ? 0.7 : 0.45 + s * 1.3;   // 큰 물고기일수록 파장이 크고 진하다
     rings.forEach((r, i) => {
       const k = (t * (0.6 + power) + i / 3) % 1;
@@ -261,6 +321,14 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     get busy() { return !!(cast && cast.phase === 'reel') || !!shown; },
     get casting() { return cast; },
     get catching() { return shown; },
-    updateLabels(cam, show) { river.updateLabels(cam, show && getArea() === 'river'); ice.updateLabels(cam, show && getArea() === 'ice'); },
+    renderBook,
+    updateLabels(cam, show) {
+      river.updateLabels(cam, show && getArea() === 'river'); ice.updateLabels(cam, show && getArea() === 'ice');
+      if (!shown) return;
+      player.root.updateMatrixWorld();
+      tip.set(0, 1.08, 0.7); player.root.localToWorld(tip).project(cam);
+      sizeTag.style.display = show ? '' : 'none';
+      sizeTag.style.transform = `translate(-50%, -100%) translate(${(tip.x * 0.5 + 0.5) * window.innerWidth}px, ${(-tip.y * 0.5 + 0.5) * window.innerHeight}px)`;
+    },
   };
 }
