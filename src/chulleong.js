@@ -7,10 +7,11 @@ import { CANDIDATES } from './chulleong-data.js';
 
 export const CL = { cx: 800, cz: 0 };
 export const CL_BOUNDS = { minX: CL.cx - 66, maxX: CL.cx + 66, minZ: CL.cz - 66, maxZ: CL.cz + 66 };
-export const CL_SPAWN = { x: CL.cx, z: CL.cz };
+export const CL_SPAWN = { x: CL.cx + 15, z: CL.cz - 36 };   // 가게 후보가 모인 곳 바로 남쪽
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.9 });
 const USE_COLOR = { '1종근생': '#e7c88f', '2종근생': '#e0b07a', '근생': '#e7c88f', 판매: '#d99a8b', 운수: '#8fb3d9', 숙박: '#b9a6d9', 문화집회: '#a9d6b4', 교육: '#9ec5e8', 공공: '#9ec5e8', 종교: '#d8d0c0', 노유자: '#f0c4d0', 업무: '#c8c8c8' };
+const NAMED_COLOR = '#e8735a';
 const HEIGHT = { 숙박: 2.8, 교육: 2.6, 판매: 2, 종교: 2.4 };   // 1칸=10m라 실제 높이를 그대로 쓰면 너무 낮아 보여 대략 3배로 키웠다
 
 export function createChulleong(scene) {
@@ -29,7 +30,7 @@ export function createChulleong(scene) {
     const h = HEIGHT[b.use] || 1.7;
     const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: h, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);                     // 모양의 y를 땅의 -z로, 높이를 위(y)로
-    const m = new THREE.Mesh(geo, mat(USE_COLOR[b.use] || '#e0b07a'));
+    const m = new THREE.Mesh(geo, mat(b.name ? NAMED_COLOR : USE_COLOR[b.use] || '#e0b07a'));
     m.castShadow = m.receiveShadow = true;
     root.add(m);
     let cx = 0, cz = 0;
@@ -50,7 +51,7 @@ export function createChulleong(scene) {
       t.el.style.display = vis ? '' : 'none';
       if (!vis) continue;
       const near = playerPos && Math.hypot(playerPos.x - t.pos.x, playerPos.z - t.pos.z) < 14;
-      t.el.textContent = near ? `#${t.n} · ${t.b.use} · 지번 ${t.b.no} · ${t.b.area}㎡` : `#${t.n}`;
+      t.el.textContent = t.b.name ? `🏪 ${t.b.name}${near ? ` · 지번 ${t.b.no}` : ''}` : near ? `#${t.n} · ${t.b.use} · 지번 ${t.b.no} · ${t.b.area}㎡` : `#${t.n}`;
       t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
