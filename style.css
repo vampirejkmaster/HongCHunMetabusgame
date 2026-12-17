@@ -348,3 +348,5 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .escape-box button { font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; padding: 9px 12px; border: 0; border-radius: 12px; background: #f6d860; color: #4a3520; cursor: pointer; }
 .escape-box button:active { transform: translateY(1px); }
 .escape-box.hidden { display: none; }
+
+#map-credit { position: fixed; right: 8px; top: 176px; width: 132px; text-align: right; font-size: 9px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.7); pointer-events: none; line-height: 1.3; }

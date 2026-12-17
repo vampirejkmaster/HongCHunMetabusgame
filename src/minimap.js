@@ -1,6 +1,7 @@
 // 미니맵: 위에서 내려다본 지도. 내 위치는 가운데, 화면이 향한 쪽이 위쪽이다.
 // 탭하면 가까이 보기 / 전체 보기가 바뀐다.
-import { heightAt, streamX, WALK_RADIUS } from './world.js';
+import { heightAt, WALK_RADIUS } from './world.js';
+import { inRiver, inRoad } from './roads.js';
 import { LOTS, LOT_HALF } from './lots.js';
 import { PLACES } from './places.js';
 
@@ -21,8 +22,8 @@ function paintBackground() {
       const h = heightAt(x, z);
       let col = [150, 170, 100];                                   // 들판
       if (h > 2.5) { const t = Math.min(1, (h - 2.5) / 7); col = col.map((v, k) => v + ([84, 120, 70][k] - v) * t); } // 산
-      if (Math.abs(z + 2 - Math.sin(x * 0.07) * 3) < 2.2 && Math.abs(x) < 40) col = [205, 188, 145];   // 흙길
-      else if (Math.abs(x - streamX(z)) < 1.8) col = [111, 166, 192];                                   // 냇물
+      if (inRiver(x, z)) col = [111, 166, 192];                                   // 하천
+      else if (inRoad(x, z)) col = [205, 188, 145];                                // 길
       g.fillStyle = `rgb(${col[0] | 0},${col[1] | 0},${col[2] | 0})`;
       g.fillRect(i, j, step, step);
     }
@@ -41,7 +42,7 @@ export function placeName(x, z, homes = []) {
   for (const h of homes) if (Math.abs(x - h.x) < LOT_HALF.w && Math.abs(z - h.z) < LOT_HALF.d) return h.key === 'me' ? '우리 집' : '이웃집';
   for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return p.name + ' 앞';
   if (Math.hypot(x - 28, z - 8) < 24) return '자은리 마을';
-  if (Math.abs(x - streamX(z)) < 4) return '냇가';
+  if (inRiver(x, z)) return '냇가';
   if (heightAt(x, z) > 4) return '산자락';
   return '들판';
 }
