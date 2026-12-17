@@ -81,7 +81,7 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
   function press() {
     if (shown) return;
     if (!cast) { startCast(); return; }
-    if (cast.phase === 'wait') { stop(); rod.visible = false; toast('줄을 걷었어요', 1000); return; }
+    if (cast.phase === 'wait') { toast('입질을 기다려요… (걸으면 줄을 걷어요)', 1200); return; }
     if (cast.hook()) { hit.classList.add('hidden'); if (METHODS[method].use === 'bite') { angler.spend(method); onChange(); } }
     holding = true;
   }
@@ -192,10 +192,10 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
     const m = chosen();
     const label = m ? `${METHODS[m].name} ×${angler.count(METHODS[m].bait)}` : '🏪 장비 사기';
     if (tackle.textContent !== label) tackle.textContent = label;
-    const face = !cast ? '🎣' : cast.phase === 'wait' ? '↩️ 걷기' : cast.phase === 'bite' ? '❗ 챔질' : '🌀 릴링';
+    const face = !cast ? '🎣' : '🌀 릴링';
     if (btn.textContent !== face) {
       btn.textContent = face;
-      btn.setAttribute('aria-label', !cast ? '캐스팅' : cast.phase === 'reel' ? '릴링 (누르고 있기)' : face);
+      btn.setAttribute('aria-label', !cast ? '캐스팅' : '릴링 (누르고 있기)');
     }
     if (!cast) return;
     const before = cast.phase, ph = cast.update(dt, holding);
@@ -239,7 +239,7 @@ export function createFishing({ scene, camera, renderer, player, farm, wallet, t
   function tap(raycaster, walk) {
     const pl = place(), p = player.root.position;
     if (!pl) return false;
-    if (shown) return true;
+    if (shown || cast?.phase === 'reel') return true;
     const h = raycaster.intersectObjects(pl === ice ? [ice.ground] : [river.water, river.ground])[0];
     if (!h) return true;
     if (pl === river && h.object === river.water) {
