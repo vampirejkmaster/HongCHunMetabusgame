@@ -771,7 +771,7 @@ function boardTo(id) {
 
 // ---------- 낚시 ----------
 // 꽁꽁낚시터는 겨울(게임 계절)에 열려요. 주소 끝에 ?festival=1 을 붙이면 아무 때나 미리 볼 수 있어요.
-const festivalOpen = () => gameSeason(Date.now()) === 'winter' || new URLSearchParams(location.search).get('festival') === '1';
+const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 열어 둬요 (실제 일정에 맞추려면 gameSeason(Date.now()) === 'winter' 로)
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
 const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
@@ -793,27 +793,48 @@ const fishing = createFishing({
 }
 let pendingCard = null;
 const catchCard = document.getElementById('catch-card'), catchCanvas = document.getElementById('catch-canvas');
+const bestEl = document.getElementById('fish-best');
+function refreshBest() {
+  const e = Object.entries(gear.records).sort((x, y) => y[1].cm - x[1].cm)[0];
+  bestEl.textContent = e ? `🏆 BEST · ${SPECIES[e[0]]?.name ?? e[0]} ${e[1].cm}cm` : '🏆 BEST · 아직 기록이 없어요';
+}
+refreshBest();
 function showCatch(r) {
   const sp = SPECIES[r.id];
-  let note;
-  if (r.gold) { trade.wallet.points += GOLD_REWARD; refreshHud(); note = `🏆 전설의 ${sp.name}! 포인트 +${GOLD_REWARD}P`; }
-  else { farm.giveItem(r.id, r.grade, 1); note = `📦 ${sp.name} 1마리를 창고에 넣었어요 (품질 ${['하', '중', '상', '최상'][r.grade]})`; }
   const rec = gear.record(r.id, r.cm);
-  pendingCard = { r, rec };
+  const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
+  pendingCard = { r, rec, taken: false };
+  const lines = [];
+  if (r.gold) { trade.wallet.points += GOLD_REWARD; refreshHud(); pendingCard.taken = true; lines.push(`🏆 전설의 ${sp.name}! 포인트 +${GOLD_REWARD}P`); }
+  if (rec.isNew) lines.push(rec.old ? `📖 도감 기록 갱신! (기존 ${rec.old}cm)` : '📖 도감에 새로 올렸어요!');
+  else lines.push(`내 기록 ${rec.old}cm`);
+  if (r.cm >= best) lines.push('🎉 지금까지 잡은 물고기 중 가장 커요!');
+  document.getElementById('catch-title').textContent = `${sp.name} · ${r.cm}cm`;
+  document.getElementById('catch-note').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
   drawCatchCard(catchCanvas, { id: r.id, cm: r.cm, scene: r.place === 'ice' ? 'ice' : 'river', look: { shirt: '#d9774a', hat: true }, isNew: rec.isNew, gold: r.gold });
-  document.getElementById('catch-note').textContent = `${note}${rec.isNew ? (rec.old ? ` · 기존 기록 ${rec.old}cm보다 커요!` : ' · 처음 잡은 어종이에요!') : ` · 내 기록 ${rec.old}cm`}`;
-  document.getElementById('catch-save').classList.toggle('hidden', !rec.isNew);
-  catchCard.classList.remove('hidden');
+  document.getElementById('catch-keep').classList.toggle('hidden', r.gold);
+  document.getElementById('catch-release').classList.toggle('hidden', r.gold);
+  document.getElementById('catch-close').classList.toggle('hidden', !r.gold);
+  if (rec.isNew) rec.save();
+  refreshBest(); catchCard.classList.remove('hidden');
   saveAllSoon();
 }
-document.getElementById('catch-close').addEventListener('click', () => { catchCard.classList.add('hidden'); pendingCard = null; });
+function closeCatch(keep) {
+  if (pendingCard && !pendingCard.taken) {
+    const { r } = pendingCard;
+    if (keep) { farm.giveItem(r.id, r.grade, 1); toast(`📦 ${SPECIES[r.id].name} 1마리를 창고에 넣었어요`, 2000); }
+    else toast('🐟 놓아줬어요. 또 만나요!', 1800);
+  }
+  pendingCard = null; catchCard.classList.add('hidden'); saveAllSoon();
+}
+document.getElementById('catch-keep').addEventListener('click', () => closeCatch(true));
+document.getElementById('catch-release').addEventListener('click', () => closeCatch(false));
+document.getElementById('catch-close').addEventListener('click', () => closeCatch(true));
 document.getElementById('catch-save').addEventListener('click', async () => {
   if (!pendingCard) return;
-  const { r, rec } = pendingCard;
-  rec.save(); saveAllSoon();
+  const { r } = pendingCard;
   const ok = await saveCardImage(catchCanvas, `홍천낚시-${SPECIES[r.id].name}-${r.cm}cm`);
-  toast(ok ? '📸 기록하고 이미지로 저장했어요' : '📖 기록은 했지만 이미지는 저장하지 못했어요', 2600);
-  document.getElementById('catch-save').classList.add('hidden');
+  toast(ok ? '📸 인증샷을 이미지로 저장했어요' : '📸 이미지를 저장하지 못했어요', 2600);
 });
 
 // 낚시터로 이동 (버스 연출). id: down | mid | up | ice | home(두촌면으로)

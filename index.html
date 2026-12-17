@@ -133,15 +133,17 @@
   </section>
   <div id="fish-hud" class="hidden">
     <div id="fish-gauge" class="hidden"><div class="bar"><i id="fish-prog"></i><span>거리</span></div><div class="bar tens"><i id="fish-tens"></i><span>줄 팽팽함</span></div></div>
+    <div id="fish-best"></div>
     <div id="fish-msg"></div>
     <div id="fish-hit" class="hidden">❗ HIT!</div>
     <button id="fish-btn" type="button">🎣<small>캐스팅</small></button>
   </div>
   <div id="catch-card" class="hidden" role="dialog" aria-label="잡은 물고기">
     <div class="catch-box">
+      <h3 id="catch-title"></h3>
       <canvas id="catch-canvas" width="480" height="320"></canvas>
-      <p id="catch-note"></p>
-      <div class="catch-btns"><button id="catch-save" type="button" class="primary">📸 기록하고 이미지 저장</button><button id="catch-close" type="button">닫기</button></div>
+      <div id="catch-note"></div>
+      <div class="catch-btns"><button id="catch-save" type="button" class="primary">📸 인증샷 찍기</button><button id="catch-keep" type="button">📦 창고에 넣기</button><button id="catch-release" type="button">🐟 놓아주기</button><button id="catch-close" type="button" class="hidden">닫기</button></div>
     </div>
   </div>
 
