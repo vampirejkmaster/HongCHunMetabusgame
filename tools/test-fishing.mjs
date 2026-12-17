@@ -71,3 +71,4 @@ import { createGear, GEAR, FOODS } from '../src/fish-gear.js';
   for (const f of FOODS) assert(f.price >= 1 && f.price <= 20);
 }
 console.log('gear OK');
+{ const w = { points: 50 }; const g = createGear(w); assert.ok(g.buy('chum').ok); assert.equal(g.owned.chum, 10); assert.equal(w.points, 45); console.log('chum OK'); }

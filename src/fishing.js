@@ -7,6 +7,7 @@ import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_
 const $ = (id) => document.getElementById(id);
 
 export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast }) {
+  const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
   let state = 'idle', cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0;
@@ -32,11 +33,32 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
 
   function reset(keepMsg) {
     state = 'idle'; cast = null; fight = null; roll = null; reeling = false;
-    group.visible = false; shadow.visible = false; hit.classList.add('hidden'); gauge.classList.add('hidden');
+    group.visible = false; shadow.visible = false; chumBtn.classList.add('hidden'); pullBtn.classList.add('hidden'); hit.classList.add('hidden'); gauge.classList.add('hidden');
     btn.classList.remove('hot');
     setBtn('🎣', '캐스팅');
     if (!keepMsg) setMsg('');
   }
+  function syncSide() {
+    const waiting = state === 'wait' || state === 'bite';
+    pullBtn.classList.toggle('hidden', !waiting);
+    chumBtn.classList.toggle('hidden', !(waiting && place?.kind === 'river'));
+    chumBtn.querySelector('small').textContent = `떡밥 ${gear.owned.chum}`;
+  }
+  function chum() {
+    if (state !== 'wait' || place?.kind !== 'river') return false;
+    if (cast.chummed) { toast('🍚 이미 떡밥을 뿌렸어요', 1400); return false; }
+    if (gear.owned.chum <= 0) { toast('🍚 떡밥이 없어요. 낚시터 매점에서 사요', 2000); return false; }
+    gear.owned.chum--; cast.chummed = true;
+    cast.biteAt = cast.t + Math.max(0.5, (cast.biteAt - cast.t) / 2);
+    ringT += 1; setMsg('🍚 떡밥을 뿌렸어요! 물고기가 모여들어요'); onSnap?.(false);
+    return true;
+  }
+  function retract() {
+    if (state !== 'wait' && state !== 'bite') return false;
+    reset(); toast('🪢 줄을 거뒀어요', 1200); return true;
+  }
+  chumBtn.addEventListener('click', chum);
+  pullBtn.addEventListener('click', retract);
   function setPlace(p) { place = p; reset(); showHud(); }
 
   // ---- 던지기 ----
@@ -84,6 +106,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   function update(dt) {
     if (!place) return;
     t += dt;
+    syncSide();
     if (state === 'idle') return;
     const p = getPlayer();
     rodTip(tip);
@@ -127,7 +150,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     }
   }
   return {
-    setPlace, castTo, press, update, reset,
+    setPlace, castTo, press, update, reset, chum, retract,
     get state() { return state; }, get active() { return state !== 'idle'; }, get place() { return place; },
     get busy() { return state === 'fight' || state === 'bite'; },
   };

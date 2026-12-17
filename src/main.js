@@ -791,6 +791,7 @@ const fishing = createFishing({
   addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
+document.getElementById('fish-dex').addEventListener('click', () => { fishUI.openRec(); setSheet('fish'); });
 let pendingCard = null;
 const catchCard = document.getElementById('catch-card'), catchCanvas = document.getElementById('catch-canvas');
 const bestEl = document.getElementById('fish-best');

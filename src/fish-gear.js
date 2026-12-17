@@ -8,11 +8,12 @@ export const GEAR = {
   kyunji: { name: '견지대', emoji: '🎣', price: 40, cat: 'kyunji', method: 'kyunji', desc: '손으로 줄을 감는 전통 견지낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   worm: { name: '지렁이 10마리', emoji: '🪱', price: 8, cat: 'kyunji', pack: 10, bait: 'worm', desc: '큰 고기도 잘 물어요' },
   maggot: { name: '구더기 10마리', emoji: '🐛', price: 10, cat: 'kyunji', pack: 10, bait: 'maggot', desc: '입질이 빨라요' },
+  chum: { name: '떡밥 10개', emoji: '🍚', price: 5, cat: 'chum', pack: 10, desc: '찌 근처에 뿌리면 물고기가 모여 남은 기다림이 절반으로 줄어요 (강낚시)' },
   icerod: { name: '얼음낚싯대', emoji: '🎣', price: 20, cat: 'ice', method: 'ice', desc: '얼음구멍용 짧은 낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   icebait: { name: '송어 미끼 10개', emoji: '🪱', price: 8, cat: 'ice', pack: 10, bait: 'icebait', desc: '송어가 좋아하는 미끼' },
 };
 export const SHOP_CATS = {
-  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시']],
+  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시'], ['chum', '🍚 떡밥']],
   ice: [['ice', '🧊 낚시용품'], ['food', '🍢 먹거리']],
 };
 // 꽁꽁축제 먹거리: 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
