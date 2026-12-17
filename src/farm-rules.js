@@ -7,24 +7,41 @@ export const CYCLE_SEC = 3600;     // 농사를 시작하고 이 시간 안에 �
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
 export const MULCH_SEC = 10;
 export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 이 동안 물을 줄 수 있다
-export const GROW_SEC = 15;        // 임시
-export const WATER_MAX = 2;
+export const WATER_MAX = 10;       // 물은 10번까지 줄 수 있다. 10번을 다 주면 작물이 썩는다 (아래 gradeOf)
+export const OFF_SEASON_TIME = 2;  // 제철이 아닐 때 자라는 시간 배수
+export const OFF_SEASON_YIELD = 0.5;   // 제철이 아닐 때 수확량 배수
 
+// 작물 카드. 새 작물은 여기에 한 줄 + items.js 카드 + farm.js 모양(buildCrop)을 더한다. 모든 값은 임시.
+// growSec: 제철에 심었을 때 자라는 시간(초), seasons: 제철(심을 때의 계절), seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
 export const CROPS = {
-  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 12, basePrice: 10 }, // basePrice = 장터 기본 시세(P)
+  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 12, basePrice: 10, growSec: 30, seasons: ['summer'], seedPrice: 5 },
+  potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', yield: 10, basePrice: 8, growSec: 40, seasons: ['summer', 'autumn'], seedPrice: 5 },   // 초가을 수확
+  cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', yield: 8, basePrice: 12, growSec: 50, seasons: ['autumn'], seedPrice: 6 },
 };
+export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
+export const growSecOf = (id, off) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1);
+export const yieldOf = (id, off) => (off ? Math.max(1, Math.floor(CROPS[id].yield * OFF_SEASON_YIELD)) : CROPS[id].yield);
 
 // ---- 품질 4등급. 가격 반영은 아직 안 함(자리표시) ----
 export const GRADES = ['하', '중', '상', '최상'];
 export const GRADE_PRICE_MULT = [1, 1, 1, 1];   // 미정
-export const WEATHER_SCORE = { clear: 1, rain: 1, cloud: 0, fog: 0, snow: -1 };
-export const gradeOf = (water, weather) => Math.max(0, Math.min(3, water + (WEATHER_SCORE[weather] ?? 0)));
+// 물 준 횟수로 품질을 정한다 (random 은 0~1 값을 돌려주는 함수, 시험에서 바꿔 끼운다)
+//  0~2번: 부족 → 하      3~4번: 적당 → 중      5~6번: 좋음 → 상 (10% 확률로 최상)
+//  7~9번: 조금 많음 → 중 (30% 확률로 하)      10번: 너무 많음 → 썩어서 보관 불가 (-1)
+export const ROT_WATER = 10, BEST_CHANCE = 0.1, OVERWATER_BAD_CHANCE = 0.3;
+export function gradeOf(water, random = Math.random) {
+  if (water >= ROT_WATER) return -1;
+  if (water <= 2) return 0;
+  if (water <= 4) return 1;
+  if (water <= 6) return random() < BEST_CHANCE ? 3 : 2;
+  return random() < OVERWATER_BAD_CHANCE ? 0 : 1;
+}
 
 // ---- 종묘사 (값은 임시) ----
 export const SHOP = [
   { id: 'compost', name: '퇴비', emoji: '💩', price: 5 },
   { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 5 },
-  { id: 'seed', name: '옥수수씨앗', emoji: '🌽', price: 5 },
+  ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice })),
   { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3 },
   { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2 },
   { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1 },
@@ -44,7 +61,7 @@ export function litterOf(seed) {
 export function newFarm() {
   return {
     items: { compost: 0, mulch: 0, shovel: 0, fork: 0, hoe: 0 },
-    seeds: { corn: 5 },
+    seeds: { corn: 5, potato: 0, cabbage: 0 },
     wear: { hat: 'straw' },                       // 갈색 밀짚모자(기본 지급, 착용)
     // 보관함: 수확 박스 + 낱개(산 것·돌려받은 것). capacity 는 나중에 창고를 살 때 쓴다 (null = 제한 없음)
     storage: { boxes: [], loose: {}, stacks: {}, capacity: null },   // stacks: 창고에 쌓는 물건(물고기 등) { 아이디: [하,중,상,최상 개수] }
@@ -61,14 +78,14 @@ export function phaseOf(p, now) {
   if (!p.crop) return 'mulched';
   const e = now - p.crop.t0;
   if (e < SPROUT_SEC) return 'planting';
-  return e < SPROUT_SEC + GROW_SEC ? 'growing' : 'ripe';
+  return e < SPROUT_SEC + growSecOf(p.crop.id, p.crop.off) ? 'growing' : 'ripe';
 }
 // 지금 단계가 끝날 때까지 남은 초
 export function remainOf(p, now) {
   const ph = phaseOf(p, now);
   if (ph === 'composting') return p.compost + COMPOST_SEC - now;
   if (ph === 'mulching') return p.mulch + MULCH_SEC - now;
-  if (ph === 'planting' || ph === 'growing') return p.crop.t0 + SPROUT_SEC + GROW_SEC - now;
+  if (ph === 'planting' || ph === 'growing') return p.crop.t0 + SPROUT_SEC + growSecOf(p.crop.id, p.crop.off) - now;
   return 0;
 }
 // 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능, -1 없음
@@ -76,7 +93,7 @@ export function cropStage(p, now) {
   const ph = phaseOf(p, now);
   if (ph === 'planting') return 0;
   if (ph === 'ripe') return 3;
-  if (ph === 'growing') return now - p.crop.t0 - SPROUT_SEC < GROW_SEC / 2 ? 1 : 2;
+  if (ph === 'growing') return now - p.crop.t0 - SPROUT_SEC < growSecOf(p.crop.id, p.crop.off) / 2 ? 1 : 2;
   return -1;
 }
 
@@ -113,26 +130,32 @@ export function layMulch(f, i, now) {
   f.items.mulch--; p.mulch = now;
   return true;
 }
-export function plant(f, i, id, now, weather = 'cloud') {
+// season: 지금 계절(spring summer autumn winter). 제철이 아니면 off
+export function plant(f, i, id, now, season = 'summer') {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
-  f.seeds[id]--; p.crop = { id, t0: now, water: 0, weather };
+  f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season) };
   return true;
 }
+// 심은 뒤 수확하기 전까지 (싹이 틀 때와 자라는 동안) 줄 수 있다
 export function water(f, i, now) {
   const p = f.plots[i];
-  if (phaseOf(p, now) !== 'planting' || p.crop.water >= WATER_MAX) return false;
+  const ph = phaseOf(p, now);
+  if ((ph !== 'planting' && ph !== 'growing') || p.crop.water >= WATER_MAX) return false;
   p.crop.water++;
   return true;
 }
 // 수확하면 박스 하나. 시간 안에 거뒀으므로 돌·풀 없이 퇴비부터 다시 한다
-export function harvest(f, i, now) {
+// 물을 10번 다 줬으면 썩어서 보관함에 넣지 못하고 { rotten: true, crop } 를 돌려준다
+export function harvest(f, i, now, random = Math.random) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'ripe') return null;
-  const box = { crop: p.crop.id, grade: gradeOf(p.crop.water, p.crop.weather), qty: CROPS[p.crop.id].yield };
-  f.storage.boxes.push(box);
+  const { id, water, off } = p.crop;
+  const grade = gradeOf(water, random);
+  const box = { crop: id, grade, qty: yieldOf(id, off) };
+  if (grade >= 0) f.storage.boxes.push(box);
   p.compost = p.mulch = p.crop = p.t0 = null;
-  return box;
+  return grade >= 0 ? box : { rotten: true, crop: id };
 }
 
 // ---- 보관함 ----
@@ -214,7 +237,7 @@ export function restore(snap, now) {
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
-      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), weather: String(c.weather) } : null;
+      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true } : null;
     return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop };
   });
   return f;

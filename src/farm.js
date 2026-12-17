@@ -10,6 +10,7 @@ const mat = (c) => new THREE.MeshStandardMaterial({ color: c, flatShading: true,
 const M = {
   seed: mat('#e8d9a0'), leaf: mat('#5f9a3c'), leaf2: mat('#7cb34a'),
   stalk: mat('#6f9f3f'), husk: mat('#8fbf55'), cob: mat('#f2c335'),
+  tuber: mat('#b98b5a'), leafY: mat('#c9b04a'), leafDark: mat('#3f7d33'), head: mat('#bcd98a'), headIn: mat('#e6f0b8'), cabSeed: mat('#4a3a2c'),
   rock: mat('#9a9589'), weed: mat('#4f8a34'),
   mulch: new THREE.MeshStandardMaterial({ color: '#343c4c', roughness: 0.28, metalness: 0.25 }),   // 반들거리는 검은 비닐
 };
@@ -67,43 +68,102 @@ export function buildField(plot = 0) {
   };
 }
 
-// 단계 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능
-export function buildCrop(stage) {
-  const g = new THREE.Group();
-  SPOTS.forEach(([x, z], i) => {
-    const s = new THREE.Group();
-    s.position.set(x, RIDGE_TOP, z);
-    if (stage === 0) {
-      const seed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), M.seed);
-      seed.scale.y = 0.6; seed.position.y = 0.05;
-      s.add(seed);
-    } else if (stage === 1) {
-      const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 5), M.leaf2);
-      sprout.position.y = 0.2;
-      s.add(sprout);
-    } else {
-      const h = stage === 2 ? 0.9 : 1.55;
-      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, h, 6), M.stalk);
-      stalk.position.y = h / 2;
-      s.add(stalk);
-      [0.4, 0.65, 0.9].forEach((k, n) => {
-        if (k * h / 0.9 > h - 0.1) return;
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.14), n % 2 ? M.leaf : M.leaf2);
-        const dir = n % 2 ? -1 : 1;
-        leaf.position.set(0.25 * dir, h * k / 0.9 * (stage === 3 ? 0.85 : 1), 0);
-        leaf.rotation.z = 0.55 * dir;
-        leaf.rotation.y = i * 0.7;
-        s.add(leaf);
-      });
-      if (stage === 3) {
-        const husk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 7), M.husk);
-        husk.position.set(0.14, 0.95, 0);
-        husk.rotation.z = -0.35;
-        const cob = new THREE.Mesh(new THREE.SphereGeometry(0.095, 7, 6), M.cob);
-        cob.position.set(0.05, 1.2, 0);
-        s.add(husk, cob);
-      }
+// 단계 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능. 작물마다 모양이 다르다 (옥수수=키 큰 줄기, 감자=낮은 덤불+흙 위 알, 배추=겹겹 잎+둥근 속)
+const flat = (w, d, m, x, y, z, ry, rz) => { const l = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), m); l.position.set(x, y, z); l.rotation.set(0, ry, rz); return l; };
+
+function cornPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) {
+    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), M.seed);
+    seed.scale.y = 0.6; seed.position.y = 0.05;
+    s.add(seed);
+  } else if (stage === 1) {
+    const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.4, 5), M.leaf2);
+    sprout.position.y = 0.2;
+    s.add(sprout);
+  } else {
+    const h = stage === 2 ? 0.9 : 1.55;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, h, 6), M.stalk);
+    stalk.position.y = h / 2;
+    s.add(stalk);
+    [0.4, 0.65, 0.9].forEach((k, n) => {
+      if (k * h / 0.9 > h - 0.1) return;
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.03, 0.14), n % 2 ? M.leaf : M.leaf2);
+      const dir = n % 2 ? -1 : 1;
+      leaf.position.set(0.25 * dir, h * k / 0.9 * (stage === 3 ? 0.85 : 1), 0);
+      leaf.rotation.z = 0.55 * dir;
+      leaf.rotation.y = i * 0.7;
+      s.add(leaf);
+    });
+    if (stage === 3) {
+      const husk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 7), M.husk);
+      husk.position.set(0.14, 0.95, 0);
+      husk.rotation.z = -0.35;
+      const cob = new THREE.Mesh(new THREE.SphereGeometry(0.095, 7, 6), M.cob);
+      cob.position.set(0.05, 1.2, 0);
+      s.add(husk, cob);
     }
+  }
+  return s;
+}
+
+// 감자: 낮고 퍼진 잎 덤불. 수확 때는 잎이 누렇게 되고 흙 위로 갈색 알이 보인다
+function potatoPlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) {
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), M.tuber);
+    t.scale.set(1.2, 0.6, 0.9); t.position.y = 0.04;
+    s.add(t);
+  } else if (stage === 1) {
+    for (let k = 0; k < 2; k++) s.add(flat(0.2, 0.12, M.leaf2, 0.07 * (k ? 1 : -1), 0.15, 0, k * 1.6, 0.9 * (k ? -1 : 1)));
+  } else {
+    const n = stage === 2 ? 5 : 7;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + i, r = 0.12 + (k % 2) * 0.08;
+      s.add(flat(0.3, 0.2, stage === 3 ? (k % 2 ? M.leafY : M.leaf) : (k % 2 ? M.leaf : M.leafDark), Math.cos(a) * r, 0.22 + (k % 3) * 0.06, Math.sin(a) * r, -a, 0.35));
+    }
+    if (stage === 3) for (let k = 0; k < 3; k++) {
+      const t = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 5), M.tuber);
+      t.scale.set(1.2, 0.7, 0.9); t.position.set(0.18 * Math.cos(k * 2.1 + i), 0.05, 0.18 * Math.sin(k * 2.1 + i));
+      s.add(t);
+    }
+  }
+  return s;
+}
+
+// 배추: 땅에 붙은 겹겹 잎 → 가운데가 말려 올라와 둥근 속이 찬다
+function cabbagePlant(stage, i) {
+  const s = new THREE.Group();
+  if (stage === 0) {
+    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), M.cabSeed);
+    seed.position.y = 0.03;
+    s.add(seed);
+  } else if (stage === 1) {
+    for (let k = 0; k < 2; k++) s.add(flat(0.18, 0.12, M.leaf2, 0.07 * (k ? 1 : -1), 0.08, 0, 0.3 + k * 1.5, 0.5 * (k ? -1 : 1)));
+  } else {
+    const n = stage === 2 ? 6 : 8, size = stage === 2 ? 0.38 : 0.5;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + i;
+      s.add(flat(size, 0.3, k % 2 ? M.leaf : M.leaf2, Math.cos(a) * 0.2, 0.1 + (k % 2) * 0.05, Math.sin(a) * 0.2, -a, 0.5));
+    }
+    if (stage === 3) {
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), M.head);
+      head.scale.y = 1.2; head.position.y = 0.3;
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 5), M.headIn);
+      core.position.y = 0.45;
+      s.add(head, core);
+    }
+  }
+  return s;
+}
+const PLANTS = { corn: cornPlant, potato: potatoPlant, cabbage: cabbagePlant };
+
+export function buildCrop(stage, id = 'corn') {
+  const g = new THREE.Group();
+  const make = PLANTS[id] ?? cornPlant;
+  SPOTS.forEach(([x, z], i) => {
+    const s = make(stage, i);
+    s.position.set(x, RIDGE_TOP, z);
     g.add(s);
   });
   g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
@@ -124,7 +184,7 @@ export function createFarm(scene, onChange) {
     label.className = 'tag';
     label.style.display = 'none';
     labelsEl.appendChild(label);
-    return { i, x: 0, y: 0, z: 0, field, label, crop: null, stage: -1 };
+    return { i, x: 0, y: 0, z: 0, field, label, crop: null, stage: -1, cropId: null };
   });
 
   // 집터가 정해지거나 바뀌면 밭을 통째로 옮긴다 (밭 상태는 번호로 들고 있어서 그대로)
@@ -138,16 +198,16 @@ export function createFarm(scene, onChange) {
     });
   }
 
-  function setCrop(v, stage) {
-    if (v.stage === stage) return;
+  function setCrop(v, stage, id) {
+    if (v.stage === stage && v.cropId === id) return;
     if (v.crop) {
       scene.remove(v.crop);
       v.crop.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });   // 재질(M)은 함께 쓰므로 남긴다
       v.crop = null;
     }
-    v.stage = stage;
+    v.stage = stage; v.cropId = id;
     if (stage < 0) return;
-    v.crop = buildCrop(stage);
+    v.crop = buildCrop(stage, id);
     v.crop.position.set(v.x, v.y, v.z);
     scene.add(v.crop);
   }
@@ -159,9 +219,9 @@ export function createFarm(scene, onChange) {
     composted: () => '⬛ 멀칭 필요',
     mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
     mulched: () => '🌱 심기 가능',
-    planting: (p, t) => `💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
-    growing: (p, t) => `⏳ ${Math.ceil(R.remainOf(p, t))}초`,
-    ripe: () => '🌽 수확!',
+    planting: (p, t) => `${R.CROPS[p.crop.id].emoji} 💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
+    growing: (p, t) => `${R.CROPS[p.crop.id].emoji} 💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
+    ripe: (p) => (p.crop.water >= R.ROT_WATER ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
   };
 
   function update() {
@@ -175,7 +235,7 @@ export function createFarm(scene, onChange) {
         meshes.push(...v.field.litter.children);
       }
       v.field.paint(p.compost !== null ? (t - p.compost) / R.COMPOST_SEC : p.tilled ? 'tilled' : null, covered);
-      setCrop(v, R.cropStage(p, t));
+      setCrop(v, R.cropStage(p, t), p.crop?.id ?? null);
       const left = p.t0 === null ? '' : ` · ⏰${Math.ceil((p.t0 + R.CYCLE_SEC - t) / 60)}분 남음`;
       const text = LABEL[ph](p, t) + left;
       if (v.label.textContent !== text) v.label.textContent = text;
@@ -207,9 +267,9 @@ export function createFarm(scene, onChange) {
     till: act((i) => R.till(state, i, now())),
     spreadCompost: act((i) => R.spreadCompost(state, i, now())),
     layMulch: act((i) => R.layMulch(state, i, now())),
-    plant: act((i, id, weather) => R.plant(state, i, id, now(), weather)),
+    plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
     water: act((i) => R.water(state, i, now())),
-    harvest: act((i) => R.harvest(state, i, now())),
+    harvest: act((i) => R.harvest(state, i, now())),   // 썩었으면 { rotten: true }
     stock: (crop) => R.stock(state, crop),
     addStock: (crop, n) => R.addStock(state, crop, n),
     takeStock: (crop, n) => R.takeStock(state, crop, n),

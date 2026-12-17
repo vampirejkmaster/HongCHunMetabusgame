@@ -18,18 +18,66 @@ assert(R.spreadCompost(f, 0, t));
 assert.equal(R.layMulch(f, 0, t + 1), false, '색이 다 변하기 전');
 t += R.COMPOST_SEC;
 assert(R.layMulch(f, 0, t));
-assert.equal(R.plant(f, 0, 'corn', t + 9, 'clear'), false, '멀칭 10초 전');
+assert.equal(R.plant(f, 0, 'corn', t + 9, 'summer'), false, '멀칭 10초 전');
 t += R.MULCH_SEC;
-assert(R.plant(f, 0, 'corn', t, 'clear'));
+assert(R.plant(f, 0, 'corn', t, 'summer'));
+assert.equal(f.plots[0].crop.off, false);
 assert.equal(f.seeds.corn, 4);
-assert(R.water(f, 0, t + 1)); assert(R.water(f, 0, t + 2)); assert.equal(R.water(f, 0, t + 3), false);
-assert.equal(R.water(f, 0, t + 11), false);
+assert(R.water(f, 0, t + 1)); assert(R.water(f, 0, t + 2));
+assert(R.water(f, 0, t + 11), '싹이 튼 뒤(자라는 중)에도 물을 줄 수 있다');
+assert.equal(f.plots[0].crop.water, 3);
 assert.equal(R.harvest(f, 0, t + 11), null);
-const box = R.harvest(f, 0, t + R.SPROUT_SEC + R.GROW_SEC);
-assert.deepEqual(box, { crop: 'corn', grade: 3, qty: 12 });
+const box = R.harvest(f, 0, t + R.SPROUT_SEC + R.growSecOf('corn', false), () => 0.5);   // 물 3번 = 적당 → 중
+assert.deepEqual(box, { crop: 'corn', grade: 1, qty: 12 });
 assert.equal(f.plots[0].t0, null);
 assert.equal(R.phaseOf(f.plots[0], t + 99), 'cleared');
-assert.equal(R.gradeOf(0, 'snow'), 0);
+
+// ---- 물 주기 → 품질 ----
+{
+  const lo = () => 0, hi = () => 0.99;
+  assert.equal(R.WATER_MAX, 10);
+  for (const w of [0, 1, 2]) assert.equal(R.gradeOf(w, lo), 0, '1~2번: 품질 하락(하)');
+  for (const w of [3, 4]) { assert.equal(R.gradeOf(w, lo), 1); assert.equal(R.gradeOf(w, hi), 1); }   // 적당 → 중, 확률 없음
+  for (const w of [5, 6]) { assert.equal(R.gradeOf(w, hi), 2); assert.equal(R.gradeOf(w, () => 0.09), 3); assert.equal(R.gradeOf(w, () => 0.1), 2); }   // 좋음: 10% 최상
+  for (const w of [7, 8, 9]) { assert.equal(R.gradeOf(w, hi), 1); assert.equal(R.gradeOf(w, () => 0.29), 0); }       // 조금 많음
+  assert.equal(R.gradeOf(10, lo), -1, '10번: 썩음');
+  // 확률이 대략 10%인지
+  let best = 0; for (let k = 0; k < 20000; k++) if (R.gradeOf(5) === 3) best++;
+  assert(best > 1700 && best < 2300, `최상 확률 ${best / 200}%`);
+}
+// 10번 다 주면 썩어서 보관함에 못 넣고 밭은 퇴비 단계로
+{
+  const g = R.newFarm(); g.items.compost = g.items.mulch = 1; g.seeds.potato = 1;
+  R.till(g, 0, 0); R.spreadCompost(g, 0, 0); R.layMulch(g, 0, 20);
+  assert(R.plant(g, 0, 'potato', 40, 'summer'));
+  for (let k = 0; k < 10; k++) assert(R.water(g, 0, 41 + k));
+  assert.equal(R.water(g, 0, 60), false, '11번째는 못 준다');
+  const r = R.harvest(g, 0, 40 + R.SPROUT_SEC + R.growSecOf('potato', false));
+  assert.deepEqual(r, { rotten: true, crop: 'potato' });
+  assert.equal(g.storage.boxes.length, 0);
+  assert.equal(R.phaseOf(g.plots[0], 999), 'cleared');
+}
+// 작물 3종: 제철·성장 시간·수확량, 씨앗·종묘사
+{
+  assert.deepEqual(Object.keys(R.CROPS), ['corn', 'potato', 'cabbage']);
+  assert(R.isInSeason('corn', 'summer') && !R.isInSeason('corn', 'winter'));
+  assert(R.isInSeason('potato', 'autumn') && R.isInSeason('cabbage', 'autumn') && !R.isInSeason('cabbage', 'summer'));
+  for (const id of Object.keys(R.CROPS)) {
+    assert.equal(R.growSecOf(id, true), R.growSecOf(id, false) * 2, '비제철은 두 배 느림');
+    assert(R.yieldOf(id, true) < R.yieldOf(id, false), '비제철은 수확이 적음');
+    assert(R.SHOP.some((it) => it.crop === id && it.price > 0), '종묘사에서 씨앗을 판다');
+  }
+  const g = R.newFarm(); g.items.compost = g.items.mulch = 1; g.seeds.cabbage = 1;
+  R.till(g, 0, 0); R.spreadCompost(g, 0, 0); R.layMulch(g, 0, 20);
+  assert.equal(R.plant(g, 0, 'cabbage', 40, 'summer'), true);
+  assert.equal(g.plots[0].crop.off, true);
+  const ripeAt = 40 + R.SPROUT_SEC + R.growSecOf('cabbage', true);
+  assert.equal(R.phaseOf(g.plots[0], ripeAt - 1), 'growing');
+  assert.equal(R.phaseOf(g.plots[0], ripeAt), 'ripe');
+  assert.deepEqual(R.harvest(g, 0, ripeAt, () => 0.5), { crop: 'cabbage', grade: 0, qty: 4 });   // 물 0번 → 하, 비제철 절반
+  assert.equal(R.plant(R.newFarm(), 0, 'sweetpotato', 0, 'summer'), false, '고구마는 아직 심을 수 없다');
+}
+
 
 R.addStock(f, 'corn', 1);
 assert.equal(R.stock(f, 'corn'), 13);
@@ -88,7 +136,7 @@ console.log('farm rules OK');
   assert.equal(s.length, 6);
   assert(/^[0-~]{6}$/.test(s));
   assert.deepEqual(R.parseLook(s)[0], { phase: 'wild', stage: -1 });
-  g.plots[0] = { tilled: true, compost: 1, mulch: 2, crop: { id: 'corn', t0: now - R.SPROUT_SEC - R.GROW_SEC - 1, water: 1, weather: 'clear' } };
+  g.plots[0] = { tilled: true, compost: 1, mulch: 2, crop: { id: 'corn', t0: now - R.SPROUT_SEC - R.growSecOf('corn', false) - 1, water: 1, off: false } };
   assert.deepEqual(R.parseLook(R.farmLook(g, now))[0], { phase: 'ripe', stage: 3 });
   assert.deepEqual(R.parseLook('~~~~~~')[0], { phase: 'wild', stage: -1 });
   assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1 });

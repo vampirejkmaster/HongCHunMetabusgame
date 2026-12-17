@@ -6,7 +6,7 @@ import { heightAt } from './world.js';
 import { LOTS, PLOT_OFFSETS } from './lots.js';
 
 // 단계마다 뜨는 작은 글자
-const NOTE = { wild: '🌿 돌밭', cleared: '', composting: '', composted: '', mulching: '', mulched: '', planting: '🌱', growing: '🌿', ripe: '🌽 수확 철' };
+const NOTE = { wild: '🌿 돌밭', cleared: '', composting: '', composted: '', mulching: '', mulched: '', planting: '🌱', growing: '🌿', ripe: '🧺 수확 철' };
 
 export function createNeighborFarms(scene) {
   const farms = new Map();          // 이웃 id → { slot, plots:[...], look }
