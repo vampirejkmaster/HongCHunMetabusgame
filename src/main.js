@@ -302,7 +302,7 @@ function tapFishing() {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
     if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { const a = aimHole(hole); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
     if (!fest.walkable(p.x, p.z)) return;
-  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.owned.waders > 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : fr.wadeable(p.x, p.z) ? '🥾 웨이더가 있으면 얕은 물에 들어갈 수 있어요 (매점)' : '🌊 너무 깊어서 못 들어가요. 물가에서 강을 눌러 던져 보세요', 2400); return; }
+  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.wadersOn ? (nightNow() && gear.owned.headlamp <= 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : '🥾 강 한가운데까지만 들어갈 수 있어요. 건너편은 못 가요') : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강 한가운데까지 들어갈 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
   cancelTarget(); setTarget(p.x, p.z);
 }
 function aimRiver(x, z) {
@@ -790,12 +790,32 @@ function boardTo(id) {
 // ---------- 낚시 ----------
 // 밤(한국 시간 19~6시, 주소 끝 ?night=1 로 미리 보기). 밤엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
 const nightNow = () => new URLSearchParams(location.search).get('night') === '1' || (() => { const h = new Date(Date.now() + 9 * 3600000).getUTCHours(); return h >= 19 || h < 6; })();
-const canWade = () => gear.owned.waders > 0 && (!nightNow() || gear.owned.headlamp > 0);
+const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
+// 웨이더를 벗었거나 밤에 헤드랜턴이 없는데 물속이면, 가까운 물가로 내보낸다
+function leaveWater() {
+  const p = player.root.position;
+  if (area !== 'fishing' || !fr.inWater(p.x, p.z)) return false;
+  const sgn = fr.sideOf(p.x, p.z);
+  for (let i = 0; i < 80 && fr.inWater(p.x, p.z, 0.6); i++) p.z += sgn * 0.3;
+  return true;
+}
+const wearBtn = document.getElementById('fish-wear');
+function syncWear() {
+  const show = playing && area === 'fishing' && gear.owned.waders > 0 && !sheetName;
+  wearBtn.classList.toggle('hidden', !show);
+  const on = gear.wadersOn;
+  const t = on ? '벗기' : '입기';
+  if (wearBtn.dataset.on !== String(on)) { wearBtn.dataset.on = String(on); wearBtn.querySelector('small').textContent = t; }
+  player.setWaders(area === 'fishing' && on);
+  if (area === 'fishing' && playing && !canWade() && leaveWater()) toast(gear.wadersOn ? '🔦 밤에는 헤드랜턴이 있어야 물속에 있을 수 있어요. 물가로 나왔어요' : '🥾 웨이더를 벗어서 물가로 나왔어요', 2600);
+}
+wearBtn.addEventListener('click', () => { if (fishing.busy || fishing.active) { toast('🎣 낚시 중에는 못 갈아입어요. 먼저 줄을 거둬요', 1800); return; } const r = gear.toggleWaders(); toast(r.msg, 2400); syncWear(); saveAllSoon(); });
 let lampOn = true;
 const lamp = new THREE.SpotLight('#fff3c8', 700, 45, 0.55, 0.6, 1.4);
 lamp.visible = false; scene.add(lamp, lamp.target);
 let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
 function updateNight() {
+  syncWear();
   const inFish = playing && (area === 'fishing' || area === 'festival');
   const night = inFish && nightNow();
   if (night && !dimmed) { dimmed = { hemi: hemi.intensity, sun: sun.intensity, bg: scene.background.clone(), fog: scene.fog.color.clone() }; }

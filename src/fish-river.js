@@ -24,7 +24,8 @@ export function createFishRiver(scene) {
   const hwAt = (lx) => R.hw * (1 + 0.18 * Math.sin(lx * 0.13 + 1));
   const inWaterLocal = (lx, lz, pad = 0) => Math.abs(lz - zc(lx)) < hwAt(lx) + pad;
   const inWater = (x, z, pad = 0) => inWaterLocal(x - FR.cx, z - FR.cz, pad);
-  const wadeable = (x, z) => Math.abs(z - FR.cz - zc(x - FR.cx)) < hwAt(x - FR.cx) * 0.62;
+  // 웨이더로는 물가에서 강 한가운데까지 걸어 들어간다. 한가운데 선(좁은 띠)은 넘지 못해 건너편으로는 못 가요
+  const wadeable = (x, z) => { const lx = x - FR.cx, hw = hwAt(lx); return Math.abs(z - FR.cz - zc(lx)) >= Math.max(0.5, hw * 0.05); };
 
   function clearContent() {
     if (!content) return;
@@ -115,6 +116,7 @@ export function createFishRiver(scene) {
     // 웨이더를 신으면(wade) 가장자리 얕은 물(강폭의 62%)까지 들어갈 수 있어요
     walkable: (x, z, wade = false) => x > FR_BOUNDS.minX && x < FR_BOUNDS.maxX && z > FR_BOUNDS.minZ && z < FR_BOUNDS.maxZ && (!inWater(x, z, 0.5) || (wade && wadeable(x, z))),
     wadeable: (x, z) => wadeable(x, z),
+    sideOf: (x, z) => (z - FR.cz - zc(x - FR.cx) >= 0 ? 1 : -1),   // 강 한가운데 선에서 어느 쪽인지(+1 남쪽, -1 북쪽)
     // 물가인지: 물까지 2.2 안
     atShore: (x, z) => inWater(x, z, 2.2),
     update(dt) { if (waterTex) waterTex.offset.x -= dt * 0.04 * (1 + R.flow * 3); },

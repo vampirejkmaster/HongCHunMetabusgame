@@ -93,6 +93,21 @@ export function createCharacter(opts = {}) {
     top.add(b);
   }
 
+  // 웨이더(가슴까지 오는 방수 바지): 입으면 다리·가슴에 올리브색 덧옷이 보여요
+  const waderMat = mat('#4f6a3a'), waderDark = mat('#3b4f2b');
+  const legWaders = [];
+  for (const pivot of legs) {
+    const wl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.145, 0.56, 8), waderMat); wl.position.y = -0.26;
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.14, 0.36), waderDark); boot.position.set(0, -0.54, 0.05);
+    const wp = new THREE.Group(); wp.add(wl, boot); pivot.add(wp); legWaders.push(wp);
+  }
+  const bib = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.72, 10), waderMat); bib.position.y = 0.96;
+  const straps = [-0.17, 0.17].map((x) => { const st = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.07), waderDark); st.position.set(x, 1.36, 0.27); return st; });
+  const wadersTop = new THREE.Group(); wadersTop.add(bib, ...straps); top.add(wadersTop);
+  wadersTop.visible = false;
+  const setWaders = (on) => { const v = !!on; wadersTop.visible = v; for (const g of legWaders) g.visible = v; };
+  setWaders(false);
+
   body.traverse((m) => { if (m.isMesh) m.castShadow = true; });
 
   // 발밑 그림자 동그라미 (그림자가 약할 때도 땅에 붙어 보이게)
@@ -188,6 +203,7 @@ export function createCharacter(opts = {}) {
     root, update: updateTill, wave,
     till(on) { if (on && !tillOn) tillPhase = 0; tillOn = !!on; },
     rodTip(out) { return tip.getWorldPosition(out); },
+    setWaders,
     setTool(id) { for (const [k, g] of Object.entries(tools)) g.visible = k === id; },
     sit(on, mode = 'chair') { sitWant = !!on; if (SIT[mode]) sitMode = mode; },
     get sitting() { return sitWant; },

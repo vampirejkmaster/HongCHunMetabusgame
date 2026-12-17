@@ -36,7 +36,7 @@ export function createGear(wallet) {
   const owned = Object.fromEntries(Object.keys(GEAR).map((k) => [k, 0]));
   const eaten = Object.fromEntries(FOODS.map((f) => [f.id, 0]));
   const records = {};                         // { 어종: { cm, at } }
-  let method = 'minnow', bait = 'worm';
+  let method = 'minnow', bait = 'worm', wadersOn = false;
   const int = (x, max = 9999) => (Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0);
 
   function buy(id) {
@@ -45,6 +45,7 @@ export function createGear(wallet) {
     if (wallet.points < g.price) return { ok: false, msg: `포인트가 모자라요 (${g.price}P 필요)` };
     if ((g.method === 'kyunji' || g.method === 'ice' || g.once) && owned[id] > 0) return { ok: false, msg: `${g.name}${eun(g.name)} 이미 있어요` };
     wallet.points -= g.price; owned[id] += g.pack || 1;
+    if (id === 'waders') { wadersOn = true; return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀고 바로 입었어요 (-${g.price}P) · 🥾 버튼으로 입고 벗어요` }; }
     return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀어요 (-${g.price}P)` };
   }
   function eat(id) {
@@ -84,7 +85,13 @@ export function createGear(wallet) {
     const old = records[id]?.cm ?? 0;
     return { isNew: cm > old, old, save() { if (cm > (records[id]?.cm ?? 0)) records[id] = { cm, at }; } };
   }
-  const snapshot = () => ({ owned: { ...owned }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait });
+  const snapshot = () => ({ owned: { ...owned }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait, wadersOn });
+  // 웨이더 입기/벗기 (있어야 입을 수 있어요)
+  function toggleWaders() {
+    if (!(owned.waders > 0)) return { ok: false, on: false, msg: '웨이더가 없어요. 낚시터 매점에서 사 주세요' };
+    wadersOn = !wadersOn;
+    return { ok: true, on: wadersOn, msg: wadersOn ? '🥾 웨이더를 입었어요. 강 한가운데까지 들어갈 수 있어요' : '🥾 웨이더를 벗었어요' };
+  }
   function restore(s) {
     if (!s || typeof s !== 'object') return;
     for (const k of Object.keys(owned)) owned[k] = int(s.owned?.[k]);
@@ -94,9 +101,11 @@ export function createGear(wallet) {
     }
     if (['minnow', 'jighead', 'kyunji'].includes(s.method)) method = s.method;
     if (BAITS[s.bait]) bait = s.bait;
+    wadersOn = s.wadersOn === true && owned.waders > 0;
   }
   return {
     owned, eaten, records, buy, eat, ready, available, useBait, onSnap, record, snapshot, restore, hasBait,
+    toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },
   };
