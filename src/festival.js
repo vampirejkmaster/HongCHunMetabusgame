@@ -52,9 +52,23 @@ export function createFestival(scene, createCharacter) {
 
   // 입구 아치(남쪽)와 매점 천막(북쪽)
   const archZ = 25;
-  for (const sx of [-1, 1]) root.add(box(0.3, 4.2, 0.3, mat('#6e5232'), sx * 5, 2.1, archZ));
-  root.add(box(10.6, 1.1, 0.25, mat('#2f78c0'), 0, 4.3, archZ));
-  addTag('🧊 홍천강 꽁꽁축제', 0, 5.4, archZ);
+  const posts = [-1, 1].map((sx) => { const pt = box(0.3, 4.2, 0.3, mat('#6e5232'), sx * 5, 2.1, archZ); root.add(pt); return pt; });
+  const bar = box(10.6, 1.1, 0.25, mat('#2f78c0'), 0, 4.3, archZ);
+  root.add(bar);
+  const tag = addTag('🧊 홍천강 꽁꽁축제', 0, 5.4, archZ);
+  // 현수막: 축제 포스터(assets/images/festival-poster.jpg)를 원본 비율 그대로 크게 건다. 그림이 없으면 위의 파란 천이 그대로 보여요.
+  new THREE.TextureLoader().load('./assets/images/festival-poster.jpg', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const w = 12, h = w * tex.image.height / tex.image.width, bottom = 2.6;   // 폭 12m, 높이는 그림 비율대로, 아래는 지나다닐 수 있게 2.6m 위
+    for (const side of [0, 1]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      m.position.set(0, bottom + h / 2, archZ + (side ? -0.16 : 0.16)); m.rotation.y = side ? Math.PI : 0;
+      root.add(m);
+    }
+    root.remove(bar);
+    posts.forEach((pt, i) => { pt.scale.y = (bottom + h) / 4.2; pt.position.y = (bottom + h) / 2; pt.position.x = (i ? 1 : -1) * 6.15; });
+    tag.p.y = bottom + h + 1;
+  });
   function stall(color, x, z) {
     const g = new THREE.Group();
     g.add(box(4, 0.9, 1.6, mat('#9a7448'), 0, 0.45, 0), box(4.1, 0.06, 1.7, mat('#f4efe2'), 0, 0.93, 0));
