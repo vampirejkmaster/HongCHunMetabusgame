@@ -2,6 +2,7 @@
 // 날씨를 못 읽어 오면 계절 분위기만 적용해요. 주소 끝에 ?weather=snow (rain, clear, cloud, fog) ?season=autumn 을 붙이면 미리 볼 수 있어요.
 import * as THREE from 'three';
 import { gameSeason, daysLeft } from './game-season.js';
+import { clockText, isNightHour } from './game-time.js';
 
 const LAT = 37.69, LON = 127.89;   // 홍천읍 근처
 const SEASONS = {
@@ -25,7 +26,7 @@ const KIND_TEXT = { clear: ['☀️', '맑음'], cloud: ['⛅', '흐림'], fog: 
 export function createWeather({ scene, camera, hemi, sun, onText }) {
   const q = new URLSearchParams(location.search);
   const season = SEASONS[q.get('season')] ? q.get('season') : gameSeason(Date.now());
-  let kind = 'clear', isDay = true, temp = null, live = false;
+  let kind = 'clear', isDay = true, temp = null, live = false, clockStr = '';   // isDay·시계는 게임 시간, 기온·날씨는 실제 홍천
 
   const S = SEASONS[season];
   const grey = new THREE.Color('#9aa3a8'), white = new THREE.Color('#eef2f5'), night = new THREE.Color('#3a4358');
@@ -67,7 +68,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     rain.visible = kind === 'rain';
     snow.visible = kind === 'snow';
     const [emoji, label] = KIND_TEXT[kind];
-    onText(`${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name}${q.get('season') ? '' : ` (${daysLeft(Date.now())}일 남음)`}${live ? '' : ' (날씨는 미반영)'}`);
+    onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name}${q.get('season') ? '' : ` (${daysLeft(Date.now())}일 남음)`}${live ? '' : ' (날씨는 미반영)'}`);
   }
 
   async function load() {
@@ -79,7 +80,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
       const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
       if (!res.ok) throw new Error(res.status);
       const c = (await res.json()).current;
-      kind = kindOf(c.weather_code); isDay = c.is_day !== 0; temp = c.temperature_2m; live = true;
+      kind = kindOf(c.weather_code); temp = c.temperature_2m; live = true;
       applyLook();
     } catch { /* 계절 분위기만 유지 */ }
   }
@@ -110,5 +111,11 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
       snow.position.set(c.x, c.y - 8, c.z);
     }
   }
-  return { update, get kind() { return kind; }, season };
+  // 게임 시각(0~24)을 받아 밤낮과 시계를 맞춘다. 바뀔 때만 다시 그린다 (시계는 게임 10분 = 실제 20초마다)
+  function setGameHour(h) {
+    const str = clockText(h), day = !isNightHour(h);
+    if (str === clockStr && day === isDay) return;
+    clockStr = str; isDay = day; applyLook();
+  }
+  return { update, setGameHour, get kind() { return kind; }, season };
 }

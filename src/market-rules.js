@@ -1,6 +1,6 @@
 // 🧺 5일장 규칙: 열리는 시간, 가격 한도. THREE·DOM 을 쓰지 않는다. server/src/market.js 가 같은 값을 복사해 가지고 있고, 시험(tools/test-market.mjs)이 둘이 같은지 본다.
-// 진짜 5일장은 닷새에 한 번 서지만, 접속자끼리 같은 시간에 만나야 하므로 게임에서는 "매시 정각부터 20분"으로 줄였어요 (한국 시간 기준).
-export const MARKET = { cycleMin: 60, openMin: 20, tzOffsetMin: 9 * 60 };
+// 5일장은 실제 시간(한국 시간)으로 닷새마다 저녁 6시부터 30분만 열려요. 첫 장날 2026-12-18, 다음 12/23, 12/28, 1/2 ...
+export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99;
 export const MAX_MY_LISTINGS = 5;          // 내가 동시에 내놓을 수 있는 칸 수
 export const MERCHANT_SEC = [60, 120];     // 가상 상인이 시세 이하 물건을 사 가기까지 걸리는 시간(초)
@@ -8,10 +8,16 @@ export const MERCHANT_LIMIT = 1.0;         // 시세의 이 배수 이하만 사
 
 // 지금(ms)이 장이 서는 시간인지, 열려 있으면 닫힐 때까지 / 닫혀 있으면 열릴 때까지 남은 ms
 export function marketClock(nowMs, m = MARKET) {
-  const cyc = m.cycleMin * 60000, open = m.openMin * 60000;
-  const t = (((nowMs + m.tzOffsetMin * 60000) % cyc) + cyc) % cyc;
+  const cyc = m.everyDays * 86400000, open = m.openMin * 60000;
+  const t = (((nowMs - m.startMs) % cyc) + cyc) % cyc;
   return t < open ? { open: true, ms: open - t } : { open: false, ms: cyc - t };
 }
+// 남은 시간을 말로: "3일 4시간", "2시간 10분", "7분"
+export function untilText(ms) {
+  const min = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return d > 0 ? `${d}일${h ? ` ${h}시간` : ''}` : h > 0 ? `${h}시간${m ? ` ${m}분` : ''}` : `${m}분`;
+}
+export const OPEN_RULE_TEXT = '닷새마다 저녁 6시부터 30분';
 // 시세(개당 P). 작물 값은 farm-rules.js 의 basePrice 와 같아야 한다
 export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)

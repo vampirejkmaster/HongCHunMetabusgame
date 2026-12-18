@@ -1,6 +1,6 @@
 // 5일장 장부: 팔려고 내놓은 물건, 받을 우편(판 돈), 처리한 요청 기록. kv(동기 저장소)만 쓰는 순수 함수라 node 에서도 시험할 수 있다.
 // src/market-rules.js 와 같은 값을 복사해 둠 (tools/test-market.mjs 가 같은지 확인)
-export const MARKET = { cycleMin: 60, openMin: 20, tzOffsetMin: 9 * 60 };
+export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99, MAX_MY_LISTINGS = 5, MAX_LISTINGS = 300;
 export const MERCHANT_SEC = [60, 120], MERCHANT_LIMIT = 1.0;
 export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11,
@@ -12,10 +12,10 @@ const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
 
 // 시험용: 로컬 서버를 --var MARKET_ALWAYS_OPEN:1 로 띄우면 장이 늘 열려 있다 (배포 서버에는 이 변수가 없다)
 export const cfg = { m: MARKET };
-export const alwaysOpen = () => { cfg.m = { ...MARKET, openMin: MARKET.cycleMin }; };
+export const alwaysOpen = () => { cfg.m = { ...MARKET, openMin: MARKET.everyDays * 1440 }; };
 export function marketClock(nowMs, m = cfg.m) {
-  const cyc = m.cycleMin * 60000, open = m.openMin * 60000;
-  const t = (((nowMs + m.tzOffsetMin * 60000) % cyc) + cyc) % cyc;
+  const cyc = m.everyDays * 86400000, open = m.openMin * 60000;
+  const t = (((nowMs - m.startMs) % cyc) + cyc) % cyc;
   return t < open ? { open: true, ms: open - t } : { open: false, ms: cyc - t };
 }
 

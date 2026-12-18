@@ -199,7 +199,7 @@ export function createBazaar(scene, createCharacter) {
     for (const t of tags) {
       const p = v.set(BAZAAR.x + t.pos.x, t.pos.y, BAZAAR.z + t.pos.z);
       const dist = Math.hypot(p.x - near.x, p.z - near.z);
-      const wanted = show && (!t.stall || open) && dist < (t.always ? 38 : t.stall ? 11 : 16);   // 좌판 이름표는 장이 열렸을 때 가까이서만
+      const wanted = show && dist < (t.always ? 38 : t.stall ? 14 : 16);   // 좌판 이름표는 닫힌 날에도 가까이 가면 보여요 (내 좌판 확인용)
       const text = t.text;
       if (t.el.textContent !== text) t.el.textContent = text;
       p.project(camera);

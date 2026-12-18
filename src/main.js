@@ -22,6 +22,8 @@ import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
+import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
+import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_MS, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { createFishing } from './fishing.js';
@@ -538,7 +540,7 @@ setInterval(saveAll, 5000);
 // 장터: 장이 열렸는지, 올라온 물건이 좌판에 보이는지 1초마다 맞추고, 장터에 있으면 8초마다 목록을 새로 받는다
 function syncBazaar() {
   const c = market.clock();
-  bazaar.setOpen(c.open, `${Math.ceil(c.ms / 60000)}분 뒤 열려요`);
+  bazaar.setOpen(c.open, `${untilText(c.ms)} 뒤 열려요`);
   bazaar.setStalls(market.items);
   if (sheetName === 'trade' && area !== 'bazaar') setSheet(null);                  // 장터 맵을 벗어나면 거래 창을 닫는다
   if (playing && area === 'bazaar' && Date.now() - lastBazaarPull > 8000) { lastBazaarPull = Date.now(); market.refresh(); }
@@ -847,8 +849,8 @@ function boardTo(id) {
 }
 
 // ---------- 낚시 ----------
-// 밤(한국 시간 19~6시, 주소 끝 ?night=1 로 미리 보기). 밤엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
-const nightNow = () => new URLSearchParams(location.search).get('night') === '1' || (() => { const h = new Date(Date.now() + 9 * 3600000).getUTCHours(); return h >= 19 || h < 6; })();
+// 밤(게임 시간 19~6시, 주소 끝 ?night=1 로 미리 보기). 밤엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
+const nightNow = () => isNightNow();   // 게임 시간 19~6시 (실제 48분 = 게임 하루, ?night=1 / ?hour=N 미리 보기)
 const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
 // 웨이더를 벗었거나 밤에 헤드랜턴이 없는데 물속이면, 가까운 물가로 내보낸다
 function leaveWater() {
@@ -1019,7 +1021,7 @@ function enterBazaar() {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${Math.ceil(market.clock().ms / 60000)}분 뒤 정각부터 돼요`, 4200);
+  toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.clock().ms)} 뒤 장날(${OPEN_RULE_TEXT})에 돼요`, 4200);
 }
 function leaveBazaar() {
   if (riding) return;
@@ -1072,7 +1074,7 @@ const SPOTS = [
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
-SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.clock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 매시 정각부터 20분 열려요 · ${Math.ceil(c.ms / 60000)}분 뒤에 다시 와 주세요`, 3200); } } });
+SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.clock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
 bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
@@ -1171,7 +1173,7 @@ function frame() {
   if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   homes.setBoxes(farm.state.storage.boxes.length);
-  weather.update(dt);
+  weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
   seasonscape.update(dt);
   mp.update(dt);
