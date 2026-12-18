@@ -10,6 +10,7 @@ const ORIGINS = new Set([                                          // 이 게임
   'https://vampirejkmaster.github.io',
   'http://localhost:8080', 'http://127.0.0.1:8080',
 ]);
+const PREVIEW_RE = /^https:\/\/([a-z0-9-]+\.)?hongcheon-preview\.pages\.dev$/;   // PR 미리보기 주소(우리 Pages 프로젝트 이름으로 고정)
 const MIN_POS_GAP_MS = 80;                                         // 위치 메시지 최소 간격
 const LIMIT = 3000;                                                // 좌표 허용 범위
 const MAX_PER_IP = 4;                                              // 한 인터넷 주소가 한 방에서 쓸 수 있는 자리
@@ -31,7 +32,8 @@ export default {
     if (!m) return new Response('hongcheon rooms ok', { status: 200 });
     if (!ROOM_IDS.has(m[1])) return new Response('no such room', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
-    if (!ORIGINS.has(req.headers.get('Origin') || '')) return new Response('origin not allowed', { status: 403 });
+    const origin = req.headers.get('Origin') || '';
+    if (!ORIGINS.has(origin) && !PREVIEW_RE.test(origin)) return new Response('origin not allowed', { status: 403 });
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
   },
 };

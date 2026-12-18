@@ -132,3 +132,6 @@
 `src/gfx-assets.js`의 `ASSETS`에 이름·파일·대체 모형을 적고 `placeAsset(parent, id, {x,z,ry,s})`로 놓아요. `assets/models/`에 파일이 있으면 교체, 없으면 코드 모형. 불러오는 중에도 대체 모형이 보이고, `removeAsset`이 메모리를 정리해요. Meshopt 압축 GLB 지원(Draco 미지원).
 
 - 🕐 게임 시간: 실제 48분 = 게임 하루(게임 1시간 = 실제 2분), 기준 2026-12-14 0시. 밤(게임 19~6시)은 하늘 밝기·낚시터 밤·헤드랜턴 규칙·쉬는 음악에 쓰이고, 화면 위 날씨 알약에 게임 시계가 나와요. 5일장·꽁꽁축제 황금 송어 방류(매시 정각)·실제 날씨/기온은 실제 시간이에요. 미리 보기: `?hour=0~23`, `?night=1` (`src/game-time.js`, 시험: `node tools/test-game-time.mjs`)
+
+## PR 미리보기 (Cloudflare Pages)
+PR(브랜치)마다 `https://<브랜치>.hongcheon-preview.pages.dev` 주소가 자동으로 생겨 병합 전에 게임을 열어 볼 수 있어요. 빌드 명령은 비우고 출력 디렉터리는 `/`입니다. 이 주소에서는 멀티·5일장이 실제 서버가 아니라 미리보기 전용 서버(`hongcheon-rooms-preview`, 설정 `server/wrangler.preview.toml`)에 붙어서 시험 데이터가 실제 데이터에 섞이지 않아요. 서버 허용 출처는 `hongcheon-preview.pages.dev` 주소로만 고정돼 있어요. 미리보기 서버는 Workers Builds 배포 명령 `npx wrangler deploy --config server/wrangler.preview.toml`로 main 병합 때 갱신돼서, 서버 코드가 바뀐 PR은 미리보기에 서버 변경이 자동 반영되지 않아요.
