@@ -49,7 +49,7 @@ export function createFishUI({ gear, body, toast, festivalOpen, travel, getArea,
       const b = pickBtn(`견지 미끼: ${BAITS[gear.bait].name}`, '눌러서 지렁이 ↔ 구더기 바꾸기 (지렁이는 큰 고기, 구더기는 빠른 입질)', () => { gear.bait = gear.bait === 'worm' ? 'maggot' : 'worm'; onChange(); render(); });
       box.append(b);
     }
-    box.append(el('p', 'hint small', '캐스팅: 물가에서 강을 누르거나(꽁꽁낚시터는 얼음구멍 누르기) 오른쪽 아래 🎣 버튼. 입질이 오면 바로 눌러서 감고, 물고기가 세게 당길 땐 잠깐 놓으세요.'));
+    box.append(el('p', 'hint small', '캐스팅: 물가에서 강을 누르거나(꽁꽁낚시터는 얼음구멍 누르기) 오른쪽 아래 🎣 버튼을 꾹 눌렀다 떼기(게이지가 클수록 멀리 던져요). 입질이 오면 바로 눌러서 감고, 물고기가 세게 당길 땐 잠깐 놓으세요.'));
     return box;
   }
   function recTab() {

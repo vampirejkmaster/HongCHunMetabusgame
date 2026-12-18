@@ -328,10 +328,11 @@ function aimHole(h) {
   return { ok: true, x: h.x, z: h.z };
 }
 // 버튼으로 던질 때: 강은 바라보는 쪽 물, 얼음은 가장 가까운 빈 구멍
-function aimButton() {
+function aimButton(power = 1) {
   const q = player.root.position;
   if (area === 'festival') { const h = fest.nearestHole(q.x, q.z, 3.6); return h ? { ok: true, x: h.x, z: h.z } : { ok: false, msg: '🧊 얼음구멍 가까이 가 주세요 (또는 구멍을 눌러요)' }; }
   const f = player.root.rotation.y;
+  if (power < 0.99) { const d = 3 + 27 * power, x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; return fr.inWater(x, z) ? aimRiver(x, z) : { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' }; }
   for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
   return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요 (또는 강을 눌러요)' };
 }
@@ -857,9 +858,9 @@ const fishing = createFishing({
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
   const b = document.getElementById('fish-btn');
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; b.setPointerCapture?.(e.pointerId); fishing.press(true, aimButton); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; b.setPointerCapture?.(e.pointerId); fishing.press(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true, aimButton); } });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
 let pendingCard = null;
@@ -967,8 +968,8 @@ function enterFishArea(id) {
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
   fishing.setPlace(area === 'festival'
-    ? { id: 'ice', kind: 'ice', aim: () => aimButton() }
-    : { id, kind: 'river', aim: () => aimButton() });
+    ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
+    : { id, kind: 'river', aim: (pw) => aimButton(pw) });
   toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 얼음구멍 가까이 가서 구멍을 눌러 던져 보세요 · 매점에서 낚싯대를 사요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 

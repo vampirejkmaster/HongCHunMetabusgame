@@ -8,9 +8,9 @@ const $ = (id) => document.getElementById(id);
 
 export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
-  const hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
+  const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
+  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
 
   // ---- 장면 물건 ----
   const group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -32,7 +32,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   function ripple(strength, at = 0.5) { ringT += at; }
 
   function reset(keepMsg) {
-    state = 'idle'; cast = null; fight = null; roll = null; reeling = false;
+    state = 'idle'; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false;
     group.visible = false; shadow.visible = false; chumBtn.classList.add('hidden'); pullBtn.classList.add('hidden'); hit.classList.add('hidden'); gauge.classList.add('hidden');
     btn.classList.remove('hot');
     setBtn('🎣', '캐스팅');
@@ -81,8 +81,17 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   // 버튼: 던지기 / 감기
   function press(down) {
     reeling = down;
+    if (state === 'idle') {
+      if (down && !charge) {                       // 누르고 있는 동안 게이지가 올라가요 (끝까지 가면 다시 0으로 줄어요)
+        charge = { p: 0, dir: 1 };
+        powerBar.classList.remove('hidden'); powerFill.style.width = '0%'; setMsg('누르고 있다가 손을 떼면 던져요! (게이지가 클수록 멀리)');
+      } else if (!down && charge) {
+        const power = charge.p; charge = null; powerBar.classList.add('hidden'); setMsg('');
+        const a = place?.aim?.(power); if (a) { if (a.ok) castTo(a.x, a.z); else toast(a.msg, 2400); }
+      }
+      return;
+    }
     if (!down) return;
-    if (state === 'idle') { const a = place?.aim?.(); if (a) { if (a.ok) castTo(a.x, a.z); else toast(a.msg, 2400); } return; }
     if (state === 'wait') {
       if (place.kind === 'ice') { toast('아직 입질이 없어요. 줄을 다시 감았어요', 1600); reset(); return; }
       pressT = t; burst = 1.4; return;                  // 톡: 짧게 감기 / 꾹: update 에서 계속 감기
@@ -113,6 +122,11 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     if (!place) return;
     t += dt;
     syncSide();
+    if (charge) {                                    // 게이지: 0→끝→0→끝… 손을 뗄 때까지 왔다갔다
+      charge.p += charge.dir * dt / 1.1;
+      if (charge.p >= 1) { charge.p = 1; charge.dir = -1; } else if (charge.p <= 0) { charge.p = 0; charge.dir = 1; }
+      powerFill.style.width = `${Math.round(charge.p * 100)}%`;
+    }
     if (state === 'idle') return;
     const p = getPlayer();
     rodTip(tip);
