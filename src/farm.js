@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import * as R from './farm-rules.js';
-import { heightAt } from './world.js';
-import { LOTS, PLOT_OFFSETS, FIELD } from './lots.js';
+import { FIELD } from './lots.js';
+import { FIELD_SLOTS } from './myfarm.js';
 
 export { CROPS } from './farm-rules.js';
 
@@ -242,16 +242,11 @@ export function createFarm(scene, onChange) {
     return { i, x: 0, y: 0, z: 0, field, label, crop: null, stage: -1, cropId: null };
   });
 
-  // 집터가 정해지거나 바뀌면 밭을 통째로 옮긴다 (밭 상태는 번호로 들고 있어서 그대로)
-  function setLot(slot) {
-    const lot = LOTS[slot];
-    views.forEach((v, i) => {
-      v.x = lot.x + PLOT_OFFSETS[i].x; v.z = lot.z + PLOT_OFFSETS[i].z;
-      v.y = heightAt(v.x, v.z) + 0.25;
-      v.field.group.position.set(v.x, v.y, v.z);
-      if (v.crop) v.crop.position.set(v.x, v.y, v.z);
-    });
-  }
+  // 밭은 내 개인 농장(myfarm.js)의 정해진 자리에 놓인다
+  views.forEach((v, i) => {
+    v.x = FIELD_SLOTS[i].x; v.z = FIELD_SLOTS[i].z; v.y = 0.25;
+    v.field.group.position.set(v.x, v.y, v.z);
+  });
 
   function setCrop(v, stage, id) {
     if (v.stage === stage && v.cropId === id) return;
@@ -282,8 +277,11 @@ export function createFarm(scene, onChange) {
   function update() {
     const t = now();
     for (const v of views) {
+      const own = v.i < state.owned;
+      v.field.group.visible = own;
       const p = state.plots[v.i];
       const ph = R.phaseOf(p, t);
+      if (!own) { setCrop(v, -1, null); continue; }
       const covered = p.mulch !== null;
       if (v.field.look(ph === 'wild', covered, p.seed)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
         for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
@@ -303,7 +301,7 @@ export function createFarm(scene, onChange) {
   function updateLabels(camera, show, near) {
     for (const v of views) {
       v3.set(v.x, v.y + (v.stage >= 3 ? 2.1 : 0.9), v.z).project(camera);
-      const vis = show && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
+      const vis = show && v.i < state.owned && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
       v.label.style.display = vis ? '' : 'none';
       if (vis) v.label.style.transform = `translate(-50%, -100%) translate(${(v3.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v3.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
@@ -316,7 +314,8 @@ export function createFarm(scene, onChange) {
     bestTool: () => R.bestTool(state),
     expire: () => { const n = R.expire(state, now()); if (n) onChange(); return n; },
     get state() { return state; },
-    plots: views, meshes, setLot, update, updateLabels,
+    plots: views, meshes, update, updateLabels,
+    get owned() { return state.owned; },
     phase: (i) => R.phaseOf(state.plots[i], now()),
     tillSeconds: () => R.tillSeconds(state),
     till: act((i) => R.till(state, i, now())),

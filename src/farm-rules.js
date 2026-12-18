@@ -57,7 +57,9 @@ export const SHOP = [
 // 종묘사 탭 (구매 창을 갈래별로 나눈다)
 export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', name: '💩 비료' }, { id: 'tool', name: '⛏️ 도구' }];
 
-export const PLOT_COUNT = 1;       // 밭 수. 늘리면 밭마다 시간(t0)을 따로 잰다 (lots.js 의 PLOT_OFFSETS 도 함께)
+export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭마다 시간(t0)을 따로 잰다
+export const START_PLOTS = 1;      // 처음 가진 밭 수 (나머지는 부동산에서 산다)
+export const PLOT_PRICE = 10;      // 밭 하나 값(P)
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
 export const newPlot = () => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null });
 
@@ -75,6 +77,7 @@ export function newFarm() {
     wear: { hat: 'straw' },                       // 갈색 밀짚모자(기본 지급, 착용)
     // 보관함: 수확 박스 + 낱개(산 것·돌려받은 것). capacity 는 나중에 창고를 살 때 쓴다 (null = 제한 없음)
     storage: { boxes: [], loose: {}, stacks: {}, capacity: null },   // stacks: 창고에 쌓는 물건(물고기 등) { 아이디: [하,중,상,최상 개수] }
+    owned: START_PLOTS,                          // 가진 밭 수 (앞에서부터 plots[0..owned-1])
     plots: Array.from({ length: PLOT_COUNT }, newPlot),
   };
 }
@@ -262,6 +265,7 @@ export function restore(snap, now) {
     for (const p of Array.isArray(snap.plots) ? snap.plots : []) if (CROPS[p?.crop?.id]) f.seeds[p.crop.id]++;
     return f;
   }
+  f.owned = Math.max(START_PLOTS, int(snap.owned ?? START_PLOTS, PLOT_COUNT));
   f.plots = f.plots.map((blank, i) => {
     const s = snap.plots?.[i];
     if (!s) return blank;
@@ -278,13 +282,13 @@ const PHASES = ['wild', 'cleared', 'composting', 'composted', 'mulching', 'mulch
 // 글자 0~2번째 = 밭 단계, 3~5번째 = 그 밭에 심은 작물 종류(CROPS 순서, 0=옥수수). 옛 접속자는 3번째 이후가 '0'이라 옥수수로 보인다
 export function farmLook(f, now) {
   const ids = Object.keys(CROPS);
-  const ph = f.plots.map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(3, '0');
-  const cr = f.plots.map((p) => String.fromCharCode(48 + Math.max(0, ids.indexOf(p.crop?.id)))).join('').padEnd(3, '0');
+  const ph = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(3, '0');
+  const cr = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + Math.max(0, ids.indexOf(p.crop?.id)))).join('').padEnd(3, '0');
   return ph + cr;
 }
 // 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
-export function parseLook(str) {
-  return Array.from({ length: PLOT_COUNT }, (_, i) => {
+export function parseLook(str, count = 1) {
+  return Array.from({ length: count }, (_, i) => {
     const n = (String(str).charCodeAt(i) || 48) - 48;
     const ids = Object.keys(CROPS), c = (String(str).charCodeAt(3 + i) || 48) - 48;
     const crop = ids[c >= 0 && c < ids.length ? c : 0];
