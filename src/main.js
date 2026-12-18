@@ -781,10 +781,19 @@ const mpState = document.getElementById('mp-state');
 const nameInput = document.getElementById('name-input');
 const esc = (t) => String(t).replace(/[<>&"]/g, '');
 const MP_TEXT = { solo: '혼자 놀기', connecting: '연결 중…', online: '', full: '이 마을이 가득 찼어요(혼자 놀기)', other: '다른 창에서 접속했어요' };
-function showMp({ status, count, name }) {
+// 화면 왼쪽 위 장소 이름. 마을(두촌면·홍천읍)에서는 "두촌면 1채널"처럼 내 채널을 함께 보여 줘요
+let placeBase = '두촌면', myChannel = null;
+const placeEl = document.getElementById('place-name');
+function showPlace(base) {
+  if (base !== undefined) placeBase = base;
+  const t = (area === 'duchon' || area === 'hongcheon') && myChannel ? `${placeBase} ${myChannel}채널` : placeBase;
+  if (placeEl.textContent !== t) placeEl.textContent = t;
+}
+function showMp({ status, count, name, channel }) {
+  myChannel = channel ?? null; showPlace();
   const t = status === 'online' ? (count > 1 ? `${count}명 접속 중` : '나 혼자 있어요') : MP_TEXT[status] || '';
   mpPill.textContent = `👥 ${name} · ${t}`;
-  mpState.innerHTML = status === 'online' ? `지금 이 마을에 <b>${count}명</b>이 있어요. 친구에게 이 게임 링크를 보내 같은 지역에 들어오면 만날 수 있어요.`
+  mpState.innerHTML = status === 'online' ? `지금 이 마을 <b>${channel ?? 1}채널</b>에 <b>${count}명</b>이 있어요(한 채널에 최대 10명, 5일장에서는 모든 채널 사람을 만나요). 친구에게 이 게임 링크를 보내 같은 지역에 들어오면 만날 수 있어요.`
     : status === 'solo' ? '지금은 혼자 놀기예요. 친구와 만나는 서버에 연결되지 않았어요.' : esc(MP_TEXT[status] || '');
 }
 // 서버가 다른 자리를 정해 주면 집과 밭을 옮긴다. 아직 옛 집터에 서 있으면 함께 옮긴다
@@ -844,7 +853,7 @@ function enterRegion(r) {
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
   mp.setRoom(area === 'chulleong' ? null : area);     // 철정리는 아직 서버 방이 없어 혼자 둘러본다
-  document.getElementById('place-name').textContent = area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : r.name;
+  showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : r.name);
   document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
   regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -1039,7 +1048,7 @@ function enterBazaar() {
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
   camDist = 17; camPitch = 0.6; viewIndex = 1;
   armed.clear(); mp.setRoom('duchon'); syncBazaar();
-  document.getElementById('place-name').textContent = '두촌 5일장';
+  showPlace('두촌 5일장');
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
@@ -1062,7 +1071,7 @@ function travelMyFarm() {
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
   camDist = 18; camPitch = 0.75; viewIndex = 1;
   armed.clear(); mp.setRoom('duchon'); myfarm.setOwned(farm.owned);
-  document.getElementById('place-name').textContent = '🚜 내 개인 농장';
+  showPlace('🚜 내 개인 농장');
   document.getElementById('minimap-wrap').classList.add('hidden');
   playing = true; placeCamera(true);
   toast(`🚜 내 개인 농장이에요 (밭 ${farm.owned}/10). 밭 앞에 서면 할 일 버튼이 떠요`, 3600);
@@ -1100,7 +1109,7 @@ function enterFishArea(id) {
   camDist = area === 'festival' ? 24 : 20; camPitch = 0.55; viewIndex = 1;
   armed.clear(); fishUI.reset();
   mp.setRoom(null);
-  document.getElementById('place-name').textContent = area === 'festival' ? '홍천강 꽁꽁축제' : fr.name;
+  showPlace(area === 'festival' ? '홍천강 꽁꽁축제' : fr.name);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
