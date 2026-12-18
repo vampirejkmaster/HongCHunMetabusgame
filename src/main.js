@@ -905,11 +905,11 @@ const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 �
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
 const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
-// 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 자리 잡은 낚시꾼 중 한 자리에서 황금 인삼 송어가 나와요.
-const GOLD_TEST = true;     // 시험 중: 방류와 상관없이 어느 자리에서나 황금 인삼 송어가 자주(50%) 나와요. 사용자가 "황금적용"이라고 하면 false 로
+// 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 황금 인삼 송어 한 마리가 풀려 다음 방류까지 자리 잡은 낚시꾼들의 자리를 옮겨 다녀요(방류당 한 마리·한 번만 잡힘).
+const GOLD_TEST = false;    // 시험 모드 끔("황금적용"): 황금 인삼 송어는 방류당 한 마리가 다음 방류까지 자리를 옮겨 다녀요. 다시 시험하려면 true
 const releaseForced = new URLSearchParams(location.search).get('release') === '1';
 const relNow = () => (releaseForced ? { no: 0, active: true, msLeft: RELEASE_MS, msToNext: 3600000 } : releaseInfo(Date.now()));
-let relNo = -1, goldSeat = null, goldNpc = -1;
+let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
 const waterView = createUnderwater(document.getElementById('fish-water'));
 function syncRelease() {
@@ -920,21 +920,23 @@ function syncRelease() {
   releaseEl.classList.toggle('on', r.active);
   const mm = (ms) => Math.max(1, Math.ceil(ms / 60000));
   releaseEl.textContent = r.active ? `🌊 방류 중 · ${mm(r.msLeft)}분 남음` : `🌊 방류까지 ${mm(r.msToNext)}분`;
-  if (r.active && r.no !== relNo) {                         // 방류 시작: 자리 잡은 곳 중 한 곳에 황금 인삼 송어가 나타나요
-    relNo = r.no;
-    const seats = fest.holes.filter((h) => h.npc >= 0);
-    if (seatHole) seats.push(seatHole);
-    const pick = seats[Math.floor(Math.random() * seats.length)];
-    goldSeat = pick || null; goldNpc = pick && pick.npc >= 0 ? pick.npc : -1;
-    toast('🌊 방류가 시작됐어요! 입질이 활발해지고, 어딘가에서 황금 인삼 송어가 나타났대요', 4200);
-    if (goldNpc >= 0) setTimeout(() => fest.shout(goldNpc, '🏆 황금 인삼 송어다!!'), 6000 + Math.random() * 20000);
-  }
-  if (!r.active) { relNo = -1; }
+  const seatsNow = () => { const a = fest.holes.filter((h) => h.npc >= 0); if (seatHole) a.push(seatHole); return a; };
+  const moveGold = (first) => {                             // 황금 인삼 송어가 앉아 있는 자리 중 한 곳으로 옮겨 가요 (다음 방류까지 계속)
+    try { if (localStorage.getItem('hc.goldClaimed') === String(relNo)) { goldSeat = null; return; } } catch { /* 저장소 없음 */ }   // 이번 방류의 황금송어를 이미 잡았으면 끝 (새로고침 방지)
+    const seats = seatsNow().filter((h) => h !== goldSeat);
+    const pick = seats[Math.floor(Math.random() * seats.length)] ?? seatsNow()[0] ?? null;
+    goldSeat = pick;
+    goldNextMove = Date.now() + 10 * 60 * 1000;      // 10분마다 자리를 옮겨요 (한 시간에 여섯 번 안팎)
+    if (pick && pick.npc >= 0) setTimeout(() => fest.shout(pick.npc, '🏆 황금 인삼 송어다!!'), 4000 + Math.random() * 12000);
+    if (first) toast('🌊 방류가 시작됐어요! 입질이 활발해지고, 황금 인삼 송어가 다음 방류까지 자리를 옮겨 다녀요', 4600);
+  };
+  if (r.no !== relNo) { relNo = r.no; moveGold(true); }      // 새 방류(또는 처음 들어옴)
+  else if (goldSeat === null ? false : (Date.now() > goldNextMove || (goldSeat.npc < 0 && !goldSeat.mine))) moveGold(false);
 }
 const tmpV = new THREE.Vector3();
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
-  getGold: () => (GOLD_TEST ? Math.random() < 0.5 : relNow().active && !!seatHole && seatHole === goldSeat),
+  getGold: () => (GOLD_TEST ? Math.random() < 0.5 : !!seatHole && seatHole === goldSeat),
   scene, gear, toast,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
@@ -960,7 +962,7 @@ function refreshBest() {
 }
 refreshBest();
 function showCatch(r) {
-  if (r.gold) goldSeat = null;
+  if (r.gold) { goldSeat = null; if (!GOLD_TEST) try { localStorage.setItem('hc.goldClaimed', String(relNo)); } catch { /* 저장소 없음 */ } }
   const sp = SPECIES[r.id];
   const rec = gear.record(r.id, r.cm);
   const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
