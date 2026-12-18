@@ -38,7 +38,7 @@ export const BAITS = { worm: { name: '지렁이', big: 1.4, bite: 1 }, maggot: {
 export function rollCatch(spotId, method, bait, rand = Math.random, opts = {}) {
   const spot = SPOTS[spotId], m = METHODS[method];
   if (!spot || !m) return null;
-  if (spotId === 'ice' && rand() < GOLD_CHANCE) return { id: 'goldginseng', cm: Math.round((SPECIES.goldginseng.min + rand() * (SPECIES.goldginseng.max - SPECIES.goldginseng.min)) * 10) / 10 };
+  if (spotId === 'ice' && (opts.gold || rand() < GOLD_CHANCE)) return { id: 'goldginseng', cm: Math.round((SPECIES.goldginseng.min + rand() * (SPECIES.goldginseng.max - SPECIES.goldginseng.min)) * 10) / 10 };
   const entries = Object.entries(spot.w).map(([id, w]) => [id, w * (m.mult[id] ?? 1) * (bait && SPECIES[id].power > 0.5 ? BAITS[bait].big : 1) * (opts.wade && SPECIES[id].power > 0.5 ? 2 : 1)]).filter(([, w]) => w > 0);
   let t = rand() * entries.reduce((s, [, w]) => s + w, 0), id = entries[0][0];
   for (const [k, w] of entries) { if ((t -= w) < 0) { id = k; break; } }

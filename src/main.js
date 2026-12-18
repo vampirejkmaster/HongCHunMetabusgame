@@ -22,6 +22,8 @@ import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
+import { releaseInfo, RELEASE_MS, RELEASE_BOOST } from './fishing-rules.js';
+import { createUnderwater } from './underwater.js';
 import { createFishing } from './fishing.js';
 import { createGear } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
@@ -881,8 +883,36 @@ const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 �
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
 const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
+// 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 자리 잡은 낚시꾼 중 한 자리에서 황금 인삼 송어가 나와요.
+const GOLD_TEST = true;     // 시험 중: 방류와 상관없이 어느 자리에서나 황금 인삼 송어가 자주(50%) 나와요. 사용자가 "황금적용"이라고 하면 false 로
+const releaseForced = new URLSearchParams(location.search).get('release') === '1';
+const relNow = () => (releaseForced ? { no: 0, active: true, msLeft: RELEASE_MS, msToNext: 3600000 } : releaseInfo(Date.now()));
+let relNo = -1, goldSeat = null, goldNpc = -1;
+const releaseEl = document.getElementById('fish-release');
+const waterView = createUnderwater(document.getElementById('fish-water'));
+function syncRelease() {
+  const on = playing && area === 'festival';
+  releaseEl.classList.toggle('hidden', !on);
+  if (!on) { relNo = -1; return; }
+  const r = relNow();
+  releaseEl.classList.toggle('on', r.active);
+  const mm = (ms) => Math.max(1, Math.ceil(ms / 60000));
+  releaseEl.textContent = r.active ? `🌊 방류 중 · ${mm(r.msLeft)}분 남음` : `🌊 방류까지 ${mm(r.msToNext)}분`;
+  if (r.active && r.no !== relNo) {                         // 방류 시작: 자리 잡은 곳 중 한 곳에 황금 인삼 송어가 나타나요
+    relNo = r.no;
+    const seats = fest.holes.filter((h) => h.npc >= 0);
+    if (seatHole) seats.push(seatHole);
+    const pick = seats[Math.floor(Math.random() * seats.length)];
+    goldSeat = pick || null; goldNpc = pick && pick.npc >= 0 ? pick.npc : -1;
+    toast('🌊 방류가 시작됐어요! 입질이 활발해지고, 어딘가에서 황금 인삼 송어가 나타났대요', 4200);
+    if (goldNpc >= 0) setTimeout(() => fest.shout(goldNpc, '🏆 황금 인삼 송어다!!'), 6000 + Math.random() * 20000);
+  }
+  if (!r.active) { relNo = -1; }
+}
 const tmpV = new THREE.Vector3();
 const fishing = createFishing({
+  getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
+  getGold: () => (GOLD_TEST ? Math.random() < 0.5 : relNow().active && !!seatHole && seatHole === goldSeat),
   scene, gear, toast,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
@@ -908,6 +938,7 @@ function refreshBest() {
 }
 refreshBest();
 function showCatch(r) {
+  if (r.gold) goldSeat = null;
   const sp = SPECIES[r.id];
   const rec = gear.record(r.id, r.cm);
   const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
@@ -1134,7 +1165,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt);
+  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt);
   syncBgm();
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing && area === 'duchon', player.root.position);

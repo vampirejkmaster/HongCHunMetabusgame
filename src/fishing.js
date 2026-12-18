@@ -6,7 +6,7 @@ import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let depth = 0;                    // 꽁꽁낚시: 찌를 내린 깊이 0~100
@@ -108,7 +108,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     if (state === 'bite') hook();
   }
   function hook() {
-    roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
+    roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading(), gold: place.kind === 'ice' && getGold() });
     if (Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
     fight = createFight(strengthOf(roll.id, roll.cm));
     state = 'fight'; hit.classList.add('hidden');
@@ -175,7 +175,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       const night = getNight();
       const lure = method === 'minnow' || method === 'jighead';
       const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) : (retrieving ? 0.5 : 1.3);
-      cast.t += dt * mult;
+      cast.t += dt * mult * (place.kind === 'ice' ? getBoost() : 1);
       const dist = Math.hypot(p.x - tx, p.z - tz);
       if (river) {
         const dm = Math.round(dist);
@@ -184,7 +184,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       }
       const ph = castPhase(cast);
       if (ph === 'bite') {
-        state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading() });
+        state = 'bite'; roll = rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading(), gold: place.kind === 'ice' && getGold() });
         cast.window = biteWindowOf(roll.id);
         hit.classList.remove('hidden'); setMsg('입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
       }
@@ -209,6 +209,11 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   return {
     setPlace, castTo, press, update, reset, chum, retract,
     get state() { return state; }, get active() { return state !== 'idle'; }, get place() { return place; },
+    // 물속 장면 그리기용 정보 (꽁꽁낚시 전용)
+    view() {
+      const on = place?.kind === 'ice' && (state === 'wait' || state === 'bite' || state === 'fight');
+      return { on, state, depth, approach: cast && cast.biteAt ? Math.min(1, cast.t / cast.biteAt) : 0, fishId: roll?.id ?? null, cm: roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, s: fight ? fight.s : 0 };
+    },
     get busy() { return state === 'fight' || state === 'bite'; },
   };
 }
