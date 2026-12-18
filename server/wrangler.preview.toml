@@ -1,0 +1,15 @@
+# 미리보기 전용 서버 (PR 미리보기 주소가 붙는 곳). 실제 서버와 저장소가 따로라 시험 데이터가 섞이지 않는다.
+# 친구와 만나는 "무전기 중계소" (Cloudflare Worker + Durable Object)
+# 이름을 바꾸면 주소(https://<이름>.<계정>.workers.dev)도 바뀌므로, src/multiplayer.js 의 MP_CONFIG.server 도 같이 바꿔야 해요.
+name = "hongcheon-rooms-preview"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# 무료 플랜은 SQLite 방식 Durable Object만 쓸 수 있어요.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

@@ -9,6 +9,9 @@ import { getUserId } from './save.js';
 export const MP_CONFIG = {
   server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
 };
+// PR 미리보기 주소(*.hongcheon-preview.pages.dev)에서는 진짜 서버 대신 미리보기 전용 서버에 붙는다 (시험 데이터가 실제 데이터에 섞이지 않게)
+export const PREVIEW_SERVER = 'wss://hongcheon-rooms-preview.vampirejk1112.workers.dev';
+export const isPreviewHost = (h) => /^([a-z0-9-]+\.)?hongcheon-preview\.pages\.dev$/.test(h);
 const SEND_MS = 120;            // 위치 보내는 간격
 const PING_MS = 25000;
 const MAX_TRIES = 6;
@@ -28,7 +31,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
   let name = cleanName(store('hc.name') || '') || autoName(id);
 
   // 테스트용: ?mp=ws://localhost:8787 (내 컴퓨터 주소만 허용)
-  let server = MP_CONFIG.server;
+  let server = isPreviewHost(location.hostname) ? PREVIEW_SERVER : MP_CONFIG.server;
   const q = new URLSearchParams(location.search).get('mp');
   if (q && /^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(q)) server = q;
 
