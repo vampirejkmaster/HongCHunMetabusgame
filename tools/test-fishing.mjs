@@ -23,7 +23,7 @@ const tally = (spot, method, bait, n = 4000) => { const r = seeded(7), c = {}; f
 // 큰 놈이 드물다
 { const r = seeded(3); let big = 0; for (let i = 0; i < 5000; i++) { const x = rollCatch('mid', 'minnow', null, r); if (gradeOfSize(x.id, x.cm) === 3) big++; } assert(big > 150 && big < 1300, `최상 ${big}`); }
 assert.equal(gradeOfSize('sogari', 25), 0); assert.equal(gradeOfSize('sogari', 55), 3);
-assert(strengthOf('sogari', 55) > strengthOf('sogari', 25) && strengthOf('megi', 70) > strengthOf('pirami', 16));
+assert(strengthOf('sogari', 55) > strengthOf('sogari', 25) && Math.abs(strengthOf('trout', 40, { ice: true }) - 0.7 * strengthOf('trout', 40)) < 1e-9 && strengthOf('megi', 70) > strengthOf('pirami', 16));
 
 // 입질 시간표
 { const c = createCast([4, 10], 1, () => 0.5); assert.equal(c.biteAt, 7); c.t = 6.9; assert.equal(castPhase(c), 'wait'); c.t = 7.1; assert.equal(castPhase(c), 'bite'); c.t = 7 + BITE_WINDOW + 0.01; assert.equal(castPhase(c), 'miss');
