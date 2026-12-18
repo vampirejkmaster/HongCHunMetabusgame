@@ -926,7 +926,7 @@ function syncRelease() {
     const seats = seatsNow().filter((h) => h !== goldSeat);
     const pick = seats[Math.floor(Math.random() * seats.length)] ?? seatsNow()[0] ?? null;
     goldSeat = pick;
-    goldNextMove = Date.now() + (150 + Math.random() * 150) * 1000;      // 2분 30초~5분마다 자리를 옮겨요
+    goldNextMove = Date.now() + 10 * 60 * 1000;      // 10분마다 자리를 옮겨요 (한 시간에 여섯 번 안팎)
     if (pick && pick.npc >= 0) setTimeout(() => fest.shout(pick.npc, '🏆 황금 인삼 송어다!!'), 4000 + Math.random() * 12000);
     if (first) toast('🌊 방류가 시작됐어요! 입질이 활발해지고, 황금 인삼 송어가 다음 방류까지 자리를 옮겨 다녀요', 4600);
   };
