@@ -925,7 +925,9 @@ function syncRelease() {
     const seats = fest.holes.filter((h) => h.npc >= 0);
     if (seatHole) seats.push(seatHole);
     const pick = seats[Math.floor(Math.random() * seats.length)];
-    goldSeat = pick || null; goldNpc = pick && pick.npc >= 0 ? pick.npc : -1;
+    goldSeat = pick || null;
+    try { if (localStorage.getItem('hc.goldClaimed') === String(r.no)) goldSeat = null; } catch { /* 저장소 없음 */ }   // 이미 이번 방류의 황금송어를 잡았으면 다시 안 나와요 (새로고침 방지)
+    goldNpc = goldSeat && pick.npc >= 0 ? pick.npc : -1;
     toast('🌊 방류가 시작됐어요! 입질이 활발해지고, 어딘가에서 황금 인삼 송어가 나타났대요', 4200);
     if (goldNpc >= 0) setTimeout(() => fest.shout(goldNpc, '🏆 황금 인삼 송어다!!'), 6000 + Math.random() * 20000);
   }
@@ -960,7 +962,7 @@ function refreshBest() {
 }
 refreshBest();
 function showCatch(r) {
-  if (r.gold) goldSeat = null;
+  if (r.gold) { goldSeat = null; if (!GOLD_TEST) try { localStorage.setItem('hc.goldClaimed', String(relNo)); } catch { /* 저장소 없음 */ } }
   const sp = SPECIES[r.id];
   const rec = gear.record(r.id, r.cm);
   const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
