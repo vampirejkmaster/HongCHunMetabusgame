@@ -331,12 +331,40 @@ export function restore(snap, now) {
 
 // ---- 이웃에게 보여 줄 밭 모습: 밭마다 글자 하나(밭 단계 + 작물 크기). 서버가 6글자만 받아서 남는 자리는 0 으로 채운다 ----
 const PHASES = ['wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched', 'planting', 'growing', 'ripe'];
-// 글자 0~2번째 = 밭 단계, 3~5번째 = 그 밭에 심은 작물 종류(CROPS 순서, 0=옥수수). 옛 접속자는 3번째 이후가 '0'이라 옥수수로 보인다
+// 글자 0~2번째 = 밭 단계(지금은 첫 밭만), 3번째 = 그 밭에 심은 작물 종류(CROPS 순서, 0=옥수수), 4~5번째 = 가장 많이 자란 작물(아래). 옛 접속자는 '0'이다
 export function farmLook(f, now) {
   const ids = Object.keys(CROPS);
   const ph = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(3, '0');
   const cr = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + Math.max(0, ids.indexOf(p.crop?.id)))).join('').padEnd(3, '0');
-  return ph + cr;
+  // 4번째 = 가장 많이 자란 작물 종류, 5번째 = 그 밭의 땅 등급(0~2)×21 + 자란 정도(5% 단위, 0~20). 옛 접속자는 '0'이라 '없음'으로 읽는다
+  const b = bestGrowth(f, now);
+  const bc = String.fromCharCode(48 + Math.max(0, ids.indexOf(b?.id)));
+  const bp = String.fromCharCode(48 + (b ? Math.max(1, b.lv * 21 + Math.round(b.pct / 5)) : 0));
+  return ph + cr.slice(0, 1) + bc + bp;
+}
+// 0~100: 심은 작물이 얼마나 자랐는지. 수확 철이면 100
+export function growthPct(p, now) {
+  if (!p.crop) return 0;
+  const total = SPROUT_SEC + growOf(p.crop);
+  return Math.max(0, Math.min(100, Math.floor(((now - p.crop.t0) / total) * 100)));
+}
+// 내 밭 가운데 가장 많이 자란 작물 { id, pct, lv } (땅 등급은 가장 높은 것을 우선). 심은 게 없으면 null
+export function bestGrowth(f, now) {
+  let best = null;
+  f.plots.slice(0, f.owned ?? START_PLOTS).forEach((p) => {
+    if (!p.crop) return;
+    const pct = growthPct(p, now), lv = p.lv || 0;
+    if (!best || pct > best.pct || (pct === best.pct && lv > best.lv)) best = { id: p.crop.id, pct, lv };
+  });
+  return best;
+}
+// 받은 글자에서 가장 많이 자란 작물을 읽는다. 없거나 옛 모양이면 null
+export function parseBest(str) {
+  const n = (String(str).charCodeAt(5) || 48) - 48, c = (String(str).charCodeAt(4) || 48) - 48;
+  const ids = Object.keys(CROPS);
+  if (!(n > 0 && n < 3 * 21) || !ids[c]) return null;
+  const lv = Math.floor(n / 21), pct = (n % 21) * 5;
+  return { id: ids[c], pct, lv };
 }
 // 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
 export function parseLook(str, count = 1) {
