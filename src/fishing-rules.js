@@ -42,3 +42,12 @@ export function stepFight(f, dt, reeling) {
 }
 // 휴대폰 진동: 당길 때 세기에 따라 길게
 export const vibeMs = (s) => Math.round(18 + 70 * s);
+
+// 🌊 꽁꽁축제 방류: 매시 정각부터 10분 동안 얼음 아래에 송어를 풀어 줘서 입질이 활발해요(한국 시간 기준 정각 = 어디서나 같은 정각).
+// 이 시간 동안 자리를 잡은 낚시꾼 중 한 자리에서 황금 인삼 송어가 나와요. 순수 함수라 시험할 수 있어요.
+export const RELEASE_MS = 10 * 60 * 1000;
+export const RELEASE_BOOST = 2.4;            // 방류 중 입질 빠르기 배수
+export function releaseInfo(now) {
+  const HOUR = 3600000, inHour = now % HOUR;
+  return { no: Math.floor(now / HOUR), active: inHour < RELEASE_MS, msLeft: Math.max(0, RELEASE_MS - inHour), msToNext: HOUR - inHour };
+}

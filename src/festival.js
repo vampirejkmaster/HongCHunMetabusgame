@@ -106,6 +106,8 @@ export function createFestival(scene, createCharacter) {
     spawn: { x: FEST.cx, z: FEST.cz + 21 },
     walkable: (x, z) => x > FEST_BOUNDS.minX && x < FEST_BOUNDS.maxX && z > FEST_BOUNDS.minZ && z < FEST_BOUNDS.maxZ,
     // 가장 가까운 빈 구멍(내 자리에서 maxD 안). 없으면 null
+    // NPC 낚시꾼이 한마디 한다(황금 송어 소식 같은 것)
+    shout(k, text) { const n = npcs[k]; if (!n) return; n.tag.text = text; n.tag.until = clock + 4.5; n.ch.wave(); },
     nearestHole(x, z, maxD = 3.2) {
       let best = null, bd = maxD;
       for (const h of holes) { if (!free(h)) continue; const d = Math.hypot(h.x - x, h.z - z); if (d < bd) { bd = d; best = h; } }

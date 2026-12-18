@@ -1,0 +1,12 @@
+import assert from 'node:assert';
+import { releaseInfo, RELEASE_MS } from '../src/fishing-rules.js';
+import { rollCatch } from '../src/fish-data.js';
+const H = 3600000, t0 = 1000 * H;
+assert.ok(releaseInfo(t0).active && releaseInfo(t0 + RELEASE_MS - 1).active);
+assert.ok(!releaseInfo(t0 + RELEASE_MS).active);
+assert.equal(releaseInfo(t0 + 5 * 60000).msLeft, 5 * 60000);
+assert.equal(releaseInfo(t0 + 20 * 60000).msToNext, 40 * 60000);
+assert.notEqual(releaseInfo(t0).no, releaseInfo(t0 + H).no);
+assert.equal(rollCatch('ice', 'ice', null, undefined, { gold: true }).id, 'goldginseng');
+assert.notEqual(rollCatch('down', 'minnow', null, undefined, { gold: true })?.id, 'goldginseng');
+console.log('release OK');
