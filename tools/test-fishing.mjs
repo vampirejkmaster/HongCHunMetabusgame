@@ -95,3 +95,16 @@ console.log('gear OK');
   assert.ok(biteWindowOf('sogari') < biteWindowOf('pirami'));
   console.log('sogari rarity OK', (sg / N).toFixed(3));
 }
+
+// 방류: 정각부터 10분, 황금 자리는 약 1/11 이고 같은 시간·자리는 같다
+{ const { releaseState, goldSeat, HOUR_MS, RELEASE_MS } = await import('../src/fish-release.js');
+  const h = 500000 * HOUR_MS;
+  assert(releaseState(h).on && releaseState(h + RELEASE_MS - 1).on && !releaseState(h + RELEASE_MS).on && releaseState(h + RELEASE_MS, true).on);
+  assert.equal(releaseState(h + RELEASE_MS).left, HOUR_MS - RELEASE_MS);
+  let n = 0; for (let a = 0; a < 100; a++) for (let b = 0; b < 84; b++) n += goldSeat(a, b); assert(n > 8400 / 16 && n < 8400 / 8, `황금 자리 ${n}`);
+  assert.equal(goldSeat(7, 3), goldSeat(7, 3));
+  assert.equal(rollCatch('ice', 'ice', null, seeded(1), { gold: true }).id, 'goldginseng');
+  const r = seeded(9); for (let i = 0; i < 5000; i++) assert.notEqual(rollCatch('ice', 'ice', null, r, { gold: false }).id, 'goldginseng'); }
+
+// 황금 인삼 송어는 가장 커도 잡을 수 있어야 한다
+{ let win = 0; for (let i = 0; i < 200; i++) { const f = createFight(strengthOf('goldginseng', 95), seeded(i + 1)); let on = true; while (f.status === 'fight') { on = f.tension > 0.9 ? false : f.tension < 0.7 ? true : on; stepFight(f, 1 / 60, on); } win += f.status === 'win'; } assert(win > 100, `황금 성공 ${win}/200`); }

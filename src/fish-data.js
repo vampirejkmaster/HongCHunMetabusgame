@@ -38,7 +38,8 @@ export const BAITS = { worm: { name: '지렁이', big: 1.4, bite: 1 }, maggot: {
 export function rollCatch(spotId, method, bait, rand = Math.random, opts = {}) {
   const spot = SPOTS[spotId], m = METHODS[method];
   if (!spot || !m) return null;
-  if (spotId === 'ice' && rand() < GOLD_CHANCE) return { id: 'goldginseng', cm: Math.round((SPECIES.goldginseng.min + rand() * (SPECIES.goldginseng.max - SPECIES.goldginseng.min)) * 10) / 10 };
+  // opts.gold 를 주면(꽁꽁축제) 그 값대로, 없으면 아주 낮은 확률
+  if (spotId === 'ice' && (opts.gold ?? rand() < GOLD_CHANCE)) return { id: 'goldginseng', cm: Math.round((SPECIES.goldginseng.min + rand() * (SPECIES.goldginseng.max - SPECIES.goldginseng.min)) * 10) / 10 };
   const entries = Object.entries(spot.w).map(([id, w]) => [id, w * (m.mult[id] ?? 1) * (bait && SPECIES[id].power > 0.5 ? BAITS[bait].big : 1) * (opts.wade && SPECIES[id].power > 0.5 ? 2 : 1)]).filter(([, w]) => w > 0);
   let t = rand() * entries.reduce((s, [, w]) => s + w, 0), id = entries[0][0];
   for (const [k, w] of entries) { if ((t -= w) < 0) { id = k; break; } }
@@ -55,7 +56,8 @@ export function gradeOfSize(id, cm) {
 // 얼마나 세게 끌어당기는지 0~1: 어종 힘 × 크기
 export function strengthOf(id, cm) {
   const sp = SPECIES[id], f = Math.min(1, Math.max(0, (cm - sp.min) / (sp.max - sp.min)));
-  return Math.min(1, sp.power * (0.55 + 0.45 * f) + (id === 'goldginseng' ? 0.15 : 0));
+  // 0.82 를 넘으면 규칙상 거의 못 끌어올려요. 황금은 가장 세되 잡을 수는 있게 0.8 까지
+  return Math.min(id === 'goldginseng' ? 0.8 : 1, sp.power * (0.55 + 0.45 * f) + (id === 'goldginseng' ? 0.15 : 0));
 }
 export const fishIds = () => Object.keys(SPECIES).filter((id) => id !== 'goldginseng');
 

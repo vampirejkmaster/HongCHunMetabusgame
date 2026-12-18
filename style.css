@@ -398,6 +398,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 
 #fish-best { position: fixed; left: 10px; top: 140px; background: rgba(40,36,32,.85); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; z-index: 6; pointer-events: none; }
 #fish-hud.hidden #fish-best { display: none; }
+#fish-under { position: absolute; left: 50%; top: 236px; transform: translateX(-50%); width: min(351px, 94%); height: clamp(130px, calc(100vh - 520px), 300px); border-radius: 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+#fish-under.hidden, #fish-release.hidden { display: none; }
+#fish-release { position: absolute; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 188px); transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 800; color: var(--ink); background: rgba(255, 253, 242, .92); padding: 5px 11px; border-radius: 999px; box-shadow: var(--shadow); }
+#fish-release.on { background: #f6d860; }
 .catch-box h3 { margin: 4px 0 8px; font-size: 20px; color: var(--ink); }
 #catch-note div { margin: 2px 0; }
 

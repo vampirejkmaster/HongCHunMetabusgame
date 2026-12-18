@@ -28,6 +28,8 @@ import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
 import { SPECIES, GOLD_REWARD } from './fish-data.js';
 import { gameSeason } from './game-season.js';
+import { releaseState, goldSeat, GOLD_ANYWHERE } from './fish-release.js';
+import { createUnderwater } from './underwater.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
@@ -862,7 +864,7 @@ const lamp = new THREE.SpotLight('#fff3c8', 700, 45, 0.55, 0.6, 1.4);
 lamp.visible = false; scene.add(lamp, lamp.target);
 let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
 function updateNight() {
-  syncWear(); syncSit();
+  syncWear(); syncSit(); syncRelease();
   const inFish = playing && (area === 'fishing' || area === 'festival');
   const night = inFish && nightNow();
   if (night && !dimmed) { dimmed = { hemi: hemi.intensity, sun: sun.intensity, bg: scene.background.clone(), fog: scene.fog.color.clone() }; }
@@ -882,7 +884,28 @@ const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festiv
 const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
 const tmpV = new THREE.Vector3();
+// ---------- 방류와 황금 인삼 송어 ----------
+const releaseForced = new URLSearchParams(location.search).get('release') === '1';   // 시험용
+const release = () => releaseState(Date.now(), releaseForced);
+let goldHour = 0; try { goldHour = +localStorage.getItem('hc-gold-hour') || 0; } catch { /* 저장 못 해도 진행 */ }
+function iceNow() {
+  const r = release();
+  return { release: r.on, gold: GOLD_ANYWHERE || (r.on && !!seatHole && goldHour !== r.hour && goldSeat(r.hour, seatHole.i)) };
+}
+const releaseEl = document.getElementById('fish-release');
+let announced = -1;
+function syncRelease() {
+  const show = playing && area === 'festival' && !sheetName;
+  releaseEl.classList.toggle('hidden', !show);
+  if (!show) return;
+  const r = release(), min = Math.ceil(r.left / 60000);
+  const text = r.on ? `🐟 방류 중! 입질 활발${releaseForced ? '' : ` · ${min}분 남음`}` : `다음 방류 ${min}분 뒤`;
+  if (releaseEl.textContent !== text) { releaseEl.textContent = text; releaseEl.classList.toggle('on', r.on); }
+  if (r.on && announced !== r.hour) { announced = r.hour; toast('🐟 방류했어요! 입질이 활발해요. 어느 자리엔가 황금 인삼 송어가…', 3600); }
+}
 const fishing = createFishing({
+  getIce: iceNow,
+  underwater: createUnderwater(document.getElementById('fish-under')),
   scene, gear, toast,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
@@ -909,6 +932,7 @@ function refreshBest() {
 refreshBest();
 function showCatch(r) {
   const sp = SPECIES[r.id];
+  if (r.gold) { goldHour = release().hour; try { localStorage.setItem('hc-gold-hour', goldHour); } catch { /* 무시 */ } }
   const rec = gear.record(r.id, r.cm);
   const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
   pendingCard = { r, rec, taken: false };
