@@ -20,6 +20,7 @@ import { createMarketUI } from './market-ui.js';
 import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261218a';
 import { createEstate, ESTATE } from './estate.js';
 import { createEstateUI } from './estate-ui.js';
+import { LAND_GRADES } from './estate-rules.js';
 import { createMyFarm, MF_BOUNDS, MF_SPAWN, MF_EXIT } from './myfarm.js';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
@@ -689,7 +690,7 @@ function currentAction() {
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
-      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})`, 2600);
+      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.landUp ? `<br>🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 작물이 더 빨리 자라요!` : ''), box.landUp ? 4200 : 2600);
     }];
     return null;
   }
@@ -1218,6 +1219,7 @@ const clock = new THREE.Clock();
 let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
   if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   if (area === 'duchon') estate.update();

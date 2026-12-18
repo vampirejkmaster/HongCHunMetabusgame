@@ -27,7 +27,12 @@ export const CROPS = {
 export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
 // 지금 계절에 제철인 작물 아이디들 (농협 직원 추천·종묘사 정렬에 쓴다)
 export const cropsInSeason = (season) => Object.keys(CROPS).filter((id) => isInSeason(id, season));
-export const growSecOf = (id, off) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1);
+// ---- 땅 등급: 일반 땅(0) → 조금 기름진 땅(1) → 매우 기름진 땅(2). 같은 땅에서 수확을 10번 하면 한 단계 오르고, 실제 시간 7일 동안 수확이 없으면 한 단계 내려가요 (일반 땅 밑으론 안 내려가요) ----
+export const LAND_MAX = 2;
+export const LAND_HARVESTS = 10;                  // 한 단계 오르는 데 필요한 수확 횟수 (썩어서 버린 수확은 세지 않는다)
+export const LAND_DECAY_SEC = 7 * 86400;          // 이 시간 동안 수확이 없으면 한 단계 하락
+export const LAND_GROW_MULT = [1, 1 / 2, 1 / 3];  // 자라는 시간 배수: 1분 → 30초 → 20초 (작물마다 기본 시간에 곱한다)
+export const growSecOf = (id, off, mult = 1) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1) * mult;
 export const yieldOf = (id, off) => (off ? Math.max(1, Math.floor(CROPS[id].yield * OFF_SEASON_YIELD)) : CROPS[id].yield);
 
 // ---- 품질 4등급. 가격 반영은 아직 안 함(자리표시) ----
@@ -61,8 +66,8 @@ export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭�
 export const START_PLOTS = 1;      // 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const PLOT_PRICE = 10;      // 밭 하나 값(P)
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
-// lv: 땅 등급(0 일반 땅), hv: 이 등급에서 수확한 횟수 (땅 등급은 다음 단계에서 쓴다. 밭을 사고팔 때 함께 따라간다)
-export const newPlot = (lv = 0, hv = 0) => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null, lv, hv });
+// lv: 땅 등급(0 일반 땅), hv: 이 등급에서 수확한 횟수 (밭을 사고팔 때 함께 따라간다)
+export const newPlot = (lv = 0, hv = 0, lh = null) => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null, lv, hv, lh });   // lh: 마지막으로 수확한 때(땅 등급 하락 계산용)
 
 // 밭 위의 돌·풀 자리(밭 가운데 기준). 같은 seed 면 항상 같은 모습
 export function litterOf(seed) {
@@ -83,6 +88,8 @@ export function newFarm() {
   };
 }
 
+// 심을 때 정해진 땅 등급 배수(gm)로 자라는 시간을 잰다 (자라는 도중에 등급이 바뀌어도 그대로)
+const growOf = (c) => growSecOf(c.id, c.off, c.gm ?? 1);
 export function phaseOf(p, now) {
   if (!p.tilled) return 'wild';
   if (p.compost === null) return 'cleared';
@@ -92,14 +99,14 @@ export function phaseOf(p, now) {
   if (!p.crop) return 'mulched';
   const e = now - p.crop.t0;
   if (e < SPROUT_SEC) return 'planting';
-  return e < SPROUT_SEC + growSecOf(p.crop.id, p.crop.off) ? 'growing' : 'ripe';
+  return e < SPROUT_SEC + growOf(p.crop) ? 'growing' : 'ripe';
 }
 // 지금 단계가 끝날 때까지 남은 초
 export function remainOf(p, now) {
   const ph = phaseOf(p, now);
   if (ph === 'composting') return p.compost + COMPOST_SEC - now;
   if (ph === 'mulching') return p.mulch + MULCH_SEC - now;
-  if (ph === 'planting' || ph === 'growing') return p.crop.t0 + SPROUT_SEC + growSecOf(p.crop.id, p.crop.off) - now;
+  if (ph === 'planting' || ph === 'growing') return p.crop.t0 + SPROUT_SEC + growOf(p.crop) - now;
   return 0;
 }
 // 0 씨앗, 1 새싹, 2 자라는 중, 3 수확 가능, -1 없음
@@ -107,7 +114,7 @@ export function cropStage(p, now) {
   const ph = phaseOf(p, now);
   if (ph === 'planting') return 0;
   if (ph === 'ripe') return 3;
-  if (ph === 'growing') return now - p.crop.t0 - SPROUT_SEC < growSecOf(p.crop.id, p.crop.off) / 2 ? 1 : 2;
+  if (ph === 'growing') return now - p.crop.t0 - SPROUT_SEC < growOf(p.crop) / 2 ? 1 : 2;
   return -1;
 }
 
@@ -128,7 +135,7 @@ export function till(f, i, now, random = Math.random) {
 // 시간 안에 수확하지 못한 밭을 처음으로 되돌린다. 되돌린 밭 수
 export function expire(f, now) {
   let n = 0;
-  f.plots.forEach((p, i) => { if (p.t0 !== null && now - p.t0 >= CYCLE_SEC) { f.plots[i] = newPlot(); n++; } });
+  f.plots.forEach((p, i) => { if (p.t0 !== null && now - p.t0 >= CYCLE_SEC) { f.plots[i] = newPlot(p.lv, p.hv, p.lh); n++; } });
   return n;
 }
 export function spreadCompost(f, i, now) {
@@ -148,7 +155,7 @@ export function layMulch(f, i, now) {
 export function plant(f, i, id, now, season = 'summer') {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
-  f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season) };
+  f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season), gm: LAND_GROW_MULT[p.lv] ?? 1 };
   return true;
 }
 // 심은 뒤 수확하기 전까지 (싹이 틀 때와 자라는 동안) 줄 수 있다
@@ -169,7 +176,20 @@ export function harvest(f, i, now, random = Math.random) {
   const box = { crop: id, grade, qty: yieldOf(id, off) };
   if (grade >= 0) f.storage.boxes.push(box);
   p.compost = p.mulch = p.crop = p.t0 = null;
-  return grade >= 0 ? box : { rotten: true, crop: id };
+  p.lh = now;                                         // 수확하면 7일을 다시 센다
+  if (grade < 0) return { rotten: true, crop: id };
+  if (p.lv < LAND_MAX && ++p.hv >= LAND_HARVESTS) { p.lv++; p.hv = 0; box.landUp = p.lv; }
+  return box;
+}
+
+// 7일 동안 수확이 없던 땅은 한 단계씩 내려간다. 내려간 밭 수
+export function decay(f, now) {
+  let n = 0;
+  for (let i = 0; i < f.owned; i++) {
+    const p = f.plots[i];
+    while (p.lv > 0 && p.lh !== null && now - p.lh >= LAND_DECAY_SEC) { p.lv--; p.hv = 0; p.lh = p.lv > 0 ? p.lh + LAND_DECAY_SEC : null; n++; }
+  }
+  return n;
 }
 
 // ---- 부동산: 밭 사기·내놓기 ----
@@ -195,9 +215,10 @@ export function takePlot(f, i, now) {
   return { lv, hv };
 }
 // 사거나 거둔 밭을 받는다 (가득 차 있으면 false)
-export function givePlot(f, land) {
+export function givePlot(f, land, now = Date.now() / 1000) {
   if (f.owned >= PLOT_COUNT) return false;
-  f.plots[f.owned] = newPlot(Math.max(0, Math.min(2, land?.lv | 0)), Math.max(0, Math.min(9, land?.hv | 0)));
+  const lv = Math.max(0, Math.min(LAND_MAX, land?.lv | 0));
+  f.plots[f.owned] = newPlot(lv, Math.max(0, Math.min(LAND_HARVESTS - 1, land?.hv | 0)), lv > 0 ? now : null);   // 받은 날부터 7일을 센다
   f.owned++;
   return true;
 }
@@ -302,8 +323,8 @@ export function restore(snap, now) {
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
-      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true } : null;
-    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, 2), hv: int(s.hv, 9) };
+      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1 } : null;
+    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, LAND_MAX), hv: int(s.hv, LAND_HARVESTS - 1), lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh) };
   });
   return f;
 }
