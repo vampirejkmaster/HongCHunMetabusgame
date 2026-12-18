@@ -421,3 +421,11 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-pad
 #fish-btn svg { display: block; }
 #fish-btn.reeling .reel-handle { transform-box: view-box; transform-origin: 38px 36px; animation: reelspin .45s linear infinite; }
 @keyframes reelspin { to { transform: rotate(360deg); } }
+
+/* 🏢 부동산: 내 밭 모양 (2열×5행) */
+.plot-shape { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; margin: 6px auto 2px; width: 50%; }
+.plot-cell { text-align: center; padding: 0; border-radius: 6px; font-size: 11px; line-height: 17px; }
+.plot-cell.own { background: #bfe0a0; }
+.plot-cell.new { background: #ffe38a; }
+.plot-cell.lock { background: #dcd8cc; opacity: .75; }
+#estate-body h4 { margin: 12px 0 0; font-size: 14px; }

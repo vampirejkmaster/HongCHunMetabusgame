@@ -150,7 +150,7 @@ export class Room extends DurableObject {
     if (d.t === 'mk-get') {
       if (Array.isArray(d.ack)) MK.ackMail(kv, a.pid, d.ack.slice(0, 8));
       const c = MK.marketClock(now);
-      ws.send(JSON.stringify({ t: 'mk-list', open: c.open, ms: c.ms, now, items: MK.listings(kv).map((l) => ({ lid: l.lid, seller: l.pid === a.pid ? '나' : l.seller, mine: l.pid === a.pid, id: l.crop, grade: l.grade, qty: l.qty, price: l.price })), mail: MK.mailOf(kv, a.pid).slice(0, 20) }));
+      ws.send(JSON.stringify({ t: 'mk-list', open: c.open, ms: c.ms, now, items: MK.listings(kv).map((l) => ({ lid: l.lid, seller: l.pid === a.pid ? '나' : l.seller, mine: l.pid === a.pid, id: l.crop, grade: l.grade, qty: l.qty, price: l.price })), mail: MK.mailOf(kv, a.pid).slice(0, 20), lands: MK.lands(kv).map((l) => ({ lid: l.lid, seller: l.pid === a.pid ? '나' : l.seller, mine: l.pid === a.pid, price: l.price, lv: l.lv, hv: l.hv })) }));
       return;
     }
     const r = MK.handle(kv, a.pid, a.name, d, now);

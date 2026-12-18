@@ -18,6 +18,8 @@ import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
 import { createMarketUI } from './market-ui.js';
 import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261218a';
+import { createEstate, ESTATE } from './estate.js';
+import { createEstateUI } from './estate-ui.js';
 import { createMyFarm, MF_BOUNDS, MF_SPAWN, MF_EXIT } from './myfarm.js';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
@@ -122,7 +124,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.room,
-  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'estate') estateUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -134,6 +136,7 @@ const places = createPlaces(scene);
 const chickenShop = createChicken(scene);
 const bazaar = createBazaar(scene, createCharacter);
 const myfarm = createMyFarm(scene);
+const estate = createEstate(scene, createCharacter);
 const fr = createFishRiver(scene);                       // 홍천강 낚시터(하류·중류·상류)
 const fest = createFestival(scene, createCharacter);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
@@ -298,7 +301,7 @@ function handleTap(cx, cy) {
   focusPlot = -1;
   if (area === 'myfarm') {
     const lk = raycaster.intersectObjects(myfarm.locked.filter((m) => m.visible), false)[0];
-    if (lk) { toast('🔒 잠긴 밭이에요. 밭을 더 가지려면 부동산에서 사야 해요', 2600); return; }
+    if (lk) { needEstate(); return; }
   }
 
   if (area === 'hongcheon') {
@@ -596,19 +599,24 @@ function stopAutoShop(msg) {
   if (autoShopWalking) { autoShopWalking = false; cancelTarget(); }
   if (was && msg) toast(msg, 1800);
 }
-const needShop = (what) => {
-  toast(`${what} 없어요.<br><b>두촌농협</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, 3200);
+// 가야 할 곳(농협·부동산)으로 안내한 뒤 자동으로 걸어가요. 개인 농장 안이면 먼저 두촌면으로 나가요
+let autoGoal = null;
+function autoGo(msg, goal) {
+  toast(msg, 3200);
   if (autoShopTimer !== null || autoShopWalking) return;
   autoShopTimer = setTimeout(() => {
     autoShopTimer = null;
     if ((area !== 'duchon' && area !== 'myfarm') || !playing || sheetName || busy || caught) return;
     standUp(); cancelTarget();
-    if (area === 'myfarm') leaveMyFarm();           // 농장 밖(두촌면)으로 나간 뒤 농협으로 걸어가요
-    const c = places.entrances.coop;
+    if (area === 'myfarm') leaveMyFarm();           // 농장 밖(두촌면)으로 나간 뒤 걸어가요
+    autoGoal = goal;
+    const c = goal();
     target = new THREE.Vector3(c.x, 0, c.z); marker.position.set(c.x, groundH(c.x, c.z) + 0.06, c.z); marker.visible = true;
     autoShopWalking = true;
   }, 1800);
-};
+}
+const needShop = (what) => autoGo(`${what} 없어요.<br><b>두촌농협</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
+const needEstate = () => autoGo('🔒 잠긴 밭이에요.<br>밭은 <b>두촌부동산</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)', () => estate.entrance);
 
 // 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
@@ -722,6 +730,8 @@ const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : 'duchon'));
 const chickenPanel = document.getElementById('chicken-panel');
+const estatePanel = document.getElementById('estate-panel');
+const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.8); });
@@ -733,7 +743,7 @@ const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
-const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -746,6 +756,7 @@ function setSheet(name) {
   if (name === 'trade') { marketUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') chickenUI.render();
+  if (name === 'estate') { estateUI.render(); market.refresh(); }
   if (name === 'snack') snackUI.render();
   if (name === 'fish') fishUI.render();
   if (name === 'fishshop') fishShop.render();
@@ -757,6 +768,7 @@ document.getElementById('trade-close').addEventListener('click', () => setSheet(
 document.getElementById('coop-close').addEventListener('click', () => setSheet(null));
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
+document.getElementById('estate-close').addEventListener('click', () => setSheet(null));
 document.getElementById('snack-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fish-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fishshop-close').addEventListener('click', () => setSheet(null));
@@ -1102,6 +1114,7 @@ const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
   { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 표를 골라 보세요', 1400); setSheet('ticket'); } },
   { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. ' + coopStaff.recommend(), 3200); setSheet('coop'); } },
+  { area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast('🏢 두촌부동산이에요. 밭을 사거나 내놓을 수 있어요', 2000); setSheet('estate'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
@@ -1113,7 +1126,7 @@ SPOTS.push({ area: 'festival', get x() { return fest.shops.food.x; }, get z() { 
 const armed = new Set();
 function checkSpots() {
   const p = player.root.position;
-  if (autoShopWalking) { const c = places.entrances.coop; if (Math.hypot(p.x - c.x, p.z - c.z) < 2.2 || !target) autoShopWalking = false; }
+  if (autoShopWalking) { const c = (autoGoal ?? (() => places.entrances.coop))(); if (Math.hypot(p.x - c.x, p.z - c.z) < 2.2 || !target) autoShopWalking = false; }
   SPOTS.forEach((sp, i) => {
     if (sp.area !== area || (sp.active && !sp.active())) return;
     const d = Math.hypot(p.x - sp.x, p.z - sp.z);
@@ -1207,6 +1220,8 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
+  if (area === 'duchon') estate.update();
+  if (area === 'myfarm') myfarm.setOwned(farm.owned);
   homes.setBoxes(farm.state.storage.boxes.length);
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
@@ -1234,6 +1249,7 @@ function frame() {
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
   chickenShop.updateLabels(camera, playing && area === 'duchon');
+  estate.updateLabels(camera, playing && area === 'duchon', player.root.position);
   bazaar.updateLabels(camera, playing && area === 'bazaar', player.root.position);
   fr.updateLabels(camera, playing && area === 'fishing');
   fest.updateLabels(camera, playing && area === 'festival', player.root.position);
