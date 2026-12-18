@@ -1,11 +1,10 @@
 // 🧺 5일장 창 화면
 import { ITEMS, GRADES } from './items.js';
-import { PRICE_MIN, PRICE_MAX, BASE_PRICE } from './market-rules.js';
+import { PRICE_MIN, PRICE_MAX, BASE_PRICE, untilText, OPEN_RULE_TEXT } from './market-rules.js';
 
 const gradeName = (g) => (g < 0 ? '낱개' : GRADES[g]);
 const clockText = (c) => {
-  const m = Math.ceil(c.ms / 60000);
-  return c.open ? `🟢 장이 섰어요! 앞으로 약 ${m}분` : `🔴 장이 닫혔어요. 약 ${m}분 뒤 매시 정각에 다시 열려요`;
+  return c.open ? `🟢 장이 섰어요! 앞으로 약 ${untilText(c.ms)}` : `🔴 장이 닫혔어요. ${untilText(c.ms)} 뒤에 다시 열려요 (${OPEN_RULE_TEXT})`;
 };
 
 export function createMarketUI(market, wallet, bodyEl, toast) {

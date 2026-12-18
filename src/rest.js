@@ -1,4 +1,5 @@
 // 쉬는 의자: 농부의 뒷모습과 산들바람 부는 노을. 그림 파일 없이 그려요. 화면을 누르거나 키를 누르면 끝나요.
+import { gameHourNow } from './game-time.js';
 import { playRestMusic } from './rest-music.js';
 import { QUOTES, makeDeck } from './rest-quotes.js';
 
@@ -43,7 +44,7 @@ export function playRest(season) {
   document.body.append(wrap);
   const g = cv.getContext('2d');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const music = playRestMusic();
+  const music = playRestMusic(Math.floor(gameHourNow()));
   const start = performance.now();
   let raf;
 

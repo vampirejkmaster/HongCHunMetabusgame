@@ -14,22 +14,29 @@ import { SPECIES } from '../src/fish-data.js';
 for (const [id, s] of Object.entries(SPECIES)) if (id !== 'goldginseng') assert.equal(MR.BASE_PRICE[id], s.price, `${id} 물고기 시세`);
 for (const id of Object.keys(CROPS)) assert.equal(MR.BASE_PRICE[id], CROPS[id].basePrice, `${id} 시세가 farm-rules 와 같아야 한다`);
 
-// 시간표: 한국 시간 정각부터 20분
-const kst = (h, m) => Date.UTC(2026, 11, 17, h - 9, m);
-assert.deepEqual(MR.marketClock(kst(10, 0)), { open: true, ms: 20 * 60000 });
-assert.equal(MR.marketClock(kst(10, 19)).open, true);
-assert.deepEqual(MR.marketClock(kst(10, 20)), { open: false, ms: 40 * 60000 });
-assert.deepEqual(MR.marketClock(kst(10, 59)).ms, 60000);
+// 시간표: 한국 시간 닷새마다 18:00부터 30분 (첫 장날 12/18)
+const kst = (h, m) => Date.UTC(2026, 11, 18, h - 9, m);
+const kstD = (d, h, m) => Date.UTC(2026, 11, d, h - 9, m);
+assert.deepEqual(MR.marketClock(kst(18, 0)), { open: true, ms: 30 * 60000 });
+assert.equal(MR.marketClock(kst(18, 29)).open, true);
+assert.deepEqual(MR.marketClock(kst(18, 30)), { open: false, ms: 5 * 86400000 - 30 * 60000 });
+assert.equal(MR.marketClock(kst(17, 59)).open, false);
+assert.deepEqual(MR.marketClock(kst(17, 59)).ms, 60000);
+for (const [d, o] of [[18, true], [19, false], [22, false], [23, true], [28, true], [29, false]]) assert.equal(MR.marketClock(kstD(d, 18, 5)).open, o, `12/${d} 18:05`);
+assert.equal(MR.marketClock(kstD(23, 12, 0)).open, false, '장날 낮엔 닫힘');
+assert.equal(MR.marketClock(kstD(33, 18, 5)).open, true, '1/2 장날');
+assert.equal(MR.marketClock(kstD(17, 18, 5)).open, false, '첫 장날 전');
 assert.deepEqual(MK.marketClock(kst(3, 5)), MR.marketClock(kst(3, 5)));
+assert.deepEqual(MK.marketClock(kstD(23, 18, 10)), MR.marketClock(kstD(23, 18, 10)));
 
 // 서버 장부 (Map 으로 만든 가짜 kv)
 const fakeKv = () => { const m = new Map(); return { put: (k, v) => m.set(k, JSON.parse(JSON.stringify(v))), get: (k) => m.get(k), delete: (k) => m.delete(k),
   list: ({ prefix }) => [...m.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]) }; };
-const T = kst(10, 1);
+const T = kst(18, 1);
 const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price: 12 };
 {
   const kv = fakeKv();
-  let r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1111' }, kst(10, 30));
+  let r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1111' }, kst(18, 30));
   assert.equal(r.res.ok, false, '장이 닫힌 시간엔 못 내놓음'); assert.match(r.res.msg, /닫혀/);
   r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1112' }, T);
   assert.equal(r.res.ok, true);
@@ -40,7 +47,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   }
   const lid = MK.listings(kv)[0].lid;
   assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-buy', lid, n: 1, rid: 'aaaa2222' }, T).res.ok, false, '내 물건은 못 산다');
-  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2222' }, kst(10, 40)).res.ok, false, '닫힌 시간엔 못 산다');
+  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2222' }, kst(18, 40)).res.ok, false, '닫힌 시간엔 못 산다');
   const b = MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2223' }, T);
   assert.deepEqual(b.res.got, { id: 'potato', grade: 2, qty: 2 }); assert.equal(b.res.cost, 24);
   assert.equal(b.mails[0].to, 'A'); assert.equal(b.mails[0].mail.pts, 24);
@@ -69,7 +76,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   const r = MK.merchantSweep(kv, T + 130000);
   assert.equal(r.out.length, 1); assert.equal(r.out[0].mail.pts, 40);
   assert.equal(MK.listings(kv).length, 1, '비싼 것은 남는다');
-  assert.equal(MK.merchantSweep(kv, kst(10, 45)).out.length, 0, '닫힌 시간엔 안 옴');
+  assert.equal(MK.merchantSweep(kv, kst(18, 45)).out.length, 0, '닫힌 시간엔 안 옴');
 }
 
 // ---- 클라이언트: 요청 보내기 전에 먼저 빼고, 결과로 정산한다 ----
@@ -106,7 +113,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   assert.equal(wallet.points, 54);
   // 닫힌 시간·연결 안 됨
   room = 'hongcheon'; assert.equal(m2.list('potato', 2, 1, 10).ok, false);
-  room = 'duchon'; Date.now = () => kst(10, 30); assert.equal(m2.list('potato', 2, 1, 10).ok, false); assert.equal(m2.buy('x1', 1).ok, false);
+  room = 'duchon'; Date.now = () => kst(18, 30); assert.equal(m2.list('potato', 2, 1, 10).ok, false); assert.equal(m2.buy('x1', 1).ok, false);
   Date.now = realNow;
 }
 console.log('market OK');
