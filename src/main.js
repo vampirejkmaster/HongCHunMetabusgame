@@ -906,7 +906,7 @@ const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festiv
 const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
 // 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 자리 잡은 낚시꾼 중 한 자리에서 황금 인삼 송어가 나와요.
-const GOLD_TEST = true;     // 시험 중: 방류와 상관없이 어느 자리에서나 황금 인삼 송어가 자주(50%) 나와요. 사용자가 "황금적용"이라고 하면 false 로
+const GOLD_TEST = false;    // 시험 모드 끔("황금적용"): 황금 인삼 송어는 방류 때 배정된 한 자리에서만, 방류당 한 번 나와요. 다시 시험하려면 true
 const releaseForced = new URLSearchParams(location.search).get('release') === '1';
 const relNow = () => (releaseForced ? { no: 0, active: true, msLeft: RELEASE_MS, msToNext: 3600000 } : releaseInfo(Date.now()));
 let relNo = -1, goldSeat = null, goldNpc = -1;
