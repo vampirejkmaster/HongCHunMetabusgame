@@ -8,6 +8,8 @@ export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpk
  sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
 export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작물을 넣을 때 BASE_PRICE 에도 한 줄 더할 것)
 export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
+// 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
+export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
 
 // 시험용: 로컬 서버를 --var MARKET_ALWAYS_OPEN:1 로 띄우면 장이 늘 열려 있다 (배포 서버에는 이 변수가 없다)
@@ -21,6 +23,7 @@ export function marketClock(nowMs, m = cfg.m) {
 
 const all = (kv, prefix) => [...kv.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
 export const listings = (kv) => all(kv, 'mk:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
+export const lands = (kv) => all(kv, 'ld:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
 let seq = 0;
 const newId = (now) => `${now.toString(36)}${(seq++ % 1296).toString(36).padStart(2, '0')}`;
 const addMail = (kv, pid, mail, now) => { const id = newId(now); kv.put(`mail:${pid}:${id}`, mail); return { id, ...mail }; };
@@ -70,6 +73,29 @@ function run(kv, pid, name, req, now) {
     if (!l || l.pid !== pid) return no('이미 팔렸어요');
     kv.delete(`mk:${req.lid}`);
     return { res: { ok: true, msg: '내놓은 물건을 거둬들였어요', got: { id: l.crop, grade: l.grade, qty: l.qty } }, mails: [] };
+  }
+  if (req.t === 'mk-land-list') {
+    const { price, lv, hv } = req;
+    if (!(int(price) >= LAND_PRICE_MIN && price <= LAND_PRICE_MAX) || !(int(lv) >= 0 && lv <= 2) || !(int(hv) >= 0 && hv <= 9)) return no('내놓을 수 없는 밭이에요');
+    const cur = lands(kv);
+    if (cur.filter((l) => l.pid === pid).length >= MAX_MY_LANDS) return no(`밭은 ${MAX_MY_LANDS}개까지만 내놓을 수 있어요`);
+    if (cur.length >= MAX_LANDS) return no('부동산 게시판이 가득 찼어요');
+    kv.put(`ld:${newId(now)}`, { pid, seller: name, price, lv, hv, at: now });
+    return { res: { ok: true, msg: '부동산에 밭을 내놓았어요' }, mails: [] };
+  }
+  if (req.t === 'mk-land-buy') {
+    const l = kv.get(`ld:${req.lid}`);
+    if (!l) return no('이미 팔린 밭이에요');
+    if (l.pid === pid) return no('내 밭은 살 수 없어요');
+    kv.delete(`ld:${req.lid}`);
+    const mail = addMail(kv, l.pid, { pts: l.price, text: `🏢 내놓은 밭이 팔렸어요 +${l.price}P (${name})` }, now);
+    return { res: { ok: true, msg: '밭을 샀어요', land: { lv: l.lv, hv: l.hv }, cost: l.price }, mails: [{ to: l.pid, mail }] };
+  }
+  if (req.t === 'mk-land-cancel') {
+    const l = kv.get(`ld:${req.lid}`);
+    if (!l || l.pid !== pid) return no('이미 팔렸어요');
+    kv.delete(`ld:${req.lid}`);
+    return { res: { ok: true, msg: '내놓은 밭을 거둬들였어요', land: { lv: l.lv, hv: l.hv } }, mails: [] };
   }
   return no('알 수 없는 요청이에요');
 }

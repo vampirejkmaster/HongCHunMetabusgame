@@ -324,6 +324,10 @@ export function createFarm(scene, onChange) {
     plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
     water: act((i) => R.water(state, i, now())),
     harvest: act((i) => R.harvest(state, i, now())),   // 썩었으면 { rotten: true }
+    buyPlots: act((n, wallet) => R.buyPlots(state, n, wallet)),
+    canSellPlot: (i) => R.canSellPlot(state, i, now()),
+    takePlot: act((i) => R.takePlot(state, i, now())),
+    givePlot: act((land) => R.givePlot(state, land)),
     stock: (crop) => R.stock(state, crop),
     addStock: (crop, n) => R.addStock(state, crop, n),
     takeStock: (crop, n) => R.takeStock(state, crop, n),

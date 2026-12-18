@@ -61,7 +61,8 @@ export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭�
 export const START_PLOTS = 1;      // 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const PLOT_PRICE = 10;      // 밭 하나 값(P)
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
-export const newPlot = () => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null });
+// lv: 땅 등급(0 일반 땅), hv: 이 등급에서 수확한 횟수 (땅 등급은 다음 단계에서 쓴다. 밭을 사고팔 때 함께 따라간다)
+export const newPlot = (lv = 0, hv = 0) => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null, lv, hv });
 
 // 밭 위의 돌·풀 자리(밭 가운데 기준). 같은 seed 면 항상 같은 모습
 export function litterOf(seed) {
@@ -171,6 +172,36 @@ export function harvest(f, i, now, random = Math.random) {
   return grade >= 0 ? box : { rotten: true, crop: id };
 }
 
+// ---- 부동산: 밭 사기·내놓기 ----
+// 새 밭 n 개를 산다 (값은 wallet.points 에서). 성공하면 true
+export function buyPlots(f, n, wallet) {
+  if (!Number.isInteger(n) || n < 1 || f.owned + n > PLOT_COUNT || wallet.points < n * PLOT_PRICE) return false;
+  wallet.points -= n * PLOT_PRICE;
+  for (let k = 0; k < n; k++) f.plots[f.owned + k] = newPlot();
+  f.owned += n;
+  return true;
+}
+// 심어 둔 작물이 없는 밭만 내놓을 수 있다. 밭은 최소 1개는 남겨야 한다
+export function canSellPlot(f, i, now) {
+  if (!Number.isInteger(i) || i < 0 || i >= f.owned || f.owned <= 1) return false;
+  const ph = phaseOf(f.plots[i], now);
+  return ph !== 'planting' && ph !== 'growing' && ph !== 'ripe';
+}
+// 밭 하나를 내놓으려고 뺀다. 땅 등급 {lv, hv} 를 돌려준다 (실패하면 null)
+export function takePlot(f, i, now) {
+  if (!canSellPlot(f, i, now)) return null;
+  const { lv, hv } = f.plots[i];
+  f.plots.splice(i, 1); f.plots.push(newPlot()); f.owned--;
+  return { lv, hv };
+}
+// 사거나 거둔 밭을 받는다 (가득 차 있으면 false)
+export function givePlot(f, land) {
+  if (f.owned >= PLOT_COUNT) return false;
+  f.plots[f.owned] = newPlot(Math.max(0, Math.min(2, land?.lv | 0)), Math.max(0, Math.min(9, land?.hv | 0)));
+  f.owned++;
+  return true;
+}
+
 // ---- 보관함 ----
 export const stock = (f, crop) => (f.storage.loose[crop] || 0) + f.storage.boxes.reduce((s, b) => s + (b.crop === crop ? b.qty : 0), 0);
 export function addStock(f, crop, n) { f.storage.loose[crop] = (f.storage.loose[crop] || 0) + n; }
@@ -272,7 +303,7 @@ export function restore(snap, now) {
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
       ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true } : null;
-    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop };
+    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, 2), hv: int(s.hv, 9) };
   });
   return f;
 }
