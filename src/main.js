@@ -198,12 +198,27 @@ let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
 let busy = null;          // 밭 가는 중(이동 불가): { i, left }
 function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
-// 낚시터 왼쪽 아래 방향키: 누르는 동안 키보드 방향키처럼 걷는다
-document.querySelectorAll('#fish-pad button').forEach((b) => {
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); keys.add(b.dataset.dir); cancelTarget(); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(b.dataset.dir));
-  b.addEventListener('contextmenu', (e) => e.preventDefault());
-});
+// 낚시터 왼쪽 아래 조이스틱: 엄지로 끌면 그 방향(360도)으로 걷는다. 화면 위쪽 = 앞(시점 기준)
+const stick = { x: 0, y: 0, id: null };
+const stickOn = () => stick.id !== null && (stick.x || stick.y);
+{
+  const pad = document.getElementById('fish-pad'), knob = document.getElementById('fish-knob');
+  const R = 46;
+  const setStick = (e) => {
+    const r = pad.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy);
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    stick.x = Math.hypot(dx, dy) < 8 ? 0 : dx / R; stick.y = Math.hypot(dx, dy) < 8 ? 0 : dy / R;
+    if (stickOn()) { cancelTarget(); focusPlot = -1; }
+  };
+  const endStick = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; pad.classList.remove('on'); };
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ } stick.id = e.pointerId; pad.classList.add('on'); setStick(e); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) setStick(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, endStick);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 // 한 손가락: 짧게 탭 = 걸어가기, 드래그 = 시점 돌리기. 두 손가락 벌리기 = 확대·축소. 마우스 휠도 확대·축소.
 const raycaster = new THREE.Raycaster();
@@ -308,7 +323,7 @@ function tapFishing() {
   const p = gh.point;
   if (area === 'festival') {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
-    if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { const a = aimHole(hole); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
+    if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { if (hole.npc >= 0) toast('🧊 다른 낚시꾼이 앉은 자리예요', 1800); else if (Math.hypot(hole.x - q.x, hole.z - q.z) > 3.6) toast('🧊 구멍 가까이 가서 눌러 주세요', 1800); else sitAtHole(hole); return; }
     if (!fest.walkable(p.x, p.z)) return;
   } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.wadersOn ? (nightNow() && gear.owned.headlamp <= 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : '🥾 강 한가운데까지만 들어갈 수 있어요. 건너편은 못 가요') : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강 한가운데까지 들어갈 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
   cancelTarget(); setTarget(p.x, p.z);
@@ -330,7 +345,7 @@ function aimHole(h) {
 // 버튼으로 던질 때: 강은 바라보는 쪽 물, 얼음은 가장 가까운 빈 구멍
 function aimButton(power = 1) {
   const q = player.root.position;
-  if (area === 'festival') { const h = fest.nearestHole(q.x, q.z, 3.6); return h ? { ok: true, x: h.x, z: h.z } : { ok: false, msg: '🧊 얼음구멍 가까이 가 주세요 (또는 구멍을 눌러요)' }; }
+  if (area === 'festival') return seatHole ? { ok: true, x: seatHole.x, z: seatHole.z } : { ok: false, msg: '🧊 빈 구멍 옆에서 🪑 자리 앉기를 먼저 눌러 주세요' };
   const f = player.root.rotation.y;
   if (power < 0.99) { const d = 3 + 27 * power, x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; return fr.inWater(x, z) ? aimRiver(x, z) : { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' }; }
   for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
@@ -349,7 +364,15 @@ function sitDown() {
   facing = 0; player.root.rotation.y = 0;                          // 의자는 +z 쪽을 보고 있다
   sitting = true; player.sit(true);
 }
-function standUp() { if (!sitting) return; sitting = false; player.sit(false); }
+let seatHole = null;      // 꽁꽁축제: 내가 앉은 얼음구멍
+function sitAtHole(h) {
+  cancelTarget(); keys.clear(); fishing.reset();
+  player.root.position.set(h.x, 0, h.z + 1.2);
+  facing = Math.PI; player.root.rotation.y = Math.PI;              // NPC처럼 구멍을 바라보고 앉는다
+  seatHole = h; sitting = true; player.sit(true); player.setTool?.('rod');
+  toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 찌가 내려가요', 3000);
+}
+function standUp() { if (!sitting) return; sitting = false; player.sit(false); if (seatHole) { seatHole = null; fishing.reset(); } }
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
 let nearElders = false;   // 인사 구역 안에 있는 중
@@ -432,7 +455,7 @@ function updatePlayer(dt) {
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     player.update(dt, 0); return;
   }
-  if (sitting) { if (keys.size || target) standUp(); else { player.update(dt, 0); return; } }
+  if (sitting) { if (keys.size || stickOn() || target) standUp(); else { player.update(dt, 0); return; } }
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
   if (pending && fieldDist(farm.plots[pending.i], p) < 0.6) {
@@ -449,6 +472,7 @@ function updatePlayer(dt) {
   if (keys.has('down')) move.sub(fwd);
   if (keys.has('right')) move.add(right);
   if (keys.has('left')) move.sub(right);
+  if (stickOn()) { move.addScaledVector(fwd, -stick.y); move.addScaledVector(right, stick.x); }
 
   if (move.lengthSq() === 0 && target) {
     move.set(target.x - p.x, 0, target.z - p.z);
@@ -459,7 +483,7 @@ function updatePlayer(dt) {
   if (fishing.active) { move.set(0, 0, 0); cancelTarget(); }     // 낚시 중에는 제자리
   if (move.lengthSq() > 0) {
     move.normalize();
-    const step = Math.min(SPEED * snacks.speedMul() * dt, target && !keys.size ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
+    const step = Math.min(SPEED * snacks.speedMul() * dt, target && !keys.size && !stickOn() ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
     if (area === 'fishing') {
       // 강 속으로는 못 들어간다: 막히면 그대로 서 있고, 한쪽 축으로만 막히면 미끄러지듯 따라 걷는다
@@ -820,13 +844,25 @@ function syncWear() {
   player.setWaders(area === 'fishing' && on);
   if (area === 'fishing' && playing && !canWade() && leaveWater()) toast(gear.wadersOn ? '🔦 밤에는 헤드랜턴이 있어야 물속에 있을 수 있어요. 물가로 나왔어요' : '🥾 웨이더를 벗어서 물가로 나왔어요', 2600);
 }
+const sitBtn = document.getElementById('fish-sit');
+function syncSit() {
+  const p = player.root.position;
+  const show = playing && area === 'festival' && !sheetName && (seatHole || fest.nearestHole(p.x, p.z, 3.6));
+  sitBtn.classList.toggle('hidden', !show);
+  const t = seatHole ? '일어나기' : '자리 앉기';
+  const sm = sitBtn.querySelector('small'); if (sm.textContent !== t) sm.textContent = t;
+}
+sitBtn.addEventListener('click', () => {
+  if (seatHole) { if (fishing.busy) { toast('🎣 입질 중에는 못 일어나요', 1400); return; } standUp(); return; }
+  const p = player.root.position, h = fest.nearestHole(p.x, p.z, 3.6); if (h) sitAtHole(h);
+});
 wearBtn.addEventListener('click', () => { if (fishing.busy || fishing.active) { toast('🎣 낚시 중에는 못 갈아입어요. 먼저 줄을 거둬요', 1800); return; } const r = gear.toggleWaders(); toast(r.msg, 2400); syncWear(); saveAllSoon(); });
 let lampOn = true;
 const lamp = new THREE.SpotLight('#fff3c8', 700, 45, 0.55, 0.6, 1.4);
 lamp.visible = false; scene.add(lamp, lamp.target);
 let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
 function updateNight() {
-  syncWear();
+  syncWear(); syncSit();
   const inFish = playing && (area === 'fishing' || area === 'festival');
   const night = inFish && nightNow();
   if (night && !dimmed) { dimmed = { hemi: hemi.intensity, sun: sun.intensity, bg: scene.background.clone(), fog: scene.fog.color.clone() }; }
@@ -858,7 +894,7 @@ const fishing = createFishing({
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
   const b = document.getElementById('fish-btn');
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; b.setPointerCapture?.(e.pointerId); fishing.press(true); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; try { b.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ } fishing.press(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
   addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
