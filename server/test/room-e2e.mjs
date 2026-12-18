@@ -34,11 +34,8 @@ check(a.readyState===WebSocket.CLOSED||a.readyState===WebSocket.CLOSING,'old con
 check(a2.log[0].lot===lotA,'same lot after reconnect');
 b.close(); await sleep(200);
 check(a2.log[0].players.length===1&&/^토박이-/.test(a2.log[0].players[0].name),'hello lists the other player');
-// capacity
-const many=[]; for(let i=0;i<8;i++){ many.push(await open('cccccccc'+i)); many[i].send(JSON.stringify({t:'pos',x:i,z:0,ry:0})); }
-await sleep(200);
-const ninth=await open('ddddddddd9'); await sleep(300);
-check(ninth.log.some(m=>m.t==='full'),'extra sockets get full (room or per-IP limit)');
+// 정원·채널은 server/test/channel-e2e.mjs 에서 본다
+check(a2.log[0].ch===1,'first players share channel 1');
 // origin / bad requests
 try{ await new Promise((res,rej)=>{const w=new WebSocket(URL+'?id=eeeeeeee55',{headers:{Origin:'https://evil.example'}});w.on('open',res);w.on('unexpected-response',(q,r)=>rej(r.statusCode));w.on('error',rej);}); check(false,'evil origin blocked'); }catch(e){ check(String(e).includes('403'),'evil origin blocked: '+e); }
 try{ await open('x','z'); check(false,'bad id'); }catch(e){ check(String(e).includes('400'),'bad id rejected: '+e.message); }

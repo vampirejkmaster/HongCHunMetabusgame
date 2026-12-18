@@ -3,9 +3,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { cleanName, autoName } from './names.js';
 import { assignLot } from './lots.js';
 import * as MK from './market.js';
+import { pickChannel, inBazaar } from './channels.js';
 
 const ROOM_IDS = new Set(['duchon', 'hongcheon']);                  // 방 이름 (지역 id)
-const MAX_PLAYERS = 8;                                             // 방 하나에 최대 8명
 const ORIGINS = new Set([                                          // 이 게임 주소에서 온 접속만 받는다 (무료 한도를 남이 쓰지 못하게)
   'https://vampirejkmaster.github.io',
   'http://localhost:8080', 'http://127.0.0.1:8080',
@@ -64,17 +64,21 @@ export class Room extends DurableObject {
       try { w.close(replaced ? 4000 : 4001, replaced ? 'replaced' : 'idle'); } catch {}
     }
 
-    const full = others.length >= MAX_PLAYERS || (ip && others.filter((x) => x.ip === ip).length >= MAX_PER_IP);
-    // 집터는 두촌면 방에서만 나눠 준다. 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
+    // 채널: 정원(10명)이 차지 않은 가장 앞 채널로. 지난번 채널에 자리가 있으면 그대로 돌려보낸다
+    const counts = new Map();
+    for (const x of others) counts.set(x.ch, (counts.get(x.ch) || 0) + 1);
+    const ch = pickChannel(counts, u.searchParams.has('ch') ? Number(u.searchParams.get('ch')) : NaN);
+    const full = ch === null || (ip && others.filter((x) => x.ip === ip).length >= (Number(this.env.MAX_PER_IP) || MAX_PER_IP));   // 시험용: --var MAX_PER_IP:50
+    // 집터는 두촌면 방에서만, 채널마다 따로 나눠 준다(채널당 10채). 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
     let lot = null;
     if (!full && u.pathname === '/room/duchon') {
-      const kv = this.ctx.storage.kv;
-      const records = new Map([...kv.list({ prefix: 'lot:' })].map(([k, v]) => [k.slice(4), v]));
+      const kv = this.ctx.storage.kv, pre = `lot:${ch}:`;
+      const records = new Map([...kv.list({ prefix: pre })].map(([k, v]) => [k.slice(pre.length), v]));
       const prefer = u.searchParams.has('lot') ? Number(u.searchParams.get('lot')) : NaN;
-      const r = assignLot(records, pid, prefer, now, new Set(others.map((x) => x.pid)));
-      for (const id of r.evict) kv.delete('lot:' + id);
+      const r = assignLot(records, pid, prefer, now, new Set(others.filter((x) => x.ch === ch).map((x) => x.pid)));
+      for (const id of r.evict) kv.delete(pre + id);
       lot = r.slot;
-      if (lot !== null) kv.put('lot:' + pid, { slot: lot, seen: now });
+      if (lot !== null) kv.put(pre + pid, { slot: lot, seen: now });
     }
 
     const pair = new WebSocketPair();
@@ -86,17 +90,19 @@ export class Room extends DurableObject {
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ room: u.pathname.slice(6), pid, name, lot, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
-    const players = others.filter((a) => a.has)
-      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
-    server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, players }));
+    server.serializeAttachment({ room: u.pathname.slice(6), pid, name, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    const players = others.filter((a) => a.has && a.ch === ch)
+      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, ch: a.ch, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
+    server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, ch, players }));
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  // from 이 보이는 사람에게만 보낸다: 같은 채널이거나, 둘 다 5일장 마당에 있을 때. from 이 null 이면 모두에게(장터 갱신 등)
   broadcast(from, obj) {
-    const s = JSON.stringify(obj);
+    const s = JSON.stringify(obj), fa = from ? from.deserializeAttachment() : null;
     for (const w of this.ctx.getWebSockets()) {
       if (w === from) continue;
+      if (fa) { const b = w.deserializeAttachment(); if (!b || b.gone || !(b.ch === fa.ch || (inBazaar(fa.x) && inBazaar(b.x)))) continue; }
       try { w.send(s); } catch {}
     }
   }
@@ -112,9 +118,15 @@ export class Room extends DurableObject {
       const { x, z, ry } = d;
       if (![x, z, ry].every(Number.isFinite) || Math.abs(x) > LIMIT || Math.abs(z) > LIMIT) return;
       const first = !a.has, s = d.s ? 1 : 0;                       // s: 앉아 있는지
+      const wasB = a.has && inBazaar(a.x), nowB = inBazaar(x);
+      // 5일장 마당에 들어오고 나갈 때: 다른 채널 사람들을 서로 보이게/안 보이게 한다
+      const foreign = !wasB && !nowB ? [] : this.ctx.getWebSockets().filter((w) => w !== ws).map((w) => [w, w.deserializeAttachment()]).filter(([, o]) => o && !o.gone && o.has && o.ch !== a.ch && inBazaar(o.x));
+      const info = (o) => ({ id: o.pid, name: o.name, lot: o.lot, ch: o.ch, x: o.x, z: o.z, ry: o.ry, s: o.s || 0, farm: o.farm || '' });
       Object.assign(a, { x, z, ry, s, has: true, last: now });
       ws.serializeAttachment(a);
-      this.broadcast(ws, first ? { t: 'join', p: { id: a.pid, name: a.name, lot: a.lot, x, z, ry, s, farm: a.farm || '' } } : { t: 'pos', id: a.pid, x, z, ry, s });
+      if (!wasB && nowB) for (const [w, o] of foreign) { ws.send(JSON.stringify({ t: 'join', p: info(o) })); if (!first) try { w.send(JSON.stringify({ t: 'join', p: info(a) })); } catch {} }
+      if (wasB && !nowB) for (const [w, o] of foreign) { ws.send(JSON.stringify({ t: 'leave', id: o.pid })); try { w.send(JSON.stringify({ t: 'leave', id: a.pid })); } catch {} }
+      this.broadcast(ws, first ? { t: 'join', p: info(a) } : { t: 'pos', id: a.pid, x, z, ry, s });
     } else if (d.t === 'farm') {
       // 내 밭 6칸의 모습: 칸마다 글자 하나(밭 단계 + 작물 크기). 다른 값은 버린다
       if (typeof d.s !== 'string' || !FARM_RE.test(d.s) || now - (a.lastFarm || 0) < FARM_GAP_MS) return;

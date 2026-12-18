@@ -1,5 +1,5 @@
 // 집터 번호 나눠 주기. 저장하는 것은 겉 아이디(해시) → { slot, seen } 뿐이다.
-export const LOT_COUNT = 20;                       // src/lots.js 의 집터 수와 같아야 한다
+export const LOT_COUNT = 10;                       // src/lots.js 의 집터 수와 같아야 한다
 export const EXPIRE_MS = 30 * 24 * 60 * 60 * 1000; // 30일 동안 안 온 사람의 자리는 회수
 
 // records: Map<pid, {slot, seen}>, online: 지금 접속 중인 pid. 돌려주는 값: { slot, evict: [지울 pid] }

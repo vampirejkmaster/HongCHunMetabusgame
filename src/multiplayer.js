@@ -34,10 +34,11 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
 
   const labels = document.getElementById('labels');
   const remotes = new Map();
+  let myCh = null;                 // 서버가 정해 준 채널 번호
   let ws = null, room = null, tries = 0, timer = 0, pingT = 0, stopped = false, lastSend = 0, lastKey = '', status = 'solo';
   let pos = { x: 0, z: 0, ry: 0, s: 0 }, lastFarm = '', lastFarmAt = 0;
 
-  const setStatus = (s) => { status = s; onStatus && onStatus({ status, count: remotes.size + 1, name }); };
+  const setStatus = (s) => { status = s; onStatus && onStatus({ status, count: remotes.size + 1, name, channel: status === 'online' ? myCh : null }); };
 
   function recolor(ch, pid) {
     const h = hash(pid);
@@ -54,17 +55,20 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     tag.textContent = cleanName(p.name) || '이웃';
     labels.appendChild(tag);
     scene.add(ch.root);
-    const r = { ch, tag, lot: p.lot, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
+    const foreign = myCh !== null && Number.isInteger(p.ch) && p.ch !== myCh;   // 5일장에서 만난 다른 채널 사람: 집·밭은 보이지 않는다
+    const r = { ch, tag, lot: p.lot, foreign, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
     ch.root.position.set(r.tx, getGround()(r.tx, r.tz), r.tz); ch.root.rotation.y = r.ty;
     ch.sit(!!p.s);
     remotes.set(p.id, r);
-    onHome?.(p.id, p.lot, tag.textContent);
-    if (typeof p.farm === 'string' && p.farm) onFarm?.(p.id, p.lot, p.farm);
+    if (!foreign) {
+      onHome?.(p.id, p.lot, tag.textContent);
+      if (typeof p.farm === 'string' && p.farm) onFarm?.(p.id, p.lot, p.farm);
+    }
     setStatus('online');
   }
   function dropRemote(pid) {
     const r = remotes.get(pid); if (!r) return;
-    onHomeGone?.(pid);
+    if (!r.foreign) onHomeGone?.(pid);
     scene.remove(r.ch.root); r.tag.remove();
     r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다
     remotes.delete(pid);
@@ -78,6 +82,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     if (typeof d.t === 'string' && d.t.startsWith('mk-')) { onMarket?.(d); return; }
     if (d.t === 'hello') {
       if (typeof d.name === 'string' && d.name !== name) { name = d.name; store('hc.name', name); }
+      if (Number.isInteger(d.ch)) { myCh = d.ch; store(`hc.ch.${room}`, String(d.ch)); }
       onLot?.(d.lot);
       (Array.isArray(d.players) ? d.players : []).slice(0, 8).forEach(addRemote);
       setStatus('online');
@@ -87,10 +92,10 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       if (r && Number.isFinite(d.x) && Number.isFinite(d.z)) { r.tx = d.x; r.tz = d.z; r.ty = Number.isFinite(d.ry) ? d.ry : r.ty; r.ch.sit(!!d.s); }
     } else if (d.t === 'farm') {
       const r = remotes.get(d.id);
-      if (r && typeof d.s === 'string') onFarm?.(d.id, r.lot, d.s);
+      if (r && !r.foreign && typeof d.s === 'string') onFarm?.(d.id, r.lot, d.s);
     } else if (d.t === 'leave') dropRemote(d.id);
     else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
-    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; onHome?.(d.id, r.lot, r.tag.textContent); } }
+    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; if (!r.foreign) onHome?.(d.id, r.lot, r.tag.textContent); } }
     else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
     else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
     else if (d.t === 'badname') onToast && onToast('그 이름은 쓸 수 없어요. 다른 이름을 입력해 주세요');
@@ -102,7 +107,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
@@ -132,12 +137,13 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     get id() { return id; },
     get name() { return name; },
     get enabled() { return !!server; },
+    get channel() { return ws && ws.readyState === 1 ? myCh : null; },
     // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
     setRoom(r) {
       if (!server) { setStatus('solo'); return; }
-      if (!r) { room = null; stopped = true; clearTimeout(timer); clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; } clearRemotes(); setStatus('solo'); return; }   // 방 없는 지역은 혼자 둘러본다
+      if (!r) { room = null; myCh = null; stopped = true; clearTimeout(timer); clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; } clearRemotes(); setStatus('solo'); return; }   // 방 없는 지역은 혼자 둘러본다
       if (r === room && ws && ws.readyState <= 1) return;
-      room = r; stopped = false; tries = 0; clearRemotes(); connect();
+      room = r; myCh = null; stopped = false; tries = 0; clearRemotes(); connect();
     },
     sendPos(x, z, ry, sitting) { pos = { x, z, ry, s: sitting ? 1 : 0 }; sendPos(false); },
     // 내 밭 모습(글자 6개)이 바뀌었을 때만 보낸다
