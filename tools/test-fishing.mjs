@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, BITE_WINDOW } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, stepDepth, isSurging, BITE_WINDOW } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -95,3 +95,6 @@ console.log('gear OK');
   assert.ok(biteWindowOf('sogari') < biteWindowOf('pirami'));
   console.log('sogari rarity OK', (sg / N).toFixed(3));
 }
+
+// 찌 깊이: 0~1 안에서 내리고 감는다
+assert.equal(stepDepth(0, 1, 1.5), 0.5); assert.equal(stepDepth(0.9, 1, 9), 1); assert.equal(stepDepth(1, -1, 1), 0.5); assert.equal(stepDepth(0.1, -1, 9), 0);

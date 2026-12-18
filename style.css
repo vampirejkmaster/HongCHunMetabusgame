@@ -395,6 +395,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .fish-pick button b { display: block; font-size: 14px; } .fish-pick button small { color: var(--ink-soft); font-size: 11.5px; }
 .fish-banner { background: #dff0fb; color: #1f4a6a; border-radius: 12px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin-top: 6px; }
 
+#fish-depth { position: absolute; right: 22px; top: 36%; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #3b3a33; text-shadow: 0 0 4px #fff; }
+#fish-depth.hidden { display: none; }
+#fish-depth div { position: relative; width: 18px; height: min(180px, 24vh); border-radius: 9px; background: rgba(255, 255, 255, .8); overflow: hidden; box-shadow: inset 0 0 0 2px rgba(60, 60, 50, .25); }
+#fish-depth i { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #5fa0d0; border-bottom: 4px solid #d9453a; }
 #fish-best { position: fixed; left: 10px; top: 140px; background: rgba(40,36,32,.85); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700; z-index: 6; pointer-events: none; }
 #fish-hud.hidden #fish-best { display: none; }
 .catch-box h3 { margin: 4px 0 8px; font-size: 20px; color: var(--ink); }
@@ -404,10 +408,8 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-side button { width: 41px; height: 41px; border-radius: 50%; border: 0; background: var(--cream); color: var(--ink); font: inherit; font-size: 15px; line-height: 1; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; }
 #fish-side button small { font-size: 8px; white-space: nowrap; font-weight: 800; }
 #fish-side button.hidden { display: none; }
-#fish-pad { position: absolute; left: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px); display: grid; grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(3, 36px); }
-#fish-pad button { border: 0; border-radius: 10px; background: rgba(255, 253, 242, .85); color: var(--ink); font-size: 13px; box-shadow: var(--shadow); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; padding: 0; }
-#fish-pad button:active { background: #f6d860; }
-#fish-pad [data-dir=up] { grid-area: 1 / 2; } #fish-pad [data-dir=left] { grid-area: 2 / 1; } #fish-pad [data-dir=right] { grid-area: 2 / 3; } #fish-pad [data-dir=down] { grid-area: 3 / 2; }
+#fish-pad { position: absolute; left: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px); width: 108px; height: 108px; border-radius: 50%; background: rgba(255, 253, 242, .6); box-shadow: var(--shadow); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+#fish-knob { position: absolute; left: 31px; top: 31px; width: 46px; height: 46px; border-radius: 50%; background: var(--cream); box-shadow: var(--shadow); pointer-events: none; }
 
 /* 창(매점·장비 등)이 열려 있으면 낚시 버튼을 숨겨 창 버튼을 가리지 않아요 */
-body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-pad, body.sheet-open #fish-best { display: none; }
+body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-pad, body.sheet-open #fish-best, body.sheet-open #fish-depth { display: none; }

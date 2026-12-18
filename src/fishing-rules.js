@@ -40,5 +40,7 @@ export function stepFight(f, dt, reeling) {
   else if (f.progress <= 0) f.status = 'lost';
   return f;
 }
+// 얼음낚시 찌 깊이(0=수면, 1=바닥). dir: 1 내리기, -1 감기. 바닥까지 3초, 감아 올리기 2초
+export const stepDepth = (d, dir, dt) => Math.min(1, Math.max(0, d + (dir * dt) / (dir > 0 ? 3 : 2)));
 // 휴대폰 진동: 당길 때 세기에 따라 길게
 export const vibeMs = (s) => Math.round(18 + 70 * s);

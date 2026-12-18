@@ -198,12 +198,25 @@ let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
 let busy = null;          // 밭 가는 중(이동 불가): { i, left }
 function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
-// 낚시터 왼쪽 아래 방향키: 누르는 동안 키보드 방향키처럼 걷는다
-document.querySelectorAll('#fish-pad button').forEach((b) => {
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); keys.add(b.dataset.dir); cancelTarget(); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => keys.delete(b.dataset.dir));
-  b.addEventListener('contextmenu', (e) => e.preventDefault());
-});
+// 낚시터 왼쪽 아래 조그: 끄는 방향 그대로 360도로 걷는다 (x: 오른쪽, y: 아래)
+const stick = { x: 0, y: 0 };
+{
+  const pad = document.getElementById('fish-pad'), knob = document.getElementById('fish-knob');
+  let id = null;
+  const drag = (e) => {
+    const r = pad.getBoundingClientRect(), R = r.width / 2;
+    let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R;
+    const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
+    knob.style.transform = `translate(${x * R * 0.6}px, ${y * R * 0.6}px)`;
+    const on = d > 0.2;                                            // 가운데는 살짝 비워 둔다
+    stick.x = on ? x : 0; stick.y = on ? y : 0;
+  };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; pad.setPointerCapture?.(id); cancelTarget(); drag(e); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) drag(e); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, end);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 // 한 손가락: 짧게 탭 = 걸어가기, 드래그 = 시점 돌리기. 두 손가락 벌리기 = 확대·축소. 마우스 휠도 확대·축소.
 const raycaster = new THREE.Raycaster();
@@ -308,7 +321,11 @@ function tapFishing() {
   const p = gh.point;
   if (area === 'festival') {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
-    if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { const a = aimHole(hole); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
+    if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) {          // 구멍을 누르면 앉을 자리 앞으로 걸어간다
+      if (hole.npc >= 0) toast('🧊 다른 낚시꾼이 쓰고 있는 구멍이에요', 2400);
+      else if (hole !== seat) { cancelTarget(); setTarget(hole.x, hole.z + 1.2); }
+      return;
+    }
     if (!fest.walkable(p.x, p.z)) return;
   } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.wadersOn ? (nightNow() && gear.owned.headlamp <= 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : '🥾 강 한가운데까지만 들어갈 수 있어요. 건너편은 못 가요') : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강 한가운데까지 들어갈 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
   cancelTarget(); setTarget(p.x, p.z);
@@ -321,16 +338,10 @@ function aimRiver(x, z) {
   if (Math.hypot(x - q.x, z - q.z) > 30) return { ok: false, msg: '🎣 너무 멀어요. 조금 더 가까운 곳을 눌러 보세요' };
   return { ok: true, x, z };
 }
-function aimHole(h) {
-  const q = player.root.position;
-  if (h.npc >= 0) return { ok: false, msg: '🧊 다른 낚시꾼이 쓰고 있는 구멍이에요' };
-  if (Math.hypot(h.x - q.x, h.z - q.z) > 3.6) return { ok: false, msg: '🧊 구멍 가까이 가서 던져 보세요' };
-  return { ok: true, x: h.x, z: h.z };
-}
 // 버튼으로 던질 때: 강은 바라보는 쪽 물, 얼음은 가장 가까운 빈 구멍
 function aimButton(power = 1) {
   const q = player.root.position;
-  if (area === 'festival') { const h = fest.nearestHole(q.x, q.z, 3.6); return h ? { ok: true, x: h.x, z: h.z } : { ok: false, msg: '🧊 얼음구멍 가까이 가 주세요 (또는 구멍을 눌러요)' }; }
+  if (area === 'festival') return seat ? { ok: true, x: seat.x, z: seat.z } : { ok: false, msg: '🧊 빈 구멍 앞에서 🪑 자리 앉기를 먼저 눌러 주세요' };
   const f = player.root.rotation.y;
   if (power < 0.99) { const d = 3 + 27 * power, x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; return fr.inWater(x, z) ? aimRiver(x, z) : { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' }; }
   for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
@@ -349,7 +360,14 @@ function sitDown() {
   facing = 0; player.root.rotation.y = 0;                          // 의자는 +z 쪽을 보고 있다
   sitting = true; player.sit(true);
 }
-function standUp() { if (!sitting) return; sitting = false; player.sit(false); }
+function standUp() { if (!sitting) return; sitting = false; seat = null; player.sit(false); }
+let seat = null;          // 꽁꽁축제에서 앉아 있는 얼음구멍
+function sitAtHole(h) {                                          // 이웃 낚시꾼처럼 구멍 남쪽에 구멍(북)을 보고 앉는다
+  cancelTarget(); keys.clear();
+  player.root.position.set(h.x, 0, h.z + 1.2);
+  facing = Math.PI; player.root.rotation.y = facing;
+  seat = h; sitting = true; player.sit(true);
+}
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
 let nearElders = false;   // 인사 구역 안에 있는 중
@@ -432,7 +450,8 @@ function updatePlayer(dt) {
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     player.update(dt, 0); return;
   }
-  if (sitting) { if (keys.size || target) standUp(); else { player.update(dt, 0); return; } }
+  const steering = keys.size > 0 || stick.x !== 0 || stick.y !== 0;
+  if (sitting) { if ((steering || target) && !fishing.active) standUp(); else { player.update(dt, 0); return; } }   // 낚시 중에는 못 일어난다
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
   if (pending && fieldDist(farm.plots[pending.i], p) < 0.6) {
@@ -449,6 +468,7 @@ function updatePlayer(dt) {
   if (keys.has('down')) move.sub(fwd);
   if (keys.has('right')) move.add(right);
   if (keys.has('left')) move.sub(right);
+  if (stick.x || stick.y) { cancelTarget(); move.addScaledVector(fwd, -stick.y).addScaledVector(right, stick.x); }
 
   if (move.lengthSq() === 0 && target) {
     move.set(target.x - p.x, 0, target.z - p.z);
@@ -459,7 +479,7 @@ function updatePlayer(dt) {
   if (fishing.active) { move.set(0, 0, 0); cancelTarget(); }     // 낚시 중에는 제자리
   if (move.lengthSq() > 0) {
     move.normalize();
-    const step = Math.min(SPEED * snacks.speedMul() * dt, target && !keys.size ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
+    const step = Math.min(SPEED * snacks.speedMul() * dt, target && !steering ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity);
     let nx = p.x + move.x * step, nz = p.z + move.z * step;
     if (area === 'fishing') {
       // 강 속으로는 못 들어간다: 막히면 그대로 서 있고, 한쪽 축으로만 막히면 미끄러지듯 따라 걷는다
@@ -592,6 +612,12 @@ function arrive(i, kind) {
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
   if (area === 'bazaar') return ['🏡 두촌면으로 돌아가기', leaveBazaar];
+  if (area === 'festival') {
+    if (fishing.active) return null;
+    if (sitting) return ['🧍 일어나기', standUp];
+    const q = player.root.position, h = fest.nearestHole(q.x, q.z, 2);
+    return h ? ['🪑 자리 앉기', () => sitAtHole(h)] : null;
+  }
   if (area !== 'duchon') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -627,8 +653,8 @@ function currentAction() {
     }];
     return null;
   }
-  const chair = homes.spot('chair');
   const p = player.root.position;
+  const chair = homes.spot('chair');
   if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
   return null;
@@ -970,7 +996,7 @@ function enterFishArea(id) {
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
-  toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 얼음구멍 가까이 가서 구멍을 눌러 던져 보세요 · 매점에서 낚싯대를 사요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
+  toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 빈 구멍 앞에서 자리를 잡고 앉아 찌를 내려 보세요 · 매점에서 낚싯대를 사요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.

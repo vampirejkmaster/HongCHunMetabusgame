@@ -2,15 +2,17 @@
 // 여기서는 화면(찌·물결·줄·물고기 그림자)과 버튼·진동만 맡는다. 강과 얼음구멍 모두 같은 흐름을 쓴다.
 import * as THREE from 'three';
 import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD, hookChance, biteWindowOf } from './fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_WINDOW } from './fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, stepDepth, isSurging, vibeMs, BITE_WINDOW } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
 
 export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
-  const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
+  const powerBar = $('fish-power'), powerFill = $('fish-power-i'), depthBar = $('fish-depth'), depthFill = $('fish-depth-i'), depthNum = $('fish-depth-n'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
   let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
+  let depth = 0, winding = false;   // 얼음낚시: 찌 깊이 0~1, 감기 버튼을 누르는 중인지
+  const showDepth = (d) => { depthFill.style.height = `${d * 100}%`; depthNum.textContent = Math.round(d * 100); };
 
   // ---- 장면 물건 ----
   const group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -32,15 +34,15 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
   function ripple(strength, at = 0.5) { ringT += at; }
 
   function reset(keepMsg) {
-    state = 'idle'; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false;
+    state = 'idle'; charge = null; powerBar.classList.add('hidden'); depthBar.classList.add('hidden'); depth = 0; winding = false; cast = null; fight = null; roll = null; reeling = false;
     group.visible = false; shadow.visible = false; chumBtn.classList.add('hidden'); pullBtn.classList.add('hidden'); hit.classList.add('hidden'); gauge.classList.add('hidden');
     btn.classList.remove('hot');
-    setBtn('🎣', '캐스팅');
+    setBtn('🎣', place?.kind === 'ice' ? '찌 내리기' : '캐스팅');
     if (!keepMsg) setMsg('');
   }
   function syncSide() {
     const waiting = state === 'wait' || state === 'bite';
-    pullBtn.classList.toggle('hidden', !waiting);
+    pullBtn.classList.toggle('hidden', !waiting || place?.kind === 'ice');
     chumBtn.classList.toggle('hidden', !(waiting && place?.kind === 'river'));
     chumBtn.querySelector('small').textContent = `떡밥 ${gear.owned.chum}`;
   }
@@ -73,14 +75,23 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     state = 'wait'; t = 0;
     group.visible = true; bobber.position.set(x, water, z);
     burst = 0; lastDist = -1;
-    if (place.kind === 'ice') { setBtn('🪢', '거두기'); setMsg('찌를 지켜봐요… 입질이 오면 바로 누르세요!'); }
+    if (place.kind === 'ice') { state = 'lower'; depthBar.classList.remove('hidden'); showDepth(0); setMsg('누르고 있는 만큼 찌가 내려가요. 손을 떼면 그 깊이에서 기다려요'); }
     else { setBtn('🪢', '릴링'); setMsg('가만히 두면 스테이 · 톡 누르면 짧게, 꾹 누르면 계속 감아요'); }
-    toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}로 던졌어요`, 1800);
+    toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}${place.kind === 'ice' ? '로 찌를 내려요' : '로 던졌어요'}`, 1800);
     return true;
+  }
+  function settle(msg) {            // 찌 내리기 끝 → 입질 기다리기
+    state = 'wait'; setBtn('🌀', '감기'); setMsg(msg);
   }
   // 버튼: 던지기 / 감기
   function press(down) {
     reeling = down;
+    if (!down) winding = false;
+    if (place?.kind === 'ice' && (state === 'idle' || state === 'lower')) {
+      if (down && state === 'idle') { const a = place.aim(1); if (a.ok) castTo(a.x, a.z); else toast(a.msg, 2400); }
+      else if (!down && state === 'lower') settle('찌를 지켜봐요… 입질이 오면 바로 누르세요! (감기: 꾹)');
+      return;
+    }
     if (state === 'idle') {
       if (down && !charge) {                       // 누르고 있는 동안 게이지가 올라가요 (끝까지 가면 다시 0으로 줄어요)
         charge = { p: 0, dir: 1 };
@@ -93,7 +104,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     }
     if (!down) return;
     if (state === 'wait') {
-      if (place.kind === 'ice') { toast('아직 입질이 없어요. 줄을 다시 감았어요', 1600); reset(); return; }
+      if (place.kind === 'ice') { winding = true; return; }
       pressT = t; burst = 1.4; return;                  // 톡: 짧게 감기 / 꾹: update 에서 계속 감기
     }
     if (state === 'bite') hook();
@@ -103,7 +114,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
     if (Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
     fight = createFight(strengthOf(roll.id, roll.cm));
     state = 'fight'; hit.classList.add('hidden');
-    gauge.classList.remove('hidden');
+    gauge.classList.remove('hidden'); winding = false;
     shadow.visible = true; shadow.scale.setScalar(0.5 + roll.cm / 40);
     setMsg('걸렸다! 누르고 있으면 감겨요. 세게 당기면 잠깐 놓으세요!');
     setBtn('🪢', '회수', 'hot'); vibrate(40);
@@ -144,7 +155,13 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       r.material.opacity = (1 - ph) * (0.2 + 0.5 * s) * (state === 'wait' ? 0.5 : 1);
     });
 
-    if (state === 'wait') {
+    if (state === 'lower') {
+      depth = stepDepth(depth, 1, dt); showDepth(depth);
+      if (depth >= 1) { vibrate(40); settle('🪨 바닥에 닿았어요! 입질을 기다려요 (감기: 꾹)'); }
+    } else if (state === 'wait' && winding) {          // 감는 동안에는 입질이 안 와요
+      depth = stepDepth(depth, -1, dt); showDepth(depth);
+      if (depth <= 0) { reset(); toast('🪢 줄을 다 감았어요', 1200); }
+    } else if (state === 'wait') {
       // 스테이(가만히 두기)와 릴링(찌 끌어오기)에 따라 입질 빠르기가 달라요: 낮엔 스테이, 밤엔 빠른 릴링(쏘가리)에 반응이 좋아요
       const river = place.kind === 'river';
       const retrieving = river && (burst > 0 || (reeling && t - pressT > 0.3));
@@ -177,6 +194,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       stepFight(fight, dt, reeling);
       const sg = isSurging(fight);
       prog.style.width = `${Math.round(fight.progress * 100)}%`;
+      if (place.kind === 'ice') showDepth(depth * Math.min(1, (1 - fight.progress) / 0.82));   // 끌어올리는 만큼 찌 깊이도 올라와요
       tens.style.width = `${Math.round(fight.tension * 100)}%`;
       tens.className = fight.tension > 0.75 ? 'danger' : '';
       gauge.classList.toggle('surge', sg);
