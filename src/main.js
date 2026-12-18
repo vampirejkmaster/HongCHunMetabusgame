@@ -189,6 +189,7 @@ const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 window.addEventListener('keydown', (e) => {
+  if (KEYMAP[e.code]) stopAutoShop('🚶 자동 이동을 멈췄어요');
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); cancelTarget(); focusPlot = -1; e.preventDefault(); }
 });
 window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
@@ -232,6 +233,7 @@ const pinchDistance = () => {
   return Math.hypot(a.x - b.x, a.y - b.y) || 1;
 };
 canvas.addEventListener('pointerdown', (e) => {
+  stopAutoShop('🚶 자동 이동을 멈췄어요');
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) gesture = { sx: e.clientX, sy: e.clientY, moved: false, pinched: false };
@@ -371,10 +373,11 @@ function sitAtHole(h) {
   cancelTarget(); keys.clear(); fishing.reset();
   player.root.position.set(h.x, 0, h.z + 1.2);
   facing = Math.PI; player.root.rotation.y = Math.PI;              // NPC처럼 구멍을 바라보고 앉는다
-  seatHole = h; sitting = true; player.sit(true); player.setTool?.('rod');
+  if (seatHole) seatHole.mine = false;
+  seatHole = h; h.mine = true; sitting = true; player.sit(true); player.setTool?.('rod');
   toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 찌가 내려가요', 3000);
 }
-function standUp() { if (!sitting) return; sitting = false; player.sit(false); if (seatHole) { seatHole = null; fishing.reset(); } }
+function standUp() { if (!sitting) return; sitting = false; player.sit(false); if (seatHole) { seatHole.mine = false; seatHole = null; fishing.reset(); } }
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
 let nearElders = false;   // 인사 구역 안에 있는 중
@@ -576,7 +579,26 @@ function refreshFarmUI() {
 
 // ---------- 농사 행동 ----------
 const actBtn = document.getElementById('act-btn');
-const needShop = (what) => toast(`${what} 없어요.<br><b>두촌농협</b>을 방문하세요`, 3200);
+// 농사 재료(퇴비·멀칭 비닐·씨앗 등)가 없으면 안내 뒤 두촌농협으로 자동으로 걸어가요. 화면을 터치하면 자동 이동이 멈춰요.
+let autoShopTimer = null, autoShopWalking = false;
+function stopAutoShop(msg) {
+  const was = autoShopTimer !== null || autoShopWalking;
+  clearTimeout(autoShopTimer); autoShopTimer = null;
+  if (autoShopWalking) { autoShopWalking = false; cancelTarget(); }
+  if (was && msg) toast(msg, 1800);
+}
+const needShop = (what) => {
+  toast(`${what} 없어요.<br><b>두촌농협</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, 3200);
+  if (autoShopTimer !== null || autoShopWalking) return;
+  autoShopTimer = setTimeout(() => {
+    autoShopTimer = null;
+    if (area !== 'duchon' || !playing || sheetName || busy || caught) return;
+    standUp(); cancelTarget();
+    const c = places.entrances.coop;
+    target = new THREE.Vector3(c.x, 0, c.z); marker.position.set(c.x, groundH(c.x, c.z) + 0.06, c.z); marker.visible = true;
+    autoShopWalking = true;
+  }, 1800);
+};
 
 // 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
@@ -1056,6 +1078,7 @@ SPOTS.push({ area: 'festival', get x() { return fest.shops.food.x; }, get z() { 
 const armed = new Set();
 function checkSpots() {
   const p = player.root.position;
+  if (autoShopWalking) { const c = places.entrances.coop; if (Math.hypot(p.x - c.x, p.z - c.z) < 2.2 || !target) autoShopWalking = false; }
   SPOTS.forEach((sp, i) => {
     if (sp.area !== area || (sp.active && !sp.active())) return;
     const d = Math.hypot(p.x - sp.x, p.z - sp.z);

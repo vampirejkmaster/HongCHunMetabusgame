@@ -1,6 +1,7 @@
 // 🏞️ 홍천강 낚시터 장면(하류·중류·상류): 별도 마당(x=1200)에 강과 둑을 코드로 그린다. 실제 지형이 아니라 분위기만 본뜬 모형이에요.
 // 강은 가운데 선을 따라 굽이치는 띠 모양이고 inWater(x, z)로 물인지 안다. 땅은 평평(높이 0), 물은 살짝 낮게 흐른다.
 import * as THREE from 'three';
+import { makeSign } from './signs.js';
 import { makeMat } from './gfx.js';
 
 export const FR = { cx: 1200, cz: 0 };
@@ -95,8 +96,10 @@ export function createFishRiver(scene) {
     for (const sx of [-1, 1]) hut.add(box(0.1, 2.4, 0.1, mat('#6e5232'), sx * 2.3, 1.2, 2.2));
     hut.add(box(4.8, 0.12, 1.6, mat('#e0a83a'), 0, 2.4, 2.2));
     hut.add(box(1.8, 0.8, 0.6, mat('#9a7448'), 0, 0.4, 2.1));      // 계산대
+    const sign = makeSign('민물전문낚시점', { w: 5, h: 1.2, bg: '#2f6f4f' }); sign.position.set(0, 3.6, 0.5); hut.add(sign);
+    for (const sx of [-2.2, 2.2]) hut.add(box(0.12, 1.2, 0.12, mat('#6e5232'), sx, 3.05, 0.5));          // 간판 받침대
     hut.position.set(hx, 0, hz); g.add(hut);
-    addTag(`🎣 ${R.name} 매점`, hx, 4.2, hz);
+    addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz);
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }

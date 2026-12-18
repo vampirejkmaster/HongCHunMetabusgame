@@ -417,3 +417,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-power.vert i { top: 0; bottom: auto; left: 0; right: 0; width: auto; height: 0; transition: height .08s linear; background: #5fa0d0; }
 #fish-power.vert span { writing-mode: vertical-rl; line-height: 26px; }
 body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-pad, body.sheet-open #fish-best { display: none; }
+
+#fish-btn svg { display: block; }
+#fish-btn.reeling .reel-handle { transform-box: view-box; transform-origin: 38px 36px; animation: reelspin .45s linear infinite; }
+@keyframes reelspin { to { transform: rotate(360deg); } }

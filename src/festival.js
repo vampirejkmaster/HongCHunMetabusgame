@@ -3,6 +3,7 @@
 // 이웃 낚시꾼 10명은 가상 인물이고, 가끔 "잡았다!" 하고 외쳐요. 마스코트·로고는 쓰지 않았어요.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
+import { makeSign } from './signs.js';
 
 export const FEST = { cx: 1600, cz: 0 };
 export const FEST_BOUNDS = { minX: FEST.cx - 29, maxX: FEST.cx + 29, minZ: -22, maxZ: 30 };
@@ -80,22 +81,49 @@ export function createFestival(scene, createCharacter) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.4, 10), mat('#8d9299')); pot.position.set(-0.8, 1.1, 0.1); foodShop.add(pot);
   const grill = box(1.4, 0.15, 0.7, mat('#3d3d3d'), 0.9, 1.0, 0.1); foodShop.add(grill);
   for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 5), mat('#d9a07a')); f.scale.set(1.8, 0.7, 0.8); f.position.set(0.5 + i * 0.4, 1.12, 0.1); foodShop.add(f); }   // 구이
-  addTag('🧊 낚시용품', -9, 3.6, -13); addTag('🍢 먹거리', 9, 3.6, -13);
+  const gearSign = makeSign('매점', { w: 4.4, h: 1.3, bg: '#2f78c0' }); gearSign.position.set(0, 4.1, -0.1); iceShop.add(gearSign);
+  const foodSign = makeSign('먹거리', { w: 4.4, h: 1.3, bg: '#d9534f' }); foodSign.position.set(0, 4.1, -0.1); foodShop.add(foodSign);
+  for (const sh of [iceShop, foodShop]) for (const sx of [-2, 2]) sh.add(box(0.1, 1.5, 0.1, mat('#6e5232'), sx, 3.5, -0.8));   // 간판 받침대
+  addTag('🧊 낚시용품', -9, 5.2, -13); addTag('🍢 먹거리', 9, 5.2, -13);
   const shops = { ice: { x: FEST.cx - 9, z: FEST.cz - 11.2 }, food: { x: FEST.cx + 9, z: FEST.cz - 11.2 } };
 
-  // 낚시꾼 NPC 10명: 구멍 곁에 앉아 있다
-  const npcs = [];
-  const taken = new Set();
+  // 낚시꾼 NPC 10명: 모두 두꺼운 패딩을 입고 곁에 난로를 두고 앉아 있다.
+  // 가끔 "잘 안나오네…" 하며 일어나 다른 자리로 옮기고, 세 명은 아이들과 함께 와서 오손도손 앉아 있다.
+  const FAMILY = { 1: 2, 4: 1, 8: 2 };                         // 낚시꾼 번호 → 함께 온 아이 수
+  const KID_LOOKS = [{ shirt: '#e86a8a', hair: '#3a2a1c', hat: false, scale: 0.6, padded: true, hood: '#f2c94c' }, { shirt: '#4fa0d9', hair: '#2b2b2b', hat: false, scale: 0.55, padded: true, hood: '#d9453a' }];
+  const KID_TALK = ['아빠~! 빨리 잡아줘~', '추워~ 집에 가자', '우와 얼음이 반짝여요!', '손 시려워… 그래도 재밌다', '아빠 아직이야?', '호호~ 입김 나온다', '나도 한 마리 잡을래!', '코가 얼얼해요', '엄마가 싸준 따뜻한 거 먹고 싶어'];
+  const DAD_TALK = ['조금만 기다려~', '아빠가 큰 거 잡아줄게!', '난로 옆에 붙어 있어~'];
+  const STUCK = ['잘 안나오네…', '여긴 입질이 없네', '오늘은 꽝인가…'];
+  const glowMats = [];
+  function makeStove(x, z) {
+    const g = new THREE.Group();
+    g.add(box(0.52, 0.55, 0.52, mat('#3d3d3d'), 0, 0.28, 0), box(0.12, 0.5, 0.12, mat('#2b2b2b'), 0.15, 0.8, 0.1));
+    const gm = new THREE.MeshBasicMaterial({ color: '#ff8a2a' }); glowMats.push(gm);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.2), gm); door.position.set(0, 0.28, 0.27); g.add(door);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.2, 10), gm); top.rotation.x = -Math.PI / 2; top.position.set(-0.05, 0.57, -0.05); g.add(top);
+    g.position.set(x, 0, z); root.add(g); return g;
+  }
+  const npcs = [], taken = new Set();
+  const seatOf = (h, side) => ({ x: h.lx, z: h.lz + 1.2 * side });
   for (let k = 0; k < LOOKS.length; k++) {
-    let hi; do { hi = Math.floor(rand() * holes.length); } while (taken.has(hi) || holes[hi].lz > 6 || Math.abs(holes[hi].lz) < 0.01 && false);
+    let hi; do { hi = Math.floor(rand() * holes.length); } while (taken.has(hi) || holes[hi].lz > 6);
     taken.add(hi); holes[hi].npc = k;
-    const h = holes[hi], ch = createCharacter(LOOKS[k]);
-    const side = k % 2 ? 1 : -1;
-    ch.root.position.set(h.lx, 0, h.lz + 1.2 * side); ch.root.rotation.y = side > 0 ? Math.PI : 0;   // 구멍을 바라보고 앉는다
+    const look = { ...LOOKS[k], padded: true, hood: LOOKS[k].hat ? null : ['#c0453a', '#3a6fb0', '#4f9a6a', '#7a5fa0'][k % 4] };
+    const h = holes[hi], ch = createCharacter(look);
+    const side = k % 2 ? 1 : -1, sp = seatOf(h, side);
+    ch.root.position.set(sp.x, 0, sp.z); ch.root.rotation.y = side > 0 ? Math.PI : 0;   // 구멍을 바라보고 앉는다
     ch.sit(true); ch.setTool('rod'); root.add(ch.root);
-    root.add(box(0.7, 0.3, 0.7, mat('#4a90c8'), h.lx + 0.9, 0.15, h.lz + 1.2 * side));      // 양동이
-    const t = addTag('', h.lx, 2.6, h.lz + 1.2 * side, 'tag player-tag');
-    npcs.push({ ch, tag: t, next: 4 + rand() * 12 });
+    const bucket = box(0.7, 0.3, 0.7, mat('#4a90c8'), sp.x + 0.9, 0.15, sp.z); root.add(bucket);      // 양동이
+    const stove = makeStove(sp.x - 0.95, sp.z);                                                      // 난로
+    const t = addTag('', sp.x, 2.6, sp.z, 'tag player-tag');
+    const n = { k, ch, tag: t, next: 4 + rand() * 12, hole: h, side, bucket, stove, state: 'sit', wait: 0, stuck: FAMILY[k] ? Infinity : 25 + rand() * 55, kids: [], tgt: null, dad: !!FAMILY[k] };
+    for (let c = 0; c < (FAMILY[k] || 0); c++) {                                                      // 아이들이 아빠 곁에 오손도손
+      const kid = createCharacter(KID_LOOKS[c % 2]), kx = sp.x + 1.65 + c * 0.85;
+      kid.root.position.set(kx, 0, sp.z + 0.05); kid.root.rotation.y = side > 0 ? Math.PI : 0; kid.sit(true); root.add(kid.root);
+      const kt = addTag('', kx, 1.9, sp.z, 'tag player-tag');
+      n.kids.push({ ch: kid, tag: kt, next: 3 + rand() * 9 });
+    }
+    npcs.push(n);
   }
   const v = new THREE.Vector3();
   const free = (h) => h.npc < 0;
@@ -115,10 +143,38 @@ export function createFestival(scene, createCharacter) {
     },
     update(dt) {
       clock += dt;
+      for (const g of glowMats) g.color.setHSL(0.07 + 0.015 * Math.sin(clock * 9), 1, 0.5 + 0.08 * Math.sin(clock * 13));   // 난로 불빛이 일렁여요
       for (const n of npcs) {
-        n.ch.update(dt, 0);
+        const R = n.ch.root.position;
+        if (n.state === 'walk') {
+          const dx = n.tgt.x - R.x, dz = n.tgt.z - R.z, d = Math.hypot(dx, dz), step = Math.min(d, 2.3 * dt);
+          if (d < 0.05) {
+            n.state = 'sit'; R.set(n.tgt.x, 0, n.tgt.z); n.ch.root.rotation.y = n.side > 0 ? Math.PI : 0; n.ch.sit(true);
+            n.bucket.position.set(R.x + 0.9, 0.15, R.z); n.stove.position.set(R.x - 0.95, 0, R.z); n.stuck = 30 + Math.random() * 60; n.next = 3;
+          } else { R.x += dx / d * step; R.z += dz / d * step; n.ch.root.rotation.y = Math.atan2(dx, dz); n.ch.update(dt, 0.7); n.bucket.position.set(R.x + 0.5, 0.15, R.z); n.stove.position.set(R.x - 0.5, 0, R.z); }
+        } else {
+          n.ch.update(dt, 0);
+          if (n.state === 'sit') {
+            n.stuck -= dt;
+            if (n.stuck <= 0 && n.hole) {                                // 입질이 없어서 자리를 옮기고 싶어졌다
+              n.state = 'say'; n.wait = 2.6; n.tag.text = STUCK[Math.floor(Math.random() * STUCK.length)]; n.tag.until = clock + 2.6;
+            }
+          } else if (n.state === 'say') {
+            n.wait -= dt;
+            if (n.wait <= 0) {
+              const cands = holes.filter((h) => h.npc < 0 && !h.mine && h.lz <= 6 && Math.hypot(h.lx - n.hole.lx, h.lz - n.hole.lz) > 4);
+              if (!cands.length) { n.state = 'sit'; n.stuck = 40; }
+              else { const nh = cands[Math.floor(Math.random() * cands.length)]; n.hole.npc = -1; nh.npc = n.k; n.hole = nh; n.tgt = seatOf(nh, n.side); n.ch.sit(false); n.state = 'rise'; n.wait = 0.5; }
+            }
+          } else if (n.state === 'rise') { n.wait -= dt; if (n.wait <= 0) n.state = 'walk'; }
+        }
+        n.tag.p.set(FEST.cx + R.x, 2.6, FEST.cz + R.z);
         n.next -= dt;
-        if (n.next <= 0) { n.next = 9 + Math.random() * 16; n.tag.text = CHEERS[Math.floor(Math.random() * CHEERS.length)]; n.tag.until = clock + 2.4; n.ch.wave(); }
+        if (n.next <= 0 && (n.state === 'sit')) { n.next = 9 + Math.random() * 16; const pool = n.dad ? DAD_TALK : CHEERS; n.tag.text = pool[Math.floor(Math.random() * pool.length)]; n.tag.until = clock + 2.4; n.ch.wave(); }
+        for (const kd of n.kids) {
+          kd.ch.update(dt, 0); kd.next -= dt;
+          if (kd.next <= 0) { kd.next = 6 + Math.random() * 9; kd.tag.text = KID_TALK[Math.floor(Math.random() * KID_TALK.length)]; kd.tag.until = clock + 3.4; kd.ch.wave(); }
+        }
       }
     },
     updateLabels(camera, show, near) {

@@ -6,7 +6,7 @@ const mat = (color) => makeMat(color, { roughness: 0.8 });
 
 // opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기)
 export function createCharacter(opts = {}) {
-  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1 } = opts;
+  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null } = opts;
   const root = new THREE.Group();   // 위치·방향
   const body = new THREE.Group();   // 걸을 때 통통 튀는 부분
   root.add(body);
@@ -39,6 +39,12 @@ export function createCharacter(opts = {}) {
   const overall = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.34, 0.35, 10), mat('#4f6f8f'));
   overall.position.y = 0.8;
   top.add(torso, overall);
+  if (padded) {                       // 두꺼운 패딩 점퍼: 통통한 몸통 + 가로 누빔 줄 + 목도리
+    torso.scale.set(1.28, 1.08, 1.32);
+    const quilt = mat(new THREE.Color(shirt).multiplyScalar(0.72).getStyle());
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 5, 16), quilt); r.rotation.x = Math.PI / 2; r.position.y = 0.82 + i * 0.2; r.scale.set(1, 1.08, 1); top.add(r); }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.085, 6, 14), mat('#d9453a')); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.36; top.add(scarf);
+  }
 
   // 팔
   const skin = mat('#f0c9a0');
@@ -46,6 +52,7 @@ export function createCharacter(opts = {}) {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.4, 1.15, 0);
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.3, 3, 6), mat(shirt));
+    if (padded) arm.scale.set(1.55, 1, 1.55);
     arm.position.y = -0.2;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), skin);
     hand.position.y = -0.42;
@@ -82,6 +89,10 @@ export function createCharacter(opts = {}) {
   const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 12), mat('#6e4a2a'));
   band.position.y = 1.9;
   if (hat) top.add(brim, crown, band);
+  if (hood) {   // 털모자(비니)
+    const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hood)); beanie.position.set(0, 1.64, -0.01);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat('#f4efe2')); pom.position.set(0, 2.0, 0); top.add(beanie, pom);
+  }
   if (hair) {   // 머리카락: 이마 위까지만 덮는 모자 모양
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.345, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), mat(hair));
     cap.position.set(0, 1.62, -0.02);
