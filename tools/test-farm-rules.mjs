@@ -189,6 +189,23 @@ console.log('farm rules OK');
   assert.equal(R.parseLook('0Y5')[0].crop, 'corn', '옛 3글자 모양도 읽는다');
   assert.deepEqual(R.parseLook('~~~~~~')[0], { phase: 'wild', stage: -1, crop: 'corn' });
   assert.deepEqual(R.parseLook('')[0], { phase: 'wild', stage: -1, crop: 'corn' });
+  // 집 앞 밭: 가장 많이 자란 작물의 진행률과 땅 등급
+  {
+    const h = R.newFarm(); h.owned = 3; const t = 9000;
+    assert.equal(R.parseBest(R.farmLook(h, t)), null, '심은 게 없으면 표시 없음');
+    assert.equal(R.parseBest('000000'), null, '옛 접속자 모양은 표시 없음');
+    const tot = R.SPROUT_SEC + R.growSecOf('corn', false);
+    h.plots[0] = { tilled: true, compost: 1, mulch: 2, lv: 0, crop: { id: 'corn', t0: t - tot * 0.2, water: 1, off: false } };
+    h.plots[1] = { tilled: true, compost: 1, mulch: 2, lv: 1, crop: { id: 'potato', t0: t - (R.SPROUT_SEC + R.growSecOf('potato', false)) * 0.6, water: 1, off: false } };
+    h.plots[2] = { tilled: true, compost: 1, mulch: 2, lv: 2, crop: { id: 'corn', t0: t - tot * 2, water: 1, off: false } };
+    const b = R.parseBest(R.farmLook(h, t));
+    assert.deepEqual(b, { id: 'corn', pct: 100, lv: 2 });
+    h.plots[2].crop = null;
+    assert.deepEqual(R.parseBest(R.farmLook(h, t)), { id: 'potato', pct: 60, lv: 1 });
+    h.owned = 1;
+    assert.deepEqual(R.parseBest(R.farmLook(h, t)), { id: 'corn', pct: 20, lv: 0 }, '가진 밭만 센다');
+    assert(/^[0-~]{6}$/.test(R.farmLook(h, t)));
+  }
   console.log('farm look ok');
 }
 

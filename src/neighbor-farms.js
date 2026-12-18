@@ -1,7 +1,8 @@
 // 이웃의 밭: 접속 중인 이웃이 알려 준 밭 모습(밭 단계+작물 크기)을 내 화면에 그린다. 보기만 하고 건드릴 수는 없다.
 import * as THREE from 'three';
 import { buildCrop, buildField } from './farm.js';
-import { parseLook } from './farm-rules.js';
+import { parseLook, parseBest, CROPS } from './farm-rules.js';
+import { LAND_GRADES } from './estate-rules.js';
 import { heightAt } from './world.js';
 import { LOTS, PLOT_OFFSETS } from './lots.js';
 
@@ -48,6 +49,10 @@ export function createNeighborFarms(scene) {
       v.field.paint(dug ?? (s.phase === 'cleared' ? 'tilled' : null), covered);
       setCrop(v, s.stage, s.crop);
       v.note = NOTE[s.phase] || '';
+      if (i === 0) {   // 집 앞 밭 이름표: 가장 많이 자란 작물의 진행률과 땅 등급
+        const b = parseBest(look);
+        if (b) v.note = `${CROPS[b.id].emoji} ${b.pct}% · ${LAND_GRADES[b.lv] ?? LAND_GRADES[0]}`;
+      }
     });
   }
 
