@@ -4,6 +4,7 @@ import { makeMat } from './gfx.js';
 import * as R from './farm-rules.js';
 import { FIELD } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
+import { LAND_GRADES } from './estate-rules.js';
 
 export { CROPS } from './farm-rules.js';
 
@@ -290,7 +291,8 @@ export function createFarm(scene, onChange) {
       v.field.paint(p.compost !== null ? (t - p.compost) / R.COMPOST_SEC : p.tilled ? 'tilled' : null, covered);
       setCrop(v, R.cropStage(p, t), p.crop?.id ?? null);
       const left = p.t0 === null ? '' : ` · ⏰${Math.ceil((p.t0 + R.CYCLE_SEC - t) / 60)}분 남음`;
-      const text = LABEL[ph](p, t) + left;
+      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_HARVESTS}`;
+      const text = LABEL[ph](p, t) + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
       v.label.classList.toggle('ripe', ph === 'ripe');
     }
@@ -323,11 +325,12 @@ export function createFarm(scene, onChange) {
     layMulch: act((i) => R.layMulch(state, i, now())),
     plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
     water: act((i) => R.water(state, i, now())),
-    harvest: act((i) => R.harvest(state, i, now())),   // 썩었으면 { rotten: true }
+    harvest: act((i) => R.harvest(state, i, now())),
+    decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
     buyPlots: act((n, wallet) => R.buyPlots(state, n, wallet)),
     canSellPlot: (i) => R.canSellPlot(state, i, now()),
     takePlot: act((i) => R.takePlot(state, i, now())),
-    givePlot: act((land) => R.givePlot(state, land)),
+    givePlot: act((land) => R.givePlot(state, land, now())),
     stock: (crop) => R.stock(state, crop),
     addStock: (crop, n) => R.addStock(state, crop, n),
     takeStock: (crop, n) => R.takeStock(state, crop, n),

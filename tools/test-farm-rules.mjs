@@ -124,6 +124,40 @@ assert.equal(f.storage.boxes[0].qty, 1);
   assert.equal(R.restore({ v: 3, owned: -5 }, 10).owned, 1);
   assert.equal(R.restore({ v: 3 }, 10).owned, 1, '옛 저장은 밭 1개');
 }
+// 땅 등급: 수확 10번마다 한 단계, 7일 수확이 없으면 한 단계 하락
+{
+  const g = R.newFarm(); const p = g.plots[0]; let t = 5000;
+  const cycle = () => { t += 1; p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; assert(R.plant(g, 0, 'corn', t, 'summer')); t += R.SPROUT_SEC + R.growSecOf('corn', false, R.LAND_GROW_MULT[p.lv]) + 1; return R.harvest(g, 0, t, () => 0.5); };
+  for (let k = 0; k < 9; k++) assert.equal(cycle().landUp, undefined);
+  assert.deepEqual([p.lv, p.hv], [0, 9]);
+  assert.equal(cycle().landUp, 1); assert.deepEqual([p.lv, p.hv], [1, 0], '10번째 수확에 오른다');
+  assert.equal(p.lh, t);
+  // 조금 기름진 땅은 절반 시간에 자란다 (심을 때 정해진다)
+  p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; t += 1; R.plant(g, 0, 'corn', t, 'summer');
+  assert.equal(p.crop.gm, 0.5);
+  assert.equal(R.phaseOf(p, t + R.SPROUT_SEC + 15 - 1), 'growing'); assert.equal(R.phaseOf(p, t + R.SPROUT_SEC + 15 + 0.5), 'ripe', '옥수수 30초 → 15초');
+  R.harvest(g, 0, t + 100, () => 0.5);
+  for (let k = 0; k < 9; k++) { t += 200; p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; R.plant(g, 0, 'corn', t, 'summer'); R.harvest(g, 0, t + 100, () => 0.5); }
+  assert.deepEqual([p.lv, p.hv], [2, 0]); assert.equal(p.crop, null);
+  // 맨 윗 등급에서는 더 세지 않는다. 썩은 수확은 세지 않는다
+  t += 500; p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; R.plant(g, 0, 'corn', t, 'summer');
+  for (let k = 0; k < R.WATER_MAX; k++) R.water(g, 0, t + 1);
+  const rot = R.harvest(g, 0, t + 200, () => 0.5); assert.equal(rot.rotten, true); assert.deepEqual([p.lv, p.hv], [2, 0]);
+  // 7일 하락: 6일 23시간은 그대로, 7일이면 한 단계, 14일이면 두 단계 (일반 땅 밑으론 안 간다)
+  const lh = p.lh;
+  assert.equal(R.decay(g, lh + R.LAND_DECAY_SEC - 1), 0); assert.equal(p.lv, 2);
+  assert.equal(R.decay(g, lh + R.LAND_DECAY_SEC), 1); assert.equal(p.lv, 1);
+  assert.equal(R.decay(g, lh + R.LAND_DECAY_SEC * 5), 1); assert.deepEqual([p.lv, p.lh], [0, null]);
+  assert.equal(R.decay(g, lh + R.LAND_DECAY_SEC * 9), 0);
+  // 자라는 도중에 등급이 바뀌어도 심을 때 정해진 시간대로
+  const h = R.newFarm(); h.plots[0].lv = 2; Object.assign(h.plots[0], { tilled: true, compost: 0, mulch: 0 }); h.plots[0].lh = 100; h.seeds.corn = 1; R.plant(h, 0, 'corn', 1000, 'summer'); h.plots[0].lv = 0;
+  assert.equal(R.phaseOf(h.plots[0], 1000 + R.SPROUT_SEC + 10.5), 'ripe', '옥수수 30초 ÷ 3 = 10초');
+  // 저장·복원, 사고팔 때 따라가기
+  const r = R.restore(R.snapshot(g), t + 1e6); assert.deepEqual([r.plots[0].lv, r.plots[0].hv], [p.lv, p.hv]);
+  const s = R.newFarm(); R.givePlot(s, { lv: 2, hv: 4 }, 777); assert.deepEqual([s.plots[1].lv, s.plots[1].hv, s.plots[1].lh], [2, 4, 777]);
+  // 1시간 안에 수확하지 못해 돌밭으로 돌아가도 땅 등급은 그대로
+  const e = R.newFarm(); e.plots[0].lv = 1; e.plots[0].hv = 5; R.till(e, 0, 100); assert.equal(R.expire(e, 100 + R.CYCLE_SEC), 1); assert.deepEqual([e.plots[0].lv, e.plots[0].hv, e.plots[0].tilled], [1, 5, false]);
+}
 assert(R.litterOf(7).length >= 8);
 assert.deepEqual(R.litterOf(7), R.litterOf(7));
 
