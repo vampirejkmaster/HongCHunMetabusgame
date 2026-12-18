@@ -113,7 +113,16 @@ assert.equal(f.storage.boxes[0].qty, 1);
 {
   const g = R.restore({ v: 2, seeds: { corn: 1 }, items: { shovel: 1 }, plots: [{ crop: { id: 'corn' } }, {}, { crop: { id: 'corn' } }] }, 10);
   assert.equal(g.seeds.corn, 3); assert.equal(g.items.shovel, 1);
-  assert.equal(g.plots.length, 1); assert.equal(g.plots[0].tilled, false);
+  assert.equal(g.plots.length, R.PLOT_COUNT); assert.equal(g.owned, 1); assert.equal(g.plots[0].tilled, false);
+}
+// 가진 밭 수는 저장되고, 이상한 값은 1~10 으로 맞춘다
+{
+  const g = R.newFarm(); assert.equal(g.owned, 1); assert.equal(g.plots.length, 10);
+  g.owned = 4;
+  assert.equal(R.restore(R.snapshot(g), 10).owned, 4);
+  assert.equal(R.restore({ v: 3, owned: 99 }, 10).owned, 10);
+  assert.equal(R.restore({ v: 3, owned: -5 }, 10).owned, 1);
+  assert.equal(R.restore({ v: 3 }, 10).owned, 1, '옛 저장은 밭 1개');
 }
 assert(R.litterOf(7).length >= 8);
 assert.deepEqual(R.litterOf(7), R.litterOf(7));
