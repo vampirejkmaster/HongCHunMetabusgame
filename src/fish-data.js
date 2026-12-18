@@ -55,9 +55,10 @@ export function gradeOfSize(id, cm) {
 // 얼마나 세게 끌어당기는지 0~1: 어종 힘 × 크기
 // 같은 어종이라도 크기에 비례해 세게 당겨요(가장 작은 놈은 어종 힘의 0.3배, 가장 큰 놈은 1배). 꽁꽁낚시는 30% 약하게(축제는 편하게 즐기도록)
 export const ICE_EASE = 0.7;
+export const GOLD_STRONGER = 1.1;
 export function strengthOf(id, cm, opts = {}) {
   const sp = SPECIES[id], f = Math.min(1, Math.max(0, (cm - sp.min) / (sp.max - sp.min)));
-  const s = Math.min(1, sp.power * (0.3 + 0.7 * f) + (id === 'goldginseng' ? 0.15 : 0));
+  const s = Math.min(1, sp.power * (0.3 + 0.7 * f) * (id === 'goldginseng' ? GOLD_STRONGER : 1));   // 황금 인삼 송어는 다른 어종보다 10% 더 세게
   return opts.ice ? s * ICE_EASE : s;
 }
 export const fishIds = () => Object.keys(SPECIES).filter((id) => id !== 'goldginseng');
