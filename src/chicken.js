@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 
-export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', x: 41, z: 6, rot: -Math.PI / 2 };
+// 실제 위치 37.8689535, 128.0201353 → 게임 (22, 3.2) (농협 기준 환산, 터미널 서쪽·도로 옆)
+export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', x: 22, z: 3.2, rot: -Math.PI / 2 };
 export const MENU = [
   { id: 'fried', name: '치킨', emoji: '🍗', price: 15, desc: '바삭한 후라이드' },
   { id: 'yangnyeom', name: '양념치킨', emoji: '🍖', price: 17, desc: '달콤매콤 양념' },
