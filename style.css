@@ -429,3 +429,8 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .plot-cell.new { background: #ffe38a; }
 .plot-cell.lock { background: #dcd8cc; opacity: .75; }
 #estate-body h4 { margin: 12px 0 0; font-size: 14px; }
+
+/* 🏛️ 군청 창구 (민원·5일장 좌판 신청) */
+.clerk-say { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
+.stall-order { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
+#gunchung-body textarea { border: 2px solid #e0d4b8; border-radius: 12px; padding: 8px; font: inherit; margin-bottom: 8px; background: #fffdf6; }

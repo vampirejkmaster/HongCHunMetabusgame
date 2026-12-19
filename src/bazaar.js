@@ -11,7 +11,7 @@ export const BZ_BOUNDS = { minX: BAZAAR.x - 17, maxX: BAZAAR.x + 17, minZ: -10, 
 export const BZ_SPAWN = { x: BAZAAR.x, z: 10.5 };              // 입구(남쪽)
 const SHOUTS = ['골라골라! 싸다 싸!', '뻥이요~ 💥', '홍천 찰옥수수 왔어요!', '덤 하나 더 드릴게!', '뜨끈한 어묵 잡숴 봐요', '오늘 장 마지막 떨이!', '아이고 반가워요!', '한 봉지에 삼천 원!'];
 const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f', '#c8554a'];
-export const SELLER_STALLS = 5;
+export const SELLER_STALLS = 10;                      // 좌판 대여 한 회차 최대 인원(STALL_MAX)과 같아야 해요. 5칸씩 두 줄
 const ROW_Z = 3.9, STEP = 4.3;
 const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8' };
 const AWNING = ['#d9534f', '#3f7fbf', '#e0a83a', '#4f9a6a', '#9a6bd9'];
@@ -107,15 +107,19 @@ export function createBazaar(scene, createCharacter) {
     tag(`${s.emoji} ${s.name} ${s.price}P`, new THREE.Vector3(lx, 3.2, lz)).stall = true;
     return { snack: s, ...world(lx, lz + 1.9) };
   });
+  // 좌판 대여 자리 10곳: 앞줄 1~5번, 뒷줄 6~10번. 군청에서 신청한 사람의 자리에만 상인(손님 본인의 이름표)이 서요
   const sellers = Array.from({ length: SELLER_STALLS }, (_, i) => {
-    const lx = -BAZAAR.w / 2 + 6.6 + i * STEP, lz = ROW_Z - 0.4;
-    const st = buildStall(AWNING[(i + 2) % AWNING.length], false); place(st, lx, lz, Math.PI);
+    const row2 = i >= 5, k = i % 5;
+    const lx = -BAZAAR.w / 2 + 6.6 + k * STEP, lz = row2 ? ROW_Z + 4.4 : ROW_Z - 0.4;
+    const st = buildStall(AWNING[(i + 2) % AWNING.length], false); place(st, lx, lz, row2 ? 0 : Math.PI);
     const goods = new THREE.Group(); st.add(goods);
     root.add(st);
-    addVendor(lx, lz + 0.8, Math.PI);
+    addVendor(lx, row2 ? lz - 0.8 : lz + 0.8, row2 ? 0 : Math.PI);
     const t = tag('', new THREE.Vector3(lx, 3.2, lz)); t.stall = true;
-    return { st, goods, tag: t, sig: '' };
+    return { st, goods, tag: t, sig: '', vendor: vendors[vendors.length - 1] };
   });
+
+  sellers.forEach((s) => { s.vendor.root.visible = false; });   // 신청자가 생기기 전엔 빈 좌판
 
   // 장터 구색: 뒷줄 천막(채소 바구니)
   for (let i = 0; i < 5; i++) {
@@ -131,13 +135,13 @@ export function createBazaar(scene, createCharacter) {
     for (let i = 0; i < 34; i++) root.add(box(0.36, 0.3, 0.02, mat(AWNING[i % AWNING.length]), -13.4 + i * 0.81, 4.36, z));
   }
   // 오가는 손님
-  const shoppers = [-1, 0.2, 1.2, -0.4, 7.2, 8.4, -6, 0.7].map((lz, i) => {
+  const shoppers = [-1, 0.2, 1.2, -0.4, 9.8, 10.6, -6, 0.7].map((lz, i) => {
     const ch = createCharacter({ shirt: SHIRTS[(i + 3) % SHIRTS.length], hat: i % 3 === 0, hair: i % 3 ? '#2f2a26' : null, scale: i === 5 ? 0.75 : 1 });
     ch.root.position.set(-12 + ((i * 7) % 24), 0, lz); root.add(ch.root);
     return { ch, dir: i % 2 ? 1 : -1, speed: 0.9 + (i % 4) * 0.35 };
   });
   // 상인들이 외치는 소리 (말풍선)
-  const shouts = [0, 2, 4, 6, 8].map((i, k) => {
+  const shouts = [0, 1, 2, 3].map((i, k) => {
     const p = vendors[i].root.position;
     const t = tag('', new THREE.Vector3(p.x, 2.7, p.z), 'tag speech');
     return { t, ch: vendors[i], next: 0.5 + k * 1.3, until: 0 };
@@ -172,15 +176,12 @@ export function createBazaar(scene, createCharacter) {
     }
   }
 
-  // 올라온 물건을 판매자별 좌판에 놓는다. listings: [{seller, mine, id, grade, qty, price}]
-  function setStalls(listings) {
-    const by = new Map();
-    for (const l of listings) { const k = l.mine ? '나' : l.seller; if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
-    const keys = [...by.keys()].sort((a, b) => (a === '나' ? -1 : b === '나' ? 1 : a.localeCompare(b, 'ko')));
+  // 좌판은 군청에서 신청한 사람의 번호 자리에 놓인다. listings: [{seller, mine, id, grade, qty, price}] (5일장 것만), rent: [{slot, seller, mine}]
+  function setStalls(listings, rent = []) {
     sellers.forEach((s, i) => {
-      const who = keys[i], mine = who === '나', rest = i === SELLER_STALLS - 1 ? keys.length - SELLER_STALLS : 0;
-      const ls = who ? by.get(who) : [];
-      const sig = JSON.stringify([who, ls.map((l) => [l.id, l.grade, l.qty, l.price]), rest]);
+      const r = rent.find((x) => x.slot === i + 1), who = r ? r.seller : '', mine = !!r?.mine;
+      const ls = r ? listings.filter((l) => (r.mine ? l.mine : !l.mine && l.seller === r.seller)) : [];
+      const sig = JSON.stringify([who, mine, ls.map((l) => [l.id, l.grade, l.qty, l.price])]);
       if (sig === s.sig) return; s.sig = sig;
       s.goods.clear();
       ls.slice(0, 5).forEach((l, j) => {
@@ -188,9 +189,9 @@ export function createBazaar(scene, createCharacter) {
         s.goods.add(box(0.6, 0.28, 0.5, WOOD_D, x, 1.0, 0.2));
         s.goods.add(box(0.54, 0.06 + Math.min(l.qty, 30) * 0.012, 0.44, mat(CROP_COLOR[l.id] || '#c9b27c'), x, 1.14 + Math.min(l.qty, 30) * 0.006, 0.2));
       });
-      s.tag.text = !who ? ''
-        : `${mine ? '⭐ 내 좌판' : `🧺 ${who}`} · ${ls.map((l) => `${ITEMS[l.id]?.emoji ?? '📦'}${l.qty}`).join(' ')}${rest > 0 ? ` (외 ${rest}명)` : ''}`;
-      s.empty = !who;
+      s.tag.text = !who ? `🪧 ${i + 1}번 빈 좌판`
+        : `${mine ? '⭐ 내 좌판' : `🧺 ${who}`} ${i + 1}번${ls.length ? ' · ' + ls.map((l) => `${ITEMS[l.id]?.emoji ?? '📦'}${l.qty}`).join(' ') : ''}`;
+      s.vendor.root.visible = !!who;
     });
   }
 

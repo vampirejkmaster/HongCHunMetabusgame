@@ -10,6 +10,10 @@ export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작�
 export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 // 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
 export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
+// 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지, 한 자리 STALL_PRICE P. src/market-rules.js 와 같은 값
+export const STALL_MAX = 10, STALL_PRICE = 10000;
+export const GENERAL_RATE = 0.8;                 // 일반 시장 시세는 5일장의 80% (가상 상인이 사 가는 한도)
+export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
 
 // 시험용: 로컬 서버를 --var MARKET_ALWAYS_OPEN:1 로 띄우면 장이 늘 열려 있다 (배포 서버에는 이 변수가 없다)
@@ -21,9 +25,18 @@ export function marketClock(nowMs, m = cfg.m) {
   return t < open ? { open: true, ms: open - t } : { open: false, ms: cyc - t };
 }
 
+// 지금 열려 있거나 다음에 열리는 5일장이 몇 번째 장인지 (좌판 신청은 이 번호 단위로 모아요). 시작 전이면 0
+export function fairRound(nowMs, m = cfg.m) {
+  const cyc = m.everyDays * 86400000, k = Math.floor((nowMs - m.startMs) / cyc);
+  return Math.max(0, marketClock(nowMs, m).open ? k : k + 1);
+}
 const all = (kv, prefix) => [...kv.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
 export const listings = (kv) => all(kv, 'mk:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
 export const lands = (kv) => all(kv, 'ld:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
+export const rentals = (kv, round) => all(kv, `rent:${round}:`).map(([k, v]) => ({ slot: Number(k), ...v })).sort((a, b) => a.at - b.at);
+export const complaintsOf = (kv, pid) => all(kv, `cv:${pid}:`).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.at - a.at);
+const venueOf = (l) => l.venue === 'general' ? 'general' : 'fair';
+const limitOf = (l) => Math.round(basePrice(l.crop) * (venueOf(l) === 'general' ? GENERAL_RATE : MERCHANT_LIMIT));
 let seq = 0;
 const newId = (now) => `${now.toString(36)}${(seq++ % 1296).toString(36).padStart(2, '0')}`;
 const addMail = (kv, pid, mail, now) => { const id = newId(now); kv.put(`mail:${pid}:${id}`, mail); return { id, ...mail }; };
@@ -45,23 +58,27 @@ export function handle(kv, pid, name, req, now) {
 const no = (msg, extra = {}) => ({ res: { ok: false, msg, ...extra }, mails: [] });
 
 function run(kv, pid, name, req, now) {
-  const clock = marketClock(now);
+  // 5일장(venue 'fair')은 장이 선 동안 좌판을 신청한 사람만 팔 수 있고, 일반 시장('general')은 언제나 누구나 팔 수 있어요
   if (req.t === 'mk-list') {
-    if (!clock.open) return no('장이 닫혀 있어요. 장이 서는 시간에 내놓아 주세요');
     const { id, grade, qty, price } = req;
+    const venue = req.venue === 'fair' ? 'fair' : 'general';
+    if (venue === 'fair') {
+      if (!marketClock(now).open) return no('5일장이 닫혀 있어요. 장이 서는 시간에 내놓아 주세요');
+      if (!rentals(kv, fairRound(now)).some((r) => r.pid === pid)) return no('이번 5일장 좌판을 신청하지 않았어요. 홍천군청 좌판 창구에서 신청해 주세요');
+    }
     if (typeof id !== 'string' || !/^[a-z]{2,16}$/.test(id) || typeof req.nm !== 'string' || !/^[가-힣]{1,8}$/.test(req.nm) || !(int(grade) >= -1 && grade <= 3) || !(int(qty) >= 1 && qty <= QTY_MAX) || !(int(price) >= PRICE_MIN && price <= PRICE_MAX)) return no('내놓을 수 없는 물건이에요');
     const cur = listings(kv);
-    if (cur.filter((l) => l.pid === pid).length >= MAX_MY_LISTINGS) return no(`한 번에 ${MAX_MY_LISTINGS}칸까지만 내놓을 수 있어요`);
+    if (cur.filter((l) => l.pid === pid && venueOf(l) === venue).length >= MAX_MY_LISTINGS) return no(`한 번에 ${MAX_MY_LISTINGS}칸까지만 내놓을 수 있어요`);
     if (cur.length >= MAX_LISTINGS) return no('장터가 가득 찼어요');
-    kv.put(`mk:${newId(now)}`, { pid, seller: name, crop: id, nm: req.nm, grade, qty, price, at: now, rid: req.rid });
+    kv.put(`mk:${newId(now)}`, { pid, seller: name, venue, crop: id, nm: req.nm, grade, qty, price, at: now, rid: req.rid });
     return { res: { ok: true, msg: '장터에 내놓았어요' }, mails: [] };
   }
   if (req.t === 'mk-buy') {
-    if (!clock.open) return no('장이 닫혀 있어요');
     const l = kv.get(`mk:${req.lid}`);
     const n = int(req.n);
     if (!l || !(n >= 1)) return no('이미 팔린 물건이에요');
     if (l.pid === pid) return no('내 물건은 살 수 없어요');
+    if (venueOf(l) === 'fair' && !marketClock(now).open) return no('5일장이 닫혀 있어요');
     const k = Math.min(n, l.qty);
     l.qty -= k;
     if (l.qty <= 0) kv.delete(`mk:${req.lid}`); else kv.put(`mk:${req.lid}`, l);
@@ -97,6 +114,25 @@ function run(kv, pid, name, req, now) {
     kv.delete(`ld:${req.lid}`);
     return { res: { ok: true, msg: '내놓은 밭을 거둬들였어요', land: { lv: l.lv, hv: l.hv } }, mails: [] };
   }
+  if (req.t === 'mk-stall-rent') {                       // 🪧 이번 5일장 좌판 신청 (홍천군청 창구). 값은 클라이언트가 먼저 빼고, 실패하면 돌려받아요
+    const slot = req.slot, round = fairRound(now);
+    if (!(int(slot) >= 1 && slot <= STALL_MAX)) return no('없는 자리예요');
+    const cur = rentals(kv, round);
+    if (cur.some((r) => r.pid === pid)) return no('이미 이번 5일장 좌판을 신청했어요');
+    if (cur.length >= STALL_MAX) return no('더 이상 신청받을 수 없습니다');
+    const key = `rent:${round}:${String(slot).padStart(2, '0')}`;
+    if (kv.get(key)) return no('이미 다른 분이 신청한 자리예요');
+    kv.put(key, { pid, seller: name, at: now });
+    return { res: { ok: true, msg: `좌판 ${slot}번을 신청했어요`, cost: STALL_PRICE, slot }, mails: [] };
+  }
+  if (req.t === 'mk-complaint') {                        // 📮 민원 접수 (글자만 저장해요)
+    const text = typeof req.text === 'string' ? req.text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim() : '';
+    if (!text || text.length > COMPLAINT_LEN) return no(`민원은 1~${COMPLAINT_LEN}자로 적어 주세요`);
+    const mine = complaintsOf(kv, pid);
+    if (mine.length >= MAX_COMPLAINTS) return no(`민원은 ${MAX_COMPLAINTS}건까지 보관돼요`);
+    kv.put(`cv:${pid}:${newId(now)}`, { text, at: now, status: '접수' });
+    return { res: { ok: true, msg: '민원이 접수됐어요' }, mails: [] };
+  }
   return no('알 수 없는 요청이에요');
 }
 
@@ -105,10 +141,10 @@ export function merchantDue(l) { return l.at + (MERCHANT_SEC[0] + ((hash(l.rid |
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export function merchantSweep(kv, now) {
   const out = [];
-  if (!marketClock(now).open) return { out, next: null };
   let next = null;
+  const fairOpen = marketClock(now).open;
   for (const l of listings(kv)) {
-    if (l.price > Math.round(basePrice(l.crop) * MERCHANT_LIMIT)) continue;
+    if (l.price > limitOf(l) || (venueOf(l) === 'fair' && !fairOpen)) continue;
     const due = merchantDue(l);
     if (due > now) { next = next === null ? due : Math.min(next, due); continue; }
     kv.delete(`mk:${l.lid}`);
@@ -119,8 +155,8 @@ export function merchantSweep(kv, now) {
 // 오래된 요청 기록 지우기
 // 다음에 가상 상인이 사 갈 시각(ms), 없으면 null
 export function nextDue(kv, now) {
-  if (!marketClock(now).open) return null;
-  const d = listings(kv).filter((l) => l.price <= Math.round(basePrice(l.crop) * MERCHANT_LIMIT)).map(merchantDue);
+  const fairOpen = marketClock(now).open;
+  const d = listings(kv).filter((l) => l.price <= limitOf(l) && (venueOf(l) === 'general' || fairOpen)).map(merchantDue);
   return d.length ? Math.max(now + 1000, Math.min(...d)) : null;
 }
-export function purge(kv, now) { for (const [k, v] of [...kv.list({ prefix: 'rid:' })]) if (now - v.at > RID_KEEP_MS) kv.delete(k); }
+export function purge(kv, now) { const keep = fairRound(now) - 3; for (const [k] of [...kv.list({ prefix: 'rent:' })]) if (Number(k.split(':')[1]) < keep) kv.delete(k); for (const [k, v] of [...kv.list({ prefix: 'rid:' })]) if (now - v.at > RID_KEEP_MS) kv.delete(k); }
