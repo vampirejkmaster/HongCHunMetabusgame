@@ -208,12 +208,12 @@ let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
 let busy = null;          // 밭 가는 중(이동 불가): { i, left }
 function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
-// 낚시터 왼쪽 아래 조이스틱: 엄지로 끌면 그 방향(360도)으로 걷는다. 화면 위쪽 = 앞(시점 기준)
+// 모든 화면(두촌·농장·낚시터 등) 왼쪽 아래 조이스틱: 엄지로 끌면 그 방향(360도)으로 걷는다. 화면 위쪽 = 앞(시점 기준)
 const stick = { x: 0, y: 0, id: null };
 const stickOn = () => stick.id !== null && (stick.x || stick.y);
 {
   const pad = document.getElementById('fish-pad'), knob = document.getElementById('fish-knob');
-  const R = 46;
+  const R = 37;
   const setStick = (e) => {
     const r = pad.getBoundingClientRect();
     let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
@@ -622,6 +622,24 @@ function autoGo(msg, goal) {
 const needShop = (what) => autoGo(`${what} 없어요.<br><b>두촌농협</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
 const needEstate = () => autoGo('🔒 잠긴 밭이에요.<br>밭은 <b>두촌부동산</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)', () => estate.entrance);
 
+// 🟨 지금 일하는 밭 표시: 밭 가까이 가면 그 밭 둘레에 노란 테두리가 깜빡여요 (행동 버튼도 이 밭 기준)
+const joyPad = document.getElementById('fish-pad');
+const focusFrame = (() => {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false });
+  const bar = (w, d, x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), m); b.position.set(x, 0, z); b.renderOrder = 5; g.add(b); };
+  const w = FIELD.w + 0.5, d = FIELD.d + 0.5, t = 0.3;
+  bar(w, t, 0, -d / 2); bar(w, t, 0, d / 2); bar(t, d, -w / 2, 0); bar(t, d, w / 2, 0);
+  g.visible = false; scene.add(g);
+  return { g, m };
+})();
+function updatePlotFocus() {
+  const i = playing && !busy && (area === 'myfarm' || area === 'duchon') ? nearPlot() : -1;
+  focusFrame.g.visible = i >= 0 && !caught;
+  if (i < 0) return;
+  const v = farm.plots[i];
+  focusFrame.g.position.set(v.x, v.y + 0.35, v.z);
+  focusFrame.m.opacity = 0.7 + 0.3 * Math.sin(performance.now() / 220);
+}
 // 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
   const p = player.root.position;
@@ -1239,7 +1257,9 @@ function frame() {
   if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 일주일 동안 심지 않은 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   if (area === 'duchon') estate.update();
-  if (area === 'myfarm') myfarm.setOwned(farm.owned);
+  if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); }
+  updatePlotFocus();
+  joyPad.style.display = playing && !document.body.classList.contains('sheet-open') ? '' : 'none';
   homes.setBoxes(farm.state.storage.boxes.length);
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
