@@ -11,8 +11,9 @@ export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 // 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
 export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지, 한 자리 STALL_PRICE P. src/market-rules.js 와 같은 값
-export const STALL_MAX = 10, STALL_PRICE = 10000;
-export const GENERAL_RATE = 0.8;                 // 일반 시장 시세는 5일장의 80% (가상 상인이 사 가는 한도)
+export const STALL_MAX = 10, STALL_PRICE = 5000;
+export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
+export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
 export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
 
@@ -36,7 +37,7 @@ export const lands = (kv) => all(kv, 'ld:').map(([lid, v]) => ({ lid, ...v })).s
 export const rentals = (kv, round) => all(kv, `rent:${round}:`).map(([k, v]) => ({ slot: Number(k), ...v })).sort((a, b) => a.at - b.at);
 export const complaintsOf = (kv, pid) => all(kv, `cv:${pid}:`).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.at - a.at);
 const venueOf = (l) => l.venue === 'general' ? 'general' : 'fair';
-const limitOf = (l) => Math.round(basePrice(l.crop) * (venueOf(l) === 'general' ? GENERAL_RATE : MERCHANT_LIMIT));
+const limitOf = (l) => Math.round(basePrice(l.crop) * MERCHANT_LIMIT * (venueOf(l) === 'general' ? GENERAL_RATE : FAIR_RATE));
 let seq = 0;
 const newId = (now) => `${now.toString(36)}${(seq++ % 1296).toString(36).padStart(2, '0')}`;
 const addMail = (kv, pid, mail, now) => { const id = newId(now); kv.put(`mail:${pid}:${id}`, mail); return { id, ...mail }; };
@@ -137,7 +138,7 @@ function run(kv, pid, name, req, now) {
 }
 
 // 가상 상인: 장이 열려 있는 동안 시세 이하로 내놓은 물건을 일정 시간 뒤 사 간다 (사람 구매자가 없어도 포인트가 돌게)
-export function merchantDue(l) { return l.at + (MERCHANT_SEC[0] + ((hash(l.rid || '') % 1000) / 1000) * (MERCHANT_SEC[1] - MERCHANT_SEC[0])) * 1000; }
+export function merchantDue(l) { return l.at + (MERCHANT_SEC[0] + ((hash(l.rid || '') % 1000) / 1000) * (MERCHANT_SEC[1] - MERCHANT_SEC[0])) * 1000 * (venueOf(l) === 'general' ? GENERAL_SLOW : 1); }
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 export function merchantSweep(kv, now) {
   const out = [];

@@ -796,7 +796,7 @@ function setSheet(name) {
   if (name === 'trade') {
     const general = area === 'gmarket';
     document.getElementById('trade-title').textContent = general ? '🛒 일반 시장' : '🧺 5일장 장터';
-    document.getElementById('trade-note').textContent = general ? '일반 시장은 언제나 열려 있고 누구나 좌판에 팔 수 있어요. 시세는 5일장보다 낮아요. 포인트는 진짜 돈이 아니에요.' : '5일장은 닷새마다 저녁 6시부터 30분 열려요(한국 시간). 팔려면 홍천군청에서 이번 회차 좌판을 신청해야 해요. 포인트는 진짜 돈이 아니에요.';
+    document.getElementById('trade-note').textContent = general ? '일반 시장은 언제나 열려 있고 누구나 좌판에 팔 수 있어요. 시세까지 받을 수 있지만 5일장보다 천천히 팔려요. 포인트는 진짜 돈이 아니에요.' : '5일장은 닷새마다 저녁 6시부터 30분 열려요(한국 시간). 팔려면 홍천군청에서 이번 회차 좌판을 신청해야 해요. 포인트는 진짜 돈이 아니에요.';
     marketUI.render(); market.refresh();
   }
   if (name === 'gunchung') { gunchungUI.render(); market.refresh(); }
@@ -1119,7 +1119,7 @@ function enterGMarket() {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  toast('🛒 두촌 시장이에요. 5일장이 서지 않는 날에도 좌판에 물건을 팔 수 있어요 (시세는 5일장의 80%)', 4200);
+  toast('🛒 두촌 시장이에요. 5일장이 서지 않는 날에도 좌판에 물건을 팔 수 있어요 (값은 시세까지, 팔리는 속도는 5일장보다 느려요)', 4200);
 }
 function leaveGMarket() {
   if (riding) return;

@@ -1,10 +1,10 @@
 // 🧺 5일장 창 화면
 import { ITEMS, GRADES } from './items.js';
-import { PRICE_MIN, PRICE_MAX, BASE_PRICE, untilText, OPEN_RULE_TEXT, venueRate, GENERAL_RATE } from './market-rules.js';
+import { PRICE_MIN, PRICE_MAX, BASE_PRICE, untilText, OPEN_RULE_TEXT, venueRate } from './market-rules.js';
 
 const gradeName = (g) => (g < 0 ? '낱개' : GRADES[g]);
 const clockText = (c, venue) => {
-  if (venue === 'general') return `🟢 일반 시장은 언제나 열려 있어요 · 시세는 5일장의 ${Math.round(GENERAL_RATE * 100)}%예요`;
+  if (venue === 'general') return `🟢 일반 시장은 언제나 열려 있어요 · 팔리는 속도는 5일장보다 느리고 값은 시세까지예요`;
   return c.open ? `🟢 장이 섰어요! 앞으로 약 ${untilText(c.ms)}` : `🔴 장이 닫혔어요. ${untilText(c.ms)} 뒤에 다시 열려요 (${OPEN_RULE_TEXT})`;
 };
 
@@ -35,7 +35,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
       html += `<div class="sell-form">
         <p class="hint">창고에서 내놓을 물건</p>
         <div class="tabs">${stock.length ? stock.map((e) => `<button data-pick="${e.id}|${e.grade}" class="${pick && pick.id === e.id && pick.grade === e.grade ? 'on' : ''}">${ITEMS[e.id].emoji}${gradeName(e.grade)} ${e.qty}</button>`).join('') : '<span class="hint">창고에 팔 물건이 없어요</span>'}</div>
-        ${pick ? `<p class="hint">시세 약 <b>${ref(pick.id)}P</b> (떠돌이 상인은 시세 이하만 사 가요)</p>
+        ${pick ? `<p class="hint">${venue === 'fair' ? '5일장 시세' : '일반 시장 시세'} 약 <b>${ref(pick.id)}P</b> (떠돌이 상인은 ${venue === 'fair' ? '시세보다 비싼 5일장 값까지' : '시세까지'}만 사 가요)</p>
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
         <div class="srow"><span>개당 가격</span><button data-p="-1">−</button><b>${price}P</b><button data-p="1">＋</button></div>
         <button class="primary" data-sell ${!c.open || !market.connected() || (venue === 'fair' && !market.myRent) ? 'disabled' : ''}>${!c.open ? '장이 닫혀 있어요' : venue === 'fair' && !market.myRent ? '좌판을 신청해야 팔 수 있어요' : `내놓기 (합계 ${qty * price}P)`}</button>` : ''}</div>`;

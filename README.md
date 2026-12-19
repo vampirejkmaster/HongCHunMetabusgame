@@ -136,6 +136,6 @@
 ## PR 미리보기 (Cloudflare Pages)
 PR(브랜치)마다 `https://<브랜치>.hongcheon-preview.pages.dev` 주소가 자동으로 생겨 병합 전에 게임을 열어 볼 수 있어요. 빌드 명령은 비우고 출력 디렉터리는 `/`입니다. 이 주소에서는 멀티·5일장이 실제 서버가 아니라 미리보기 전용 서버(`hongcheon-rooms-preview`, 설정 `server/wrangler.preview.toml`)에 붙어서 시험 데이터가 실제 데이터에 섞이지 않아요. 서버 허용 출처는 `hongcheon-preview.pages.dev` 주소로만 고정돼 있어요. 미리보기 서버는 Workers Builds 배포 명령 `npx wrangler deploy --config server/wrangler.preview.toml`로 main 병합 때 갱신돼서, 서버 코드가 바뀐 PR은 미리보기에 서버 변경이 자동 반영되지 않아요.
 - 🏛️ 군청 실내(`src/gunchung.js`, `gunchung-ui.js`): 홍천읍 군청 현관에 닿으면 저절로 들어가요. 책상 6곳 중 ① 📮 민원(서버에 저장, 내 민원 내역) ② 🪧 5일장 좌판 신청만 열려 있고 나머지는 "직원 채용 중". 출입문에 닿으면 저절로 나가요.
-- 🪧 5일장 좌판 대여: 5일장 한 회차마다 `STALL_MAX`(10)명, 한 자리 `STALL_PRICE`(10,000P). 신청한 사람만 5일장에 물건을 올릴 수 있고 좌판은 신청 번호 자리에 놓여요(`market-rules.js`와 `server/src/market.js`의 값을 같이 바꿔요).
-- 🛒 일반 시장(`src/gmarket.js`): 5일장이 닫힌 날 🧺 장터 버튼이 데려가요. 신청 없이 언제나 팔 수 있고 시세(가상 상인 구매 한도)는 5일장의 80%(`GENERAL_RATE`).
+- 🪧 5일장 좌판 대여: 5일장 한 회차마다 `STALL_MAX`(10)명, 한 자리 `STALL_PRICE`(5,000P). 신청한 사람만 5일장에 물건을 올릴 수 있고 좌판은 신청 번호 자리에 놓여요(`market-rules.js`와 `server/src/market.js`의 값을 같이 바꿔요).
+- 🛒 일반 시장(`src/gmarket.js`): 5일장이 닫힌 날 🧺 장터 버튼이 데려가요. 신청 없이 언제나 팔 수 있고 가상 상인 구매 한도는 시세(`GENERAL_RATE`=1.0)이고 팔리는 데 5일장의 2배(`GENERAL_SLOW`) 걸려요. 5일장은 시세의 125%(`FAIR_RATE`)까지 비싸게 빨리 팔려요.
 - 시험: `node tools/test-market.mjs` (좌판 신청·민원·일반 시장 포함). 5일장 항상 열림(`TEST.alwaysOpen`, 서버 `MARKET_ALWAYS_OPEN`)이 켜져 있어도 신청 규칙은 동작해요.
