@@ -42,11 +42,17 @@ export function buildField(plot = 0) {
   }
   const litter = new THREE.Group();
   mulch.visible = false;
-  group.add(soil, mulch, litter);
+  // 작물이 자라는 동안 이랑 사이에 나는 잡초(눌러서 뽑는다). 눌러 보기 쉽게 조금 크게 그린다
+  const grass = new THREE.Group(); grass.visible = false;
+  for (const [x, z] of [[-2.9, -0.85], [-1.0, -0.85], [1.2, -0.85], [2.8, -0.85], [-2.3, 0], [0.1, 0.02], [2.4, 0], [-2.8, 0.85], [-0.8, 0.85], [1.4, 0.85], [2.9, 0.85], [-1.6, -1.75], [1.9, 1.75]]) {
+    const w = new THREE.Mesh(weedGeo, M.weed); w.scale.setScalar(1.7); w.position.set(x, 0.3, z); w.castShadow = true;
+    w.userData = { plot, kind: 'pullweed' }; grass.add(w);
+  }
+  group.add(soil, mulch, litter, grass);
   let seed = null;
   return {
-    group, meshes: [soil, ...mulch.children],
-    litter,
+    group, meshes: [soil, ...mulch.children, ...grass.children],
+    litter, grass,
     // wild: 돌·풀이 보인다. 반환값: 돌·풀을 새로 놓았으면 true
     look(wild, covered, litterSeed) {
       litter.visible = wild; mulch.visible = covered;
@@ -226,7 +232,7 @@ export function buildCrop(stage, id = 'corn') {
   return g;
 }
 
-export function createFarm(scene, onChange) {
+export function createFarm(scene, onChange, onWeeds) {
   let state = R.newFarm();
   const labelsEl = document.getElementById('labels');
   const now = () => Date.now() / 1000;   // 실제 시간 기준: 창을 닫아도 계속 진행된다
@@ -249,6 +255,19 @@ export function createFarm(scene, onChange) {
     v.field.group.position.set(v.x, v.y, v.z);
   });
 
+  // 🚿 스프링쿨러: 밭 두 칸(2k, 2k+1) 사이 길에 하나씩. 켜져 있는 동안만 보인다
+  const sprinklers = Array.from({ length: R.PLOT_COUNT / 2 }, (_, k) => {
+    const g = new THREE.Group();
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 6), M.mulch); post.position.y = 0.45;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), M.rock); head.position.y = 0.95;
+    const spray = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.8, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#8fd3ff', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+    spray.position.y = 0.55; spray.rotation.x = Math.PI;
+    g.add(post, head, spray); g.userData.spray = spray;
+    const a = FIELD_SLOTS[2 * k], b = FIELD_SLOTS[2 * k + 1];
+    g.position.set((a.x + b.x) / 2, 0.25, a.z); g.visible = false; scene.add(g);
+    return g;
+  });
+
   function setCrop(v, stage, id) {
     if (v.stage === stage && v.cropId === id) return;
     if (v.crop) {
@@ -267,16 +286,17 @@ export function createFarm(scene, onChange) {
     wild: () => '🌿 돌·풀밭 · 밭갈기 필요',
     cleared: () => '💩 퇴비 필요',
     composting: (p, t) => `⏳ 퇴비 ${Math.ceil(R.remainOf(p, t))}초`,
-    composted: () => '⬛ 멀칭 필요',
+    composted: () => '⬛ 멀칭 필요 (퇴비 유지 중)',
     mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
     mulched: () => '🌱 심기 가능',
-    planting: (p, t) => `${R.CROPS[p.crop.id].emoji} 💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
-    growing: (p, t) => `${R.CROPS[p.crop.id].emoji} 💧${p.crop.water}/${R.WATER_MAX} · ${Math.ceil(R.remainOf(p, t))}초`,
+    planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${Math.ceil(R.remainOf(p, t))}초`,
+    growing: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${Math.ceil(R.remainOf(p, t))}초`,
     ripe: (p) => (p.crop.water >= R.ROT_WATER ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
   };
 
   function update() {
     const t = now();
+    sprinklers.forEach((g, k) => { const on = R.sprinklerOn(state, 2 * k, t); g.visible = on; if (on) g.userData.spray.scale.setScalar(1 + 0.12 * Math.sin(t * 9)); });
     for (const v of views) {
       const own = v.i < state.owned;
       v.field.group.visible = own;
@@ -285,14 +305,19 @@ export function createFarm(scene, onChange) {
       if (!own) { setCrop(v, -1, null); continue; }
       const covered = p.mulch !== null;
       if (v.field.look(ph === 'wild', covered, p.seed)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
-        for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
+        for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.kind !== 'pullweed' && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
         meshes.push(...v.field.litter.children);
       }
       v.field.paint(p.compost !== null ? (t - p.compost) / R.COMPOST_SEC : p.tilled ? 'tilled' : null, covered);
       setCrop(v, R.cropStage(p, t), p.crop?.id ?? null);
-      const left = p.t0 === null ? '' : ` · ⏰${Math.ceil((p.t0 + R.CYCLE_SEC - t) / 60)}분 남음`;
+      const wd = R.weedy(p, t);
+      v.field.grass.visible = wd;
+      if (wd && !v.wasWeedy) onWeeds?.(v.i);
+      v.wasWeedy = wd;
+      // 심지 않고 두면 게임 시간 일주일 뒤 돌·풀이 다시 난다 (게임 하루 = 실제 48분)
+      const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / 7)))}일 남음`;
       const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_HARVESTS}`;
-      const text = LABEL[ph](p, t) + left + land;
+      const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
       v.label.classList.toggle('ripe', ph === 'ripe');
     }
@@ -325,6 +350,10 @@ export function createFarm(scene, onChange) {
     layMulch: act((i) => R.layMulch(state, i, now())),
     plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
     water: act((i) => R.water(state, i, now())),
+    pullWeeds: act((i) => R.pullWeeds(state, i, now())),
+    weedy: (i) => R.weedy(state.plots[i], now()),
+    sprinklerOn: (i) => R.sprinklerOn(state, i, now()),
+    buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },
     harvest: act((i) => R.harvest(state, i, now())),
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
     buyPlots: act((n, wallet) => R.buyPlots(state, n, wallet)),
