@@ -9,7 +9,7 @@ import { createMarket } from '../src/market.js';
 
 // 서버와 클라이언트가 같은 값을 쓰는지
 assert.deepEqual(MK.MARKET, MR.MARKET);
-for (const k of ['PRICE_MIN', 'PRICE_MAX', 'QTY_MAX', 'MAX_MY_LISTINGS', 'MERCHANT_SEC', 'MERCHANT_LIMIT']) assert.deepEqual(MK[k], MR[k], k);
+for (const k of ['STALL_MAX', 'STALL_PRICE', 'GENERAL_RATE', 'FAIR_RATE', 'GENERAL_SLOW', 'MAX_COMPLAINTS', 'COMPLAINT_LEN', 'PRICE_MIN', 'PRICE_MAX', 'QTY_MAX', 'MAX_MY_LISTINGS', 'MERCHANT_SEC', 'MERCHANT_LIMIT']) assert.deepEqual(MK[k], MR[k], k);
 assert.deepEqual(MK.BASE_PRICE, MR.BASE_PRICE);
 import { SPECIES } from '../src/fish-data.js';
 for (const [id, s] of Object.entries(SPECIES)) if (id !== 'goldginseng') assert.equal(MR.BASE_PRICE[id], s.price, `${id} 물고기 시세`);
@@ -34,11 +34,18 @@ assert.deepEqual(MK.marketClock(kstD(23, 18, 10)), MR.marketClock(kstD(23, 18, 1
 const fakeKv = () => { const m = new Map(); return { put: (k, v) => m.set(k, JSON.parse(JSON.stringify(v))), get: (k) => m.get(k), delete: (k) => m.delete(k),
   list: ({ prefix }) => [...m.entries()].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]) }; };
 const T = kst(18, 1);
-const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price: 12 };
+const lst = { t: 'mk-list', venue: 'fair', id: 'potato', nm: '감자', grade: 2, qty: 5, price: 12 };
 {
   const kv = fakeKv();
   let r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1111' }, kst(18, 30));
-  assert.equal(r.res.ok, false, '장이 닫힌 시간엔 못 내놓음'); assert.match(r.res.msg, /닫혀/);
+  assert.equal(r.res.ok, false, '5일장이 닫힌 시간엔 5일장에 못 내놓음'); assert.match(r.res.msg, /닫혀/);
+  r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1113' }, T);
+  assert.equal(r.res.ok, false, '좌판을 신청하지 않으면 5일장에 못 내놓음'); assert.match(r.res.msg, /신청/);
+  r = MK.handle(kv, 'A', '가', { ...lst, venue: 'general', rid: 'aaaa1114' }, kst(18, 30));
+  assert.equal(r.res.ok, true, '일반 시장은 5일장이 닫혀도·신청 없이도 내놓을 수 있다');
+  kv.delete(`mk:${MK.listings(kv)[0].lid}`);
+  assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-stall-rent', slot: 1, rid: 'renta001' }, T).res.ok, true);
+  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-stall-rent', slot: 2, rid: 'rentb001' }, T).res.ok, true);
   r = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1112' }, T);
   assert.equal(r.res.ok, true);
   const again = MK.handle(kv, 'A', '가', { ...lst, rid: 'aaaa1112' }, T + 5000);
@@ -48,7 +55,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   }
   const lid = MK.listings(kv)[0].lid;
   assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-buy', lid, n: 1, rid: 'aaaa2222' }, T).res.ok, false, '내 물건은 못 산다');
-  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2222' }, kst(18, 40)).res.ok, false, '닫힌 시간엔 못 산다');
+  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2222' }, kst(18, 40)).res.ok, false, '5일장이 닫힌 시간엔 5일장 물건을 못 산다');
   const b = MK.handle(kv, 'B', '나', { t: 'mk-buy', lid, n: 2, rid: 'bbbb2223' }, T);
   assert.deepEqual(b.res.got, { id: 'potato', grade: 2, qty: 2 }); assert.equal(b.res.cost, 24);
   assert.equal(b.mails[0].to, 'A'); assert.equal(b.mails[0].mail.pts, 24);
@@ -64,20 +71,55 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-cancel', lid: l2, rid: 'bbbb3333' }, T).res.ok, false);
   assert.deepEqual(MK.handle(kv, 'A', '가', { t: 'mk-cancel', lid: l2, rid: 'aaaa3334' }, T).res.got, { id: 'potato', grade: 2, qty: 5 });
   // 한 사람이 내놓을 수 있는 칸 수
+  MK.handle(kv, 'C', '다', { t: 'mk-stall-rent', slot: 3, rid: 'rentc001' }, T);
   for (let i = 0; i < 6; i++) MK.handle(kv, 'C', '다', { ...lst, rid: `cccc000${i}` }, T);
   assert.equal(MK.listings(kv).filter((l) => l.pid === 'C').length, MR.MAX_MY_LISTINGS);
 }
 // 가상 상인: 시세 이하만, 시간이 지난 뒤, 장이 열려 있을 때만
 {
   const kv = fakeKv();
+  MK.handle(kv, 'A', '가', { t: 'mk-stall-rent', slot: 1, rid: 'renta001' }, T);
   MK.handle(kv, 'A', '가', { ...lst, price: 8, rid: 'aaaa0001' }, T);       // 감자 시세 8 → 사 감
-  MK.handle(kv, 'A', '가', { ...lst, price: 9, rid: 'aaaa0002' }, T);       // 시세보다 비쌈
+  MK.handle(kv, 'A', '가', { ...lst, price: 11, rid: 'aaaa0002' }, T);      // 5일장 한도(8×1.25=10)보다 비쌈
+  MK.handle(kv, 'A', '가', { ...lst, price: 10, rid: 'aaaa0005' }, T);      // 시세보다 비싸도 5일장에선 팔림
   assert.equal(MK.merchantSweep(kv, T + 30000).out.length, 0, '60초 전에는 안 사 감');
   assert(MK.nextDue(kv, T) > T + 59000 && MK.nextDue(kv, T) <= T + 120000);
   const r = MK.merchantSweep(kv, T + 130000);
-  assert.equal(r.out.length, 1); assert.equal(r.out[0].mail.pts, 40);
-  assert.equal(MK.listings(kv).length, 1, '비싼 것은 남는다');
-  assert.equal(MK.merchantSweep(kv, kst(18, 45)).out.length, 0, '닫힌 시간엔 안 옴');
+  assert.equal(r.out.length, 2, '5일장은 시세보다 비싼 값(10P)도 사 간다'); assert.deepEqual(r.out.map((o) => o.mail.pts).sort(), [40, 50]);
+  assert.equal(MK.listings(kv).length, 1, '한도(10P)보다 비싼 것은 남는다');
+  assert.equal(MK.merchantSweep(kv, kst(18, 45)).out.length, 0, '5일장이 닫힌 시간엔 5일장 물건을 안 사 감');
+  // 일반 시장: 시세(감자 8) 이하만, 5일장보다 2배 느리게, 장이 닫힌 시간에도
+  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 8, rid: 'aaaa0003' }, kst(3, 0));
+  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 9, rid: 'aaaa0004' }, kst(3, 0));
+  assert.equal(MK.merchantSweep(kv, kst(3, 0) + 100000).out.length, 0, '일반 시장은 5일장(최대 120초)보다 느려 120초 전엔 안 사 감');
+  const g = MK.merchantSweep(kv, kst(3, 0) + 250000);
+  assert.equal(g.out.length, 1, '일반 시장은 시세 이하만 사 감'); assert.equal(g.out[0].mail.pts, 40);
+}
+// ---- 🪧 군청 좌판 대여·📮 민원 ----
+{
+  const kv = fakeKv(), t = kst(12, 0), round = MK.fairRound(t);
+  assert.equal(MK.fairRound(kst(18, 1)), 0, '첫 장날 장이 선 동안은 0회차'); assert.equal(MK.fairRound(kstD(19, 10, 0)), 1, '장이 끝나면 다음 회차'); assert.equal(MK.fairRound(kstD(23, 18, 5)), 1);
+  assert.equal(MR.fairRound(kst(18, 1)), MK.fairRound(kst(18, 1))); assert.equal(MR.fairRound(kstD(23, 12, 0)), MK.fairRound(kstD(23, 12, 0)));
+  assert.equal(round, 0);
+  const rent = (pid, slot, rid, now = t) => MK.handle(kv, pid, '이' + pid, { t: 'mk-stall-rent', slot, rid }, now).res;
+  assert.equal(rent('P0', 1, 'rent0001').ok, true);
+  assert.equal(rent('P0', 2, 'rent0002').ok, false, '한 사람이 한 자리만'); assert.match(rent('P0', 2, 'rent0003').msg, /이미/);
+  assert.equal(rent('P1', 1, 'rent0004').ok, false, '이미 찬 자리'); assert.equal(rent('P1', 0, 'rent0005').ok, false); assert.equal(rent('P1', 11, 'rent0006').ok, false);
+  for (let i = 1; i < MR.STALL_MAX; i++) assert.equal(rent('Q' + i, i + 1, 'rentq0' + String(i).padStart(2, '0')).ok, true, `${i + 1}번 자리`);
+  assert.equal(MK.rentals(kv, 0).length, MR.STALL_MAX);
+  const full = rent('Z', 5, 'rentz001'); assert.equal(full.ok, false); assert.match(full.msg, /더 이상 신청받을 수 없습니다/);
+  assert.equal(MK.rentals(kv, 0)[0].pid, 'P0', '접수 순서');
+  assert.equal(MK.handle(kv, 'P0', '가', { t: 'mk-stall-rent', slot: 1, rid: 'rent0001' }, t).res.ok, true, '같은 rid 는 처음 결과를 그대로');
+  // 다음 회차는 새로 신청할 수 있다
+  const later = kstD(19, 10, 0);
+  assert.equal(rent('Z', 5, 'rentz002', later).ok, true); assert.equal(MK.rentals(kv, 1).length, 1);
+  // 민원
+  const c = (pid, text, rid) => MK.handle(kv, pid, '가', { t: 'mk-complaint', text, rid }, t).res;
+  assert.equal(c('P0', '가로등이 꺼졌어요', 'cv000001').ok, true); assert.equal(MK.complaintsOf(kv, 'P0')[0].text, '가로등이 꺼졌어요');
+  assert.equal(c('P0', '   ', 'cv000002').ok, false); assert.equal(c('P0', 'ㅁ'.repeat(MR.COMPLAINT_LEN + 1), 'cv000003').ok, false); assert.equal(c('P0', 12, 'cv000004').ok, false);
+  assert.equal(MK.complaintsOf(kv, 'P1').length, 0, '내 민원만 보인다');
+  for (let i = 0; i < 25; i++) c('P0', '또 ' + i, 'cvx0000' + i);
+  assert.equal(MK.complaintsOf(kv, 'P0').length, MR.MAX_COMPLAINTS);
 }
 
 // ---- 클라이언트: 요청 보내기 전에 먼저 빼고, 결과로 정산한다 ----
@@ -87,6 +129,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   const wallet = { points: 50 }, sent = [], notes = []; let room = 'duchon';
   const realNow = Date.now; Date.now = () => T;
   const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
+  m.setVenue('general');   // 일반 시장: 5일장 시간·좌판 신청과 상관없이 늘 거래
   assert.equal(m.list('potato', 2, 4, 12).ok, true);
   assert.equal(warehouse(farm)[0].qty, 6, '내놓는 순간 창고에서 빠진다');
   assert.equal(m.pending.length, 1);
@@ -96,6 +139,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   assert.equal(warehouse(farm)[0].qty, 10, '거절되면 돌려받는다');
   // 새로고침: pending 이 저장돼 있다가 다시 접속하면 같은 rid 로 다시 보낸다
   const m2 = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
+  m2.setVenue('general');
   m2.restore(snap); sent.length = 0; m2.sync();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(sent[0].rid, op.rid); assert.equal(sent[0].t, 'mk-list');
@@ -114,7 +158,7 @@ const lst = { t: 'mk-list', id: 'potato', nm: '감자', grade: 2, qty: 5, price:
   assert.equal(wallet.points, 54);
   // 닫힌 시간·연결 안 됨
   room = 'hongcheon'; assert.equal(m2.list('potato', 2, 1, 10).ok, false);
-  room = 'duchon'; Date.now = () => kst(18, 30); assert.equal(m2.list('potato', 2, 1, 10).ok, false); assert.equal(m2.buy('x1', 1).ok, false);
+  room = 'duchon'; Date.now = () => kst(18, 30); assert.equal(m2.clock().open, true, '일반 시장은 늘 열림'); assert.equal(m2.fairClock().open, false, '5일장 마당은 닫힘'); assert.equal(m2.list('potato', 2, 1, 10).ok, true);
   Date.now = realNow;
 }
 
@@ -177,3 +221,36 @@ for (const k of ['LAND_PRICE_MIN', 'LAND_PRICE_MAX', 'MAX_MY_LANDS']) assert.equ
   room = 'hongcheon'; assert.equal(m.landList(1, 10).ok, false, '서버에 연결 안 되면 못 내놓는다');
 }
 console.log('market OK');
+
+// ---- 클라이언트: 5일장 좌판 신청·민원·5일장은 신청해야 팔기 ----
+{
+  const farm = newFarm(); addItem(farm, 'potato', 2, 10);
+  const api = { warehouse: () => warehouse(farm), takeItem: (...a) => takeItem(farm, ...a), giveItem: (...a) => giveItem(farm, ...a) };
+  const wallet = { points: 12000 }, sent = [], notes = []; let room = 'duchon';
+  const realNow = Date.now; Date.now = () => kst(18, 5);
+  const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
+  m.setVenue('fair');
+  assert.equal(m.list('potato', 2, 1, 10).ok, false, '신청 전엔 5일장에 못 올림'); assert.match(m.list('potato', 2, 1, 10).msg, /신청/);
+  assert.equal(m.rentStall(0).ok, false);
+  assert.equal(m.rentStall(3).ok, true); assert.equal(wallet.points, 7000, '신청하는 순간 5,000P 가 먼저 빠진다');
+  assert.equal(m.rentStall(4).ok, false, '대기 중에 또 신청 못 함');
+  const op = m.pending.at(-1); assert.deepEqual([op.t, op.slot, op.cost], ['mk-stall-rent', 3, 5000]);
+  m.onMessage({ t: 'mk-res', rid: op.rid, ok: false, msg: '이미 다른 분이 신청한 자리예요' });
+  assert.equal(wallet.points, 12000, '거절되면 환불');
+  m.onMessage({ t: 'mk-list', rent: [{ slot: 1, seller: '가', mine: false, at: 1 }], items: [], mail: [] });
+  assert.equal(m.rentStall(1).ok, false, '이미 찬 자리'); assert.equal(m.rentStall(2).ok, true);
+  m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true, slot: 2, cost: 5000 });
+  assert.equal(wallet.points, 7000);
+  m.onMessage({ t: 'mk-list', rent: [{ slot: 2, seller: '나', mine: true, at: 2 }], items: [], mail: [] });
+  assert.equal(m.myRent.slot, 2); assert.equal(m.list('potato', 2, 1, 10).ok, true, '신청하면 5일장에 올릴 수 있다'); assert.equal(m.pending.at(-1).venue, 'fair');
+  // 5일장이 닫히면 신청했어도 못 올린다. 일반 시장은 된다
+  Date.now = () => kst(18, 40);
+  assert.equal(m.list('potato', 2, 1, 10).ok, false);
+  m.setVenue('general'); assert.equal(m.list('potato', 2, 1, 10).ok, true); assert.equal(m.pending.at(-1).venue, 'general');
+  assert.equal(m.itemsOf('general').length + m.itemsOf('fair').length, m.items.length);
+  // 민원
+  assert.equal(m.complain('   ').ok, false); assert.equal(m.complain('길이 패였어요').ok, true); assert.equal(m.pending.at(-1).text, '길이 패였어요');
+  m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true });
+  assert.match(notes.at(-1), /접수/);
+  Date.now = realNow;
+}

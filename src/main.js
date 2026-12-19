@@ -17,7 +17,10 @@ import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './l
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
 import { createMarketUI } from './market-ui.js';
-import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261218a';
+import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261219a';
+import { createGMarket, GM_BOUNDS, GM_SPAWN } from './gmarket.js';
+import { createGunchung, GC_BOUNDS, GC_SPAWN, GC_DOOR, DESKS } from './gunchung.js';
+import { createGunchungUI } from './gunchung-ui.js';
 import { createEstate, ESTATE } from './estate.js';
 import { createEstateUI } from './estate-ui.js';
 import { LAND_GRADES } from './estate-rules.js';
@@ -104,7 +107,7 @@ const cl = createChulleong(scene);
 const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
-const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'myfarm'];
+const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm'];
 const groundH = (x, z) => (FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -125,7 +128,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.room,
-  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'estate') estateUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -136,6 +139,8 @@ const marketUI = createMarketUI(market, trade.wallet, document.getElementById('t
 const places = createPlaces(scene);
 const chickenShop = createChicken(scene);
 const bazaar = createBazaar(scene, createCharacter);
+const gmarket = createGMarket(scene, createCharacter);
+const gunchung = createGunchung(scene, createCharacter);
 const myfarm = createMyFarm(scene);
 const estate = createEstate(scene, createCharacter);
 const fr = createFishRiver(scene);                       // 홍천강 낚시터(하류·중류·상류)
@@ -310,7 +315,7 @@ function handleTap(cx, cy) {
     if (bh) { cancelTarget(); setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
   }
   if (area === 'fishing' || area === 'festival') { tapFishing(); return; }
-  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
+  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
   if (area === 'duchon' && Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
@@ -514,6 +519,10 @@ function updatePlayer(dt) {
       if (inField(nx, nz)) { if (!inField(nx, p.z)) nz = p.z; else if (!inField(p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
     } else if (area === 'bazaar') {
       nx = clamp(nx, BZ_BOUNDS.minX, BZ_BOUNDS.maxX); nz = clamp(nz, BZ_BOUNDS.minZ, BZ_BOUNDS.maxZ);
+    } else if (area === 'gmarket') {
+      nx = clamp(nx, GM_BOUNDS.minX, GM_BOUNDS.maxX); nz = clamp(nz, GM_BOUNDS.minZ, GM_BOUNDS.maxZ);
+    } else if (area === 'gunchung') {
+      nx = clamp(nx, GC_BOUNDS.minX, GC_BOUNDS.maxX); nz = clamp(nz, GC_BOUNDS.minZ, GC_BOUNDS.maxZ);
     } else if (area === 'hongcheon') {
       nx = clamp(nx, HC_BOUNDS.minX, HC_BOUNDS.maxX); nz = clamp(nz, HC_BOUNDS.minZ, HC_BOUNDS.maxZ);
     } else if (area === 'chulleong') {
@@ -553,11 +562,13 @@ function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll
 setInterval(saveAll, 5000);
 // 장터: 장이 열렸는지, 올라온 물건이 좌판에 보이는지 1초마다 맞추고, 장터에 있으면 8초마다 목록을 새로 받는다
 function syncBazaar() {
-  const c = market.clock();
+  const c = market.fairClock();
   bazaar.setOpen(c.open, `${untilText(c.ms)} 뒤 열려요`);
-  bazaar.setStalls(market.items);
-  if (sheetName === 'trade' && area !== 'bazaar') setSheet(null);                  // 장터 맵을 벗어나면 거래 창을 닫는다
-  if (playing && area === 'bazaar' && Date.now() - lastBazaarPull > 8000) { lastBazaarPull = Date.now(); market.refresh(); }
+  bazaar.setStalls(market.itemsOf('fair'), market.rent);
+  gmarket.setStalls(market.itemsOf('general'));
+  if (sheetName === 'trade' && area !== 'bazaar' && area !== 'gmarket') setSheet(null);   // 장터 맵을 벗어나면 거래 창을 닫는다
+  if (sheetName === 'gunchung' && area !== 'gunchung') setSheet(null);
+  if (playing && (area === 'bazaar' || area === 'gmarket' || area === 'gunchung') && Date.now() - lastBazaarPull > 8000) { lastBazaarPull = Date.now(); market.refresh(); }
 }
 let lastBazaarPull = 0;
 setInterval(syncBazaar, 1000);
@@ -684,6 +695,7 @@ function arrive(i, kind) {
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
   if (area === 'bazaar') return ['🏡 두촌면으로 돌아가기', leaveBazaar];
+  if (area === 'gmarket') return ['🏡 두촌면으로 돌아가기', leaveGMarket];
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -757,6 +769,8 @@ tickets.restore(save.data.tickets);
 const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : 'duchon'));
 const chickenPanel = document.getElementById('chicken-panel');
 const estatePanel = document.getElementById('estate-panel');
+const gunchungPanel = document.getElementById('gunchung-panel');
+const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementById('gunchung-body'), document.getElementById('gunchung-title'), toast);
 const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
@@ -769,7 +783,7 @@ const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
-const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -779,7 +793,13 @@ function setSheet(name) {
   document.body.classList.toggle('sheet-open', !!name);
   document.getElementById('fish-hud').style.visibility = name ? 'hidden' : '';     // 스타일 파일이 옛 것이어도 낚시 버튼이 창을 가리지 않게
   if (name === 'farm') { farmHint.textContent = '내 개인 농장의 밭 앞에 서면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
-  if (name === 'trade') { marketUI.render(); market.refresh(); }
+  if (name === 'trade') {
+    const general = area === 'gmarket';
+    document.getElementById('trade-title').textContent = general ? '🛒 일반 시장' : '🧺 5일장 장터';
+    document.getElementById('trade-note').textContent = general ? '일반 시장은 언제나 열려 있고 누구나 좌판에 팔 수 있어요. 시세까지 받을 수 있지만 5일장보다 천천히 팔려요. 포인트는 진짜 돈이 아니에요.' : '5일장은 닷새마다 저녁 6시부터 30분 열려요(한국 시간). 팔려면 홍천군청에서 이번 회차 좌판을 신청해야 해요. 포인트는 진짜 돈이 아니에요.';
+    marketUI.render(); market.refresh();
+  }
+  if (name === 'gunchung') { gunchungUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') chickenUI.render();
   if (name === 'estate') { estateUI.render(); market.refresh(); }
@@ -795,6 +815,7 @@ document.getElementById('coop-close').addEventListener('click', () => setSheet(n
 document.getElementById('ticket-close').addEventListener('click', () => setSheet(null));
 document.getElementById('chicken-close').addEventListener('click', () => setSheet(null));
 document.getElementById('estate-close').addEventListener('click', () => setSheet(null));
+document.getElementById('gunchung-close').addEventListener('click', () => setSheet(null));
 document.getElementById('snack-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fish-close').addEventListener('click', () => setSheet(null));
 document.getElementById('fishshop-close').addEventListener('click', () => setSheet(null));
@@ -1067,7 +1088,7 @@ function travelBazaar() {
   playBusRide('두촌면', '두촌 5일장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterBazaar(); });
 }
 function enterBazaar() {
-  area = 'bazaar';
+  area = 'bazaar'; market.setVenue('fair');
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.position.set(BZ_SPAWN.x, 0, BZ_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
@@ -1077,7 +1098,58 @@ function enterBazaar() {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.clock().ms)} 뒤 장날(${OPEN_RULE_TEXT})에 돼요`, 4200);
+  toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.fairClock().ms)} 뒤 장날(${OPEN_RULE_TEXT})에 돼요`, 4200);
+}
+// 5일장이 닫힌 날의 장터: 일반 시장(재래시장)으로 가기. 같은 거래 장부를 쓰고 시세만 5일장의 80%예요
+function travelGMarket() {
+  if (riding) return;
+  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  riding = true;
+  setSheet(null); cancelTarget(); keys.clear();
+  playBusRide('두촌면', '두촌 시장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterGMarket(); });
+}
+function enterGMarket() {
+  area = 'gmarket'; market.setVenue('general');
+  cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
+  player.root.position.set(GM_SPAWN.x, 0, GM_SPAWN.z);
+  facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
+  camDist = 17; camPitch = 0.6; viewIndex = 1;
+  armed.clear(); mp.setRoom('duchon'); syncBazaar();
+  showPlace('두촌 시장');
+  document.getElementById('minimap-wrap').classList.add('hidden');
+  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  playing = true; placeCamera(true);
+  toast('🛒 두촌 시장이에요. 5일장이 서지 않는 날에도 좌판에 물건을 팔 수 있어요 (값은 시세까지, 팔리는 속도는 5일장보다 느려요)', 4200);
+}
+function leaveGMarket() {
+  if (riding) return;
+  riding = true; setSheet(null); cancelTarget(); keys.clear();
+  playBusRide('두촌 시장', '두촌면', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(REGIONS.find((r) => r.id === 'duchon')); });
+}
+// 홍천군청 안으로 들어가기(현관에 닿으면 저절로) / 나오기(출입문에 닿으면 저절로). 서버 장부는 두촌면 방에 있어서 안에서는 그 방에 접속해요
+function enterGunchung() {
+  if (riding || area !== 'hongcheon') return;
+  area = 'gunchung'; market.setVenue('fair');
+  cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); nearElders = false;
+  player.root.position.set(GC_SPAWN.x, 0, GC_SPAWN.z);
+  facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
+  camDist = 16; camPitch = 0.62; viewIndex = 1;
+  armed.clear(); mp.setRoom('duchon');
+  showPlace('홍천군청 · 민원실');
+  document.getElementById('minimap-wrap').classList.add('hidden');
+  playing = true; placeCamera(true);
+  toast('🏛️ 군청 민원실이에요. <b>① 민원</b>과 <b>② 5일장 좌판 신청</b> 창구가 열려 있어요', 4200);
+}
+function leaveGunchung() {
+  if (area !== 'gunchung') return;
+  area = 'hongcheon';
+  cancelTarget(); keys.clear(); setSheet(null);
+  player.root.position.set(HC_SPAWN.x, 0, HC_SPAWN.z);
+  facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
+  camDist = 38; camPitch = 0.5; viewIndex = 1;
+  armed.clear(); mp.setRoom('hongcheon');
+  showPlace('홍천읍 · 군청 앞');
+  playing = true; placeCamera(true);
 }
 function leaveBazaar() {
   if (riding) return;
@@ -1112,7 +1184,7 @@ function travelFish(id) {
   if (riding) return;
   if (id === 'ice' && !festivalOpen()) { toast('🧊 꽁꽁낚시터는 겨울에만 열려요', 2200); return; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : '두촌면';
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : area === 'gmarket' ? '두촌 시장' : '두촌면';
   const toName = id === 'home' ? '두촌면' : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(REGIONS.find((r) => r.id === 'duchon')); else enterFishArea(id); });
@@ -1153,7 +1225,13 @@ const SPOTS = [
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
-SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.clock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
+SPOTS.push({ area: 'hongcheon', x: HC_SPAWN.x, z: 6.0, r: 1.8, open: () => enterGunchung() });                 // 군청 현관에 닿으면 저절로 안으로
+DESKS.forEach((d) => SPOTS.push({ area: 'gunchung', x: d.front.x, z: d.front.z, r: 1.7, open: () => {
+  if (d.id === 'civil' || d.id === 'stall') { setSheet('gunchung'); gunchungUI.show(d.id); } else toast('💼 직원 채용 중이에요. 곧 문을 열 예정이에요', 2200);
+} }));
+SPOTS.push({ area: 'gunchung', x: GC_DOOR.x, z: GC_DOOR.z, r: 1.2, open: () => leaveGunchung() });
+SPOTS.push({ area: 'gmarket', get x() { return gmarket.office.x; }, get z() { return gmarket.office.z; }, r: 2, open: () => { toast('🛒 시장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } });
+SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.fairClock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
 bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
@@ -1190,9 +1268,9 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
       case 'fish': setSheet(sheetName === 'fish' ? null : 'fish'); break;
       case 'trade':
         // 장터 창은 장터 맵 안에서 열려요. 두촌면에서 누르면 5일장으로 가요
-        if (area === 'bazaar') toggleSheet('trade');
-        else if (area === 'duchon') travelBazaar();
-        else toast('🧺 5일장은 두촌면에서 갈 수 있어요', 2200);
+        if (area === 'bazaar' || area === 'gmarket') toggleSheet('trade');
+        else if (area === 'duchon') { if (market.fairClock().open) travelBazaar(); else travelGMarket(); }    // 장날이 아니면 일반 시장으로
+        else toast('🧺 장터는 두촌면에서 갈 수 있어요', 2200);
         break;
       case 'map':
         playing = false; cancelTarget(); keys.clear(); fishing.setPlace(null);
@@ -1280,7 +1358,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt);
+  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt); if (area === 'gmarket') gmarket.update(dt); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
@@ -1289,6 +1367,8 @@ function frame() {
   chickenShop.updateLabels(camera, playing && area === 'duchon');
   estate.updateLabels(camera, playing && area === 'duchon', player.root.position);
   bazaar.updateLabels(camera, playing && area === 'bazaar', player.root.position);
+  gmarket.updateLabels(camera, playing && area === 'gmarket', player.root.position);
+  gunchung.updateLabels(camera, playing && area === 'gunchung', player.root.position);
   fr.updateLabels(camera, playing && area === 'fishing');
   fest.updateLabels(camera, playing && area === 'festival', player.root.position);
   elders.updateLabels(camera, playing && area === 'duchon');
@@ -1304,10 +1384,10 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  get bgm() { return bgm; },
+  get bgm() { return bgm; }, scene,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
-  fishing, gear, fr, fest, bazaar, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch,
+  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch,
   get caught() { return caught; },
   get playing() { return playing; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },

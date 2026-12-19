@@ -3,6 +3,11 @@
 export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
 // 🧪 시험용: true 면 5일장이 늘 열려 있는 것으로 봐요(실제 닷새 일정은 그대로 두고 화면·거래만 열림). 정식 출시 전에 false 로 되돌리세요. 서버는 server/wrangler.toml 의 MARKET_ALWAYS_OPEN 과 같이 바꿔요.
 export const TEST = { alwaysOpen: true };
+// 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지(나중에 늘리기 쉽게 상수로), 한 자리 STALL_PRICE P. server/src/market.js 와 같은 값
+export const STALL_MAX = 10, STALL_PRICE = 5000;
+export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
+export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
+export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99;
 export const MAX_MY_LISTINGS = 5;          // 내가 동시에 내놓을 수 있는 칸 수
 export const MERCHANT_SEC = [60, 120];     // 가상 상인이 시세 이하 물건을 사 가기까지 걸리는 시간(초)
@@ -14,6 +19,14 @@ export function marketClock(nowMs, m = MARKET) {
   const t = (((nowMs - m.startMs) % cyc) + cyc) % cyc;
   return t < open ? { open: true, ms: open - t } : { open: false, ms: cyc - t };
 }
+// 지금 열려 있거나 다음에 열리는 5일장이 몇 번째 장인지 (좌판 신청 단위). server/src/market.js 의 fairRound 와 같아야 한다
+export function fairRound(nowMs, m = MARKET) {
+  const cyc = m.everyDays * 86400000, k = Math.floor((nowMs - m.startMs) / cyc);
+  return Math.max(0, marketClock(nowMs, m).open ? k : k + 1);
+}
+export const fairDateText = (round, m = MARKET) => { const d = new Date(m.startMs + round * m.everyDays * 86400000 + 9 * 3600000); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+// 장소(5일장 'fair' / 일반 시장 'general')별 시세 배수
+export const venueRate = (venue) => (venue === 'general' ? GENERAL_RATE : FAIR_RATE);
 // 남은 시간을 말로: "3일 4시간", "2시간 10분", "7분"
 export function untilText(ms) {
   const min = Math.max(1, Math.ceil(ms / 60000)), d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;

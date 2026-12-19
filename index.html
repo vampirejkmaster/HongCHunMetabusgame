@@ -85,9 +85,15 @@
 
   <!-- 장터 창: 수확물 사고팔기 -->
   <section id="trade-panel" class="sheet hidden">
-    <div class="sheet-head"><b>🧺 5일장 장터</b><button id="trade-close" class="x" aria-label="닫기">✕</button></div>
+    <div class="sheet-head"><b id="trade-title">🧺 5일장 장터</b><button id="trade-close" class="x" aria-label="닫기">✕</button></div>
     <div id="trade-body"></div>
-    <p class="hint small">매시 정각부터 20분 동안 장이 서요(한국 시간). 아래 🧺 장터 버튼으로 5일장에 가요. 포인트는 진짜 돈이 아니에요.</p>
+    <p id="trade-note" class="hint small">5일장은 닷새마다 저녁 6시부터 30분 열려요(한국 시간). 팔려면 홍천군청에서 이번 회차 좌판을 신청해야 해요. 포인트는 진짜 돈이 아니에요.</p>
+  </section>
+
+  <!-- 군청 실내 창구: 민원 / 5일장 좌판 신청 -->
+  <section id="gunchung-panel" class="sheet hidden">
+    <div class="sheet-head"><b id="gunchung-title">🏛️ 군청 창구</b><button id="gunchung-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="gunchung-body"></div>
   </section>
 
   <!-- 군청 공지 게시판: 전체 화면 -->
@@ -183,6 +189,6 @@
   <!-- 잠깐 떴다가 사라지는 알림 -->
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="src/main.js?v=20261218a"></script>
+  <script type="module" src="src/main.js?v=20261219a"></script>
 </body>
 </html>

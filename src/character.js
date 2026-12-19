@@ -6,7 +6,7 @@ const mat = (color) => makeMat(color, { roughness: 0.8 });
 
 // opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기)
 export function createCharacter(opts = {}) {
-  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null } = opts;
+  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null, suit = false, longHair = false } = opts;
   const root = new THREE.Group();   // 위치·방향
   const body = new THREE.Group();   // 걸을 때 통통 튀는 부분
   root.add(body);
@@ -38,7 +38,13 @@ export function createCharacter(opts = {}) {
   torso.position.y = 0.98;
   const overall = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.34, 0.35, 10), mat('#4f6f8f'));
   overall.position.y = 0.8;
+  if (suit) overall.material = mat('#262b36');          // 정장 바지
   top.add(torso, overall);
+  if (suit) {                                          // 정장: 흰 셔츠 앞섶과 넥타이
+    const shirtFront = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.06), mat('#f4f4f0')); shirtFront.position.set(0, 1.05, 0.31);
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.04), mat('#8f2f3b')); tie.position.set(0, 1.03, 0.35);
+    top.add(shirtFront, tie);
+  }
   if (padded) {                       // 두꺼운 패딩 점퍼: 통통한 몸통 + 가로 누빔 줄 + 목도리
     torso.scale.set(1.28, 1.08, 1.32);
     const quilt = mat(new THREE.Color(shirt).multiplyScalar(0.72).getStyle());
@@ -97,6 +103,10 @@ export function createCharacter(opts = {}) {
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.345, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), mat(hair));
     cap.position.set(0, 1.62, -0.02);
     top.add(cap);
+  }
+  if (longHair && hair) {   // 긴 머리: 뒤로 흘러내리는 머리카락
+    const back = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), mat(hair));
+    back.position.set(0, 1.45, -0.12); back.scale.set(1.05, 1.2, 0.8); top.add(back);
   }
   if (beard) {   // 턱수염
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(beard));
