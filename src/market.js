@@ -2,7 +2,7 @@
 // 안전장치: 물건·포인트는 요청을 보내는 순간 먼저 빼고(pending), 서버가 결과를 알려 주면 정산한다.
 // 연결이 끊겨도 pending 은 저장돼 있다가 다시 접속하면 같은 번호(rid)로 다시 보낸다. 서버는 같은 rid 를 두 번 처리하지 않는다.
 import { ITEMS } from './items.js';
-import { marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS } from './market-rules.js';
+import { TEST, MARKET, marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS } from './market-rules.js';
 import { LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
 import { PLOT_COUNT } from './farm-rules.js';
 
@@ -27,7 +27,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
     : op.t === 'mk-buy' ? { t: op.t, rid: op.rid, lid: op.lid, n: op.n } : { t: op.t, rid: op.rid, lid: op.lid });
 
   const connected = () => getRoom() === 'duchon';
-  const clock = (now = Date.now()) => marketClock(now);
+  const clock = (now = Date.now()) => TEST.alwaysOpen ? { open: true, ms: MARKET.openMin * 60000 } : marketClock(now);
   const sellable = () => farm.warehouse().filter((e) => (ITEMS[e.id].kind === 'crop' || ITEMS[e.id].kind === 'fish') && ITEMS[e.id].live);
 
   // 서버에 접속했을 때: 못 끝낸 요청을 다시 보내고 장터 목록·우편을 받는다

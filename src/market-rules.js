@@ -1,6 +1,8 @@
 // 🧺 5일장 규칙: 열리는 시간, 가격 한도. THREE·DOM 을 쓰지 않는다. server/src/market.js 가 같은 값을 복사해 가지고 있고, 시험(tools/test-market.mjs)이 둘이 같은지 본다.
 // 5일장은 실제 시간(한국 시간)으로 닷새마다 저녁 6시부터 30분만 열려요. 첫 장날 2026-12-18, 다음 12/23, 12/28, 1/2 ...
 export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
+// 🧪 시험용: true 면 5일장이 늘 열려 있는 것으로 봐요(실제 닷새 일정은 그대로 두고 화면·거래만 열림). 정식 출시 전에 false 로 되돌리세요. 서버는 server/wrangler.toml 의 MARKET_ALWAYS_OPEN 과 같이 바꿔요.
+export const TEST = { alwaysOpen: true };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99;
 export const MAX_MY_LISTINGS = 5;          // 내가 동시에 내놓을 수 있는 칸 수
 export const MERCHANT_SEC = [60, 120];     // 가상 상인이 시세 이하 물건을 사 가기까지 걸리는 시간(초)
