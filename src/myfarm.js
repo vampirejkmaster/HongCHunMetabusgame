@@ -84,9 +84,36 @@ export function createMyFarm(scene) {
     root.add(m);
     return m;
   });
+  // 📦 헛간 앞 적재: 퇴비는 포대, 멀칭 비닐은 비닐통으로 개수만큼 쌓아요(쓰면 줄어듦). 너무 많으면 화면엔 최대 개수까지만
+  const stock = new THREE.Group(); root.add(stock);
+  const bagMat = mat('#d8c9a0'), bagTie = mat('#7a5a38'), canMat = mat('#2d2d33'), canLid = mat('#4a4a55');
+  const BX = MYFARM.x + 8.5, FRONT = minZ + 3 + 1.8 + 1.6;    // 헛간 문 앞 (문 자리는 비워 둠)
+  const MAX_BAGS = 60, MAX_CANS = 36;
+  let stockKey = '';
+  function setStock(compost, mulch) {
+    const key = `${compost}:${mulch}`;
+    if (key === stockKey) return;
+    stockKey = key;
+    for (const o of stock.children) o.geometry?.dispose();
+    stock.clear();
+    const add = (geo, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = rot; o.castShadow = true; stock.add(o); };
+    const bag = new THREE.BoxGeometry(0.5, 0.2, 0.34), tie = new THREE.BoxGeometry(0.12, 0.05, 0.36);
+    for (let i = 0; i < Math.min(compost, MAX_BAGS); i++) {          // 포대: 가로 3 × 세로 2 칸씩 층층이, 층마다 방향을 엇갈려요
+      const layer = Math.floor(i / 6), c = i % 6, col = c % 3, row = Math.floor(c / 3);
+      const x = BX - 2.4 + col * 0.52, z = FRONT + row * 0.4, y = 0.11 + layer * 0.21;
+      add(bag, bagMat, x, y, z, layer % 2 ? 0.08 : -0.06); add(tie, bagTie, x, y + 0.12, z);
+    }
+    const can = new THREE.CylinderGeometry(0.22, 0.22, 0.5, 10), lid = new THREE.CylinderGeometry(0.19, 0.19, 0.05, 10);
+    for (let i = 0; i < Math.min(mulch, MAX_CANS); i++) {            // 비닐통: 가로 3 × 세로 2 칸씩 위로 쌓아요
+      const layer = Math.floor(i / 6), c = i % 6, col = c % 3, row = Math.floor(c / 3);
+      const x = BX + 1.3 + col * 0.5, z = FRONT + row * 0.5, y = 0.25 + layer * 0.5;
+      add(can, canMat, x, y, z); add(lid, canLid, x, y + 0.27, z);
+    }
+  }
+
   scene.add(root);
   return {
-    root, ground, locked,
+    root, ground, locked, setStock,
     setOwned(n) { locked.forEach((m, i) => { m.visible = i >= n; }); },
   };
 }
