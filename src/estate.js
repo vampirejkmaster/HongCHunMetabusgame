@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
+import { buildingName } from './place-names.js';
 
-export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 4, z: 0.2 };
+export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 3.5, z: 16.5 };   // 집터 마을 가운데(비어 있는 오른쪽 자리). 이름은 setFace 가 면 이름으로 바꿔요
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 
@@ -59,5 +60,6 @@ export function createEstate(scene, createCharacter) {
   }
   const t0 = performance.now();
   function update() { staff.update(0.016, 0); staff.root.position.y = heightAt(sx, sz); staff.root.rotation.y = Math.sin((performance.now() - t0) / 2500) * 0.25; }
-  return { updateLabels, update, entrance: { x: sx, z: sz + 1.2 }, shop };
+  const setFace = (regionName) => { tag.textContent = `${ESTATE.emoji} ${buildingName(regionName, 'estate')}`; };
+  return { updateLabels, update, setFace, entrance: { x: sx, z: sz + 1.2 }, shop };
 }
