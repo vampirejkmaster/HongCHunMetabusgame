@@ -1,4 +1,5 @@
-// 🏛️ 홍천군청 실내(별도 맵 x=2900): 사무실 책상 6개. 6곳 중 2곳(① 민원 ② 5일장 좌판 신청)만 직원이 앉아 있고 나머지 4곳은 "직원 채용 중"이에요.
+// 🏛️ 홍천군청 실내(별도 맵 x=2900): 사무실 책상 6개. 6곳 중 3곳(① 민원 ② 5일장 좌판 신청 ③ 주소지 이전)만 직원이 앉아 있고 나머지 3곳은 "직원 채용 중"이에요.
+// ③ 주소지 이전 창구(입주 신청)는 gunchung-ui.js 의 'move' 화면이에요.
 // 군청 현관에 다가가면 저절로 들어오고(main.js 자리 감지), 아래쪽 출입문 앞으로 걸어가면 저절로 나가요. 모두 코드로 그린 모형이고 직원은 가상 인물이에요.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
@@ -11,7 +12,7 @@ export const GC_DOOR = { x: GC.x, z: 15.7 };                       // 여기까�
 export const DESKS = [
   { id: 'civil', open: true, x: -7, z: 4.6, label: '📮 ① 민원', staff: { shirt: '#2f3a52', hair: '#2a2420' } },
   { id: 'stall', open: true, x: 0, z: 4.6, label: '🪧 ② 5일장 좌판 신청', staff: { shirt: '#3b3f4a', hair: '#4a2f22', longHair: true } },
-  { id: 'd3', open: false, x: 7, z: 4.6, label: '💼 ③ 직원 채용 중' },
+  { id: 'move', open: true, x: 7, z: 4.6, label: '🏠 ③ 주소지 이전', staff: { shirt: '#3a5a48', hair: '#2a2420' } },
   { id: 'd4', open: false, x: -7, z: 9.6, label: '💼 ④ 직원 채용 중' },
   { id: 'd5', open: false, x: 0, z: 9.6, label: '💼 ⑤ 직원 채용 중' },
   { id: 'd6', open: false, x: 7, z: 9.6, label: '💼 ⑥ 직원 채용 중' },
