@@ -113,7 +113,7 @@ player.root.position.set(27, heightAt(27, 17), 17);
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
 const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
-const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); });
+const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); }, () => { if (area === 'myfarm' && playing) toast('🌿 밭에 잡초가 났어요! 잡초를 눌러 뽑지 않으면 수확 품질이 한 단계 내려가요', 4200); });
 farm.restore(save.data.farm);
 const homes = createHomes(scene, weather.season);
 // 집터: 서버가 정해 주기 전(또는 혼자 놀기)에는 저장해 둔 번호, 없으면 아이디로 정한 번호
@@ -509,6 +509,9 @@ function updatePlayer(dt) {
       nx = clamp(nx, FEST_BOUNDS.minX, FEST_BOUNDS.maxX); nz = clamp(nz, FEST_BOUNDS.minZ, FEST_BOUNDS.maxZ);
     } else if (area === 'myfarm') {
       nx = clamp(nx, MF_BOUNDS.minX, MF_BOUNDS.maxX); nz = clamp(nz, MF_BOUNDS.minZ, MF_BOUNDS.maxZ);
+      // 밭은 밟고 다닐 수 없다: 막히면 한쪽 축으로 미끄러지며 밭 둘레를 따라 걷는다
+      const inField = (x, z) => farm.plots.slice(0, farm.owned).some((v) => Math.abs(x - v.x) < FIELD.w / 2 + 0.1 && Math.abs(z - v.z) < FIELD.d / 2 + 0.1);
+      if (inField(nx, nz)) { if (!inField(nx, p.z)) nz = p.z; else if (!inField(p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
     } else if (area === 'bazaar') {
       nx = clamp(nx, BZ_BOUNDS.minX, BZ_BOUNDS.maxX); nz = clamp(nz, BZ_BOUNDS.minZ, BZ_BOUNDS.maxZ);
     } else if (area === 'hongcheon') {
@@ -648,6 +651,10 @@ function startTill(i) {
   busy = { i, left: farm.tillSeconds() };
 }
 function arrive(i, kind) {
+  if (kind === 'pullweed') {                       // 자라는 동안 난 잡초 뽑기
+    if (farm.pullWeeds(i)) toast('🌿 잡초를 뽑았어요! 품질이 내려가지 않아요', 2200);
+    return;
+  }
   const ph = farm.phase(i);
   if (ph === 'wild') {
     if (kind) startTill(i);
@@ -1229,7 +1236,7 @@ let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
-  if (playing && farm.expire()) { busy = null; toast('🌿 1시간 안에 수확하지 못해 밭에 돌과 풀이 다시 났어요', 4000); }
+  if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 일주일 동안 심지 않은 밭에 돌과 풀이 다시 났어요', 4000); }
   farm.update();
   if (area === 'duchon') estate.update();
   if (area === 'myfarm') myfarm.setOwned(farm.owned);

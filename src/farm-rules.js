@@ -1,9 +1,17 @@
 // 농사 5단계 규칙, 시간·가격 상수, 보관함. THREE 를 쓰지 않는다 (시험: node tools/test-farm-rules.mjs).
 import { ITEMS } from './items.js';
+import { GAME_DAY_MS } from './game-time.js';
 
 // ---- 시간(초). 수확까지 걸리는 시간(GROW)은 아직 미정이라 임시 값 ----
 export const TILL_SEC = 4, TILL_SEC_HAND = 10;   // 밭갈기: 도구 / 맨손
-export const CYCLE_SEC = 3600;     // 농사를 시작하고 이 시간 안에 수확하지 못하면 돌·풀밭으로 돌아간다
+const DAY = GAME_DAY_MS / 1000;    // 게임 하루(실제 48분)를 초로
+export const WEED_SEC = 7 * DAY;   // 밭을 갈거나 수확한 뒤 게임 시간 일주일 동안 작물을 심지 않으면 돌·풀밭으로 돌아간다
+export const COMPOST_KEEP_SEC = 5 * DAY;   // 퇴비는 한 번 뿌리면 게임 시간 5일 동안 다시 안 뿌려도 된다 (퇴비 단계를 건너뛴다)
+export const SPRK_SEC = 10 * DAY;  // 스프링쿨러는 설치하고 게임 시간 10일 뒤에 사라진다
+export const SPRK_PRICE = 100;     // 스프링쿨러 한 개 값(P)
+export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
+export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 10% 최상)
+export const WEED_GROW_LO = 0.25, WEED_GROW_HI = 0.75;   // 작물이 자라는 시간의 이만큼 지났을 때 잡초가 난다
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
 export const MULCH_SEC = 10;
 export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 이 동안 물을 줄 수 있다
@@ -57,6 +65,7 @@ export const SHOP = [
   ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice, cat: 'seed' })),
   { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3, cat: 'tool' },
   { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2, cat: 'tool' },
+  { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: 100, sprinkler: true, cat: 'tool' },
   { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1, cat: 'tool' },
 ];
 // 종묘사 탭 (구매 창을 갈래별로 나눈다)
@@ -84,15 +93,18 @@ export function newFarm() {
     // 보관함: 수확 박스 + 낱개(산 것·돌려받은 것). capacity 는 나중에 창고를 살 때 쓴다 (null = 제한 없음)
     storage: { boxes: [], loose: {}, stacks: {}, capacity: null },   // stacks: 창고에 쌓는 물건(물고기 등) { 아이디: [하,중,상,최상 개수] }
     owned: START_PLOTS,                          // 가진 밭 수 (앞에서부터 plots[0..owned-1])
+    sprk: Array(PLOT_COUNT / 2).fill(null),      // 스프링쿨러 자리 5곳(밭 2개당 1곳): 설치한 때 또는 null
     plots: Array.from({ length: PLOT_COUNT }, newPlot),
   };
 }
 
 // 심을 때 정해진 땅 등급 배수(gm)로 자라는 시간을 잰다 (자라는 도중에 등급이 바뀌어도 그대로)
 const growOf = (c) => growSecOf(c.id, c.off, c.gm ?? 1);
+// 뿌려 둔 퇴비가 아직 유효한지: 멀칭·작물이 올라간 뒤엔 그대로, 그 전엔 5일 안에서만
+const compostOk = (p, now) => p.compost !== null && (p.mulch !== null || !!p.crop || now - p.compost < COMPOST_KEEP_SEC);
 export function phaseOf(p, now) {
   if (!p.tilled) return 'wild';
-  if (p.compost === null) return 'cleared';
+  if (!compostOk(p, now)) return 'cleared';
   if (now - p.compost < COMPOST_SEC) return 'composting';
   if (p.mulch === null) return 'composted';
   if (now - p.mulch < MULCH_SEC) return 'mulching';
@@ -132,17 +144,18 @@ export function till(f, i, now, random = Math.random) {
   if (broke) f.items[broke]--;
   return { tool, broke };
 }
-// 시간 안에 수확하지 못한 밭을 처음으로 되돌린다. 되돌린 밭 수
+// 게임 시간 일주일 동안 심지 않은 밭을 처음으로 되돌린다(돌·풀이 다시 남). 되돌린 밭 수. 수명이 다한 스프링쿨러도 치운다
 export function expire(f, now) {
   let n = 0;
-  f.plots.forEach((p, i) => { if (p.t0 !== null && now - p.t0 >= CYCLE_SEC) { f.plots[i] = newPlot(p.lv, p.hv, p.lh); n++; } });
+  f.plots.forEach((p, i) => { if (p.t0 !== null && !p.crop && now - p.t0 >= WEED_SEC) { f.plots[i] = newPlot(p.lv, p.hv, p.lh); n++; } });
+  f.sprk.forEach((t, k) => { if (t !== null && now - t >= SPRK_SEC) f.sprk[k] = null; });   // 스프링쿨러는 10일 뒤 사라진다
   return n;
 }
 export function spreadCompost(f, i, now) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'cleared' || f.items.compost <= 0) return false;
   f.items.compost--; p.compost = now;
-  p.t0 ??= now;            // 수확한 뒤 다시 시작하는 농사
+  p.t0 ??= now;
   return true;
 }
 export function layMulch(f, i, now) {
@@ -152,17 +165,36 @@ export function layMulch(f, i, now) {
   return true;
 }
 // season: 지금 계절(spring summer autumn winter). 제철이 아니면 off
-export function plant(f, i, id, now, season = 'summer') {
+export function plant(f, i, id, now, season = 'summer', random = Math.random) {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
   f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season), gm: LAND_GROW_MULT[p.lv] ?? 1 };
+  p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());   // 이때쯤 잡초가 난다
   return true;
+}
+// 자라는 동안 잡초가 났고 아직 안 뽑았으면 true
+export const weedy = (p, now) => !!p.crop && Number.isFinite(p.crop.wk) && now >= p.crop.wk && !p.crop.pulled;
+export function pullWeeds(f, i, now) {
+  const p = f.plots[i];
+  if (!p || !weedy(p, now)) return false;
+  p.crop.pulled = true;
+  return true;
+}
+// ---- 스프링쿨러: 밭 2개(i=2k, 2k+1) 사이에 하나. 켜져 있는 동안 자동으로 물을 준다 ----
+export const sprinklerOn = (f, i, now) => { const t = f.sprk[Math.floor(i / 2)]; return t !== null && t !== undefined && now - t < SPRK_SEC; };
+export const sprinklerCount = (f) => f.sprk.filter((t) => t !== null).length;
+// 사면 비어 있는 첫 자리(밭 두 칸 사이)에 바로 설치된다. 밭을 몇 개 가졌든 살 수 있다. 설치한 자리 번호를 돌려준다
+export function buySprinkler(f, wallet, now) {
+  const k = f.sprk.findIndex((t) => t === null);
+  if (k < 0 || wallet.points < SPRK_PRICE) return -1;
+  wallet.points -= SPRK_PRICE; f.sprk[k] = now;
+  return k;
 }
 // 심은 뒤 수확하기 전까지 (싹이 틀 때와 자라는 동안) 줄 수 있다
 export function water(f, i, now) {
   const p = f.plots[i];
   const ph = phaseOf(p, now);
-  if ((ph !== 'planting' && ph !== 'growing') || p.crop.water >= WATER_MAX) return false;
+  if ((ph !== 'planting' && ph !== 'growing') || p.crop.water >= WATER_MAX || sprinklerOn(f, i, now)) return false;   // 스프링쿨러가 있으면 물 주기 단계가 없다
   p.crop.water++;
   return true;
 }
@@ -171,11 +203,14 @@ export function water(f, i, now) {
 export function harvest(f, i, now, random = Math.random) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'ripe') return null;
-  const { id, water, off } = p.crop;
-  const grade = gradeOf(water, random);
-  const box = { crop: id, grade, qty: yieldOf(id, off) };
+  const { id, off } = p.crop;
+  const water = sprinklerOn(f, i, now) ? Math.min(SPRK_WATER, Math.max(p.crop.water, SPRK_WATER)) : p.crop.water;
+  let grade = gradeOf(water, random);
+  const weedDown = grade > 0 && weedy(p, now);          // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
+  if (weedDown) grade--;
+  const box = { crop: id, grade, qty: yieldOf(id, off), ...(weedDown ? { weedDown: true } : {}) };
   if (grade >= 0) f.storage.boxes.push(box);
-  p.compost = p.mulch = p.crop = p.t0 = null;
+  p.mulch = p.crop = null; p.t0 = now;                  // 퇴비는 그대로 남아 5일 동안 건너뛴다. 일주일 안에 다시 심지 않으면 잡초가 난다
   p.lh = now;                                         // 수확하면 7일을 다시 센다
   if (grade < 0) return { rotten: true, crop: id };
   if (p.lv < LAND_MAX && ++p.hv >= LAND_HARVESTS) { p.lv++; p.hv = 0; box.landUp = p.lv; }
@@ -318,12 +353,13 @@ export function restore(snap, now) {
     return f;
   }
   f.owned = Math.max(START_PLOTS, int(snap.owned ?? START_PLOTS, PLOT_COUNT));
+  f.sprk = f.sprk.map((_, k) => time(snap.sprk?.[k]));
   f.plots = f.plots.map((blank, i) => {
     const s = snap.plots?.[i];
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
-      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1 } : null;
+      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1, ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}) } : null;
     return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, LAND_MAX), hv: int(s.hv, LAND_HARVESTS - 1), lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh) };
   });
   return f;

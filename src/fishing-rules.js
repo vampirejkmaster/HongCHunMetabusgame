@@ -15,7 +15,7 @@ export function createFight(strength, rand = Math.random) {
   return {
     s, progress: 0.18, tension: 0.1, status: 'fight', t: 0,
     surgeLeft: 0, nextSurge: 1.2 + rand() * 0.8, surge: 0, rand, over: 0,
-    rate: 0.29 - 0.08 * s,                    // 큰 놈은 느리게 감긴다
+    rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
