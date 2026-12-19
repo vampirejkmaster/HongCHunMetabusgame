@@ -434,3 +434,23 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .clerk-say { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
 .stall-order { margin: 4px 0 8px 18px; padding: 0; font-size: 13px; }
 #gunchung-body textarea { border: 2px solid #e0d4b8; border-radius: 12px; padding: 8px; font: inherit; margin-bottom: 8px; background: #fffdf6; }
+
+/* 🏠 주소지 이전 창구(입주 신청) */
+.move-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.move-btn { border: 2px solid #e8d49a; background: var(--cream-dim); border-radius: 12px; padding: 8px 4px; font: inherit; font-size: 14px; cursor: pointer; }
+.move-btn.sel { background: var(--green); color: #fff; border-color: #3a5c2a; }
+.move-detail { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
+.confirm-box { margin-top: 10px; background: #fff0d8; border: 2px solid #e0a83a; border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.btns2 { display: flex; gap: 8px; margin-top: 8px; }
+.btns2 button { flex: 1; }
+.wait-dots { text-align: center; font-size: 15px; margin: 18px 0; animation: wait-blink 1s ease-in-out infinite; }
+.count-big { text-align: center; font-size: 64px; font-weight: 700; margin: 8px 0; }
+.congrats { text-align: center; font-size: 16px; font-weight: 700; margin: 10px 0 6px; }
+.id-card { background: linear-gradient(135deg, #f3efe0, #dfe9d4); border: 3px solid #6c8f55; border-radius: 14px; padding: 10px 12px; margin: 8px 0; font-size: 13px; line-height: 1.6; }
+.id-head { font-weight: 700; font-size: 15px; border-bottom: 2px solid #6c8f55; margin-bottom: 6px; }
+.id-head small { font-weight: 400; font-size: 11px; color: var(--ink-soft); }
+.id-body { display: flex; gap: 10px; align-items: center; }
+.id-photo { font-size: 40px; background: #fff; border: 2px solid #b7c8a5; border-radius: 8px; width: 56px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.id-foot { text-align: right; font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
+@keyframes wait-blink { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .wait-dots { animation: none; } }
