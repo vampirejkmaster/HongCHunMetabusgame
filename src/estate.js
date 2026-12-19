@@ -5,7 +5,7 @@ import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 import { buildingName } from './place-names.js';
 
-export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 6, z: 0 };   // 맵 중앙(어르신 평상 오른쪽). 이름은 setFace 가 면 이름으로 바꿔요
+export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 3.5, z: 16.5 };   // 집터 마을 가운데(비어 있는 오른쪽 자리). 이름은 setFace 가 면 이름으로 바꿔요
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 
