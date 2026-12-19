@@ -9,10 +9,10 @@ export const MYFARM = { x: 2600, z: 0 };
 export const MF_BOUNDS = { minX: MYFARM.x - 13, maxX: MYFARM.x + 13, minZ: -24, maxZ: 15 };
 export const MF_SPAWN = { x: MYFARM.x, z: 11 };
 export const MF_EXIT = { x: MYFARM.x, z: 13.5 };           // 두촌면으로 나가는 대문 자리
-// 밭 가운데 좌표 (왼쪽 열 → 오른쪽 열, 위에서 아래로가 아니라 가까운 쪽부터 채우도록 북→남 순서)
+// 밭 가운데 좌표 (왼쪽 열 → 오른쪽 열, 입구(남쪽)에서 가까운 앞쪽부터 채우도록 남→북 순서)
 export const FIELD_SLOTS = Array.from({ length: PLOT_COUNT }, (_, i) => ({
   x: MYFARM.x + (i % 2 ? 1 : -1) * (FIELD.w / 2 + 1.1),
-  z: -20 + Math.floor(i / 2) * (FIELD.d + 1.9) + 1.8,
+  z: 9 - Math.floor(i / 2) * (FIELD.d + 1.9) - 1.8,
 }));
 
 const mat = makeMat;
@@ -32,6 +32,50 @@ export function createMyFarm(scene) {
   // 대문 기둥과 푯말
   for (const dx of [-2, 2]) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.2, 0.3), wood); g.position.set(MYFARM.x + dx, 1.1, maxZ); g.castShadow = true; root.add(g); }
   const sign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.6, 0.12), mat('#e9d9b0')); sign.position.set(MYFARM.x, 2.2, maxZ); root.add(sign);
+
+
+  // 🌳 주변 꾸미기: 울타리 밖 나무숲·들꽃·바위, 울타리 안 가장자리 꽃밭·허수아비·장독대·헛간·연못(눈에 보이기만 하고 걷는 데 방해 안 됨)
+  let seed = 20261219; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const trunk = mat('#7a5634'), leafA = mat('#4f8f45'), leafB = mat('#3f7a3c'), leafC = mat('#6aa650');
+  const put = (geo, m, x, y, z, rot = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = rot; o.castShadow = true; root.add(o); return o; };
+  const tree = (x, z, k) => {
+    const h = 1.6 + k * 1.4; put(new THREE.CylinderGeometry(0.22, 0.3, h, 6), trunk, x, h / 2, z);
+    const m = k > 0.55 ? leafA : leafB;
+    put(new THREE.ConeGeometry(1.5 + k, 2.6 + k * 1.6, 7), m, x, h + 1.1, z); put(new THREE.ConeGeometry(1.1 + k * 0.7, 2.1 + k, 7), m, x, h + 2.4 + k * 0.6, z);
+  };
+  const bush = (x, z, k) => put(new THREE.IcosahedronGeometry(0.6 + k * 0.5, 0), k > 0.5 ? leafC : leafA, x, 0.4, z, rnd() * 6);
+  const rock = (x, z, k) => put(new THREE.DodecahedronGeometry(0.5 + k * 0.7, 0), mat('#9a9a94'), x, 0.3, z, rnd() * 6);
+  const flower = (x, z) => { const c = ['#f4c542', '#ef7b8a', '#ffffff', '#b58be0'][Math.floor(rnd() * 4)]; put(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 4), leafB, x, 0.2, z); put(new THREE.SphereGeometry(0.13, 6, 5), mat(c), x, 0.45, z); };
+  // 울타리 밖: 한 바퀴 둘러 나무·덤불·바위를 흩뿌려요(대문 앞 길은 비워 둠)
+  const out = (x, z) => !(z > maxZ - 6 && Math.abs(x - MYFARM.x) < 6);
+  for (let i = 0; i < 70; i++) {
+    const x = MYFARM.x + (rnd() * 2 - 1) * 38, z = (rnd() * 2 - 1) * 38 - 4;
+    if (x > minX - 2.5 && x < maxX + 2.5 && z > minZ - 2.5 && z < maxZ + 2.5) continue;
+    if (!out(x, z)) continue;
+    const k = rnd(); if (k < 0.55) tree(x, z, rnd()); else if (k < 0.8) bush(x, z, rnd()); else rock(x, z, rnd());
+  }
+  for (let i = 0; i < 60; i++) { const x = MYFARM.x + (rnd() * 2 - 1) * 30, z = (rnd() * 2 - 1) * 30; if (x > minX - 0.5 && x < maxX + 0.5 && z > minZ - 0.5 && z < maxZ + 0.5) continue; flower(x, z); }
+  // 울타리 안 가장자리: 양옆 꽃밭과 덤불, 북쪽 헛간·장독대·허수아비
+  for (let i = 0; i < 46; i++) { const side = i % 2 ? 1 : -1, x = MYFARM.x + side * (9.4 + rnd() * 2.8), z = minZ + 1 + rnd() * (maxZ - minZ - 4); if (rnd() < 0.7) flower(x, z); else bush(x, z, rnd() * 0.6); }
+  for (let i = 0; i < 10; i++) bush(MYFARM.x + (rnd() * 2 - 1) * 11.5, minZ + 0.9 + rnd() * 0.6, rnd() * 0.5);
+  // 헛간
+  { const bx = MYFARM.x + 8.5, bz = minZ + 3;
+    put(new THREE.BoxGeometry(5, 2.8, 3.6), mat('#b5533c'), bx, 1.4, bz);
+    const roof = put(new THREE.CylinderGeometry(0.01, 3.2, 1.6, 4), mat('#6b4a36'), bx, 3.6, bz, Math.PI / 4); roof.scale.set(1, 1, 0.72);
+    put(new THREE.BoxGeometry(1.4, 2.0, 0.1), mat('#e9d9b0'), bx, 1.0, bz + 1.85); }
+  // 장독대
+  for (let i = 0; i < 4; i++) { const jx = MYFARM.x - 9.5 + (i % 2) * 1.1, jz = minZ + 2 + Math.floor(i / 2) * 1.1; put(new THREE.CylinderGeometry(0.4, 0.34, 0.7, 8), mat('#8a5a3c'), jx, 0.35, jz); put(new THREE.CylinderGeometry(0.28, 0.4, 0.14, 8), mat('#6f452c'), jx, 0.77, jz); }
+  // 허수아비: 밭 사이 빈 곳이 아니라 오른쪽 가장자리
+  { const sx = MYFARM.x + 10.6, sz = 1;
+    put(new THREE.CylinderGeometry(0.06, 0.06, 2, 5), wood, sx, 1, sz); put(new THREE.BoxGeometry(1.6, 0.08, 0.08), wood, sx, 1.5, sz);
+    put(new THREE.SphereGeometry(0.28, 8, 6), mat('#e8c98a'), sx, 2.1, sz); put(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 10), mat('#c9a455'), sx, 2.35, sz); put(new THREE.CylinderGeometry(0.26, 0.3, 0.3, 8), mat('#c9a455'), sx, 2.5, sz);
+    put(new THREE.BoxGeometry(0.9, 0.9, 0.3), mat('#5b7fb5'), sx, 1.2, sz); }
+  // 작은 연못
+  { const px = MYFARM.x - 10.2, pz = 5;
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), mat('#6fb4d6')); pond.rotation.x = -Math.PI / 2; pond.position.set(px, 0.03, pz); root.add(pond);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; rock(px + Math.cos(a) * 2.4, pz + Math.sin(a) * 2.4, 0.15); } }
+  // 의자 겸 평상 옆 나무 그늘 한 그루씩 (대문 양옆)
+  tree(MYFARM.x - 11.2, maxZ - 2.5, 0.5); tree(MYFARM.x + 11.2, maxZ - 2.5, 0.4);
 
   // 잠긴 자리: 눌러 보면 부동산 안내가 나오도록 눌릴 수 있는 풀밭 판
   const locked = FIELD_SLOTS.map((s, i) => {

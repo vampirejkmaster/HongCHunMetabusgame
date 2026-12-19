@@ -14,28 +14,32 @@ export function createFight(strength, rand = Math.random) {
   const s = Math.min(1, Math.max(0, strength));
   return {
     s, progress: 0.18, tension: 0.1, status: 'fight', t: 0,
-    surgeLeft: 0, nextSurge: 0.6 + rand() * 0.8, surge: 0, rand,
+    surgeLeft: 0, nextSurge: 1.2 + rand() * 0.8, surge: 0, rand, over: 0,
     rate: 0.29 - 0.08 * s,                    // 큰 놈은 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
+export const SURGE_WARN = 0.8;      // 세게 당기기 전에 미리 알려 주는 시간(초): 이때 손을 놓을 준비를 해요
+export const SNAP_GRACE = 0.4;      // 줄이 가득 찬 뒤 이 시간 안에 놓으면 끊기지 않아요(초)
+export const isWarning = (f) => f.surgeLeft <= 0 && f.nextSurge > 0 && f.nextSurge < SURGE_WARN;
 // dt초 지남, reeling: 릴 버튼을 누르는 중인지. status 가 'win' | 'snap'(줄 끊김) | 'lost'(놓침) 으로 바뀌면 끝
 export function stepFight(f, dt, reeling) {
   if (f.status !== 'fight') return f;
   f.t += dt;
   f.nextSurge -= dt;
-  if (f.surgeLeft > 0) { f.surgeLeft -= dt; if (f.surgeLeft <= 0) { f.surge = 0; f.nextSurge = (1.2 - 0.6 * f.s) + f.rand() * (1.2 - 0.5 * f.s); } }
+  if (f.surgeLeft > 0) { f.surgeLeft -= dt; if (f.surgeLeft <= 0) { f.surge = 0; f.nextSurge = (1.6 - 0.6 * f.s) + f.rand() * (1.4 - 0.5 * f.s); } }
   else if (f.nextSurge <= 0) { f.surgeLeft = 0.6 + f.rand() * (0.5 + 0.6 * f.s); f.surge = 0.12 + 0.88 * f.s * (0.7 + 0.3 * f.rand()); }
   const surging = f.surgeLeft > 0;
   if (reeling) {
     f.progress += f.rate * (surging ? 0.25 : 1) * dt;
-    f.tension += (0.25 + (surging ? f.surge * 1.5 : 0.08 * f.s)) * dt;
+    f.tension += (0.22 + (surging ? f.surge * 1.0 : 0.06 * f.s)) * dt;
   } else {
-    f.tension -= 0.65 * dt;
+    f.tension -= 0.9 * dt;
     f.progress -= (surging ? 0.14 + 0.1 * f.s : 0.03) * dt;
   }
   f.tension = Math.min(1, Math.max(0, f.tension));
-  if (f.tension >= 1) f.status = 'snap';
+  if (f.tension >= 1) { f.over += dt; if (f.over >= SNAP_GRACE) f.status = 'snap'; } else f.over = 0;
+  if (f.status === 'snap') return f;
   else if (f.progress >= 1) f.status = 'win';
   else if (f.progress <= 0) f.status = 'lost';
   return f;

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD, hookChance, biteWindowOf } from './fish-data.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, vibeMs, BITE_WINDOW } from './fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, BITE_WINDOW } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -219,8 +219,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       prog.style.width = `${Math.round(fight.progress * 100)}%`;
       tens.style.width = `${Math.round(fight.tension * 100)}%`;
       tens.className = fight.tension > 0.75 ? 'danger' : '';
-      gauge.classList.toggle('surge', sg);
-      setMsg(sg ? '⚠️ 세게 당겨요! 잠깐 놓으세요!' : fight.tension > 0.75 ? '줄이 팽팽해요, 잠깐 놓으세요' : '지금이에요! 꾹 눌러 감으세요', sg ? 'hot' : '');
+      gauge.classList.toggle('surge', sg || isWarning(fight));
+      setMsg(sg ? '⚠️ 세게 당겨요! 잠깐 놓으세요!' : isWarning(fight) ? '👀 곧 세게 당겨요! 손 놓을 준비!' : fight.tension > 0.75 ? '줄이 팽팽해요, 잠깐 놓으세요' : '지금이에요! 꾹 눌러 감으세요', sg ? 'hot' : '');
       if (sg && t - vibeAt > 0.25) { vibeAt = t; vibrate(vibeMs(fight.s)); }                       // 큰 놈일수록 길게 진동
       // 물고기 그림자: 찌 아래에서 좌우로 요동 (surge 땐 크게)
       shadow.position.set(bx + Math.sin(t * (sg ? 14 : 5)) * (sg ? 0.5 : 0.2) * (0.5 + fight.s), water + 0.01, bz);
