@@ -1,8 +1,8 @@
 // 🧺 5일장 규칙: 열리는 시간, 가격 한도. THREE·DOM 을 쓰지 않는다. server/src/market.js 가 같은 값을 복사해 가지고 있고, 시험(tools/test-market.mjs)이 둘이 같은지 본다.
 // 5일장은 실제 시간(한국 시간)으로 닷새마다 저녁 6시부터 30분만 열려요. 첫 장날 2026-12-18, 다음 12/23, 12/28, 1/2 ...
 export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
-// 🧪 시험용: true 면 5일장이 늘 열려 있는 것으로 봐요(실제 닷새 일정은 그대로 두고 화면·거래만 열림). 정식 출시 전에 false 로 되돌리세요. 서버는 server/wrangler.toml 의 MARKET_ALWAYS_OPEN 과 같이 바꿔요.
-export const TEST = { alwaysOpen: true };
+// 🧪 시험용: true 면 5일장이 늘 열려 있는 것으로 봐요(지금은 꺼 둠: 실제 닷새마다 18:00~18:30만 열려요)(실제 닷새 일정은 그대로 두고 화면·거래만 열림). 정식 출시 전에 false 로 되돌리세요. 서버는 server/wrangler.toml 의 MARKET_ALWAYS_OPEN 과 같이 바꿔요.
+export const TEST = { alwaysOpen: false };
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지(나중에 늘리기 쉽게 상수로), 한 자리 STALL_PRICE P. server/src/market.js 와 같은 값
 export const STALL_MAX = 10, STALL_PRICE = 5000;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)

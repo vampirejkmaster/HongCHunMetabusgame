@@ -12,7 +12,3 @@ class_name = "Room"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
-
-# 🧪 시험용: 5일장을 늘 열어 둬요. 정식 출시 전에 이 두 줄을 지우세요(그러면 실제 닷새마다 18:00~18:30만 열려요).
-[vars]
-MARKET_ALWAYS_OPEN = "1"
