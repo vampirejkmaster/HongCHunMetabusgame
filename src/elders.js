@@ -5,7 +5,7 @@ import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 import { CHATS, STORIES, HELLO_REPLIES, RELEASE_REPLY, lineSeconds } from './elder-talk.js';
 
-export const ELDER_CENTER = { x: -5, z: 3.4 };   // 가운데 흙길 남쪽 옆 (길 위가 아니라 옆에 둔다)
+export const ELDER_CENTER = { x: -6, z: 0 };   // 맵 가운데(땅 한가운데 0,0 바로 왼쪽). 부동산은 그 오른쪽
 export const GATE_R = 4.4;                       // 인사 전에는 이 안으로 들어갈 수 없다
 export const NEAR_R = 5.4;                       // 여기까지 오면 손을 모으고 인사 버튼이 뜬다
 const PLAT = { w: 4.8, d: 3.4, h: 0.4 };

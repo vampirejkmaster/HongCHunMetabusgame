@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
+import { buildingName } from './place-names.js';
 
 export const PLACES = [
   { id: 'school', name: '두촌초등학교', emoji: '🏫', x: -5, z: 11.3, rot: 0.15 },
@@ -109,7 +110,7 @@ export function createPlaces(scene) {
     if (p.id === 'coop') { const e = g.localToWorld(new THREE.Vector3(0.6, 0, 4.4)); entrances.coopStaff = { x: e.x, z: e.z, rot: p.rot }; }   // 안내 직원 자리(출입문 옆, 길 쪽을 본다)
     const el = document.createElement('div');
     el.className = 'tag sign';
-    el.textContent = `${p.emoji} ${p.name}`;
+    el.textContent = `${p.emoji} ${p.name}`;   // 면 이름이 정해지면 setFace 가 바꿔요
     labelsEl.appendChild(el);
     return { ...p, el, pos: new THREE.Vector3(p.x, heightAt(p.x, p.z) + 6, p.z) };
   });
@@ -124,5 +125,9 @@ export function createPlaces(scene) {
       if (visible) it.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { updateLabels, entrances };
+  // 내가 있는 면 이름을 앞에 붙여 건물 이름표를 바꾼다 (예: 화촌면 → 화촌초등학교)
+  function setFace(regionName) {
+    for (const it of items) { it.name = buildingName(regionName, it.id); it.el.textContent = `${it.emoji} ${it.name}`; }
+  }
+  return { updateLabels, entrances, setFace };
 }

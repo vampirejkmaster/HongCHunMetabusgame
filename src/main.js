@@ -4,6 +4,7 @@ import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
 import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
+import { buildingName } from './place-names.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
 import { isInSeason, WATER_MAX, ROT_WATER } from './farm-rules.js';
@@ -123,6 +124,8 @@ const residence = createResidence(save);                // 입주한 면(첫 접
 let curFace = residence.region || 'duchon';              // 지금 있는 면(모든 면이 두촌면 지도를 똑같이 써요)
 const curR = () => REGIONS.find((x) => x.id === curFace) || REGIONS.find((x) => x.id === 'duchon');
 const faceName = () => curR().name;
+const bname = (id) => buildingName(faceName(), id);       // 건물 이름 = 내 면 + 건물 종류
+const applyFaceNames = () => { places.setFace(faceName()); estate.setFace(faceName()); };
 farm.restore(save.data.farm);
 const homes = createHomes(scene, weather.season);
 // 집터: 서버가 정해 주기 전(또는 혼자 놀기)에는 저장해 둔 번호, 없으면 아이디로 정한 번호
@@ -149,6 +152,7 @@ const gmarket = createGMarket(scene, createCharacter);
 const gunchung = createGunchung(scene, createCharacter);
 const myfarm = createMyFarm(scene);
 const estate = createEstate(scene, createCharacter);
+applyFaceNames();
 const fr = createFishRiver(scene);                       // 홍천강 낚시터(하류·중류·상류)
 const fest = createFestival(scene, createCharacter);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
@@ -636,8 +640,8 @@ function autoGo(msg, goal) {
     autoShopWalking = true;
   }, 1800);
 }
-const needShop = (what) => autoGo(`${what} 없어요.<br><b>두촌농협</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
-const needEstate = () => autoGo('🔒 잠긴 밭이에요.<br>밭은 <b>두촌부동산</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)', () => estate.entrance);
+const needShop = (what) => autoGo(`${what} 없어요.<br><b>${bname('coop')}</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
+const needEstate = () => autoGo(`🔒 잠긴 밭이에요.<br>밭은 <b>${bname('estate')}</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => estate.entrance);
 
 // 🟨 지금 일하는 밭 표시: 밭 가까이 가면 그 밭 둘레에 노란 테두리가 깜빡여요 (행동 버튼도 이 밭 기준)
 const joyPad = document.getElementById('fish-pad');
@@ -882,9 +886,9 @@ const hud = document.getElementById('hud');
 const grid = document.getElementById('region-grid');
 let playing = false;
 
+const regionBtns = [];
 REGIONS.forEach((r) => {
   const b = document.createElement('button');
-  b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : '');
   b.textContent = r.name;
   b.addEventListener('click', () => {
     if (r.open && !residence.canEnter(r.id)) toast(`${BLOCK_MSG}<br><small>(이전 비용 ${TRANSFER_COST.toLocaleString('ko-KR')}P · 추후 열려요)</small>`, 3000);
@@ -892,10 +896,17 @@ REGIONS.forEach((r) => {
     else toast(`🚧 <b>${r.name}</b>은(는) 추후 업로드 예정이에요`);
   });
   grid.appendChild(b);
+  regionBtns.push([r, b]);
 });
+// 활성(눌림 가능) 색은 지금 입주 상태로 다시 계산해요. 화면이 처음 만들어진 뒤에 입주하면(첫 접속) 예전에는 입주한 면이 비활성으로 남았어요
+function refreshRegionButtons() {
+  regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
+}
+refreshRegionButtons();
 
 function enterRegion(r) {
   if (r.myeon) curFace = r.id;
+  applyFaceNames();
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
   const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null);
@@ -1235,8 +1246,8 @@ function enterFishArea(id) {
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
   { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 표를 골라 보세요', 1400); setSheet('ticket'); } },
-  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast('🏪 두촌농협 종묘사예요. ' + coopStaff.recommend(), 3200); setSheet('coop'); } },
-  { area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast('🏢 두촌부동산이에요. 밭을 사거나 내놓을 수 있어요', 2000); setSheet('estate'); } },
+  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast(`🏪 ${bname('coop')} 종묘사예요. ` + coopStaff.recommend(), 3200); setSheet('coop'); } },
+  { area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast(`🏢 ${bname('estate')}이에요. 밭을 사거나 내놓을 수 있어요`, 2000); setSheet('estate'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 메뉴를 골라 보세요', 1600); setSheet('chicken'); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
@@ -1291,7 +1302,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         playing = false; cancelTarget(); keys.clear(); fishing.setPlace(null);
         setSheet(null);
         hud.classList.add('hidden');
-        regionScreen.classList.remove('hidden');
+        refreshRegionButtons(); regionScreen.classList.remove('hidden');
         break;
     }
   });
@@ -1304,7 +1315,7 @@ document.getElementById('btn-help').addEventListener('click', () =>
 // 입주 전(첫 접속·초기화 직후)이면 홍천읍 군청 앞에서 시작해요: 안내 문구 → 2초 뒤 군청 안으로 자동 이동 → ③ 주소지 이전 창구 → 면 고르기.
 // 입주한 사람은 지역 선택 화면(내 면만 활성화)으로 가요.
 function afterIntro() {
-  if (residence.region) { regionScreen.classList.remove('hidden'); return; }
+  if (residence.region) { refreshRegionButtons(); regionScreen.classList.remove('hidden'); return; }
   startOnboarding();
 }
 function startOnboarding() {
