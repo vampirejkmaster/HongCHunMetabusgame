@@ -1,4 +1,5 @@
 // 내 밭의 모양과 화면 글자. 규칙·시간·저장 형식은 farm-rules.js 에 있다.
+import { weedAlways } from './weed-config.js';
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import * as R from './farm-rules.js';
@@ -348,7 +349,7 @@ export function createFarm(scene, onChange, onWeeds) {
     till: act((i) => R.till(state, i, now())),
     spreadCompost: act((i) => R.spreadCompost(state, i, now())),
     layMulch: act((i) => R.layMulch(state, i, now())),
-    plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
+    plant: act((i, id, season) => R.plant(state, i, id, now(), season, Math.random, weedAlways())),
     water: act((i) => R.water(state, i, now())),
     pullWeeds: act((i, taps) => R.pullWeeds(state, i, now(), taps)),
     weedy: (i) => R.weedy(state.plots[i], now()),

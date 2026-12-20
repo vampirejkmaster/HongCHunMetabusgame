@@ -2,6 +2,7 @@
 // 20번 이상 완벽 · 10~19번 적당히 · 9번 이하 실패 (기준은 farm-rules.js 의 WEED_* 와 같다)
 import { WEED_TIME, WEED_PERFECT, WEED_OK, weedResult } from './farm-rules.js';
 
+const MAXT = Math.ceil(WEED_PERFECT * 1.25);   // 게이지 끝 = 완벽 기준의 1.25배
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const MSG = {
   perfect: ['🌿 뿌리째 쑥! 완벽하게 뽑았어요', '품질이 내려가지 않아요'],
@@ -18,7 +19,7 @@ export function createWeedGame({ onDone }) {
   const cntEl = el('b', 'weed-cnt', '0번');
   top.append(el('span', '', '⏱️ '), timeEl, el('span', 'sp', ''), cntEl);
   const gauge = el('div', 'weed-gauge'); const fill = el('i'); gauge.append(fill);
-  for (const [n, t] of [[WEED_OK, '적당'], [WEED_PERFECT, '완벽']]) { const m = el('u', '', t); m.style.left = `${Math.min(100, n / 25 * 100)}%`; gauge.append(m); }
+  for (const [n, t] of [[WEED_OK, '적당'], [WEED_PERFECT, '완벽']]) { const m = el('u', '', t); m.style.left = `${Math.min(100, n / MAXT * 100)}%`; gauge.append(m); }
   const hint = el('p', 'weed-hint', '버튼을 연타하세요! 처음 누를 때부터 3초가 시작돼요');
   const btn = el('button', 'weed-btn'); btn.type = 'button'; btn.innerHTML = '🌿<small>뽑기!</small>';
   const res = el('div', 'weed-res hidden');
@@ -26,7 +27,7 @@ export function createWeedGame({ onDone }) {
   document.body.append(root);
   const g = cv.getContext('2d');
 
-  let pull = 0, taps = 0, t0 = 0, left = WEED_TIME, state = 'idle', raf = 0, lift = 0, shake = 0, parts = [], endAt = 0, shown = 0;
+  let sweat = [], pull = 0, taps = 0, t0 = 0, left = WEED_TIME, state = 'idle', raf = 0, lift = 0, shake = 0, parts = [], endAt = 0, shown = 0;
   const GY = 190;                                   // 땅 윗면 높이
 
   function draw(now) {
@@ -59,6 +60,13 @@ export function createWeedGame({ onDone }) {
     }
     g.fillStyle = '#5d9b3a'; g.beginPath(); g.ellipse(cx, cy + 2, 30, 7, 0, 0, 7); g.fill();
     g.restore();
+    if (state === 'run' && taps > 0) {                                           // 낑낑대는 소리
+      g.save(); g.font = 'bold 20px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#3a4a2a'; g.lineWidth = 4;
+      const t = taps % 3 === 0 ? '으랏차!' : taps % 3 === 1 ? '낑낑…' : '끄응!';
+      const bx = cx + 54 + (Math.random() - 0.5) * 4 * shake, by = 40 + (Math.random() - 0.5) * 4 * shake;
+      g.strokeText(t, bx, by); g.fillText(t, bx, by); g.restore();
+    }
+    for (const d of sweat) { g.fillStyle = 'rgba(120,200,255,.9)'; g.beginPath(); g.ellipse(d.x, d.y, 2.6, 4, 0, 0, 7); g.fill(); }   // 땀방울
     for (const p of parts) { g.fillStyle = p.c; g.fillRect(p.x, p.y, 5, 5); }   // 튀는 흙
     // 손: 줄기를 꽉 움켜쥐고 위로 당긴다. 누를 때마다 손이 위로 확 당겨졌다 다시 쥔다
     const hy = cy - 14 - pull * 22 + Math.sin(now / 38) * 2 * shake;
@@ -76,15 +84,17 @@ export function createWeedGame({ onDone }) {
       timeEl.textContent = `${left.toFixed(1)}초`;
       if (left <= 0) finish();
     }
-    const goal = state === 'done' && weedResult(taps) === 'fail' ? 0 : Math.min(taps, WEED_PERFECT) / WEED_PERFECT + (taps > WEED_PERFECT ? Math.min(taps - WEED_PERFECT, 5) * 0.05 : 0);
+    const goal = state === 'done' && weedResult(taps) === 'fail' ? 0 : Math.min(taps, WEED_PERFECT) / WEED_PERFECT + (taps > WEED_PERFECT ? Math.min(taps - WEED_PERFECT, 3) * 0.08 : 0);
     // 힘겹게: 눌러서 확 올라왔다가 땅이 잡아당겨 조금 도로 내려앉는다. 끝나면 쑥 뽑히거나 도로 박힌다
     const finalPop = state === 'done';
     lift += (goal * (finalPop ? 1 : 0.93) - lift) * (finalPop ? 0.3 : 0.09);
     pull = Math.max(0, pull - 0.07);
+    for (const d of sweat) { d.x += d.vx; d.y += d.vy; d.vy += 0.35; }
+    sweat = sweat.filter((d) => d.y < cv.height);
     shake = Math.max(0, shake - 0.05);
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.5; }
     parts = parts.filter((p) => p.y < cv.height);
-    fill.style.width = `${Math.min(100, taps / 25 * 100)}%`;
+    fill.style.width = `${Math.min(100, taps / MAXT * 100)}%`;
     fill.className = taps >= WEED_PERFECT ? 'perfect' : taps >= WEED_OK ? 'ok' : '';
     draw(now);
     if (state === 'done' && now > endAt && res.classList.contains('hidden')) showResult();
@@ -92,7 +102,8 @@ export function createWeedGame({ onDone }) {
   function tap() {
     if (state === 'idle') { state = 'run'; t0 = performance.now(); hint.textContent = '계속 연타!!'; }
     if (state !== 'run') return;
-    taps++; cntEl.textContent = `${taps}번`; shake = 1; pull = 1; lift += 0.045;
+    taps++; cntEl.textContent = `${taps}번`; shake = 1; pull = 1;
+    if (taps % 2 === 1) sweat.push({ x: cv.width / 2 + (Math.random() < 0.5 ? -26 : 26), y: GY - 4 - lift * 78 - 72 - pull * 22, vx: (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 2 }); lift += 0.045;
     const cx = cv.width / 2;
     for (let i = 0; i < 4; i++) parts.push({ x: cx + (Math.random() - 0.5) * 50, y: GY - 6 - lift * 78, vx: (Math.random() - 0.5) * 6, vy: -2 - Math.random() * 4, c: Math.random() < 0.5 ? '#6a4a2c' : '#8b6a40' });
     btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
@@ -116,7 +127,7 @@ export function createWeedGame({ onDone }) {
   btn.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(); });
   btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tap(); } });
   function open() {
-    taps = 0; lift = 0; shake = 0; pull = 0; parts = []; left = WEED_TIME; state = 'idle'; 
+    taps = 0; lift = 0; shake = 0; pull = 0; sweat = []; parts = []; left = WEED_TIME; state = 'idle'; 
     cntEl.textContent = '0번'; timeEl.textContent = `${WEED_TIME.toFixed(1)}초`; hint.textContent = '버튼을 연타하세요! 처음 누를 때부터 3초가 시작돼요';
     btn.disabled = false; res.classList.add('hidden'); root.classList.remove('hidden');
     cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
