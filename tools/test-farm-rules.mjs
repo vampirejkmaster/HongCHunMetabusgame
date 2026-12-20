@@ -4,7 +4,7 @@ import * as R from '../src/farm-rules.js';
 import { LOTS, LOT_COUNT, LOT_HALF, HOMELAND, fallbackSlot } from '../src/lots.js';
 import { LOT_COUNT as SERVER_COUNT } from '../server/src/lots.js';
 // 옛 시험은 잡초가 없는 걸로 치고(잡초는 맨 아래 새 시험) 심은 뒤 잡초 시각을 지운다
-const plantQ = (...a) => { const r = R.plant(...a); const p = a[0].plots[a[1]]; if (r && p.crop) delete p.crop.wk; return r; };
+const plantQ = (...a) => { const r = R.plant(a[0], a[1], a[2], a[3], a[4] ?? 'summer', () => 0.5); const p = a[0].plots[a[1]]; if (r && p.crop) delete p.crop.wk; return r; };
 
 const f = R.newFarm();
 let t = 1000;
@@ -243,7 +243,7 @@ console.log('farm rules OK');
   const g = R.newFarm(); g.items.compost = 1; g.items.mulch = 5; g.seeds.corn = 5;
   R.till(g, 0, 0); assert(R.spreadCompost(g, 0, 1)); assert.equal(g.items.compost, 0);
   let t = 1 + R.COMPOST_SEC + 1; assert(R.layMulch(g, 0, t)); t += R.MULCH_SEC + 1;
-  assert(R.plant(g, 0, 'corn', t, 'summer', () => 0.5));
+  assert(R.plant(g, 0, 'corn', t, 'summer', () => 0.1));
   const wk = g.plots[0].crop.wk; assert(wk > t + R.SPROUT_SEC);
   t = t + R.SPROUT_SEC + R.growSecOf('corn', false) + 1;
   assert(R.weedy(g.plots[0], t), '자라는 동안 잡초가 났다');
@@ -256,10 +256,19 @@ console.log('farm rules OK');
   assert.equal(R.phaseOf(g.plots[0], c0 + R.COMPOST_KEEP_SEC - 1), 'composted');
   assert.equal(R.phaseOf(g.plots[0], c0 + R.COMPOST_KEEP_SEC), 'cleared');
   // 뽑으면 그대로(상)
-  assert(R.layMulch(g, 0, t + 20)); assert(R.plant(g, 0, 'corn', t + 40, 'summer', () => 0.5));
+  assert(R.layMulch(g, 0, t + 20)); assert(R.plant(g, 0, 'corn', t + 40, 'summer', () => 0.1));
   const t2 = t + 40 + R.SPROUT_SEC + R.growSecOf('corn', false) + 1;
-  assert(R.pullWeeds(g, 0, t2)); assert(!R.weedy(g.plots[0], t2)); g.plots[0].crop.water = 5;
+  assert.equal(R.pullWeeds(g, 0, t2, 9), 'fail'); assert(R.weedy(g.plots[0], t2), '실패하면 잡초 그대로'); assert.equal(R.pullWeeds(g, 0, t2, 25), 'perfect'); assert(!R.weedy(g.plots[0], t2)); g.plots[0].crop.water = 5;
   assert.equal(R.harvest(g, 0, t2, () => 0.99).grade, 2);
+  // 잡초가 나는 건 25% 확률, 적당히 뽑기는 절반 확률로 한 단계 하락
+  { const h = R.newFarm(); h.seeds.corn = 3; h.items.compost = 2; h.items.mulch = 2;
+    for (const i of [0, 1]) { R.till(h, i, 0); R.spreadCompost(h, i, 1); R.layMulch(h, i, 1 + R.COMPOST_SEC + 1); }
+    assert(R.plant(h, 0, 'corn', 1 + R.COMPOST_SEC + R.MULCH_SEC + 10, 'summer', () => 0.1)); assert(Number.isFinite(h.plots[0].crop.wk), '25% 안이면 잡초');
+    assert(R.plant(h, 1, 'corn', 1 + R.COMPOST_SEC + R.MULCH_SEC + 10, 'summer', () => 0.3)); assert(!('wk' in h.plots[1].crop), '25% 밖이면 잡초 없음');
+    const tt = 1 + R.COMPOST_SEC + R.MULCH_SEC + 10 + R.SPROUT_SEC + R.growSecOf('corn', false) + 1;
+    assert.equal(R.pullWeeds(h, 0, tt, 10, () => 0.1), 'ok'); assert(h.plots[0].crop.wdn);
+    h.plots[0].crop.water = 5; assert(R.harvest(h, 0, tt, () => 0.99).weedDown);
+    assert.equal(R.weedResult(20), 'perfect'); assert.equal(R.weedResult(19), 'ok'); assert.equal(R.weedResult(10), 'ok'); assert.equal(R.weedResult(9), 'fail'); }
   // 일주일 동안 안 심으면 돌·풀이 다시 난다
   assert.equal(R.expire(g, t2 + R.WEED_SEC - 1), 0); assert.equal(R.expire(g, t2 + R.WEED_SEC), 1);
   assert.equal(R.phaseOf(g.plots[0], t2 + R.WEED_SEC), 'wild');
