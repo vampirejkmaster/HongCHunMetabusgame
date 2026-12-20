@@ -94,7 +94,7 @@ function run(kv, pid, name, req, now) {
   }
   if (req.t === 'mk-land-list') {
     const { price, lv, hv } = req;
-    if (!(int(price) >= LAND_PRICE_MIN && price <= LAND_PRICE_MAX) || !(int(lv) >= 0 && lv <= 2) || !(int(hv) >= 0 && hv <= 9)) return no('내놓을 수 없는 밭이에요');
+    if (!(int(price) >= LAND_PRICE_MIN && price <= LAND_PRICE_MAX) || !(int(lv) >= 0 && lv <= 3) || !(int(hv) >= 0 && hv <= 44)) return no('내놓을 수 없는 밭이에요');
     const cur = lands(kv);
     if (cur.filter((l) => l.pid === pid).length >= MAX_MY_LANDS) return no(`밭은 ${MAX_MY_LANDS}개까지만 내놓을 수 있어요`);
     if (cur.length >= MAX_LANDS) return no('부동산 게시판이 가득 찼어요');

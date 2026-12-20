@@ -172,7 +172,7 @@ for (const k of ['LAND_PRICE_MIN', 'LAND_PRICE_MAX', 'MAX_MY_LANDS']) assert.equ
   let r = MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'land0001', price: 30, lv: 1, hv: 4 }, closed);
   assert.equal(r.res.ok, true);
   assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'land0002', price: 0, lv: 0, hv: 0 }, closed).res.ok, false, '가격 0 거절');
-  assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'land0003', price: 5, lv: 3, hv: 0 }, closed).res.ok, false, '등급 범위 밖');
+  assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'land0003', price: 5, lv: 4, hv: 0 }, closed).res.ok, false, "등급 범위 밖");
   for (let n = 4; n <= 6; n++) r = MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'land000' + n, price: 5, lv: 0, hv: 0 }, closed);
   assert.equal(r.res.ok, false, '한 사람이 3개까지'); assert.equal(MK.lands(kv).length, 3);
   const lid = MK.lands(kv).find((l) => l.price === 30).lid;

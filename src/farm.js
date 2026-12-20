@@ -317,7 +317,7 @@ export function createFarm(scene, onChange, onWeeds) {
       v.wasWeedy = wd;
       // 심지 않고 두면 게임 시간 일주일 뒤 돌·풀이 다시 난다 (게임 하루 = 실제 48분)
       const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / 7)))}일 남음`;
-      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_HARVESTS}`;
+      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_NEED[p.lv]}점`;
       const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
       v.label.classList.toggle('ripe', ph === 'ripe');
