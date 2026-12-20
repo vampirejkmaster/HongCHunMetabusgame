@@ -40,11 +40,12 @@ export const CROPS = {
 export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
 // 지금 계절에 제철인 작물 아이디들 (농협 직원 추천·종묘사 정렬에 쓴다)
 export const cropsInSeason = (season) => Object.keys(CROPS).filter((id) => isInSeason(id, season));
-// ---- 땅 등급: 일반 땅(0) → 조금 기름진 땅(1) → 매우 기름진 땅(2). 같은 땅에서 수확을 10번 하면 한 단계 오르고, 실제 시간 7일 동안 수확이 없으면 한 단계 내려가요 (일반 땅 밑으론 안 내려가요) ----
-export const LAND_MAX = 2;
-export const LAND_HARVESTS = 10;                  // 한 단계 오르는 데 필요한 수확 횟수 (썩어서 버린 수확은 세지 않는다)
+// ---- 땅 등급 4단계: 일반 땅(0) → 조금 기름진 땅(1) → 매우 기름진 땅(2) → 황금빛 땅(3). 퇴비를 주고 거둘 때마다 작물 품질에 따라 점수가 쌓이고, 점수가 차면 한 단계 오른다. 실제 시간 7일 동안 수확이 없으면 한 단계 내려가요 (일반 땅 밑으론 안 내려가요) ----
+export const LAND_MAX = 3;
+export const LAND_POINTS = [1, 2, 3, 4];          // 수확 한 번의 점수: 품질 하 1 · 중 2 · 상 3 · 최상 4 (퇴비를 줘야 심을 수 있으니 수확은 모두 퇴비 수확이다. 썩어서 버린 수확은 점수 없음)
+export const LAND_NEED = [15, 30, 45];            // 지금 단계에서 다음 단계로 오르는 데 필요한 점수 (일반→조금 15, 조금→매우 30, 매우→황금빛 45)
 export const LAND_DECAY_SEC = 7 * 86400;          // 이 시간 동안 수확이 없으면 한 단계 하락
-export const LAND_GROW_MULT = [1, 1 / 2, 1 / 3];  // 자라는 시간 배수: 1분 → 30초 → 20초 (작물마다 기본 시간에 곱한다)
+export const LAND_GROW_MULT = [1, 1 / 2, 1 / 3, 1 / 6];  // 자라는 시간 배수: 1분 → 30초 → 20초 → 10초 (작물마다 기본 시간에 곱한다)
 export const growSecOf = (id, off, mult = 1) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1) * mult;
 export const yieldOf = (id, off) => (off ? Math.max(1, Math.floor(CROPS[id].yield * OFF_SEASON_YIELD)) : CROPS[id].yield);
 
@@ -225,7 +226,7 @@ export function harvest(f, i, now, random = Math.random) {
   p.mulch = p.crop = null; p.t0 = now;                  // 퇴비는 그대로 남아 5일 동안 건너뛴다. 일주일 안에 다시 심지 않으면 잡초가 난다
   p.lh = now;                                         // 수확하면 7일을 다시 센다
   if (grade < 0) return { rotten: true, crop: id };
-  if (p.lv < LAND_MAX && ++p.hv >= LAND_HARVESTS) { p.lv++; p.hv = 0; box.landUp = p.lv; }
+  if (p.lv < LAND_MAX) { p.hv += LAND_POINTS[grade] ?? 1; if (p.hv >= LAND_NEED[p.lv]) { p.hv -= LAND_NEED[p.lv]; p.lv++; box.landUp = p.lv; if (p.lv >= LAND_MAX) p.hv = 0; } }
   return box;
 }
 
@@ -265,7 +266,7 @@ export function takePlot(f, i, now) {
 export function givePlot(f, land, now = Date.now() / 1000) {
   if (f.owned >= PLOT_COUNT) return false;
   const lv = Math.max(0, Math.min(LAND_MAX, land?.lv | 0));
-  f.plots[f.owned] = newPlot(lv, Math.max(0, Math.min(LAND_HARVESTS - 1, land?.hv | 0)), lv > 0 ? now : null);   // 받은 날부터 7일을 센다
+  f.plots[f.owned] = newPlot(lv, Math.max(0, Math.min(Math.max(0, (LAND_NEED[lv] ?? 1) - 1), land?.hv | 0)), lv > 0 ? now : null);   // 받은 날부터 7일을 센다
   f.owned++;
   return true;
 }
@@ -331,7 +332,7 @@ export function giveItem(f, id, grade, n) {
 }
 
 // ---- 저장 ----
-export const snapshot = (f) => ({ v: 3, ...JSON.parse(JSON.stringify(f)) });
+export const snapshot = (f) => ({ v: 4, ...JSON.parse(JSON.stringify(f)) });
 export function restore(snap, now) {
   const f = newFarm();
   if (!snap || typeof snap !== 'object') return f;
@@ -345,7 +346,7 @@ export function restore(snap, now) {
     }
     return f;
   }
-  if (snap.v !== 2 && snap.v !== 3) return f;
+  if (snap.v !== 2 && snap.v !== 3 && snap.v !== 4) return f;
   for (const k of Object.keys(f.items)) f.items[k] = int(snap.items?.[k]);
   for (const id of Object.keys(CROPS)) {
     if (snap.seeds && id in snap.seeds) f.seeds[id] = int(snap.seeds[id]);
@@ -372,7 +373,7 @@ export function restore(snap, now) {
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
       ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1, ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}), ...(c.wdn ? { wdn: true } : {}) } : null;
-    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, LAND_MAX), hv: int(s.hv, LAND_HARVESTS - 1), lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh) };
+    return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, LAND_MAX), hv: Math.min(int(snap.v === 3 ? s.hv * 1.5 : s.hv), Math.max(0, (LAND_NEED[int(s.lv, LAND_MAX)] ?? 1) - 1)), lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh) };
   });
   return f;
 }
@@ -384,10 +385,10 @@ export function farmLook(f, now) {
   const ids = Object.keys(CROPS);
   const ph = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + PHASES.indexOf(phaseOf(p, now)) * 5 + cropStage(p, now) + 1)).join('').padEnd(3, '0');
   const cr = f.plots.slice(0, 1).map((p) => String.fromCharCode(48 + Math.max(0, ids.indexOf(p.crop?.id)))).join('').padEnd(3, '0');
-  // 4번째 = 가장 많이 자란 작물 종류, 5번째 = 그 밭의 땅 등급(0~2)×21 + 자란 정도(5% 단위, 0~20). 옛 접속자는 '0'이라 '없음'으로 읽는다
+  // 4번째 = 가장 많이 자란 작물 종류, 5번째 = 그 밭의 땅 등급(0~3)×11 + 자란 정도(10% 단위, 0~10). 옛 접속자는 '0'이라 '없음'으로 읽는다
   const b = bestGrowth(f, now);
   const bc = String.fromCharCode(48 + Math.max(0, ids.indexOf(b?.id)));
-  const bp = String.fromCharCode(48 + (b ? Math.max(1, b.lv * 21 + Math.round(b.pct / 5)) : 0));
+  const bp = String.fromCharCode(48 + (b ? Math.max(1, b.lv * 11 + Math.round(b.pct / 10)) : 0));
   return ph + cr.slice(0, 1) + bc + bp;
 }
 // 0~100: 심은 작물이 얼마나 자랐는지. 수확 철이면 100
@@ -410,8 +411,8 @@ export function bestGrowth(f, now) {
 export function parseBest(str) {
   const n = (String(str).charCodeAt(5) || 48) - 48, c = (String(str).charCodeAt(4) || 48) - 48;
   const ids = Object.keys(CROPS);
-  if (!(n > 0 && n < 3 * 21) || !ids[c]) return null;
-  const lv = Math.floor(n / 21), pct = (n % 21) * 5;
+  if (!(n > 0 && n < 4 * 11) || !ids[c]) return null;
+  const lv = Math.floor(n / 11), pct = (n % 11) * 10;
   return { id: ids[c], pct, lv };
 }
 // 받은 글자를 읽는다. 이상한 글자는 '아직 돌밭'으로 본다
