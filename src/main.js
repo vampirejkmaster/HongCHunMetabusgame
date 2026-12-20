@@ -1243,7 +1243,7 @@ function enterFishArea(id) {
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
   camDist = area === 'festival' ? 24 : 20; camPitch = 0.55; viewIndex = 1;
   armed.clear(); fishUI.reset();
-  mp.setRoom(null);
+  mp.setRoom(area);     // 'fishing'(홍천강 세 구간 함께) / 'festival'(꽁꽁축제): 낚시터에서도 친구가 보인다
   showPlace(area === 'festival' ? '홍천강 꽁꽁축제' : fr.name);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
