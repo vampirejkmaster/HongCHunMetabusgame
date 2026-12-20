@@ -268,7 +268,7 @@ console.log('farm rules OK');
     const tt = 1 + R.COMPOST_SEC + R.MULCH_SEC + 10 + R.SPROUT_SEC + R.growSecOf('corn', false) + 1;
     assert.equal(R.pullWeeds(h, 0, tt, 5, () => 0.1), 'ok'); assert(h.plots[0].crop.wdn);
     h.plots[0].crop.water = 5; assert(R.harvest(h, 0, tt, () => 0.99).weedDown);
-    assert.equal(R.weedResult(9), 'perfect'); assert.equal(R.weedResult(8), 'ok'); assert.equal(R.weedResult(5), 'ok'); assert.equal(R.weedResult(4), 'fail'); }
+    assert(R.WEED_MISS > 0 && R.WEED_MISS < 1); assert.equal(R.weedResult(9), 'perfect'); assert.equal(R.weedResult(8), 'ok'); assert.equal(R.weedResult(5), 'ok'); assert.equal(R.weedResult(4), 'fail'); }
   { const h = R.newFarm(); h.seeds.corn = 1; h.items.compost = 1; h.items.mulch = 1; R.till(h, 0, 0); R.spreadCompost(h, 0, 1); R.layMulch(h, 0, 1 + R.COMPOST_SEC + 1);
     assert(R.plant(h, 0, 'corn', 1 + R.COMPOST_SEC + R.MULCH_SEC + 10, 'summer', () => 0.99, true)); assert(Number.isFinite(h.plots[0].crop.wk), '체험용은 무조건 잡초'); }
   // 일주일 동안 안 심으면 돌·풀이 다시 난다
