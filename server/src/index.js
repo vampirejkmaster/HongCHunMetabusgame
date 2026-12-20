@@ -5,7 +5,7 @@ import { assignLot } from './lots.js';
 import * as MK from './market.js';
 import { pickChannel, inBazaar } from './channels.js';
 
-const ROOM_IDS = new Set(['duchon', 'hongcheon']);                  // 방 이름 (지역 id)
+const ROOM_IDS = new Set(['duchon', 'hongcheon', 'fishing', 'festival']);                  // 방 이름 (지역 id)
 const ORIGINS = new Set([                                          // 이 게임 주소에서 온 접속만 받는다 (무료 한도를 남이 쓰지 못하게)
   'https://vampirejkmaster.github.io',
   'http://localhost:8080', 'http://127.0.0.1:8080',
