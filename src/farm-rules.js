@@ -12,7 +12,7 @@ export const SPRK_PRICE = 100;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 10% 최상)
 export const WEED_CHANCE = 0.25;                           // 심을 때 잡초가 날 확률
-export const WEED_TIME = 7;                                // 잡초뽑기 제한 시간(초)
+export const WEED_TIME = 3;                                // 잡초뽑기 제한 시간(초)
 export const WEED_PERFECT = 20, WEED_OK = 10;              // 연타 횟수: 20번 이상 완벽 · 10~19번 적당히 · 그 아래 실패
 export const WEED_OK_DOWN = 0.5;                           // 적당히 뽑았을 때 품질이 한 단계 내려갈 확률
 export const WEED_GROW_LO = 0.25, WEED_GROW_HI = 0.75;   // 작물이 자라는 시간의 이만큼 지났을 때 잡초가 난다
