@@ -474,3 +474,4 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .weed-res.hidden { display: none; }
 .weed-res b { font-size: 18px; } .weed-res small { font-size: 13px; color: #6a5a3a; }
 .weed-res button { margin-top: 4px; border: 0; border-radius: 999px; padding: 10px; background: #4f7a3a; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.weed-miss { color: #d9453a; font-size: 14px; margin-right: 10px; font-weight: 800; }
