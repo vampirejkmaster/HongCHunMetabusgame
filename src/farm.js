@@ -350,7 +350,7 @@ export function createFarm(scene, onChange, onWeeds) {
     layMulch: act((i) => R.layMulch(state, i, now())),
     plant: act((i, id, season) => R.plant(state, i, id, now(), season)),
     water: act((i) => R.water(state, i, now())),
-    pullWeeds: act((i) => R.pullWeeds(state, i, now())),
+    pullWeeds: act((i, taps) => R.pullWeeds(state, i, now(), taps)),
     weedy: (i) => R.weedy(state.plots[i], now()),
     sprinklerOn: (i) => R.sprinklerOn(state, i, now()),
     buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },

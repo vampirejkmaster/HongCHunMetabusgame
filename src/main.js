@@ -35,6 +35,7 @@ import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_MS, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { createFishing } from './fishing.js';
+import { createWeedGame } from './weedgame.js';
 import { createGear } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
@@ -119,7 +120,7 @@ player.root.position.set(27, heightAt(27, 17), 17);
 const harvestCountEl = document.getElementById('harvest-count');
 const resetNotice = hadOldVersion();                    // 옛 버전 저장이 남아 있으면(=이번에 초기화됨) 안내를 한 번 보여 줘요
 const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
-const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); }, () => { if (area === 'myfarm' && playing) toast('🌿 밭에 잡초가 났어요! 잡초를 눌러 뽑지 않으면 수확 품질이 한 단계 내려가요', 4200); });
+const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); }, () => { if (area === 'myfarm' && playing) toast('🌿 밭에 잡초가 났어요! 잡초뽑기로 뽑지 않으면 수확 품질이 한 단계 내려가요', 4200); });
 const residence = createResidence(save);                // 입주한 면(첫 접속 때 군청 ③ 창구에서 고름)
 let curFace = residence.region || 'duchon';              // 지금 있는 면(모든 면이 두촌면 지도를 똑같이 써요)
 const curR = () => REGIONS.find((x) => x.id === curFace) || REGIONS.find((x) => x.id === 'duchon');
@@ -220,6 +221,15 @@ window.addEventListener('blur', () => keys.clear());
 let target = null;
 let pending = null;       // 걸어간 뒤에 할 일: { i: 밭, kind: 'rocks'|'weeds'|undefined }
 let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
+let weedI = -1;           // 잡초뽑기 미니게임 중인 밭 번호(-1이면 아님)
+const weedGame = createWeedGame({ onDone: (taps) => {
+  const i = weedI; weedI = -1; if (i < 0) return;
+  const r = farm.pullWeeds(i, taps);
+  if (r === 'perfect') toast('🌿 잡초를 완벽하게 뽑았어요! 품질이 내려가지 않아요', 2600);
+  else if (r === 'ok') toast('🌱 적당히 뽑았어요 · 뿌리가 남아 품질이 내려갈 수도 있어요', 3000);
+  else if (r === 'fail') toast('😵 잡초가 안 뽑혔어요. 다시 도전해 보세요', 2400);
+} });
+function startWeed(i) { if (sitting) standUp(); cancelTarget(); keys.clear(); weedI = i; weedGame.open(); }
 let busy = null;          // 밭 가는 중(이동 불가): { i, left }
 function cancelTarget() { target = null; pending = null; marker.visible = false; }
 
@@ -299,7 +309,7 @@ function setTarget(x, z) {
 }
 
 function handleTap(cx, cy) {
-  if (!playing || busy) return;
+  if (!playing || busy || weedI >= 0) return;
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
@@ -478,6 +488,7 @@ function updatePlayer(dt) {
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     cancelTarget(); player.update(dt, 0); return;                  // 붙잡혀서 움직일 수 없다
   }
+  if (weedI >= 0) { cancelTarget(); keys.clear(); player.update(dt, 0); return; }   // 잡초뽑기 중엔 못 움직인다
   if (busy) {                                                      // 밭을 다 갈 때까지 못 움직인다
     cancelTarget(); keys.clear();
     const v = farm.plots[busy.i];
@@ -691,7 +702,7 @@ function startTill(i) {
 }
 function arrive(i, kind) {
   if (kind === 'pullweed') {                       // 자라는 동안 난 잡초 뽑기
-    if (farm.pullWeeds(i)) toast('🌿 잡초를 뽑았어요! 품질이 내려가지 않아요', 2200);
+    if (farm.weedy(i)) startWeed(i);
     return;
   }
   const ph = farm.phase(i);
@@ -728,6 +739,7 @@ function currentAction() {
         else if (!isInSeason(id, weather.season)) toast('🍂 제철이 아니라 더디 자라고 수확도 적어요', 2600);
       }];
     }
+    if ((ph === 'planting' || ph === 'growing' || ph === 'ripe') && farm.weedy(i)) return ['🌿 잡초뽑기', () => startWeed(i)];   // 잡초가 났으면 먼저 뽑는다
     if (ph === 'planting' || ph === 'growing') return [`💧 물 주기 (${farm.state.plots[i].crop.water}/${WATER_MAX})`, () => {
       if (farm.water(i)) {
         const bonus = snacks.useWaterSave() && farm.water(i);   // 찐옥수수·메밀전병 혜택: 한 번 눌러도 두 번 줘요

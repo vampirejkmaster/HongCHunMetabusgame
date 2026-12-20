@@ -11,6 +11,10 @@ export const SPRK_SEC = 10 * DAY;  // 스프링쿨러는 설치하고 게임 시
 export const SPRK_PRICE = 100;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 10% 최상)
+export const WEED_CHANCE = 0.25;                           // 심을 때 잡초가 날 확률
+export const WEED_TIME = 7;                                // 잡초뽑기 제한 시간(초)
+export const WEED_PERFECT = 20, WEED_OK = 10;              // 연타 횟수: 20번 이상 완벽 · 10~19번 적당히 · 그 아래 실패
+export const WEED_OK_DOWN = 0.5;                           // 적당히 뽑았을 때 품질이 한 단계 내려갈 확률
 export const WEED_GROW_LO = 0.25, WEED_GROW_HI = 0.75;   // 작물이 자라는 시간의 이만큼 지났을 때 잡초가 난다
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
 export const MULCH_SEC = 10;
@@ -169,16 +173,23 @@ export function plant(f, i, id, now, season = 'summer', random = Math.random) {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
   f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season), gm: LAND_GROW_MULT[p.lv] ?? 1 };
-  p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());   // 이때쯤 잡초가 난다
+  // 25% 확률로만 잡초가 나고, 나면 자라는 시간의 25~75% 사이 무작위 시점에 난다
+  if (random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
   return true;
 }
 // 자라는 동안 잡초가 났고 아직 안 뽑았으면 true
 export const weedy = (p, now) => !!p.crop && Number.isFinite(p.crop.wk) && now >= p.crop.wk && !p.crop.pulled;
-export function pullWeeds(f, i, now) {
+export const weedResult = (taps) => taps >= WEED_PERFECT ? 'perfect' : taps >= WEED_OK ? 'ok' : 'fail';
+// 잡초뽑기 결과. perfect=깨끗이(품질 그대로) · ok=적당히(절반 확률로 한 단계 하락, 뽑을 때 정해짐) · fail=실패(잡초 그대로, 다시 도전 가능)
+// taps 를 안 주면 완벽 제거. 돌려주는 값: 'perfect' | 'ok' | 'fail' | false(뽑을 잡초 없음)
+export function pullWeeds(f, i, now, taps = WEED_PERFECT, random = Math.random) {
   const p = f.plots[i];
   if (!p || !weedy(p, now)) return false;
+  const r = weedResult(taps);
+  if (r === 'fail') return r;
   p.crop.pulled = true;
-  return true;
+  if (r === 'ok' && random() < WEED_OK_DOWN) p.crop.wdn = true;
+  return r;
 }
 // ---- 스프링쿨러: 밭 2개(i=2k, 2k+1) 사이에 하나. 켜져 있는 동안 자동으로 물을 준다 ----
 export const sprinklerOn = (f, i, now) => { const t = f.sprk[Math.floor(i / 2)]; return t !== null && t !== undefined && now - t < SPRK_SEC; };
@@ -206,7 +217,7 @@ export function harvest(f, i, now, random = Math.random) {
   const { id, off } = p.crop;
   const water = sprinklerOn(f, i, now) ? Math.min(SPRK_WATER, Math.max(p.crop.water, SPRK_WATER)) : p.crop.water;
   let grade = gradeOf(water, random);
-  const weedDown = grade > 0 && weedy(p, now);          // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
+  const weedDown = grade > 0 && (weedy(p, now) || p.crop.wdn === true);          // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
   if (weedDown) grade--;
   const box = { crop: id, grade, qty: yieldOf(id, off), ...(weedDown ? { weedDown: true } : {}) };
   if (grade >= 0) f.storage.boxes.push(box);
@@ -359,7 +370,7 @@ export function restore(snap, now) {
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
-      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1, ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}) } : null;
+      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, gm: LAND_GROW_MULT.includes(c.gm) ? c.gm : 1, ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}), ...(c.wdn ? { wdn: true } : {}) } : null;
     return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv: int(s.lv, LAND_MAX), hv: int(s.hv, LAND_HARVESTS - 1), lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh) };
   });
   return f;
