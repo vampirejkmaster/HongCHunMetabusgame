@@ -1,0 +1,26 @@
+# main에 푸시되면 버전 도장(version.json·index.html)을 자동으로 맞춰요.
+# 도장이 이미 맞으면 아무것도 하지 않아서 무한 반복되지 않아요.
+name: stamp-version
+on:
+  push:
+    branches: [main]
+    paths-ignore: [version.json]
+permissions:
+  contents: write
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/stamp-version.mjs
+      - name: commit if changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add version.json index.html
+            git commit -m "버전 도장 갱신 [skip ci]"
+            git push
+          fi
