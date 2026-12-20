@@ -12,8 +12,8 @@ export const SPRK_PRICE = 100;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 10% 최상)
 export const WEED_CHANCE = 0.25;                           // 심을 때 잡초가 날 확률
-export const WEED_TIME = 7;                                // 잡초뽑기 제한 시간(초)
-export const WEED_PERFECT = 20, WEED_OK = 10;              // 연타 횟수: 20번 이상 완벽 · 10~19번 적당히 · 그 아래 실패
+export const WEED_TIME = 3;                                // 잡초뽑기 제한 시간(초)
+export const WEED_PERFECT = 9, WEED_OK = 5;                // 연타 횟수(3초): 9번 이상 완벽 · 5~8번 적당히 · 그 아래 실패
 export const WEED_OK_DOWN = 0.5;                           // 적당히 뽑았을 때 품질이 한 단계 내려갈 확률
 export const WEED_GROW_LO = 0.25, WEED_GROW_HI = 0.75;   // 작물이 자라는 시간의 이만큼 지났을 때 잡초가 난다
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
@@ -169,12 +169,12 @@ export function layMulch(f, i, now) {
   return true;
 }
 // season: 지금 계절(spring summer autumn winter). 제철이 아니면 off
-export function plant(f, i, id, now, season = 'summer', random = Math.random) {
+export function plant(f, i, id, now, season = 'summer', random = Math.random, forceWeed = false) {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
   f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season), gm: LAND_GROW_MULT[p.lv] ?? 1 };
   // 25% 확률로만 잡초가 나고, 나면 자라는 시간의 25~75% 사이 무작위 시점에 난다
-  if (random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
+  if (forceWeed || random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
   return true;
 }
 // 자라는 동안 잡초가 났고 아직 안 뽑았으면 true
