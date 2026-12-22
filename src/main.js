@@ -18,8 +18,8 @@ import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './l
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
 import { createMarketUI } from './market-ui.js';
-import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261219a';
-import { createGMarket, GM_BOUNDS, GM_SPAWN } from './gmarket.js';
+import { createBazaar, BZ_BOUNDS, BZ_SPAWN } from './bazaar.js?v=20261222a';
+import { createGMarket, GM_BOUNDS, GM_SPAWN } from './gmarket.js?v=20261222a';
 import { createGunchung, GC_BOUNDS, GC_SPAWN, GC_DOOR, DESKS } from './gunchung.js';
 import { createGunchungUI } from './gunchung-ui.js';
 import { createEstate, ESTATE } from './estate.js';

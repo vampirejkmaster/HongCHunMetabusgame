@@ -1,4 +1,4 @@
-// 🧺 5일장 장터: 두촌면 지도와 떨어진 별도 맵(x=2000). 상인·손님·천막은 늘 북적이고, 사고팔기·먹거리는 장이 열린 동안만 돼요.
+// 🧺 5일장 장터: 마을 지도와 떨어진 별도 맵(x=2000). 천장 없이 트였고, 입구 앞 공터에 거래소가 있어요. 상인·손님·천막은 늘 북적이고, 사고팔기·먹거리는 장이 열린 동안만 돼요.
 // 좌판 5곳에는 지금 장터에 올라온 물건(내 것 포함)이 실제로 놓여 보이고, 먹거리 노점 4곳에서는 포인트로 간식을 사 먹어요.
 // 이 파일은 그림과 자리만 맡고, 장 시간·물건 목록·값은 market.js / snacks.js 가 정해요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
@@ -7,8 +7,9 @@ import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 
 export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
-export const BZ_BOUNDS = { minX: BAZAAR.x - 17, maxX: BAZAAR.x + 17, minZ: -10, maxZ: 15 };
-export const BZ_SPAWN = { x: BAZAAR.x, z: 10.5 };              // 입구(남쪽)
+export const BZ_BOUNDS = { minX: BAZAAR.x - 21, maxX: BAZAAR.x + 21, minZ: -10, maxZ: 36.5 };
+export const BZ_SPAWN = { x: BAZAAR.x, z: 32 };                // 입구(남쪽), 입구 앞 공터
+const GATE_Z = 35;
 const SHOUTS = ['골라골라! 싸다 싸!', '뻥이요~ 💥', '홍천 찰옥수수 왔어요!', '덤 하나 더 드릴게!', '뜨끈한 어묵 잡숴 봐요', '오늘 장 마지막 떨이!', '아이고 반가워요!', '한 봉지에 삼천 원!'];
 const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f', '#c8554a'];
 export const SELLER_STALLS = 10;                      // 좌판 대여 한 회차 최대 인원(STALL_MAX)과 같아야 해요. 5칸씩 두 줄
@@ -72,6 +73,7 @@ function addGround(root) {
   const flat = (w, d, color, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; root.add(m); return m; };
   const outer = flat(160, 140, '#a9b57a', 0);
   flat(36, 26, '#cdb88f', 0.02).position.z = 2;
+  flat(44, 26, '#d6c9a6', 0.02).position.z = 24;               // 입구 앞 공터
   return outer;
 }
 
@@ -89,9 +91,10 @@ export function createBazaar(scene, createCharacter) {
   const world = (lx, lz) => ({ x: BAZAAR.x + lx, z: BAZAAR.z + lz });
 
   // 사무소: 서쪽 끝, 남쪽을 바라봄
-  const office = place(buildOffice(), -BAZAAR.w / 2 + 1.7, -2.2, 0); root.add(office);
-  const officeFront = world(-BAZAAR.w / 2 + 1.7, -0.2);
-  tag('🧺 5일장 거래소', new THREE.Vector3(-BAZAAR.w / 2 + 1.7, 3.4, -2.2));
+  const OFFICE = { x: -9, z: 31 };                               // 입구 앞 공터 왼쪽
+  const office = place(buildOffice(), OFFICE.x, OFFICE.z, 0); root.add(office);
+  const officeFront = world(OFFICE.x, OFFICE.z + 2);
+  tag('🧺 5일장 거래소', new THREE.Vector3(OFFICE.x, 3.4, OFFICE.z));
 
   // 북쪽 줄: 먹거리 4곳 (사무소와 겹치지 않게 동쪽으로), 남쪽 줄: 물건 파는 좌판 5곳
   const vendors = [];
@@ -128,14 +131,8 @@ export function createBazaar(scene, createCharacter) {
     for (let j = 0; j < 4; j++) st.add(box(0.6, 0.35, 0.6, mat(colors[(i + j) % colors.length]), -1.2 + j * 0.8, 1.03, 0.2));
     root.add(st);
   }
-  // 만국기 줄
-  for (const z of [-1.2, 1.4, 9]) {
-    for (const sx of [-14, 14]) root.add(box(0.14, 4.6, 0.14, WOOD_D, sx, 2.3, z));
-    root.add(box(28, 0.03, 0.03, WOOD_D, 0, 4.55, z));
-    for (let i = 0; i < 34; i++) root.add(box(0.36, 0.3, 0.02, mat(AWNING[i % AWNING.length]), -13.4 + i * 0.81, 4.36, z));
-  }
   // 오가는 손님
-  const shoppers = [-1, 0.2, 1.2, -0.4, 9.8, 10.6, -6, 0.7].map((lz, i) => {
+  const shoppers = [-1, 0.2, 1.2, -0.4, 9.8, 10.6, -6, 0.7, 19, 24, 28].map((lz, i) => {
     const ch = createCharacter({ shirt: SHIRTS[(i + 3) % SHIRTS.length], hat: i % 3 === 0, hair: i % 3 ? '#2f2a26' : null, scale: i === 5 ? 0.75 : 1 });
     ch.root.position.set(-12 + ((i * 7) % 24), 0, lz); root.add(ch.root);
     return { ch, dir: i % 2 ? 1 : -1, speed: 0.9 + (i % 4) * 0.35 };
@@ -148,9 +145,9 @@ export function createBazaar(scene, createCharacter) {
   });
 
   // 입구 안내판
-  const gate = tag('🧺 홍천 5일장', new THREE.Vector3(0, 4.2, ROW_Z + 7), 'tag sign'); gate.always = true;
-  for (const sx of [-1, 1]) root.add(box(0.14, 3, 0.14, WOOD_D, sx * 2.2, 1.5, ROW_Z + 7));
-  root.add(box(4.7, 0.5, 0.08, mat('#e8a23a'), 0, 3.1, ROW_Z + 7));
+  const gate = tag('🧺 홍천 5일장', new THREE.Vector3(0, 4.2, GATE_Z), 'tag sign'); gate.always = true;
+  for (const sx of [-1, 1]) root.add(box(0.14, 3, 0.14, WOOD_D, sx * 2.2, 1.5, GATE_Z));
+  root.add(box(4.7, 0.5, 0.08, mat('#e8a23a'), 0, 3.1, GATE_Z));
 
   scene.add(root);
   root.traverse((m) => { if (m.isMesh && m !== ground) m.castShadow = true; });
@@ -166,7 +163,7 @@ export function createBazaar(scene, createCharacter) {
     for (const s of shoppers) {
       const p = s.ch.root.position;
       p.x += s.dir * s.speed * dt;
-      if (Math.abs(p.x) > 13) { s.dir = -Math.sign(p.x); p.x = Math.sign(p.x) * 13; }
+      if (Math.abs(p.x) > 19) { s.dir = -Math.sign(p.x); p.x = Math.sign(p.x) * 19; }
       s.ch.root.rotation.y = s.dir * Math.PI / 2;
       s.ch.update(dt, 0.8);
     }
