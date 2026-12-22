@@ -129,7 +129,10 @@ let curFace = residence.region || 'duchon';              // 지금 있는 면(�
 const curR = () => REGIONS.find((x) => x.id === curFace) || REGIONS.find((x) => x.id === 'duchon');
 const faceName = () => curR().name;
 const bname = (id) => buildingName(faceName(), id);       // 건물 이름 = 내 면 + 건물 종류
-const applyFaceNames = () => { places.setFace(faceName()); estate.setFace(faceName()); };
+const applyFaceNames = () => {
+  places.setFace(faceName()); estate.setFace(faceName());
+  document.getElementById('coop-title').textContent = `🏪 ${bname('coop')} 종묘사`; document.getElementById('estate-title').textContent = `🏢 ${bname('estate')}`;   // 창 제목도 내 면 이름으로
+};
 farm.restore(save.data.farm);
 const homes = createHomes(scene, weather.season);
 // 집터: 서버가 정해 주기 전(또는 혼자 놀기)에는 저장해 둔 번호, 없으면 아이디로 정한 번호
