@@ -6,6 +6,7 @@ export const REGIONS = [
   { id: 'hwachon', name: '화촌면', open: true, myeon: true },
   { id: 'duchon', name: '두촌면', open: true, myeon: true },
   { id: 'chulleong', name: '두촌면 철정리', open: true },
+  { id: 'hwachon-guseongpo', name: '화촌면 구성포리', open: true },   // 철정리처럼 따로 둘러보는 장면(입주 대상 아님). 화촌면 입주 지도는 위 hwachon 그대로
   { id: 'naechon', name: '내촌면', open: true, myeon: true },
   { id: 'seoseok', name: '서석면', open: true, myeon: true },
   { id: 'yeonggwimi', name: '영귀미면', open: true, myeon: true },
