@@ -1,5 +1,5 @@
 {
- "version": "8d86a21997",
+ "version": "d63d21f15e",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -39,6 +39,7 @@
   "src/items.js",
   "src/lots.js",
   "src/main.js",
+  "src/market-props.js",
   "src/market-rules.js",
   "src/market-ui.js",
   "src/market.js",
@@ -67,6 +68,7 @@
   "src/signs.js",
   "src/snack-ui.js",
   "src/snacks.js",
+  "src/stall-pool.js",
   "src/terrain-data.js",
   "src/testmode.js",
   "src/tickets.js",
