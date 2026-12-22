@@ -1,5 +1,5 @@
 {
- "version": "0273d73675",
+ "version": "a698fe1d6a",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -60,6 +60,7 @@
   "src/roads.js",
   "src/save.js",
   "src/seasonscape.js",
+  "src/seed-ring.js",
   "src/shop.js",
   "src/signs.js",
   "src/snack-ui.js",
