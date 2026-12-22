@@ -10,9 +10,9 @@ import { buildingName } from './place-names.js';
 
 export const PLACES = [
   { id: 'school', name: '두촌초등학교', emoji: '🏫', x: -5, z: 11.3, rot: 0.15 },
-  // 농협(z=14)·터미널(z=23)·두촌부동산(estate.js, z=33)이 시냇물 서쪽에 같은 x=26 으로 세로로 늘어서고, 모두 남쪽(정면)을 본다
-  { id: 'coop', name: '두촌농협', emoji: '🏪', x: 26, z: 14, rot: 0 },
-  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 26, z: 23, rot: 0 },
+  // 농협(z=14)·터미널(z=23)·두촌부동산(estate.js, z=33)이 시냇물 서쪽에 같은 x=27 으로 세로로 늘어서고, 모두 서쪽(유저 밭·집터 쪽)을 본다
+  { id: 'coop', name: '두촌농협', emoji: '🏪', x: 27, z: 14, rot: -Math.PI / 2 },
+  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 27, z: 23, rot: -Math.PI / 2 },
 ];
 
 const mat = (c) => makeMat(c);

@@ -5,7 +5,7 @@ import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
 import { buildingName } from './place-names.js';
 
-export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 26, z: 33 };   // 농협·터미널과 같은 줄(places.js) 오른쪽 끝. 이름은 setFace 가 면 이름으로 바꿔요
+export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 27, z: 33, rot: -Math.PI / 2 };   // 농협·터미널과 같은 줄(places.js) 오른쪽 끝. 이름은 setFace 가 면 이름으로 바꿔요
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 
@@ -34,13 +34,15 @@ export function createEstate(scene, createCharacter) {
   const { x, z } = ESTATE, y = heightAt(x, z);
   const shop = buildShop();
   shop.position.set(x, y, z);
+  shop.rotation.y = ESTATE.rot;   // 앞면(+z)이 서쪽(유저 밭·집터 쪽)을 본다
   scene.add(shop);
+  shop.updateMatrixWorld(true);
 
   // 앞에 서 있는 직원 (남색 조끼, 방문객을 바라본다)
   const staff = createCharacter({ shirt: '#35557a', hat: false, hair: '#2f2a26' });
-  const sx = x + 0.2, sz = z + 4.4;
+  const sp = shop.localToWorld(new THREE.Vector3(0.2, 0, 4.4)), sx = sp.x, sz = sp.z;
   staff.root.position.set(sx, heightAt(sx, sz), sz);
-  staff.root.rotation.y = 0;
+  staff.root.rotation.y = ESTATE.rot;
   scene.add(staff.root);
 
   const tag = document.createElement('div'); tag.className = 'tag sign'; tag.textContent = `${ESTATE.emoji} ${ESTATE.name}`;
@@ -59,7 +61,7 @@ export function createEstate(scene, createCharacter) {
     put(bubble, head, camera, show && Math.hypot(near.x - sx, near.z - sz) < 7);
   }
   const t0 = performance.now();
-  function update() { staff.update(0.016, 0); staff.root.position.y = heightAt(sx, sz); staff.root.rotation.y = Math.sin((performance.now() - t0) / 2500) * 0.25; }
+  function update() { staff.update(0.016, 0); staff.root.position.y = heightAt(sx, sz); staff.root.rotation.y = ESTATE.rot + Math.sin((performance.now() - t0) / 2500) * 0.25; }
   const setFace = (regionName) => { tag.textContent = `${ESTATE.emoji} ${buildingName(regionName, 'estate')}`; };
-  return { updateLabels, update, setFace, entrance: { x: sx, z: sz + 1.2 }, shop };
+  return { updateLabels, update, setFace, entrance: (() => { const e = shop.localToWorld(new THREE.Vector3(0.2, 0, 5.6)); return { x: e.x, z: e.z }; })(), shop };
 }
