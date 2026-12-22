@@ -41,7 +41,8 @@ import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
 import { SPECIES, GOLD_REWARD } from './fish-data.js';
 import { gameSeason } from './game-season.js';
-import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
+import { createHongcheon, HC, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
+import { HC_DOOR } from './hc-traffic.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
@@ -935,7 +936,8 @@ function enterRegion(r) {
   if (r.myeon) curFace = r.id;
   applyFaceNames();
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
-  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
+  player.root.visible = true;
+  const start = area === 'hongcheon' ? { x: HC.cx + HC_DOOR.x, z: HC.cz + HC_DOOR.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null);
   standUp(); elders.reset(); nearElders = false;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
@@ -952,6 +954,10 @@ function enterRegion(r) {
   hud.classList.remove('hidden');
   playing = true;
   placeCamera(true);
+  if (area === 'hongcheon') {   // 도로에 버스가 와서 서면 사람이 내려 마당 쪽으로 걸어간다
+    player.root.visible = false;
+    hc.traffic.arrive(() => { player.root.visible = true; if (area === 'hongcheon') setTarget(HC_SPAWN.x, HC_SPAWN.z); });
+  }
   refreshFarmUI();
   toast(area === 'chulleong'
     ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
@@ -1348,7 +1354,8 @@ function afterIntro() {
 function startOnboarding() {
   enterRegion(REGIONS.find((x) => x.id === 'hongcheon-eup'));
   toast('📢 지낼 면을 <b>민원과</b>를 통해 입주신청을 하셔야 합니다', 2600);
-  setTimeout(() => { if (area === 'hongcheon' && !residence.region && !riding) setTarget(HC_SPAWN.x, 6.0); }, 2000);   // 군청 현관까지 자동으로 걸어가면 저절로 안으로 들어가요
+  const walkIn = () => { if (area !== 'hongcheon' || residence.region || riding) return; if (!player.root.visible) return void setTimeout(walkIn, 500); setTarget(HC_SPAWN.x, 6.0); };
+  setTimeout(walkIn, 2000);   // 군청 현관까지 자동으로 걸어가면 저절로 안으로 들어가요
   if (resetNotice) { markResetNoticed(); setTimeout(() => toast('🔄 서비스를 새로 정비하면서 기록이 초기화됐어요. 처음부터 새로 시작해요', 5000), 3200); }
 }
 // 입주한 면으로 이동(주민증 받은 뒤 "지금 이동하시겠습니까" 확인 / 창구의 이동 버튼)
@@ -1448,6 +1455,7 @@ function frame() {
   coopStaff.updateLabels(camera, playing && area === 'duchon', player.root.position);
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
+  if (area === 'hongcheon') hc.traffic.update(dt);
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
@@ -1457,7 +1465,7 @@ frame();
 
 // 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
 window.__game = {
-  get bgm() { return bgm; }, scene,
+  get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch,

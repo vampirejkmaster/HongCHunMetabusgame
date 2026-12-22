@@ -2,6 +2,7 @@
 // 건물 모양은 군청 사진을 참고해 낮은 폴리곤으로 새로 만들었다(사진 파일은 쓰지 않음). 지붕 위 흰 벽에만 홍천군 로고 그림(assets/images/hongcheon-gun-logo.png)을 붙였다.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
+import { createHcTraffic } from './hc-traffic.js';
 
 export const HC = { cx: 400, cz: 0 };
 export const HC_BOUNDS = { minX: HC.cx - 24, maxX: HC.cx + 24, minZ: HC.cz - 0.5, maxZ: HC.cz + 27 };
@@ -177,5 +178,6 @@ export function createHongcheon(scene) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { root, ground, groundMat, hillMat, treeMat: TREE_MAT, updateLabels };
+  const traffic = createHcTraffic(root);
+  return { root, ground, groundMat, hillMat, treeMat: TREE_MAT, updateLabels, traffic };
 }
