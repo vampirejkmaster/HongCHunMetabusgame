@@ -1,11 +1,11 @@
 // 홍천읍 군청 앞 장면. 두촌면 땅과 멀리(x=400) 떨어진 별도 마당에 지어 둔다.
-// 건물 모양은 군청 사진을 참고해 낮은 폴리곤으로 새로 만들었다(사진 파일·공식 로고는 쓰지 않음, 글자는 화면 이름표로만 표시).
+// 건물 모양은 군청 사진을 참고해 낮은 폴리곤으로 새로 만들었다(사진 파일은 쓰지 않음). 지붕 위 흰 벽에만 홍천군 로고 그림(assets/images/hongcheon-gun-logo.png)을 붙였다.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 
 export const HC = { cx: 400, cz: 0 };
 export const HC_BOUNDS = { minX: HC.cx - 24, maxX: HC.cx + 24, minZ: HC.cz - 0.5, maxZ: HC.cz + 27 };
-export const HC_SPAWN = { x: HC.cx, z: HC.cz + 9 };
+export const HC_SPAWN = { x: HC.cx, z: HC.cz + 14 };   // 현관(z=6)에서 8칸 남쪽 — 처음에 건물 전체가 보이게
 export const BOARD_POS = { x: HC.cx + 7, z: HC.cz + 9 };
 
 const mat = (c) => makeMat(c);
@@ -129,8 +129,14 @@ export function createHongcheon(scene) {
   for (let x = -50; x <= 50; x += 6) root.add(box(2.4, 0.07, 0.25, mat('#f1f1f1'), x, 0.07, 23));
   // 군청과 정문, 담장
   const office = buildOffice(); office.position.set(0, 0, -6); root.add(office);
-  [['flower', -6.5], ['crest', 6.5]].forEach(([k, x]) => {
-    const b = buildBird(k); b.position.set(x, 6.5, -4.5); root.add(b);   // 지붕 위, 건물 앞쪽 가장자리
+  [['flower', -5.8], ['crest', 5.8]].forEach(([k, x]) => {
+    const b = buildBird(k); b.position.set(x, 0, 0.8); root.add(b);   // 현관 계단 양옆 땅 위
+  });
+  // 지붕 위 흰 벽(앞면)에 홍천군 로고. 비율은 그림 그대로(1019x374)
+  new THREE.TextureLoader().load('./assets/images/hongcheon-gun-logo.png', (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const h = 1.3, logo = new THREE.Mesh(new THREE.PlaneGeometry(h * 1019 / 374, h), new THREE.MeshBasicMaterial({ map: tex }));
+    logo.position.set(0, 7.3, -3.47); root.add(logo);   // 지붕 위 흰 벽 앞면(z=-6+2.5)보다 살짝 앞
   });
   const g1 = buildGate(-13), g2 = buildGate(13);
   [g1, g2].forEach((g) => { g.position.z = 13; root.add(g); });
