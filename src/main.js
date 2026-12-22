@@ -43,6 +43,7 @@ import { SPECIES, GOLD_REWARD } from './fish-data.js';
 import { gameSeason } from './game-season.js';
 import { createHongcheon, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
+import { createHwachon, HW_BOUNDS, HW_SPAWN } from './hwachon.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { currentQuality, saveQuality, applyQuality } from './gfx.js';
@@ -107,10 +108,11 @@ const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { docum
 const world = buildWorld(scene);
 const hc = createHongcheon(scene);
 const cl = createChulleong(scene);
+const hw = createHwachon(scene);
 const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
-const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm'];
+const FLAT_AREAS = ['hongcheon', 'chulleong', 'hwachon', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm'];
 const groundH = (x, z) => (FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -335,7 +337,7 @@ function handleTap(cx, cy) {
     if (bh) { cancelTarget(); setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
   }
   if (area === 'fishing' || area === 'festival') { tapFishing(); return; }
-  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
+  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'hwachon' ? [hw.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
   if (area === 'duchon' && Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
@@ -548,6 +550,8 @@ function updatePlayer(dt) {
       nx = clamp(nx, HC_BOUNDS.minX, HC_BOUNDS.maxX); nz = clamp(nz, HC_BOUNDS.minZ, HC_BOUNDS.maxZ);
     } else if (area === 'chulleong') {
       nx = clamp(nx, CL_BOUNDS.minX, CL_BOUNDS.maxX); nz = clamp(nz, CL_BOUNDS.minZ, CL_BOUNDS.maxZ);
+    } else if (area === 'hwachon') {
+      nx = clamp(nx, HW_BOUNDS.minX, HW_BOUNDS.maxX); nz = clamp(nz, HW_BOUNDS.minZ, HW_BOUNDS.maxZ);
     } else {
       const r = Math.hypot(nx, nz);
       if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
@@ -791,7 +795,7 @@ const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
-const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : curFace));
+const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : area === 'hwachon' ? 'hwachon' : curFace));
 const chickenPanel = document.getElementById('chicken-panel');
 const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
@@ -922,26 +926,28 @@ refreshRegionButtons();
 function enterRegion(r) {
   if (r.myeon) curFace = r.id;
   applyFaceNames();
-  area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
-  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
+  area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : r.id === 'hwachon' ? 'hwachon' : 'duchon';
+  const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : area === 'hwachon' ? HW_SPAWN : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null);
   standUp(); elders.reset(); nearElders = false;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
-  if (area === 'chulleong') { camDist = 30; camPitch = 0.6; viewIndex = 1; }
+  if (area === 'chulleong' || area === 'hwachon') { camDist = area === 'hwachon' ? 44 : 30; camPitch = 0.6; viewIndex = 1; }
   else if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
-  mp.setRoom(area === 'chulleong' ? null : area);     // 철정리는 아직 서버 방이 없어 혼자 둘러본다
-  showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : r.name);
+  mp.setRoom(area === 'chulleong' || area === 'hwachon' ? null : area);     // 철정리·화촌면은 아직 서버 방이 없어 혼자 둘러본다
+  showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : r.name);
   document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
   regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playing = true;
   placeCamera(true);
   refreshFarmUI();
-  toast(area === 'chulleong'
+  toast(area === 'hwachon'
+    ? '🏘️ 화촌면이에요. 줄지어 선 화성분교와 보건진료소를 둘러보세요'
+    : area === 'chulleong'
     ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
     : area === 'hongcheon'
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
@@ -956,7 +962,7 @@ function boardTo(id) {
   if (!r || !r.open || riding) return false;
   if (!BUS_TO_OTHER_MYEON && !residence.canEnter(r.id)) { toast(BLOCK_MSG, 2600); return false; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : faceName();
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : faceName();
   setSheet(null); cancelTarget(); keys.clear();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
   playBusRide(fromName, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
@@ -1225,7 +1231,7 @@ function travelFish(id) {
   if (riding) return;
   if (id === 'ice' && !festivalOpen()) { toast('🧊 꽁꽁낚시터는 겨울에만 열려요', 2200); return; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : area === 'gmarket' ? '두촌 시장' : faceName();
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : area === 'gmarket' ? '두촌 시장' : faceName();
   const toName = id === 'home' ? faceName() : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(curR()); else enterFishArea(id); });
@@ -1436,6 +1442,7 @@ function frame() {
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
+  hw.updateLabels(camera, playing && area === 'hwachon');
   mp.updateLabels(camera, playing);
   requestAnimationFrame(frame);
 }
