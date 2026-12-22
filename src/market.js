@@ -28,7 +28,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
     : op.t === 'mk-complaint' ? { t: op.t, rid: op.rid, text: op.text }
     : op.t === 'mk-buy' ? { t: op.t, rid: op.rid, lid: op.lid, n: op.n } : { t: op.t, rid: op.rid, lid: op.lid });
 
-  const connected = () => getRoom() === 'duchon';
+  const connected = () => getRoom() === 'market';
   // 5일장 마당이 열렸는지 (장날 저녁 30분). 거래 자체는 5일장이 아닐 때도 일반 시장에서 늘 돼요
   const fairClock = (now = Date.now()) => TEST.alwaysOpen ? { open: true, ms: MARKET.openMin * 60000 } : marketClock(now);
   // 지금 장소의 거래가 열려 있는지: 5일장은 장날 저녁 30분만, 일반 시장은 언제나
@@ -48,7 +48,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
   function addPending(op) { pending.push(op); onChange(); if (connected()) post(wire(op)); }
 
   function list(id, grade, qty, price) {
-    if (!connected()) return { ok: false, msg: '장터는 두촌면에서 서버에 연결돼야 열려요' };
+    if (!connected()) return { ok: false, msg: '장터는 서버에 연결돼야 열려요' };
     if (venue === 'fair') {
       if (!clock().open) return { ok: false, msg: '5일장이 닫혀 있어요. 장이 서는 시간에 내놓아 주세요' };
       if (!myRent()) return { ok: false, msg: '이번 5일장 좌판을 신청하지 않았어요. 홍천군청 좌판 창구에서 신청해 주세요' };
@@ -100,7 +100,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
   // ---- 🏢 부동산 게시판: 밭 내놓기·사기·거두기 (장이 닫혀 있어도 돼요) ----
   const landRoom = () => farm.owned + pending.filter((o) => o.t === 'mk-land-buy' || o.t === 'mk-land-cancel').length < PLOT_COUNT;
   function landList(i, price) {
-    if (!connected()) return { ok: false, msg: '부동산 게시판은 두촌면에서 서버에 연결돼야 열려요' };
+    if (!connected()) return { ok: false, msg: '부동산 게시판은 서버에 연결돼야 열려요' };
     if (!Number.isInteger(price) || price < LAND_PRICE_MIN || price > LAND_PRICE_MAX) return { ok: false, msg: `가격은 ${LAND_PRICE_MIN}~${LAND_PRICE_MAX}P예요` };
     if (lands.filter((l) => l.mine).length + pending.filter((o) => o.t === 'mk-land-list').length >= MAX_MY_LANDS) return { ok: false, msg: `밭은 ${MAX_MY_LANDS}개까지만 내놓을 수 있어요` };
     const land = farm.takePlot(i);

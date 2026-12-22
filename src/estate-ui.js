@@ -24,7 +24,7 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
         <button class="primary" data-buy ${wallet.points < qty * PLOT_PRICE ? 'disabled' : ''}>밭 ${qty}개 사기 (${qty * PLOT_PRICE}P)</button>`;
     } else if (tab === 'board') {
-      if (!market.connected()) html += '<p class="hint">🔌 게시판은 두촌면에서 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
+      if (!market.connected()) html += '<p class="hint">🔌 게시판은 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
       const rows = market.lands.filter((l) => !l.mine);
       html += rows.length ? rows.map((l) => `<div class="trow"><span class="emoji">🌾</span>
           <div><b>${l.seller}의 밭 · ${l.price}P</b><small>${LAND_GRADES[l.lv] ?? LAND_GRADES[0]}</small></div>

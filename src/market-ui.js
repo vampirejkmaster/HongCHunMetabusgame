@@ -22,7 +22,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
       ${venue === 'fair' && !market.myRent ? '<p class="hint">🪧 이번 5일장 좌판을 신청하지 않아서 물건을 올려 팔 수는 없어요. 사기와 구경만 돼요. (홍천군청 좌판 창구에서 신청)</p>' : ''}
       <div class="tabs"><button data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">사기</button><button data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">팔기</button></div>
       <p class="hint">💰 내 포인트 <b>${wallet.points}P</b></p>`;
-    if (!market.connected()) html += '<p class="hint">🔌 장터는 두촌면에서 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
+    if (!market.connected()) html += '<p class="hint">🔌 장터는 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
     if (market.pending.length) html += `<p class="hint small">⏳ 처리 중인 일 ${market.pending.length}건 (연결되면 마저 처리돼요)</p>`;
     if (tab === 'buy') {
       const rows = market.itemsOf(venue).filter((l) => !l.mine);

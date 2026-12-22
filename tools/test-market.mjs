@@ -126,7 +126,7 @@ const lst = { t: 'mk-list', venue: 'fair', id: 'potato', nm: '감자', grade: 2,
 {
   const farm = newFarm(); addItem(farm, 'potato', 2, 10);
   const api = { warehouse: () => warehouse(farm), takeItem: (...a) => takeItem(farm, ...a), giveItem: (...a) => giveItem(farm, ...a) };
-  const wallet = { points: 50 }, sent = [], notes = []; let room = 'duchon';
+  const wallet = { points: 50 }, sent = [], notes = []; let room = 'market';
   const realNow = Date.now; Date.now = () => T;
   const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
   m.setVenue('general');   // 일반 시장: 5일장 시간·좌판 신청과 상관없이 늘 거래
@@ -158,7 +158,7 @@ const lst = { t: 'mk-list', venue: 'fair', id: 'potato', nm: '감자', grade: 2,
   assert.equal(wallet.points, 54);
   // 닫힌 시간·연결 안 됨
   room = 'hongcheon'; assert.equal(m2.list('potato', 2, 1, 10).ok, false);
-  room = 'duchon'; Date.now = () => kst(18, 30); assert.equal(m2.clock().open, true, '일반 시장은 늘 열림'); assert.equal(m2.fairClock().open, false, '5일장 마당은 닫힘'); assert.equal(m2.list('potato', 2, 1, 10).ok, true);
+  room = 'market'; Date.now = () => kst(18, 30); assert.equal(m2.clock().open, true, '일반 시장은 늘 열림'); assert.equal(m2.fairClock().open, false, '5일장 마당은 닫힘'); assert.equal(m2.list('potato', 2, 1, 10).ok, true);
   Date.now = realNow;
 }
 
@@ -205,7 +205,7 @@ for (const k of ['LAND_PRICE_MIN', 'LAND_PRICE_MAX', 'MAX_MY_LANDS']) assert.equ
   // 클라이언트: 내놓는 순간 밭이 빠지고, 거절되면 돌려받는다 / 살 때 포인트가 먼저 빠지고 못 사면 환불
   const f = FR.newFarm(); f.owned = 3;
   const api = { get owned() { return f.owned; }, takePlot: (i) => FR.takePlot(f, i, 0), givePlot: (l) => FR.givePlot(f, l), warehouse: () => [], takeItem() {}, giveItem() {} };
-  const wallet = { points: 40 }, sent = [], notes = []; let room = 'duchon';
+  const wallet = { points: 40 }, sent = [], notes = []; let room = 'market';
   const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
   assert.equal(m.landList(1, 10).ok, true); assert.equal(f.owned, 2, '내놓는 순간 밭이 빠진다');
   const op = m.pending[0]; assert.deepEqual([op.t, op.price], ['mk-land-list', 10]);
@@ -227,7 +227,7 @@ console.log('market OK');
 {
   const farm = newFarm(); addItem(farm, 'potato', 2, 10);
   const api = { warehouse: () => warehouse(farm), takeItem: (...a) => takeItem(farm, ...a), giveItem: (...a) => giveItem(farm, ...a) };
-  const wallet = { points: 12000 }, sent = [], notes = []; let room = 'duchon';
+  const wallet = { points: 12000 }, sent = [], notes = []; let room = 'market';
   const realNow = Date.now; Date.now = () => kst(18, 5);
   const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
   m.setVenue('fair');

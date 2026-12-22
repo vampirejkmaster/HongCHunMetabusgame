@@ -60,7 +60,7 @@ export function createGMarket(scene, createCharacter) {
   // 입구 아치 간판
   for (const sx of [-1, 1]) root.add(box(0.3, 5.6, 0.3, mat('#b8453d'), sx * 5.6, 2.8, 15.5));
   root.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5.6, 15.5), box(10, 0.9, 0.34, mat('#f4efe2'), 0, 5.6, 15.5));
-  const gate = tag('🛒 두촌 시장 · 오늘도 열렸어요', new THREE.Vector3(0, 6.6, 15.5)); gate.always = true;
+  const gate = tag('🛒 홍천 시장 · 오늘도 열렸어요', new THREE.Vector3(0, 6.6, 15.5)); gate.always = true;
   // 매달린 알전구 줄
   for (let z = -6; z <= 14; z += 5) for (let i = 0; i < 9; i++) root.add(box(0.14, 0.18, 0.14, mat(i % 2 ? '#ffd86b' : '#ffeaa8', { emissive: '#ffd86b', emissiveIntensity: 0.6 }), -5 + i * 1.25, 4.5 - Math.abs(i - 4) * 0.03, z));
 
