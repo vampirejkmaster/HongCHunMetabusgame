@@ -148,7 +148,7 @@ export function createBazaar(scene, createCharacter) {
   });
 
   // 입구 안내판
-  const gate = tag('🧺 두촌 5일장', new THREE.Vector3(0, 4.2, ROW_Z + 7), 'tag sign'); gate.always = true;
+  const gate = tag('🧺 홍천 5일장', new THREE.Vector3(0, 4.2, ROW_Z + 7), 'tag sign'); gate.always = true;
   for (const sx of [-1, 1]) root.add(box(0.14, 3, 0.14, WOOD_D, sx * 2.2, 1.5, ROW_Z + 7));
   root.add(box(4.7, 0.5, 0.08, mat('#e8a23a'), 0, 3.1, ROW_Z + 7));
 
@@ -158,7 +158,7 @@ export function createBazaar(scene, createCharacter) {
 
   function setOpen(v, closedText = '') {
     open = v;
-    gate.text = v ? '🧺 두촌 5일장 · 장이 섰어요!' : `🧺 두촌 5일장 · ${closedText || '장이 닫혔어요'}`;
+    gate.text = v ? '🧺 홍천 5일장 · 장이 섰어요!' : `🧺 홍천 5일장 · ${closedText || '장이 닫혔어요'}`;
   }
   function update(dt) {
     clock += dt;

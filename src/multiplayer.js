@@ -110,7 +110,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
@@ -123,6 +123,20 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       setStatus('connecting');
       timer = setTimeout(connect, Math.min(30000, 1000 * 2 ** tries));
     };
+  }
+
+  // 장부 전용 연결: 마을 같은 다른 방에 있으면서 부동산 게시판처럼 장터 장부만 잠깐 쓸 때. 위치는 보내지 않고, 장터 방 안(room==='market')에서는 쓰지 않는다
+  let lws = null, lping = 0;
+  function ledger(on) {
+    const stop = () => { clearInterval(lping); if (lws) { lws.onclose = null; try { lws.close(); } catch {} lws = null; } };
+    if (!on || room === 'market' || !server) { stop(); return; }
+    if (lws && lws.readyState <= 1) return;
+    stop();
+    let s; try { s = new WebSocket(`${server}/room/market?id=${id}&name=${encodeURIComponent(name)}&led=1`); } catch { return; }
+    lws = s;
+    s.onopen = () => { onOpen?.('market'); lping = setInterval(() => { try { s.send('ping'); } catch {} }, PING_MS); };
+    s.onmessage = (ev) => { try { const d = JSON.parse(ev.data); if (typeof d.t === 'string' && d.t.startsWith('mk-')) onMarket?.(d); } catch {} };
+    s.onclose = () => { clearInterval(lping); if (lws === s) lws = null; };
   }
 
   function sendPos(force) {
@@ -143,6 +157,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     get channel() { return ws && ws.readyState === 1 ? myCh : null; },
     // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
     setRoom(r) {
+      ledger(false);
       if (!server) { setStatus('solo'); return; }
       if (!r) { room = null; myCh = null; stopped = true; clearTimeout(timer); clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; } clearRemotes(); setStatus('solo'); return; }   // 방 없는 지역은 혼자 둘러본다
       if (r === room && ws && ws.readyState <= 1) return;
@@ -156,7 +171,10 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       lastFarm = str; lastFarmAt = now; ws.send(JSON.stringify({ t: 'farm', s: str }));
     },
     // 5일장 같은 서버 요청 보내기. 연결돼 있으면 true
-    send(obj) { if (!ws || ws.readyState !== 1) return false; try { ws.send(JSON.stringify(obj)); return true; } catch { return false; } },
+    send(obj) { const w = room === 'market' ? ws : lws; if (!w || w.readyState !== 1) return false; try { w.send(JSON.stringify(obj)); return true; } catch { return false; } },
+    ledger,
+    // 장터 장부를 쓸 수 있는 연결이 열려 있으면 'market' (장터 방이거나 장부 전용 연결)
+    get marketOn() { const w = room === 'market' ? ws : lws; return w && w.readyState === 1 ? 'market' : null; },
     get room() { return ws && ws.readyState === 1 ? room : null; },
     wave() { if (ws && ws.readyState === 1) ws.send('{"t":"hi"}'); },
     // 이름 바꾸기: 규칙에 안 맞으면 false

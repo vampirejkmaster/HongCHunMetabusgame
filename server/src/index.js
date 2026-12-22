@@ -5,7 +5,10 @@ import { assignLot } from './lots.js';
 import * as MK from './market.js';
 import { pickChannel, inBazaar } from './channels.js';
 
-const ROOM_IDS = new Set(['duchon', 'hongcheon', 'fishing', 'festival']);                  // 방 이름 (지역 id)
+const VILLAGES = ['duchon', 'hwachon', 'naechon', 'seoseok', 'yeonggwimi', 'nam', 'seo', 'bukbang', 'nae'];   // 면 id (src/regions.js)
+// 방 이름: 면마다 마을 방 v-<면>, 모두 모이는 장터 market, 홍천읍·낚시터. 옛 이름 duchon 은 장터와 같은 저장소를 쓴다(장부를 옮기지 않으려고)
+const ROOM_IDS = new Set(['duchon', 'market', 'hongcheon', 'fishing', 'festival', ...VILLAGES.map((v) => 'v-' + v)]);
+const STORE_OF = (room) => (room === 'market' ? 'duchon' : room);
 const ORIGINS = new Set([                                          // 이 게임 주소에서 온 접속만 받는다 (무료 한도를 남이 쓰지 못하게)
   'https://vampirejkmaster.github.io',
   'http://localhost:8080', 'http://127.0.0.1:8080',
@@ -28,13 +31,13 @@ async function publicId(secret) {                                  // 비밀 아
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    const m = u.pathname.match(/^\/room\/([a-z]+)$/);
+    const m = u.pathname.match(/^\/room\/([a-z-]+)$/);
     if (!m) return new Response('hongcheon rooms ok', { status: 200 });
     if (!ROOM_IDS.has(m[1])) return new Response('no such room', { status: 404 });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
     const origin = req.headers.get('Origin') || '';
     if (!ORIGINS.has(origin) && !PREVIEW_RE.test(origin)) return new Response('origin not allowed', { status: 403 });
-    return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
+    return env.ROOMS.get(env.ROOMS.idFromName(STORE_OF(m[1]))).fetch(req);
   },
 };
 
@@ -59,7 +62,7 @@ export class Room extends DurableObject {
       const x = w.deserializeAttachment();
       if (!x || x.gone) continue;
       const replaced = x.pid === pid;                              // 같은 사람이 다시 들어옴(새로고침 등)
-      if (!replaced && (x.has || now - x.at < IDLE_MS)) { others.push(x); continue; }
+      if (!replaced && (x.has || x.led || now - x.at < IDLE_MS)) { others.push(x); continue; }
       // 내보낼 때 바로 'leave'를 알리고 표시해 둔다 (늦게 오는 종료 신호가 새 연결을 지우지 않게)
       this.leave(w);
       w.serializeAttachment({ ...x, gone: true, has: false });
@@ -68,12 +71,14 @@ export class Room extends DurableObject {
 
     // 채널: 정원(10명)이 차지 않은 가장 앞 채널로. 지난번 채널에 자리가 있으면 그대로 돌려보낸다
     const counts = new Map();
-    for (const x of others) counts.set(x.ch, (counts.get(x.ch) || 0) + 1);
-    const ch = pickChannel(counts, u.searchParams.has('ch') ? Number(u.searchParams.get('ch')) : NaN);
-    const full = ch === null || (ip && others.filter((x) => x.ip === ip).length >= (Number(this.env.MAX_PER_IP) || MAX_PER_IP));   // 시험용: --var MAX_PER_IP:50
-    // 집터는 두촌면 방에서만, 채널마다 따로 나눠 준다(채널당 10채). 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
+    for (const x of others) if (!x.led) counts.set(x.ch, (counts.get(x.ch) || 0) + 1);
+    const led = u.searchParams.get('led') === '1';                 // 장부 전용 연결(부동산 게시판 등): 자리·채널을 차지하지 않고 위치도 안 보낸다
+    const ch = led ? -1 : pickChannel(counts, u.searchParams.has('ch') ? Number(u.searchParams.get('ch')) : NaN);
+    const full = !led && (ch === null || (ip && others.filter((x) => x.ip === ip && !x.led).length >= (Number(this.env.MAX_PER_IP) || MAX_PER_IP)));   // 시험용: --var MAX_PER_IP:50
+    // 집터는 마을 방(v-<면>, 옛 duchon)에서만, 채널마다 따로 나눠 준다(채널당 10채). 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
     let lot = null;
-    if (!full && u.pathname === '/room/duchon') {
+    const room = u.pathname.slice(6), village = room === 'duchon' || room.startsWith('v-');
+    if (!full && !led && village && u.searchParams.get('nolot') !== '1') {
       const kv = this.ctx.storage.kv, pre = `lot:${ch}:`;
       const records = new Map([...kv.list({ prefix: pre })].map(([k, v]) => [k.slice(pre.length), v]));
       const prefer = u.searchParams.has('lot') ? Number(u.searchParams.get('lot')) : NaN;
@@ -92,7 +97,7 @@ export class Room extends DurableObject {
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ room: u.pathname.slice(6), pid, name, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    server.serializeAttachment({ room, led, pid, name, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has && a.ch === ch)
       .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, ch: a.ch, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
     server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, ch, players }));
@@ -149,13 +154,13 @@ export class Room extends DurableObject {
     }
   }
 
-  // ---- 5일장 (두촌면 방에서만) ----
+  // ---- 5일장 (장터 방 market, 옛 duchon 방에서만) ----
   sendTo(pid, obj) {
     const s = JSON.stringify(obj);
     for (const w of this.ctx.getWebSockets()) { const x = w.deserializeAttachment(); if (x && !x.gone && x.pid === pid) { try { w.send(s); } catch {} } }
   }
   market(ws, a, d, now) {
-    if (a.room !== 'duchon') return;
+    if (a.room !== 'duchon' && a.room !== 'market') return;
     if (this.env.MARKET_ALWAYS_OPEN) MK.alwaysOpen();
     if (now - (a.lastMk || 0) < MK_GAP_MS) { if (typeof d.rid === 'string') ws.send(JSON.stringify({ t: 'mk-res', rid: d.rid, ok: false, retry: true, msg: '잠시 뒤에 다시 눌러 주세요' })); return; }
     a.lastMk = now; ws.serializeAttachment(a);

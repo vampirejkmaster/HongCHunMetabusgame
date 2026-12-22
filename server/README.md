@@ -11,10 +11,11 @@
 5. 계정 주소가 `src/multiplayer.js` 의 `MP_CONFIG.server` 와 다르면 그쪽을 고쳐요 (`wss://hongcheon-rooms.<계정>.workers.dev`)
 
 ## 규칙
-- 방: `duchon`, `hongcheon` (지역마다 하나), 방당 최대 8명
+- 방: 면마다 마을 방 `v-duchon`·`v-hwachon`·`v-naechon`·`v-seoseok`·`v-yeonggwimi`·`v-nam`·`v-seo`·`v-bukbang`·`v-nae`, 홍천읍 `hongcheon`, 낚시터 `fishing`·`festival`, 모든 면이 함께 쓰는 장터 `market` (장터 장부·5일장·부동산 게시판). `market` 과 옛 `duchon` 은 같은 저장소를 써서 장부를 옮기지 않아도 돼요
+- 접속 주소에 `led=1` 이면 장부 전용 연결(위치 없음, 자리·채널 안 차지). `nolot=1` 이면 집터를 안 나눠요
 - 이 게임 주소(`https://vampirejkmaster.github.io`)와 내 컴퓨터(`localhost:8080`)에서 온 접속만 받아요 (`ORIGINS`)
 - 한 인터넷 주소는 방당 4명까지, 접속 후 10초 동안 위치를 안 보낸 자리는 다음 사람이 들어올 때 비워요. 이름 바꾸기는 2초에 한 번
-- 두촌면 집터 20곳을 겹치지 않게 나눠 줘요. 30일 동안 안 온 사람의 자리는 회수하고, 그래도 꽉 차면 접속 중이 아닌 사람 중 가장 오래 안 온 사람의 자리를 넘겨요 (시험: `node server/test/lots.mjs`)
+- 마을 방마다 집터 20곳을 겹치지 않게 나눠 줘요. 30일 동안 안 온 사람의 자리는 회수하고, 그래도 꽉 차면 접속 중이 아닌 사람 중 가장 오래 안 온 사람의 자리를 넘겨요 (시험: `node server/test/lots.mjs`)
 - 위치 메시지는 80ms 이상 간격만 받고, 범위를 벗어난 값·긴 메시지는 버려요
 - 이름 규칙은 `src/names.js` 와 `server/src/names.js` 가 같아야 해요 (복사본)
 
