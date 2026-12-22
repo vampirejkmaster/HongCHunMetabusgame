@@ -1,4 +1,4 @@
-// 화촌면 구성포리: 건물이 일렬로 서고, 시작 위치가 건물 줄 앞쪽 경계 안에 있는지만 본다
+// 화촌면 장면: 건물이 일렬로 서고, 시작 위치가 건물 줄 앞쪽 경계 안에 있는지만 본다
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../src/hwachon.js', import.meta.url), 'utf8');

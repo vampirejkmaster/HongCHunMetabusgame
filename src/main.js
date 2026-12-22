@@ -792,7 +792,7 @@ const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
 const tickets = createTickets(trade, () => { refreshHud(); });
 tickets.restore(save.data.tickets);
-const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : area === 'hwachon' ? 'hwachon-guseongpo' : curFace));
+const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : area === 'hwachon' ? 'hwachon' : curFace));
 const chickenPanel = document.getElementById('chicken-panel');
 const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
@@ -923,7 +923,7 @@ refreshRegionButtons();
 function enterRegion(r) {
   if (r.myeon) curFace = r.id;
   applyFaceNames();
-  area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : r.id === 'hwachon-guseongpo' ? 'hwachon' : 'duchon';
+  area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : r.id === 'hwachon' ? 'hwachon' : 'duchon';
   const start = area === 'hongcheon' ? { x: HC_SPAWN.x, z: HC_SPAWN.z } : area === 'chulleong' ? CL_SPAWN : area === 'hwachon' ? HW_SPAWN : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null);
   standUp(); elders.reset(); nearElders = false;
@@ -934,8 +934,8 @@ function enterRegion(r) {
   else if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
-  mp.setRoom(area === 'chulleong' || area === 'hwachon' ? null : area);     // 철정리·화촌면 구성포리는 아직 서버 방이 없어 혼자 둘러본다
-  showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면 · 구성포리' : r.name);
+  mp.setRoom(area === 'chulleong' || area === 'hwachon' ? null : area);     // 철정리·화촌면은 아직 서버 방이 없어 혼자 둘러본다
+  showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : r.name);
   document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
   regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
@@ -943,7 +943,7 @@ function enterRegion(r) {
   placeCamera(true);
   refreshFarmUI();
   toast(area === 'hwachon'
-    ? '🏘️ 화촌면 구성포리예요. 줄지어 선 화성분교와 보건진료소를 둘러보세요'
+    ? '🏘️ 화촌면이에요. 줄지어 선 화성분교와 보건진료소를 둘러보세요'
     : area === 'chulleong'
     ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
     : area === 'hongcheon'
@@ -959,7 +959,7 @@ function boardTo(id) {
   if (!r || !r.open || riding) return false;
   if (!BUS_TO_OTHER_MYEON && !residence.canEnter(r.id)) { toast(BLOCK_MSG, 2600); return false; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면 구성포리' : faceName();
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : faceName();
   setSheet(null); cancelTarget(); keys.clear();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
   playBusRide(fromName, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
@@ -1228,7 +1228,7 @@ function travelFish(id) {
   if (riding) return;
   if (id === 'ice' && !festivalOpen()) { toast('🧊 꽁꽁낚시터는 겨울에만 열려요', 2200); return; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면 구성포리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : area === 'gmarket' ? '두촌 시장' : faceName();
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'hwachon' ? '화촌면' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '두촌 5일장' : area === 'gmarket' ? '두촌 시장' : faceName();
   const toName = id === 'home' ? faceName() : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(curR()); else enterFishArea(id); });
