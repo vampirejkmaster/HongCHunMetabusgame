@@ -1,4 +1,4 @@
-// 🌿 잡초뽑기 미니게임: 3초 동안 버튼을 연타하면 잡초가 바닥에서 조금씩 뽑혀 올라온다.
+// 🌿 잡초뽑기 미니게임: 제한 시간(WEED_TIME) 동안 버튼을 연타하면 잡초가 바닥에서 조금씩 뽑혀 올라온다.
 // 20번 이상 완벽 · 10~19번 적당히 · 9번 이하 실패 (기준은 farm-rules.js 의 WEED_* 와 같다)
 import { WEED_TIME, WEED_PERFECT, WEED_OK, WEED_MISS, weedResult } from './farm-rules.js';
 
@@ -21,7 +21,7 @@ export function createWeedGame({ onDone }) {
   top.append(el('span', '', '⏱️ '), timeEl, el('span', 'sp', ''), missEl, cntEl);
   const gauge = el('div', 'weed-gauge'); const fill = el('i'); gauge.append(fill);
   for (const [n, t] of [[WEED_OK, '적당'], [WEED_PERFECT, '완벽']]) { const m = el('u', '', t); m.style.left = `${Math.min(100, n / MAXT * 100)}%`; gauge.append(m); }
-  const hint = el('p', 'weed-hint', '버튼을 연타하세요! 헛손질(미스)도 나요! 처음 누를 때부터 3초가 시작돼요');
+  const hint = el('p', 'weed-hint', `버튼을 연타하세요! 헛손질(미스)도 나요! 처음 누를 때부터 ${WEED_TIME}초가 시작돼요`);
   const btn = el('button', 'weed-btn'); btn.type = 'button'; btn.innerHTML = '🌿<small>뽑기!</small>';
   const res = el('div', 'weed-res hidden');
   root.append(top, cv, gauge, hint, btn, res);
@@ -139,7 +139,7 @@ export function createWeedGame({ onDone }) {
   btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tap(); } });
   function open() {
     taps = 0; lift = 0; shake = 0; pull = 0; sweat = []; misses = 0; missT = 0; missEl.textContent = ''; parts = []; left = WEED_TIME; state = 'idle'; 
-    cntEl.textContent = '0번'; timeEl.textContent = `${WEED_TIME.toFixed(1)}초`; hint.textContent = '버튼을 연타하세요! 헛손질(미스)도 나요! 처음 누를 때부터 3초가 시작돼요';
+    cntEl.textContent = '0번'; timeEl.textContent = `${WEED_TIME.toFixed(1)}초`; hint.textContent = `버튼을 연타하세요! 헛손질(미스)도 나요! 처음 누를 때부터 ${WEED_TIME}초가 시작돼요`;
     btn.disabled = false; res.classList.add('hidden'); root.classList.remove('hidden');
     cancelAnimationFrame(raf); raf = requestAnimationFrame(step);
     btn.focus({ preventScroll: true });

@@ -287,7 +287,7 @@ export function createFarm(scene, onChange, onWeeds) {
     wild: () => '🌿 돌·풀밭 · 밭갈기 필요',
     cleared: () => '💩 퇴비 필요',
     composting: (p, t) => `⏳ 퇴비 ${Math.ceil(R.remainOf(p, t))}초`,
-    composted: () => '⬛ 멀칭 필요 (퇴비 유지 중)',
+    composted: (p, t) => (R.mulchBroken(p, t) ? `${R.PESTS[p.pest].emoji} ${R.PESTS[p.pest].name}가 멀칭을 망쳤어요 · 고치기` : '⬛ 멀칭 필요 (퇴비 유지 중)'),
     mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
     mulched: () => '🌱 심기 가능',
     planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${Math.ceil(R.remainOf(p, t))}초`,
@@ -304,7 +304,7 @@ export function createFarm(scene, onChange, onWeeds) {
       const p = state.plots[v.i];
       const ph = R.phaseOf(p, t);
       if (!own) { setCrop(v, -1, null); continue; }
-      const covered = p.mulch !== null;
+      const covered = p.mulch !== null && !R.mulchBroken(p, t);
       if (v.field.look(ph === 'wild', covered, p.seed)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
         for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.kind !== 'pullweed' && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
         meshes.push(...v.field.litter.children);
@@ -315,8 +315,8 @@ export function createFarm(scene, onChange, onWeeds) {
       v.field.grass.visible = wd;
       if (wd && !v.wasWeedy) onWeeds?.(v.i);
       v.wasWeedy = wd;
-      // 심지 않고 두면 게임 시간 일주일 뒤 돌·풀이 다시 난다 (게임 하루 = 실제 48분)
-      const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / 7)))}일 남음`;
+      // 심지 않고 손대지 않으면 게임 시간 3일 뒤 밭이 초기화된다 (게임 하루 = 실제 48분)
+      const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / R.WEED_DAYS)))}일 남음`;
       const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_NEED[p.lv]}점`;
       const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
