@@ -1,11 +1,13 @@
 // 심을 씨앗 링: 밭 앞(멀칭 끝)에서 캐릭터 머리 위에 가진 씨앗을 띄우고, 누르면 그 품종으로 심는다.
 export const RING_SPAN = 140;   // 도. 140=반원(부채), 360=완전한 원 — 모양을 바꿀 땐 이 값만 바꾼다
-export const RING_R = 88;       // px
+export const RING_R = 72;       // px (씨앗이 적을 때 최소 반지름. 많으면 서로 안 겹치게 자동으로 넓어진다)
+export const CHIP = 40;         // px — style.css 의 .seed-chip 크기와 같아야 한다
 
 // n개를 머리 위(90°) 기준 좌우 대칭으로 펼친 좌표(px, 머리 중심 기준, 위쪽이 -y)
 export function ringSlots(n, span = RING_SPAN, r = RING_R) {
   const full = span >= 360;
   const step = n < 2 ? 0 : full ? 360 / n : span / (n - 1);
+  if (n > 1) r = Math.max(r, (CHIP + 8) / (2 * Math.sin((step * Math.PI) / 360)));   // 이웃 아이콘과 8px 이상 떨어지게
   const from = n < 2 ? 90 : full ? 90 : 90 + span / 2;
   return Array.from({ length: n }, (_, i) => {
     const a = ((from - i * step) * Math.PI) / 180;

@@ -4,7 +4,7 @@ import { GEAR, SHOP_CATS, FOODS } from './fish-gear.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createFishUI({ gear, body, toast, festivalOpen, travel, getArea, onChange }) {
+export function createFishUI({ homeName, gear, body, toast, festivalOpen, travel, getArea, onChange }) {
   let tab = 'place', step = 'root';
   const inFishing = () => ['fishing', 'festival'].includes(getArea());
   function pickBtn(title, sub, fn, extra) {
@@ -32,7 +32,7 @@ export function createFishUI({ gear, body, toast, festivalOpen, travel, getArea,
       for (const id of ['down', 'mid', 'up']) box.append(pickBtn(`${SPOTS[id].emoji} ${SPOTS[id].name}`, SPOTS[id].blurb, () => travel(id)));
       if (!open) box.append(el('p', 'hint small', '겨울(게임 계절)에는 홍천강 꽁꽁축제 낚시터가 열려요.'));
     }
-    if (inFishing()) box.append(pickBtn('🏡 두촌면으로 돌아가기', '버스를 타고 마을로', () => travel('home')));
+    if (inFishing()) box.append(pickBtn(`🏡 ${homeName?.() ?? '두촌면'}으로 돌아가기`, '버스를 타고 마을로', () => travel('home')));
     return box;
   }
   function gearTab() {
