@@ -728,8 +728,8 @@ function arrive(i, kind) {
 }
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
 function currentAction() {
-  if (area === 'bazaar') return ['🏡 두촌면으로 돌아가기', leaveBazaar];
-  if (area === 'gmarket') return ['🏡 두촌면으로 돌아가기', leaveGMarket];
+  if (area === 'bazaar') return [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
+  if (area === 'gmarket') return [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -773,7 +773,7 @@ function currentAction() {
   const p = player.root.position;
   if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
-  if (area === 'myfarm' && Math.hypot(p.x - MF_EXIT.x, p.z - MF_EXIT.z) < 4) return ['🏡 두촌면으로 돌아가기', leaveMyFarm];
+  if (area === 'myfarm' && Math.hypot(p.x - MF_EXIT.x, p.z - MF_EXIT.z) < 4) return [`🏡 ${faceName()}으로 돌아가기`, leaveMyFarm];
   return null;
 }
 function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); }
@@ -1038,7 +1038,7 @@ function updateNight() {
 // 꽁꽁낚시터는 겨울(게임 계절)에 열려요. 주소 끝에 ?festival=1 을 붙이면 아무 때나 미리 볼 수 있어요.
 const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 열어 둬요 (실제 일정에 맞추려면 gameSeason(Date.now()) === 'winter' 로)
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
-const fishUI = createFishUI({ gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
+const fishUI = createFishUI({ homeName: () => faceName(), gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
 // 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 황금 인삼 송어 한 마리가 풀려 다음 방류까지 자리 잡은 낚시꾼들의 자리를 옮겨 다녀요(방류당 한 마리·한 번만 잡힘).
 const GOLD_TEST = false;    // 시험 모드 끔("황금적용"): 황금 인삼 송어는 방류당 한 마리가 다음 방류까지 자리를 옮겨 다녀요. 다시 시험하려면 true
@@ -1226,7 +1226,7 @@ function travelMyFarm() {
   player.root.position.set(MF_SPAWN.x, 0, MF_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
   camDist = 18; camPitch = 0.75; viewIndex = 1;
-  armed.clear(); mp.setRoom('duchon'); myfarm.setOwned(farm.owned);
+  armed.clear(); mp.setRoom(null); myfarm.setOwned(farm.owned);   // 개인 농장은 나 혼자 — 다른 사람(다른 면 포함)이 내 농장에 보이지 않게 방을 나간다
   showPlace('🚜 내 개인 농장');
   document.getElementById('minimap-wrap').classList.add('hidden');
   playing = true; placeCamera(true);
@@ -1321,7 +1321,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
       case 'farm':
         if (area === 'myfarm') toggleSheet('farm');
         else if (area === 'duchon') travelMyFarm();
-        else toast('🌱 개인 농장은 두촌면에서 갈 수 있어요', 1800);
+        else toast(`🌱 개인 농장은 ${faceName()}에서 갈 수 있어요`, 1800);
         break;
       case 'warehouse': toggleSheet('warehouse'); break;
       case 'fish': setSheet(sheetName === 'fish' ? null : 'fish'); break;
@@ -1329,7 +1329,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         // 장터 창은 장터 맵 안에서 열려요. 두촌면에서 누르면 5일장으로 가요
         if (area === 'bazaar' || area === 'gmarket') toggleSheet('trade');
         else if (area === 'duchon') { if (market.fairClock().open) travelBazaar(); else travelGMarket(); }    // 장날이 아니면 일반 시장으로
-        else toast('🧺 장터는 두촌면에서 갈 수 있어요', 2200);
+        else toast(`🧺 장터는 ${faceName()}에서 갈 수 있어요`, 2200);
         break;
       case 'map':
         playing = false; cancelTarget(); keys.clear(); fishing.setPlace(null);
