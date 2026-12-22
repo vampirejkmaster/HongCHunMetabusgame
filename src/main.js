@@ -60,6 +60,7 @@ import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
 import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
+import { createSeedRing } from './seed-ring.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -687,6 +688,17 @@ function seedChoice() {
   if (!have.length) return null;
   if (!have.includes(seedPick)) seedPick = have.find((id) => isInSeason(id, weather.season)) ?? have[0];
   return seedPick;
+}
+// 멀칭을 끝낸 밭 앞에서 씨앗이 2종 이상이면 머리 위에 링을 띄운다 (1종이면 심기 버튼 하나로 충분)
+const seedRing = createSeedRing(document.body, (id) => { seedPick = id; });
+function updateSeedRing() {
+  const have = Object.keys(CROPS).filter((id) => farm.state.seeds[id] > 0);
+  const at = playing && area === 'myfarm' && !busy && have.length > 1 ? nearPlot() : -1;
+  if (at < 0 || farm.phase(at) !== 'mulched') return seedRing.hide();
+  const sel = seedChoice(), p = player.root.position;
+  const v = new THREE.Vector3(p.x, p.y + 3.4, p.z).project(camera);
+  seedRing.show(have.map((id) => ({ id, name: CROPS[id].name, emoji: CROPS[id].emoji, n: farm.state.seeds[id], sel: id === sel, off: !isInSeason(id, weather.season) })),
+    (v.x * 0.5 + 0.5) * window.innerWidth, (-v.y * 0.5 + 0.5) * window.innerHeight);
 }
 function waterToast(n) {
   if (n >= ROT_WATER) return '💧 물을 10번 다 줬어요… 너무 많이 준 것 같아요';
@@ -1422,6 +1434,7 @@ function frame() {
   syncBgm();
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
+  updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
   chickenShop.updateLabels(camera, playing && area === 'duchon');
