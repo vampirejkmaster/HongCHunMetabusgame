@@ -188,6 +188,7 @@ for (const k of ['LAND_PRICE_MIN', 'LAND_PRICE_MAX', 'MAX_MY_LANDS']) assert.equ
 {
   // 규칙: 밭 사기 · 내놓기 · 받기
   const f = FR.newFarm(), w = { points: 25 }, t0 = 1000;
+  f.owned = 1;   // 밭 1개에서 시작하는 경우(기존 사용자)로 규칙을 본다
   assert.equal(FR.buyPlots(f, 3, w), false, '25P 로 3개(30P)는 못 산다');
   assert.equal(FR.buyPlots(f, 2, w), true); assert.deepEqual([f.owned, w.points], [3, 5]);
   assert.equal(FR.buyPlots(f, 8, { points: 999 }), false, '최대 10개');
@@ -197,7 +198,7 @@ for (const k of ['LAND_PRICE_MIN', 'LAND_PRICE_MAX', 'MAX_MY_LANDS']) assert.equ
   assert.deepEqual(FR.takePlot(f, 1, t0), { lv: 1, hv: 3 }); assert.equal(f.owned, 2); assert.equal(f.plots.length, 10);
   assert.equal(f.plots[1].crop.id, 'corn', '뒤 밭이 한 칸 당겨진다');
   assert.equal(FR.givePlot(f, { lv: 2, hv: 9 }), true); assert.deepEqual([f.owned, f.plots[2].lv, f.plots[2].hv], [3, 2, 9]);
-  const one = FR.newFarm(); assert.equal(FR.canSellPlot(one, 0, t0), false, '마지막 하나는 못 내놓는다');
+  const one = FR.newFarm(); one.owned = 1; assert.equal(FR.canSellPlot(one, 0, t0), false, '마지막 하나는 못 내놓는다');
   const full = FR.newFarm(); full.owned = 10; assert.equal(FR.givePlot(full, {}), false);
 }
 {

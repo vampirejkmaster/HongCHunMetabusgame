@@ -8,7 +8,7 @@ import { buildingName } from './place-names.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
 import { isInSeason, WATER_MAX, ROT_WATER } from './farm-rules.js';
-import { GRADES } from './farm-rules.js';
+import { GRADES, mulchBroken, PESTS } from './farm-rules.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
@@ -733,7 +733,10 @@ function currentAction() {
     const ph = farm.phase(i);
     if (ph === 'wild') return ['⛏️ 밭 갈기', () => startTill(i)];
     if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); }];
-    if (ph === 'composted') return ['⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); }];
+    if (ph === 'composted') {
+      const hit = mulchBroken(farm.state.plots[i], Date.now() / 1000);   // 동물이 망가뜨린 멀칭은 비닐 1장으로 고친다
+      return [hit ? '🔧 멀칭 고치기' : '⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); else if (hit) toast('🔧 멀칭을 새로 고쳤어요', 1600); }];
+    }
     if (ph === 'mulched') {
       const id = seedChoice();
       if (!id) return ['🌱 씨앗이 없어요 · 농협으로', () => needShop('씨앗이')];
@@ -753,7 +756,7 @@ function currentAction() {
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
-      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.landUp ? `<br>🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 작물이 더 빨리 자라요!` : ''), box.landUp ? 4200 : 2600);
+      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 작물이 더 빨리 자라요!` : ''), box.landUp ? 4200 : 2600);
     }];
     return null;
   }
@@ -1395,7 +1398,7 @@ let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
-  if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 일주일 동안 심지 않은 밭에 돌과 풀이 다시 났어요', 4000); }
+  if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 3일 동안 심지 않은 밭이 처음 상태로 돌아갔어요 (돌·풀이 다시 나고 퇴비·멀칭도 사라져요)', 4600); }
   farm.update();
   if (area === 'duchon') estate.update();
   if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); }
