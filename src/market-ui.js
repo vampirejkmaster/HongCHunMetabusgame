@@ -18,7 +18,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
     const sold = market.soldToday(pick.id);
     const waiting = market.itemsOf('general').filter((l) => l.mine && l.id === pick.id && l.price <= merchantPrice(l.id, l.grade, 'general')).reduce((s, l) => s + l.qty, 0);
     const pay = bulkPay(price, qty, sold + waiting);
-    return `<p class="hint small">📉 오늘 상인에게 판 ${ITEMS[pick.id].name} <b>${sold}개</b>${waiting ? ` (팔리는 중 ${waiting}개)` : ''} · 하루 ${BULK_FULL}개까지 제값, ${BULK_MID}개까지 0.7배, 그 뒤 0.5배${pay < qty * price ? `<br>상인이 사 가면 <b>약 ${pay}P</b>를 받아요` : ''}</p>`;
+    return `<p class="hint small">📉 오늘 상인에게 판 ${ITEMS[pick.id].name} <b>${sold}개</b>${waiting ? ` (팔리는 중 ${waiting}개)` : ''} · 하루 ${BULK_FULL}개까지 제값, ${BULK_MID}개까지 0.7배, 그 뒤 0.5배${pay < qty * price ? `<br>상인이 사 가면 <b>약 ${pay}P</b>를 받아요${waiting ? ' (먼저 팔리는 순서에 따라 달라질 수 있어요)' : ''}` : ''}</p>`;
   }
 
   function render() {
