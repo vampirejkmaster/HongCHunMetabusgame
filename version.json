@@ -1,5 +1,5 @@
 {
- "version": "7322671f0a",
+ "version": "d5e3c4f939",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -35,6 +35,7 @@
   "src/gunchung.js",
   "src/hc-traffic.js",
   "src/home.js",
+  "src/hongcheon-talk.js",
   "src/hongcheon.js",
   "src/inapp.js",
   "src/items.js",
@@ -43,6 +44,7 @@
   "src/market-props.js",
   "src/market-rules.js",
   "src/market-ui.js",
+  "src/market-visitors.js",
   "src/market.js",
   "src/minimap.js",
   "src/multiplayer.js",
@@ -70,9 +72,9 @@
   "src/signs.js",
   "src/snack-ui.js",
   "src/snacks.js",
+  "src/solids.js",
   "src/stall-pool.js",
   "src/terrain-data.js",
-  "src/testmode.js",
   "src/tickets.js",
   "src/title.js",
   "src/trade.js",
@@ -81,7 +83,6 @@
   "src/underwater.js",
   "src/warehouse-ui.js",
   "src/weather.js",
-  "src/weed-config.js",
   "src/weedgame.js",
   "src/world.js"
  ]
