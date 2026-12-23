@@ -9,7 +9,7 @@ export const WEED_DAYS = 3;        // 밭을 갈거나 수확하거나 손댄 �
 export const WEED_SEC = WEED_DAYS * DAY;   // 게임 3일 = 실제 2시간 24분
 export const COMPOST_KEEP_SEC = 5 * DAY;   // 퇴비는 한 번 뿌리면 게임 시간 5일 동안 다시 안 뿌려도 된다 (퇴비 단계를 건너뛴다)
 export const SPRK_SEC = 10 * DAY;  // 스프링쿨러는 설치하고 게임 시간 10일 뒤에 사라진다
-export const SPRK_PRICE = 100;     // 스프링쿨러 한 개 값(P)
+export const SPRK_PRICE = 500;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 땅 등급에 따라 최상)
 export const WEED_CHANCE = 0.10;                           // 심을 때 잡초가 날 확률
@@ -80,7 +80,7 @@ export const SHOP = [
   ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice, cat: 'seed' })),
   { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3, cat: 'tool' },
   { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2, cat: 'tool' },
-  { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: 100, sprinkler: true, cat: 'tool' },
+  { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: SPRK_PRICE, sprinkler: true, cat: 'tool' },
   { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1, cat: 'tool' },
 ];
 // 종묘사 탭 (구매 창을 갈래별로 나눈다)
@@ -89,7 +89,9 @@ export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', nam
 export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭마다 시간(t0)을 따로 잰다
 export const START_PLOTS = 2;      // 새로 시작하는 사용자가 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const MIN_PLOTS = 1;        // 저장된 농장의 최소 밭 수. 밭 1개로 시작했던 기존 사용자는 그대로 1개를 유지한다
-export const PLOT_PRICE = 10;      // 밭 하나 값(P)
+// n번째 밭의 값(P): 3번째 100P 부터 하나마다 100P 씩 올라 10번째 800P (밭이 1개뿐인 옛 사용자의 2번째 밭도 100P)
+export const plotPrice = (nth) => Math.max(1, Math.min(nth, PLOT_COUNT) - START_PLOTS) * 100;
+export const plotsCost = (owned, n) => Array.from({ length: n }, (_, k) => plotPrice(owned + k + 1)).reduce((a, b) => a + b, 0);
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
 // lv: 땅 등급(0 일반 땅), hv: 이 등급에서 쌓은 점수·횟수 (밭을 사고팔 때 함께 따라간다)
 export const newPlot = (lv = 0, hv = 0, lh = null) => ({ tilled: false, seed: Math.floor(Math.random() * 1e6), t0: null, compost: null, mulch: null, crop: null, lv, hv, lh });   // lh: 마지막으로 수확한 때(땅 등급 하락 계산용)
@@ -256,9 +258,12 @@ export function decay(f, now) {
 
 // ---- 부동산: 밭 사기·내놓기 ----
 // 새 밭 n 개를 산다 (값은 wallet.points 에서). 성공하면 true
-export function buyPlots(f, n, wallet) {
-  if (!Number.isInteger(n) || n < 1 || f.owned + n > PLOT_COUNT || wallet.points < n * PLOT_PRICE) return false;
-  wallet.points -= n * PLOT_PRICE;
+// out: 게시판에 내놓은 내 밭 수. 잠깐 내놓아 밭 수를 줄이고 싸게 산 뒤 거둬들이지 못하게 값에 함께 센다
+export function buyPlots(f, n, wallet, out = 0) {
+  if (!Number.isInteger(n) || n < 1 || f.owned + n > PLOT_COUNT) return false;
+  const cost = plotsCost(f.owned + out, n);
+  if (wallet.points < cost) return false;
+  wallet.points -= cost;
   for (let k = 0; k < n; k++) f.plots[f.owned + k] = newPlot();
   f.owned += n;
   return true;

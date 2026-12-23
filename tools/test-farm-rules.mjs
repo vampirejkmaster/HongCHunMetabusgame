@@ -281,18 +281,18 @@ console.log('farm rules OK');
   assert.equal(R.phaseOf(g.plots[0], t2 + R.WEED_SEC), 'wild');
 }
 {
-  const g = R.newFarm(); const w = { points: 250 };
-  assert.equal(R.buySprinkler(g, w, 100), 0); assert.equal(w.points, 150);
+  const g = R.newFarm(); const w = { points: 1250 };
+  assert.equal(R.buySprinkler(g, w, 100), 0); assert.equal(w.points, 750);
   assert(R.sprinklerOn(g, 0, 101) && R.sprinklerOn(g, 1, 101) && !R.sprinklerOn(g, 2, 101));
   g.items.compost = g.items.mulch = 1; g.seeds.corn = 1; R.till(g, 0, 100); R.spreadCompost(g, 0, 101);
   layQ(g, 0, 101 + R.COMPOST_SEC + 1); R.plant(g, 0, 'corn', 200, 'summer');
   assert.equal(R.water(g, 0, 210), false, '스프링쿨러가 있으면 직접 물을 못 준다');
   g.plots[0].crop.wk = Infinity;
   const b = R.harvest(g, 0, 200 + R.SPROUT_SEC + R.growSecOf('corn') + 1, () => 0.99); assert.equal(b.grade, 2);   // 자동 물 5번 → 상
-  R.buySprinkler(g, w, 100); assert.equal(w.points, 50); assert.equal(R.buySprinkler(g, w, 100), -1, '포인트 부족');
-  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 999 }, 5), -1, '최대 5개');
+  R.buySprinkler(g, w, 100); assert.equal(w.points, 250); assert.equal(R.buySprinkler(g, w, 100), -1, '포인트 부족');
+  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 9999 }, 5), -1, '최대 5개');
   R.expire(g, 1 + R.SPRK_SEC); assert.deepEqual(g.sprk, [null, null, null, null, null], '10일 뒤 사라짐');
-  const h = R.newFarm(); R.buySprinkler(h, { points: 100 }, 5); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
+  const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
 }
 // ---- 멀칭 유지 · 동물 파손(멀칭 직후부터 10%) · 멀칭 고치기 · 3일 초기화 · 잡초 10% ----
 {

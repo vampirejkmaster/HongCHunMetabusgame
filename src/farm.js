@@ -380,7 +380,7 @@ export function createFarm(scene, onChange, onWeeds) {
     buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },
     harvest: act((i) => R.harvest(state, i, now())),
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
-    buyPlots: act((n, wallet) => R.buyPlots(state, n, wallet)),
+    buyPlots: act((n, wallet, out) => R.buyPlots(state, n, wallet, out)),
     canSellPlot: (i) => R.canSellPlot(state, i, now()),
     takePlot: act((i) => R.takePlot(state, i, now())),
     givePlot: act((land) => R.givePlot(state, land, now())),

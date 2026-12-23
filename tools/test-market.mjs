@@ -212,11 +212,13 @@ for (let lv = 0; lv < 4; lv++) for (let hv = 0; hv < 45; hv++) assert.equal(MK.l
 }
 {
   // 규칙: 밭 사기 · 내놓기 · 받기
-  const f = FR.newFarm(), w = { points: 25 }, t0 = 1000;
+  const f = FR.newFarm(), w = { points: 205 }, t0 = 1000;
   f.owned = 1;   // 밭 1개에서 시작하는 경우(기존 사용자)로 규칙을 본다
-  assert.equal(FR.buyPlots(f, 3, w), false, '25P 로 3개(30P)는 못 산다');
+  assert.equal(FR.buyPlots(f, 3, w), false, '205P 로 3개(100+100+200P)는 못 산다');
   assert.equal(FR.buyPlots(f, 2, w), true); assert.deepEqual([f.owned, w.points], [3, 5]);
-  assert.equal(FR.buyPlots(f, 8, { points: 999 }), false, '최대 10개');
+  assert.equal(FR.buyPlots(f, 8, { points: 99999 }), false, '최대 10개');
+  assert.deepEqual([3, 4, 9, 10].map(FR.plotPrice), [100, 200, 700, 800]); assert.equal(FR.plotsCost(2, 8), 3600, '3~10번째를 한 번에 사도 하나씩 산 값과 같다');
+  { const g = FR.newFarm(), w2 = { points: 1000 }; g.owned = 4; assert.equal(FR.buyPlots(g, 1, w2, 3), true); assert.equal(w2.points, 400, '내놓은 밭 3개를 함께 세어 8번째 값 600P'); }
   f.plots[1].lv = 1; f.plots[1].hv = 3;
   FR.till(f, 2, t0); f.plots[2].compost = t0 - 100; f.plots[2].mulch = t0 - 100; f.plots[2].crop = { id: 'corn', t0, water: 0, off: false };
   assert.equal(FR.canSellPlot(f, 2, t0 + 5), false, '심어 둔 밭은 못 내놓는다');
@@ -259,15 +261,15 @@ console.log('market OK');
   m.setVenue('fair');
   assert.equal(m.list('potato', 2, 1, 10).ok, false, '신청 전엔 5일장에 못 올림'); assert.match(m.list('potato', 2, 1, 10).msg, /신청/);
   assert.equal(m.rentStall(0).ok, false);
-  assert.equal(m.rentStall(3).ok, true); assert.equal(wallet.points, 7000, '신청하는 순간 5,000P 가 먼저 빠진다');
+  assert.equal(m.rentStall(3).ok, true); assert.equal(wallet.points, 11550, '신청하는 순간 450P 가 먼저 빠진다');
   assert.equal(m.rentStall(4).ok, false, '대기 중에 또 신청 못 함');
-  const op = m.pending.at(-1); assert.deepEqual([op.t, op.slot, op.cost], ['mk-stall-rent', 3, 5000]);
+  const op = m.pending.at(-1); assert.deepEqual([op.t, op.slot, op.cost], ['mk-stall-rent', 3, 450]);
   m.onMessage({ t: 'mk-res', rid: op.rid, ok: false, msg: '이미 다른 분이 신청한 자리예요' });
   assert.equal(wallet.points, 12000, '거절되면 환불');
   m.onMessage({ t: 'mk-list', rent: [{ slot: 1, seller: '가', mine: false, at: 1 }], items: [], mail: [] });
   assert.equal(m.rentStall(1).ok, false, '이미 찬 자리'); assert.equal(m.rentStall(2).ok, true);
-  m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true, slot: 2, cost: 5000 });
-  assert.equal(wallet.points, 7000);
+  m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true, slot: 2, cost: 450 });
+  assert.equal(wallet.points, 11550);
   m.onMessage({ t: 'mk-list', rent: [{ slot: 2, seller: '나', mine: true, at: 2 }], items: [], mail: [] });
   assert.equal(m.myRent.slot, 2); assert.equal(m.list('potato', 2, 1, 10).ok, true, '신청하면 5일장에 올릴 수 있다'); assert.equal(m.pending.at(-1).venue, 'fair');
   // 5일장이 닫히면 신청했어도 못 올린다. 일반 시장은 된다

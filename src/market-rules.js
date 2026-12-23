@@ -4,7 +4,7 @@ export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyD
 // 🧪 시험용: true 면 5일장이 늘 열려 있는 것으로 봐요(지금은 꺼 둠: 실제 닷새마다 18:00~18:30만 열려요)(실제 닷새 일정은 그대로 두고 화면·거래만 열림). 정식 출시 전에 false 로 되돌리세요. 서버는 server/wrangler.toml 의 MARKET_ALWAYS_OPEN 과 같이 바꿔요.
 export const TEST = { alwaysOpen: false };
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지(나중에 늘리기 쉽게 상수로), 한 자리 STALL_PRICE P. server/src/market.js 와 같은 값
-export const STALL_MAX = 10, STALL_PRICE = 5000;
+export const STALL_MAX = 10, STALL_PRICE = 450;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
 // 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. server/src/market.js 와 같은 값
 export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
