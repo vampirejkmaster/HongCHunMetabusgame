@@ -25,6 +25,7 @@ const KIND_TEXT = { clear: ['☀️', '맑음'], cloud: ['⛅', '흐림'], fog: 
 
 export function createWeather({ scene, camera, hemi, sun, onText }) {
   const season = gameSeason(Date.now());
+  let mood = null;   // 그곳만의 정해진 하늘·안개(미약골의 이른 아침). 있으면 날씨·밤낮보다 먼저다
   let kind = 'clear', isDay = true, temp = null, live = false, clockStr = '';   // isDay·시계는 게임 시간, 기온·날씨는 실제 홍천
 
   const S = SEASONS[season];
@@ -61,11 +62,13 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     if (kind === 'snow') { sky.lerp(white, 0.55); light *= 0.6; hemiI = 1.25; fogNear = 40; fogFar = 115; }
     if (kind === 'fog') { sky.lerp(white, 0.4).lerp(grey, 0.2); light *= 0.5; fogNear = 15; fogFar = 70; }
     if (!isDay) { sky.lerp(night, 0.6); light *= 0.35; hemiI *= 0.7; }
+    if (mood) { sky.set(mood.sky); light = mood.light; hemiI = mood.hemi; fogNear = mood.fogNear; fogFar = mood.fogFar; }
     scene.background = sky;
     scene.fog.color.copy(sky); scene.fog.near = fogNear; scene.fog.far = fogFar;
     sun.intensity = light; hemi.intensity = hemiI;
-    rain.visible = kind === 'rain';
-    snow.visible = kind === 'snow';
+    rain.visible = !mood && kind === 'rain';
+    snow.visible = !mood && kind === 'snow';
+    if (mood) { onText(mood.text); return; }
     const [emoji, label] = KIND_TEXT[kind];
     onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name} (${daysLeft(Date.now())}일 남음)${live ? '' : ' (날씨는 미반영)'}`);
   }
@@ -114,5 +117,6 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     if (str === clockStr && day === isDay) return;
     clockStr = str; isDay = day; applyLook();
   }
-  return { update, setGameHour, get kind() { return kind; }, season };
+  function setMood(m) { if (mood !== m) { mood = m; applyLook(); } }
+  return { update, setGameHour, setMood, get kind() { return kind; }, season };
 }
