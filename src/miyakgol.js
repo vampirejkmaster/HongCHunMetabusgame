@@ -11,7 +11,7 @@ export const MK_MOOD = { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, f
 const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#5f9448', '#4d8050'], autumn: ['#5b7a45', '#d08a34', '#c05a35'], winter: ['#55705c', '#98917c', '#7d8a78'] };
 
 // getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome()
-export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFinish, onHome, getMusic, isMuted }) {
+export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFinish, onHome }) {
   const panel = document.createElement('div'); panel.id = 'nine-story'; panel.className = 'hidden'; panel.setAttribute('role', 'status');
   panel.innerHTML = '<small></small><p></p>';
   const card = document.createElement('div'); card.id = 'nine-card'; card.className = 'hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'nine-title');
@@ -24,7 +24,6 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
 
   const labelsEl = document.getElementById('labels');
   let g = null, walk = null, water = null, falls = null, boat = null, rings = [], gems = [], tags = [], time = 0;
-  let voices = null, talk = null, queue = [];        // 녹음한 나레이션(undefined: 불러오는 중, null: 없음), 지금 읽는 이야기, 기다리는 이야기
   const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
 
   const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
@@ -111,27 +110,6 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
     boat.add(hull, stem); boat.userData.tag = tag('🍃 내 나뭇잎 배', 0, 1.2, 0, 60);
   }
 
-  function loadVoices() {
-    if (voices) return;
-    voices = STOPS.map(() => undefined);
-    STOPS.forEach(async (_, i) => {
-      try {
-        const r = await fetch(`./assets/voice/miyakgol/${i + 1}.mp3`); if (!r.ok) throw 0;
-        voices[i] = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await r.arrayBuffer());
-      } catch { voices[i] = null; }                   // 목소리를 못 불러오면 글만 보여 준다
-    });
-  }
-  // 이야기를 하나씩 읽는다. 앞 목소리가 끝나야 다음 글이 나오고, 소리가 끊겼다 돌아오면 멈춘 데부터 잇는다
-  function narrate(dt) {
-    if (!talk) { if (!queue.length) return; talk = { i: queue.shift(), t: 0, wait: 0, music: null }; say(talk.i); }
-    const buf = talk.wait < 5 ? voices[talk.i] : null, music = getMusic();
-    if (buf === undefined) { talk.wait += dt; return; }
-    if (buf && music && talk.music !== music) { talk.music = music; talk.stop = music.speak?.(buf, talk.t); }
-    if (music || isMuted()) talk.t += dt;
-    if (talk.t > (buf?.duration ?? 8)) talk = null;
-  }
-  function hush() { talk?.stop?.(); talk = null; queue = []; }
-
   function say(i) {
     const p = panel.querySelector('p');
     panel.querySelector('small').textContent = `미약골 이야기 ${i + 1}/${STOPS.length}`;
@@ -147,15 +125,15 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
 
   function hide() {
     if (!g) return;
-    hush(); scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
+    scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
     tags.forEach((t) => t.el.remove()); tags = [];
     g = walk = water = falls = boat = null; rings = []; gems = [];
     panel.classList.add('hidden'); closeCard();
   }
-  function restart() { hush(); walk = createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
+  function restart() { walk = createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
   return {
     hide,
-    show() { hide(); time = 0; loadVoices(); build(); restart(); },
+    show() { hide(); time = 0; build(); restart(); },
     get walk() { return walk; },
     get cardOpen() { return !card.classList.contains('hidden'); },
     // 다리 위에서는 널빤지 높이만큼 올라선다
@@ -165,11 +143,10 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
       time += dt;
       water.material.map.offset.y -= dt * 0.16; falls.map.offset.y += dt * 0.9;
       for (const e of walk.update(dt)) {
-        if (e.type === 'story') queue.push(e.i);
+        if (e.type === 'story') say(e.i);
         else if (e.type === 'item') { const o = ITEMS[e.i]; gems[e.i].visible = false; onItem(e.i); toast(`${o.emoji} 자연 조각을 담았어요 · <b>${o.name}</b> (${walk.have.size}/${ITEMS.length})`, 2600); }
         else finish();
       }
-      narrate(dt);
       rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = 0.9 + 0.12 * Math.sin(time * 2 + i); });
       boat.visible = walk.boat !== null;

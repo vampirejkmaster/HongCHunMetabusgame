@@ -63,6 +63,12 @@ export function viewYaw(x, z) {
   const s = STOPS.find((o) => o.look && Math.hypot(x - o.x, z - o.z) < 8);
   return s ? Math.atan2(s.look.x - x, s.look.z - z) : pointAt(LOOP, nearestOn(LOOP, x, z).s).yaw;
 }
+// 물소리: 샘 앞에서 가장 크고(1), 물길 옆은 그 절반 아래, 14 밖은 0. x, z: 소리가 나는 쪽
+export function waterAt(x, z) {
+  const spring = Math.hypot(x - SPRING.x, z - SPRING.z), n = nearestOn(STREAM, x, z), k = (d, near, far) => Math.min(1, Math.max(0, (far - d) / (far - near)));
+  const a = k(spring, 7, 16), b = 0.45 * k(n.d, 3, 14), p = a > b ? SPRING : pointAt(STREAM, n.s);
+  return { v: Math.max(a, b), x: p.x, z: p.z };
+}
 export const ITEMS = [
   { name: '이끼', emoji: '🌿', x: -39.5, z: -13 },
   { name: '촛대바위 조각', emoji: '🕯️', x: -29, z: -30.5 },

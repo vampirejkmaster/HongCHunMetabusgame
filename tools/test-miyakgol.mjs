@@ -1,7 +1,6 @@
 // 미약골 산책: 저절로 한 바퀴를 걸어 완주되는지, 배를 안 눌러도 이어지는지, 길을 막는 나무가 없는지. node tools/test-miyakgol.mjs
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
-import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, nearestOn, lengthOf, cleanRecord, createWalk, viewYaw } from '../src/miyak-rules.js';
+import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, nearestOn, lengthOf, cleanRecord, createWalk, viewYaw, waterAt } from '../src/miyak-rules.js';
 
 const loop = [...TRAIL, TRAIL[0]], LOOP = lengthOf(loop);
 assert(LOOP > 220 && LOOP < 270, `한 바퀴 ${LOOP}`); assert(TREES.length > 120, `나무 ${TREES.length}`);
@@ -24,8 +23,7 @@ function stroll(w, tap) {
 let w = createWalk(), r = stroll(w, true);
 const stories = r.log.filter((e) => e.type === 'story');
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
-const voice = STOPS.map((_, i) => statSync(new URL(`../assets/voice/miyakgol/${i + 1}.mp3`, import.meta.url)).size * 8 / 64000);      // 64kbps
-for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > voice[i - 1] + 1, `목소리가 끝난 뒤 다음 이야기 ${i}`);
+for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
 assert(r.t > 120 && r.t < 200, `한 바퀴 ${r.t}초`); assert(r.rest > 4 && r.rest < 7, `앉은 시간 ${r.rest}`);
 assert(w.boat > 80, '배도 다리까지 내려온다'); assert.equal(w.update(1).length, 0, '끝난 뒤에는 멈춘다');
@@ -34,5 +32,7 @@ w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 assert(w.finished && w.boat > 80); assert(lazy.rest > 15 && lazy.rest < 19); assert(!lazy.log.some((e) => e.type === 'item'));
 // 화면은 걷는 쪽을, 볼거리 앞에서는 그것을 바라본다
 assert(Math.sin(viewYaw(-14, 35)) < -0.8); assert(Math.abs(viewYaw(2, -38)) < 0.01, '샘은 남쪽');
+// 물소리는 샘 앞에서 가장 크고 숲길에서는 없다
+assert.equal(waterAt(2, -38).v, 1); assert.equal(waterAt(-43, 3).v, 0); assert.equal(waterAt(-24, -31).v, 0); assert(waterAt(38, -8).v > 0.15 && waterAt(38, -8).v < 0.4);
 assert.deepEqual(cleanRecord(undefined), { done: false, items: [] }); assert.deepEqual(cleanRecord({ done: 1, items: [2, 9, 'x', 0] }), { done: false, items: [0, 2] });
 console.log(`miyakgol ok (한 바퀴 ${LOOP.toFixed(0)}, ${r.t.toFixed(0)}초, 나무 ${TREES.length})`);
