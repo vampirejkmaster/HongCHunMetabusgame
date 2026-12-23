@@ -6,8 +6,8 @@ for (const [w, h] of [[768, 1024], [390, 660], [200, 1000]]) assert.deepEqual(ti
 for (const [w, h] of [[412, 915], [360, 780], [360, 840]]) {
   const r = titleLayout(w, h);
   assert.equal(r.art, 'tall'); assert.equal(r.slice, true);
-  assert.ok(r.crop > 0 && r.crop < 190);                                // 제목 글자(x=190부터)는 안 잘린다
-  assert.ok(Math.abs((941 - 2 * r.crop) / 1672 - w / h) < 1e-9);        // 화면을 꽉 채운다
+  assert.ok(r.crop > 0 && r.crop < 150);                                // 제목 글자(x=150부터)는 안 잘린다
+  assert.ok(Math.abs((944 - 2 * r.crop) / 1680 - w / h) < 1e-9);        // 화면을 꽉 채운다
 }
 for (const [w, h] of [[0, 0], [0, 500], [500, 0]]) assert.deepEqual(titleLayout(w, h), { art: 'tall', slice: false, crop: 0 });
 console.log('title ok');
