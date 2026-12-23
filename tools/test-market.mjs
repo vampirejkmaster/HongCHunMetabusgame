@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import * as MK from '../server/src/market.js';
 import * as MR from '../src/market-rules.js';
-MR.TEST.alwaysOpen = false;   // 시험은 실제 장 시간표로 확인해요 (src 의 시험용 항상 열림 스위치는 끈다)
 import { CROPS } from '../src/farm-rules.js';
 import { newFarm, takeItem, giveItem, warehouse, addItem } from '../src/farm-rules.js';
 import { createMarket } from '../src/market.js';

@@ -6,6 +6,7 @@ import { makeMat } from './gfx.js';
 import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 import { buildPriceBoard } from './price-board.js';
+import { createVisitors } from './market-visitors.js';
 
 export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
 export const BZ_BOUNDS = { minX: BAZAAR.x - 21, maxX: BAZAAR.x + 21, minZ: -10, maxZ: 36.5 };
@@ -142,6 +143,7 @@ export function createBazaar(scene, createCharacter) {
     ch.root.position.set(-12 + ((i * 7) % 24), 0, lz); root.add(ch.root);
     return { ch, dir: i % 2 ? 1 : -1, speed: 0.9 + (i % 4) * 0.35 };
   });
+  const visitors = createVisitors(root, createCharacter, tag, [[-14, 25.5, 14, 25.5], [14, 0.4, -10, 0.4], [-14, 14, 14, 14], [14, 21, -14, 21]]);   // 가족과 아이들
   // 상인들이 외치는 소리 (말풍선)
   const shouts = [0, 1, 2, 3].map((i, k) => {
     const p = vendors[i].root.position;
@@ -162,8 +164,9 @@ export function createBazaar(scene, createCharacter) {
     open = v;
     gate.text = v ? '🧺 홍천 5일장 · 장이 섰어요!' : `🧺 홍천 5일장 · ${closedText || '장이 닫혔어요'}`;
   }
-  function update(dt) {
+  function update(dt, near) {
     clock += dt;
+    visitors(dt, { x: near.x - BAZAAR.x, z: near.z - BAZAAR.z });
     for (const ch of vendors) ch.update(dt, 0);
     board.update(dt);
     for (const s of shoppers) {

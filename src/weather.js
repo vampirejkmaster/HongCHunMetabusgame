@@ -24,8 +24,7 @@ function kindOf(code) {
 const KIND_TEXT = { clear: ['☀️', '맑음'], cloud: ['⛅', '흐림'], fog: ['🌫️', '안개'], rain: ['🌧️', '비'], snow: ['❄️', '눈'] };
 
 export function createWeather({ scene, camera, hemi, sun, onText }) {
-  const q = new URLSearchParams(location.search);
-  const season = SEASONS[q.get('season')] ? q.get('season') : gameSeason(Date.now());
+  const season = gameSeason(Date.now());
   let kind = 'clear', isDay = true, temp = null, live = false, clockStr = '';   // isDay·시계는 게임 시간, 기온·날씨는 실제 홍천
 
   const S = SEASONS[season];
@@ -68,12 +67,10 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     rain.visible = kind === 'rain';
     snow.visible = kind === 'snow';
     const [emoji, label] = KIND_TEXT[kind];
-    onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name}${q.get('season') ? '' : ` (${daysLeft(Date.now())}일 남음)`}${live ? '' : ' (날씨는 미반영)'}`);
+    onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name} (${daysLeft(Date.now())}일 남음)${live ? '' : ' (날씨는 미반영)'}`);
   }
 
   async function load() {
-    const forced = q.get('weather');
-    if (KIND_TEXT[forced]) { kind = forced; live = true; applyLook(); return; }
     applyLook();
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FSeoul`;
@@ -85,7 +82,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     } catch { /* 계절 분위기만 유지 */ }
   }
   load();
-  setInterval(() => { if (!q.get('weather')) load(); }, 15 * 60 * 1000);   // 15분마다 다시 확인
+  setInterval(load, 15 * 60 * 1000);   // 15분마다 다시 확인
 
   function update(dt) {
     if (kind !== 'rain' && kind !== 'snow') return;

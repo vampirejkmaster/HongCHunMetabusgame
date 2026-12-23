@@ -2,7 +2,7 @@
 // 안전장치: 물건·포인트는 요청을 보내는 순간 먼저 빼고(pending), 서버가 결과를 알려 주면 정산한다.
 // 연결이 끊겨도 pending 은 저장돼 있다가 다시 접속하면 같은 번호(rid)로 다시 보낸다. 서버는 같은 rid 를 두 번 처리하지 않는다.
 import { ITEMS } from './items.js';
-import { TEST, MARKET, marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS } from './market-rules.js';
+import { marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS } from './market-rules.js';
 import { LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
 import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
 
@@ -30,7 +30,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
 
   const connected = () => getRoom() === 'market';
   // 5일장 마당이 열렸는지 (장날 저녁 30분). 거래 자체는 5일장이 아닐 때도 일반 시장에서 늘 돼요
-  const fairClock = (now = Date.now()) => TEST.alwaysOpen ? { open: true, ms: MARKET.openMin * 60000 } : marketClock(now);
+  const fairClock = (now = Date.now()) => marketClock(now);
   // 지금 장소의 거래가 열려 있는지: 5일장은 장날 저녁 30분만, 일반 시장은 언제나
   const clock = () => (venue === 'general' ? { open: true, ms: 0 } : fairClock());
   const myRent = () => rent.find((r) => r.mine) || null;

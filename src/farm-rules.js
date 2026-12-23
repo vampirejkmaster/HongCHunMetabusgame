@@ -186,12 +186,12 @@ export function layMulch(f, i, now, random = Math.random) {
   return true;
 }
 // season: 지금 계절(spring summer autumn winter). 제철이 아니면 off
-export function plant(f, i, id, now, season = 'summer', random = Math.random, forceWeed = false) {
+export function plant(f, i, id, now, season = 'summer', random = Math.random) {
   const p = f.plots[i];
   if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
   f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season) };
   // 25% 확률로만 잡초가 나고, 나면 자라는 시간의 25~75% 사이 무작위 시점에 난다
-  if (forceWeed || random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
+  if (random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
   return true;
 }
 // 자라는 동안 잡초가 났고 아직 안 뽑았으면 true

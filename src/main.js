@@ -33,7 +33,7 @@ import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
-import { releaseInfo, RELEASE_MS, RELEASE_BOOST } from './fishing-rules.js';
+import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
@@ -56,16 +56,16 @@ import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
 import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
 import { createResidence, BLOCK_MSG, TRANSFER_COST } from './residence.js';
-import { testPoints } from './testmode.js'; // [TESTMODE] 출시 전 삭제
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
-import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, TEST_RULE, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
+import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
 import { createTitle } from './title.js';
+import { solidsOf, step as walkStep, route } from './solids.js';
 import { createTutorial } from './tutorial.js';
 import { needOf, QUEST_WATER, QUEST_GROW_SEC } from './tutorial-steps.js';
 
@@ -146,7 +146,6 @@ let mySlot = validSlot(save.data.lot) ? save.data.lot : fallbackSlot(getUserId()
 const spawnPoint = () => ({ x: LOTS[mySlot].x + HOME_SPOTS.spawn.x, z: LOTS[mySlot].z + HOME_SPOTS.spawn.z });
 const trade = createTrade(farm);
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
-{ const tp = testPoints(); if (tp !== null) trade.wallet.points = tp; } // [TESTMODE] 출시 전 삭제
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
@@ -245,7 +244,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
 window.addEventListener('blur', () => keys.clear());
 
-let target = null;
+let target = null, path = [];   // 걸어가는 자리, 그다음에 갈 꺾이는 자리들
 let pending = null;       // 걸어간 뒤에 할 일: { i: 밭, kind: 'rocks'|'weeds'|undefined }
 let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
 let weedI = -1;           // 잡초뽑기 미니게임 중인 밭 번호(-1이면 아님)
@@ -258,7 +257,7 @@ const weedGame = createWeedGame({ onDone: (taps) => {
 } });
 function startWeed(i) { if (sitting) standUp(); cancelTarget(); keys.clear(); weedI = i; weedGame.open(); }
 let busy = null;          // 밭 가는 중(이동 불가): { i, left }
-function cancelTarget() { target = null; pending = null; marker.visible = false; }
+function cancelTarget() { target = null; path = []; pending = null; marker.visible = false; }
 
 // 모든 화면(두촌·농장·낚시터 등) 왼쪽 아래 조이스틱: 엄지로 끌면 그 방향(360도)으로 걷는다. 화면 위쪽 = 앞(시점 기준)
 const stick = { x: 0, y: 0, id: null };
@@ -330,9 +329,18 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 
+const BOUNDS = { bazaar: BZ_BOUNDS, gmarket: GM_BOUNDS, gunchung: GC_BOUNDS, hongcheon: HC_BOUNDS, chulleong: CL_BOUNDS, myfarm: MF_BOUNDS, festival: FEST_BOUNDS };
+const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ : area === 'fishing' ? fr.walkable(x, z, canWade()) : Math.hypot(x, z) <= WALK_RADIUS; };
+// 지금 있는 곳에서 지나갈 수 없는 것들
+const solidsNow = () => solidsOf(area, {
+  homes: homes.list(), boxes: farm.state.storage.boxes.length, nature: world.nature, fields: farm.plots.slice(0, farm.owned),
+  compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop,
+});
 function setTarget(x, z) {
-  target = new THREE.Vector3(x, 0, z);
-  marker.position.set(x, groundH(x, z) + 0.06, z);
+  path = route(solidsNow(), player.root.position, { x, z }, inBounds).map((p) => new THREE.Vector3(p.x, 0, p.z));   // 건물은 돌아서 간다
+  const end = path[path.length - 1];
+  target = path.shift();
+  marker.position.set(end.x, groundH(end.x, end.z) + 0.06, end.z);
   marker.visible = true;
 }
 
@@ -471,10 +479,10 @@ ESCAPES.forEach((text, i) => {
   escapeBox.appendChild(b);
 });
 document.body.appendChild(escapeBox);
-// 선택지를 고르면: 시험 규칙에서는 마지막 말만 통하고, 나머지는 다시 붙잡힌다
+// 선택지를 고르면: 어떤 말이든 확률로 풀려나고, 아니면 다시 붙잡힌다
 function tryEscape(i) {
   if (!caught || caught.left > 0) return;
-  const free = TEST_RULE ? i === ESCAPES.length - 1 : Math.random() < FREE_CHANCE;
+  const free = Math.random() < FREE_CHANCE;
   if (free) { escapeBox.classList.add('hidden'); releaseCaught(); return; }
   caught.left = caughtSeconds(); escapeBox.classList.add('hidden');
   elders.shout(GRAB_AGAIN); elders.startStory(); player.bow(0.6);
@@ -553,7 +561,7 @@ function updatePlayer(dt) {
 
   if (move.lengthSq() === 0 && target) {
     move.set(target.x - p.x, 0, target.z - p.z);
-    if (move.length() < 0.15) { cancelTarget(); move.set(0, 0, 0); }
+    if (move.length() < 0.15) { if (path.length) target = path.shift(); else cancelTarget(); move.set(0, 0, 0); }
   }
 
   let speed01 = 0;
@@ -566,23 +574,9 @@ function updatePlayer(dt) {
       // 강 속으로는 못 들어간다: 막히면 그대로 서 있고, 한쪽 축으로만 막히면 미끄러지듯 따라 걷는다
       const wd = canWade();
       if (!fr.walkable(nx, nz, wd)) { if (fr.walkable(nx, p.z, wd)) nz = p.z; else if (fr.walkable(p.x, nz, wd)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
-    } else if (area === 'festival') {
-      nx = clamp(nx, FEST_BOUNDS.minX, FEST_BOUNDS.maxX); nz = clamp(nz, FEST_BOUNDS.minZ, FEST_BOUNDS.maxZ);
-    } else if (area === 'myfarm') {
-      nx = clamp(nx, MF_BOUNDS.minX, MF_BOUNDS.maxX); nz = clamp(nz, MF_BOUNDS.minZ, MF_BOUNDS.maxZ);
-      // 밭은 밟고 다닐 수 없다: 막히면 한쪽 축으로 미끄러지며 밭 둘레를 따라 걷는다
-      const inField = (x, z) => farm.plots.slice(0, farm.owned).some((v) => Math.abs(x - v.x) < FIELD.w / 2 + 0.1 && Math.abs(z - v.z) < FIELD.d / 2 + 0.1);
-      if (inField(nx, nz)) { if (!inField(nx, p.z)) nz = p.z; else if (!inField(p.x, nz)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
-    } else if (area === 'bazaar') {
-      nx = clamp(nx, BZ_BOUNDS.minX, BZ_BOUNDS.maxX); nz = clamp(nz, BZ_BOUNDS.minZ, BZ_BOUNDS.maxZ);
-    } else if (area === 'gmarket') {
-      nx = clamp(nx, GM_BOUNDS.minX, GM_BOUNDS.maxX); nz = clamp(nz, GM_BOUNDS.minZ, GM_BOUNDS.maxZ);
-    } else if (area === 'gunchung') {
-      nx = clamp(nx, GC_BOUNDS.minX, GC_BOUNDS.maxX); nz = clamp(nz, GC_BOUNDS.minZ, GC_BOUNDS.maxZ);
-    } else if (area === 'hongcheon') {
-      nx = clamp(nx, HC_BOUNDS.minX, HC_BOUNDS.maxX); nz = clamp(nz, HC_BOUNDS.minZ, HC_BOUNDS.maxZ);
-    } else if (area === 'chulleong') {
-      nx = clamp(nx, CL_BOUNDS.minX, CL_BOUNDS.maxX); nz = clamp(nz, CL_BOUNDS.minZ, CL_BOUNDS.maxZ);
+    } else if (BOUNDS[area]) {
+      const b = BOUNDS[area];
+      nx = clamp(nx, b.minX, b.maxX); nz = clamp(nz, b.minZ, b.maxZ);
     } else {
       const r = Math.hypot(nx, nz);
       if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
@@ -592,6 +586,10 @@ function updatePlayer(dt) {
         if (dNew < GATE_R && dNew < dOld + step * 0.3) { nx = p.x; nz = p.z; cancelTarget(); }
       }
     }
+    // 건물·책상·좌판·나무는 뚫고 지나가지 못하고 옆으로 미끄러진다
+    [nx, nz] = walkStep(solidsNow(), p.x, p.z, nx, nz);
+    if (area === 'fishing' && !fr.walkable(nx, nz, canWade())) { nx = p.x; nz = p.z; }   // 매점 벽에 밀려 물에 빠지지 않게
+    if (target && Math.hypot(nx - p.x, nz - p.z) < step * 0.05) cancelTarget();        // 더 못 가는 자리면 그만 걷는다
     p.x = nx; p.z = nz;
     facing = Math.atan2(move.x, move.z);
     speed01 = 1;
@@ -683,7 +681,7 @@ function autoGo(msg, goal) {
     if (area === 'myfarm') leaveMyFarm();           // 농장 밖(두촌면)으로 나간 뒤 걸어가요
     autoGoal = goal;
     const c = goal();
-    target = new THREE.Vector3(c.x, 0, c.z); marker.position.set(c.x, groundH(c.x, c.z) + 0.06, c.z); marker.visible = true;
+    setTarget(c.x, c.z);
     autoShopWalking = true;
   }, 1800);
 }
@@ -1024,8 +1022,8 @@ function boardTo(id) {
 }
 
 // ---------- 낚시 ----------
-// 밤(게임 시간 19~6시, 주소 끝 ?night=1 로 미리 보기). 밤엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
-const nightNow = () => isNightNow();   // 게임 시간 19~6시 (실제 48분 = 게임 하루, ?night=1 / ?hour=N 미리 보기)
+// 밤(게임 시간 19~6시)엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
+const nightNow = () => isNightNow();   // 게임 시간 19~6시 (실제 48분 = 게임 하루)
 const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
 // 웨이더를 벗었거나 밤에 헤드랜턴이 없는데 물속이면, 가까운 물가로 내보낸다
 function leaveWater() {
@@ -1077,15 +1075,12 @@ function updateNight() {
     lamp.position.set(p.x, p.y + 1.7, p.z); lamp.target.position.set(p.x + Math.sin(facing) * 12, p.y, p.z + Math.cos(facing) * 12);
   }
 }
-// 꽁꽁낚시터는 겨울(게임 계절)에 열려요. 주소 끝에 ?festival=1 을 붙이면 아무 때나 미리 볼 수 있어요.
-const festivalOpen = () => true;   // 개발 중이라 꽁꽁축제를 항상 열어 둬요 (실제 일정에 맞추려면 gameSeason(Date.now()) === 'winter' 로)
+const festivalOpen = () => gameSeason(Date.now()) === 'winter';   // 꽁꽁낚시터는 겨울(게임 계절)에만 열려요
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
 const fishUI = createFishUI({ homeName: () => faceName(), gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
 // 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 황금 인삼 송어 한 마리가 풀려 다음 방류까지 자리 잡은 낚시꾼들의 자리를 옮겨 다녀요(방류당 한 마리·한 번만 잡힘).
-const GOLD_TEST = false;    // 시험 모드 끔("황금적용"): 황금 인삼 송어는 방류당 한 마리가 다음 방류까지 자리를 옮겨 다녀요. 다시 시험하려면 true
-const releaseForced = new URLSearchParams(location.search).get('release') === '1';
-const relNow = () => (releaseForced ? { no: 0, active: true, msLeft: RELEASE_MS, msToNext: 3600000 } : releaseInfo(Date.now()));
+const relNow = () => releaseInfo(Date.now());
 let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
 const waterView = createUnderwater(document.getElementById('fish-water'));
@@ -1113,7 +1108,7 @@ function syncRelease() {
 const tmpV = new THREE.Vector3();
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
-  getGold: () => (GOLD_TEST ? Math.random() < 0.5 : !!seatHole && seatHole === goldSeat),
+  getGold: () => !!seatHole && seatHole === goldSeat,
   scene, gear, toast,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
@@ -1139,7 +1134,7 @@ function refreshBest() {
 }
 refreshBest();
 function showCatch(r) {
-  if (r.gold) { goldSeat = null; if (!GOLD_TEST) try { localStorage.setItem('hc.goldClaimed', String(relNo)); } catch { /* 저장소 없음 */ } }
+  if (r.gold) { goldSeat = null; try { localStorage.setItem('hc.goldClaimed', String(relNo)); } catch { /* 저장소 없음 */ } }
   const sp = SPECIES[r.id];
   const rec = gear.record(r.id, r.cm);
   const best = Math.max(0, ...Object.values(gear.records).map((x) => x.cm));
@@ -1425,7 +1420,7 @@ const tutorial = createTutorial({
 function startQuest() { save.write({ quest: 'on' }); farm.setCalm(true); tutorial.start(); }
 
 // ---------- 첫 화면 ----------
-// 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은(또는 ?intro=1) 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
+// 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
 // 입주 전이면 홍천군청 앞에서 첫 퀘스트를 시작하고, 퀘스트 도중에 나갔던 사람은 내 면에서 이어 해요. 그 밖에는 지역 선택 화면으로 가요.
 function afterIntro() {
   if (residence.region && save.data.quest === 'on') { enterRegion(REGIONS.find((x) => x.id === residence.region)); startQuest(); return; }
@@ -1446,7 +1441,7 @@ function goToResidence(id) {
 let introSeen = false;
 try { introSeen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ introSeen = true; }
 inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 열었으면 안내를 먼저 보여 준다
-  const ride = !introSeen || new URLSearchParams(location.search).get('intro') === '1';
+  const ride = !introSeen;
   const startEl = document.getElementById('intro-start');
   regionScreen.classList.add('hidden');
   startEl.classList.remove('hidden');
@@ -1522,7 +1517,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt); if (area === 'gmarket') gmarket.update(dt); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   renderer.render(scene, camera);
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
@@ -1550,8 +1545,8 @@ function frame() {
 placeCamera(true);
 frame();
 
-// 자동 테스트용 (브라우저 콘솔에서도 확인 가능)
-window.__game = {
+// 자동 시험용. 공개된 게임에서는 만들지 않는다(콘솔로 포인트를 바꾸지 못하게)
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },

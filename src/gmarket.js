@@ -7,6 +7,8 @@ import { ITEMS } from './items.js';
 import { shopProps, goodsMesh } from './market-props.js';
 import { poolStalls } from './stall-pool.js';
 import { buildPriceBoard } from './price-board.js';
+import { createVisitors } from './market-visitors.js';
+import { PLAZA } from './solids.js';
 
 export const GMARKET = { x: 2400, z: 0 };
 export const GM_BOUNDS = { minX: GMARKET.x - 17, maxX: GMARKET.x + 17, minZ: -22, maxZ: 38.5 };
@@ -18,7 +20,6 @@ const SHOUTS = ['어서 오세요~ 싸게 드려요!', '오늘 들어온 거예�
 // 골목 양쪽 가게: 왼쪽 줄(-x)과 오른쪽 줄(+x), 북쪽부터
 const SHOPS = { '-1': ['수산물', '과일', '정육', '떡집', '분식', '건어물', '반찬', '튀김'], 1: ['채소', '옷가게', '신발', '잡화', '과일', '수산물', '떡집', '분식'] };
 const SHOP_Z = (i) => -19.4 + i * 4.4;
-const PLAZA = [-10.5, -3.5, 3.5, 10.5].flatMap((x) => [18.5, 24, 29.5].map((z) => [x, z]));   // 공터 좌판 12곳
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 
@@ -79,13 +80,15 @@ export function createGMarket(scene, createCharacter) {
     const ch = createCharacter({ shirt: SHIRTS[(i + 2) % SHIRTS.length], hat: i % 3 === 0, hair: i % 3 ? '#2f2a26' : null });
     ch.root.position.set(-1 + (i % 3), 0, z0); root.add(ch.root); return { ch, dir: i % 2 ? 1 : -1, speed: 0.8 + (i % 3) * 0.3 };
   });
+  const visitors = createVisitors(root, createCharacter, tag, [[-0.9, 31, -0.9, -4], [4.2, 13, 4.2, -19], [0.9, 31, 0.9, 6], [-4.2, -19, -4.2, 13]]);   // 가족과 아이들
   const shouts = [0, 1, 2, 3].map((i, k) => { const p = vendors[i].root.position; return { t: tag('', new THREE.Vector3(p.x, 2.7, p.z), 'tag speech'), ch: vendors[i], next: 0.5 + k * 1.5, until: 0 }; });
 
   scene.add(root);
   root.traverse((m) => { if (m.isMesh && m !== ground) m.castShadow = true; });
   let clock = 0;
-  function update(dt) {
+  function update(dt, near) {
     clock += dt;
+    visitors(dt, { x: near.x - GMARKET.x, z: near.z - GMARKET.z });
     for (const ch of vendors) if (ch.root.visible) ch.update(dt, 0);
     board.update(dt);
     for (const s of shoppers) {
@@ -127,5 +130,5 @@ export function createGMarket(scene, createCharacter) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(p.x * 0.5 + 0.5) * window.innerWidth}px, ${(-p.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { setStalls, updateLabels, update, ground, board: { group: board.group, x: GMARKET.x + board.front.x, z: GMARKET.z + board.front.z }, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
+  return { setStalls, updateLabels, update, ground, get stalls() { return sellers.map((s) => s.st.visible); }, board: { group: board.group, x: GMARKET.x + board.front.x, z: GMARKET.z + board.front.z }, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
 }
