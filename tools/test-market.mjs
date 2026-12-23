@@ -218,7 +218,7 @@ for (let lv = 0; lv < 4; lv++) for (let hv = 0; hv < 45; hv++) assert.equal(MK.l
   assert.equal(FR.buyPlots(f, 2, w), true); assert.deepEqual([f.owned, w.points], [3, 5]);
   assert.equal(FR.buyPlots(f, 8, { points: 99999 }), false, '최대 10개');
   assert.deepEqual([3, 4, 9, 10].map(FR.plotPrice), [100, 200, 700, 800]); assert.equal(FR.plotsCost(2, 8), 3600, '3~10번째를 한 번에 사도 하나씩 산 값과 같다');
-  { const g = FR.newFarm(), w2 = { points: 1000 }; g.owned = 4; assert.equal(FR.buyPlots(g, 1, w2, 3), true); assert.equal(w2.points, 400, '내놓은 밭 3개를 함께 세어 8번째 값 600P'); }
+  { const g = FR.newFarm(), w2 = { points: 1000 }; g.owned = 4; assert.equal(FR.buyPlots(g, 1, w2, 3), true); assert.equal(w2.points, 400, '내놓은 밭 3개를 함께 세어 8번째 값 600P'); assert.equal(FR.buyPlots(g, 3, { points: 99999 }, 3), false, '내놓은 밭까지 합쳐 10개를 못 넘는다'); assert.equal(FR.buyPlots(g, 2, { points: 99999 }, 3), true); }
   f.plots[1].lv = 1; f.plots[1].hv = 3;
   FR.till(f, 2, t0); f.plots[2].compost = t0 - 100; f.plots[2].mulch = t0 - 100; f.plots[2].crop = { id: 'corn', t0, water: 0, off: false };
   assert.equal(FR.canSellPlot(f, 2, t0 + 5), false, '심어 둔 밭은 못 내놓는다');

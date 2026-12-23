@@ -90,7 +90,7 @@ export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭�
 export const START_PLOTS = 2;      // 새로 시작하는 사용자가 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const MIN_PLOTS = 1;        // 저장된 농장의 최소 밭 수. 밭 1개로 시작했던 기존 사용자는 그대로 1개를 유지한다
 // n번째 밭의 값(P): 3번째 100P 부터 하나마다 100P 씩 올라 10번째 800P (밭이 1개뿐인 옛 사용자의 2번째 밭도 100P)
-export const plotPrice = (nth) => Math.max(1, Math.min(nth, PLOT_COUNT) - START_PLOTS) * 100;
+export const plotPrice = (nth) => Math.max(1, nth - START_PLOTS) * 100;
 export const plotsCost = (owned, n) => Array.from({ length: n }, (_, k) => plotPrice(owned + k + 1)).reduce((a, b) => a + b, 0);
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
 // lv: 땅 등급(0 일반 땅), hv: 이 등급에서 쌓은 점수·횟수 (밭을 사고팔 때 함께 따라간다)
@@ -258,9 +258,9 @@ export function decay(f, now) {
 
 // ---- 부동산: 밭 사기·내놓기 ----
 // 새 밭 n 개를 산다 (값은 wallet.points 에서). 성공하면 true
-// out: 게시판에 내놓은 내 밭 수. 잠깐 내놓아 밭 수를 줄이고 싸게 산 뒤 거둬들이지 못하게 값에 함께 센다
+// out: 게시판에 내놓은 내 밭 수. 잠깐 내놓아 싸게 사거나 10개를 넘기지 못하게 값과 한도에 함께 센다
 export function buyPlots(f, n, wallet, out = 0) {
-  if (!Number.isInteger(n) || n < 1 || f.owned + n > PLOT_COUNT) return false;
+  if (!Number.isInteger(n) || n < 1 || f.owned + out + n > PLOT_COUNT) return false;
   const cost = plotsCost(f.owned + out, n);
   if (wallet.points < cost) return false;
   wallet.points -= cost;

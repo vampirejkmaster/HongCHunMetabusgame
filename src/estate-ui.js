@@ -6,23 +6,24 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
   let tab = 'buy', qty = 1, price = 10;
   const free = () => PLOT_COUNT - farm.owned;
   const out = () => market.lands.filter((l) => l.mine).length + market.pending.filter((o) => o.t === 'mk-land-list').length;   // 내놓은 내 밭도 값에 함께 센다
+  const canBuy = () => free() - out();
   const cost = () => plotsCost(farm.owned + out(), qty);
   const YIELD = Object.keys(CROPS)[0];   // 모든 작물의 수확량이 같다
 
   // 내 밭 모양: 2열×5행. 초록=내 밭, 노랑=이번에 살 밭, 회색=아직 잠긴 밭
   function shape() {
     const owned = farm.owned;
-    const cells = Array.from({ length: PLOT_COUNT }, (_, i) => `<span class="plot-cell ${i < owned ? 'own' : i < owned + qty ? 'new' : 'lock'}">${i < owned ? '🌱' : i < owned + qty ? '＋' : '🔒'}</span>`);
+    const cells = Array.from({ length: PLOT_COUNT }, (_, i) => `<span class="plot-cell ${i < owned ? 'own' : i < owned + Math.min(qty, canBuy()) ? 'new' : 'lock'}">${i < owned ? '🌱' : i < owned + Math.min(qty, canBuy()) ? '＋' : '🔒'}</span>`);
     return `<div class="plot-shape">${cells.join('')}</div>`;
   }
 
   function render() {
-    qty = Math.min(Math.max(1, qty), Math.max(1, free()));
+    qty = Math.min(Math.max(1, qty), Math.max(1, canBuy()));
     let html = `<p class="hint">💰 내 포인트 <b>${wallet.points}P</b> · 내 밭 <b>${farm.owned}/${PLOT_COUNT}</b>개</p>
       <div class="tabs"><button data-tab="buy" class="${tab === 'buy' ? 'on' : ''}">밭 사기</button><button data-tab="board" class="${tab === 'board' ? 'on' : ''}">게시판</button><button data-tab="sell" class="${tab === 'sell' ? 'on' : ''}">내 밭 내놓기</button></div>`;
     if (tab === 'buy') {
       html += shape();
-      html += free() === 0 ? '<p class="hint">밭을 모두 가지고 있어요. (최대 10개)</p>'
+      html += canBuy() <= 0 ? `<p class="hint">밭을 모두 가지고 있어요. (${out() ? `내놓은 밭 ${out()}개를 합쳐 ` : ''}최대 ${PLOT_COUNT}개)</p>`
         : `<p class="hint">밭 하나에 씨앗 하나를 심어 ${yieldOf(YIELD, true)}개(제철 ${yieldOf(YIELD, false)}개)를 거둬요. 밭이 늘수록 값이 100P씩 올라요. (다음 밭 ${plotPrice(farm.owned + out() + 1)}P)</p>${out() ? `<p class="hint small">게시판에 내놓은 내 밭 ${out()}개도 밭 수에 넣어 값을 매겨요.</p>` : ''}
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
         <button class="primary" data-buy ${wallet.points < cost() ? 'disabled' : ''}>밭 ${qty}개 사기 (${cost()}P)</button>`;
