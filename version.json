@@ -1,5 +1,5 @@
 {
- "version": "6b07170770",
+ "version": "d25065001e",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -53,6 +53,7 @@
   "src/notices.js",
   "src/place-names.js",
   "src/places.js",
+  "src/price-board.js",
   "src/reel-icons.js",
   "src/regions.js",
   "src/residence.js",
