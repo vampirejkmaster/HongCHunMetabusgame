@@ -359,6 +359,7 @@ export function createFarm(scene, onChange, onWeeds) {
   }
 
   // 동작은 규칙에 맡기고, 성공하면 저장·화면 갱신을 알린다
+  let luck = Math.random;                          // 첫 퀘스트 동안에는 잡초·동물·도구 부서짐이 없게 바꿔 둔다
   const act = (fn) => (...args) => { const r = fn(...args); if (r) onChange(); return r; };
 
   return {
@@ -369,21 +370,23 @@ export function createFarm(scene, onChange, onWeeds) {
     get owned() { return state.owned; },
     phase: (i) => R.phaseOf(state.plots[i], now()),
     tillSeconds: () => R.tillSeconds(state),
-    till: act((i) => R.till(state, i, now())),
+    till: act((i) => R.till(state, i, now(), luck)),
     spreadCompost: act((i) => R.spreadCompost(state, i, now())),
-    layMulch: act((i) => R.layMulch(state, i, now())),
-    plant: act((i, id, season) => R.plant(state, i, id, now(), season, Math.random, weedAlways())),
+    layMulch: act((i) => R.layMulch(state, i, now(), luck)),
+    plant: act((i, id, season) => R.plant(state, i, id, now(), season, luck, weedAlways())),
     water: act((i) => R.water(state, i, now())),
     pullWeeds: act((i, taps) => R.pullWeeds(state, i, now(), taps)),
     weedy: (i) => R.weedy(state.plots[i], now()),
     sprinklerOn: (i) => R.sprinklerOn(state, i, now()),
     buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },
-    harvest: act((i) => R.harvest(state, i, now())),
+    harvest: act((i) => R.harvest(state, i, now(), luck)),
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
     buyPlots: act((n, wallet, out) => R.buyPlots(state, n, wallet, out)),
     canSellPlot: (i) => R.canSellPlot(state, i, now()),
     takePlot: act((i) => R.takePlot(state, i, now())),
     givePlot: act((land) => R.givePlot(state, land, now())),
+    setCalm: (v) => { luck = v ? () => 0.99 : Math.random; },
+    hurry: act((i, sec) => R.hurry(state, i, now(), sec)),
     stock: (crop) => R.stock(state, crop),
     addStock: (crop, n) => R.addStock(state, crop, n),
     takeStock: (crop, n) => R.takeStock(state, crop, n),

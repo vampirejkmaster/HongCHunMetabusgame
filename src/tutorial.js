@@ -1,0 +1,100 @@
+// 첫 퀘스트 화면: 눌러야 할 곳만 밝게 두고 나머지는 어둡게 덮어 누를 수 없게 한다. 무엇을 할지는 tutorial-steps.js 가 정한다
+import { nextStep, QUEST_TOTAL } from './tutorial-steps.js';
+
+const GAME_KEYS = /^(Arrow|Key[WASD]$)/;
+const PAD = 6;
+// state(): 지금 상태 · place(go): 그 자리의 화면 좌표 [x, y] · go(name): 그곳으로 가기 · onEnd(done): 끝났을 때
+export function createTutorial({ state, place, go, onEnd }) {
+  const root = document.createElement('div');
+  root.id = 'quest'; root.className = 'hidden';
+  root.innerHTML = '<i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><div class="q-ring"></div>'
+    + '<button type="button" class="q-spot">👆 여기를 누르세요</button>'
+    + '<div class="q-say" role="status"><small></small><p></p></div>'
+    + '<div class="q-done" role="dialog" aria-modal="true" aria-labelledby="q-done-title"><h2 id="q-done-title">🎉 첫 수확 성공!</h2><p>이제 홍천 농부가 되셨어요.</p>'
+    + '<ul><li>📦 <b>창고</b>에서 거둔 작물을 볼 수 있어요</li><li>🧺 <b>장터</b>에서 작물을 팔아 포인트를 벌어요</li><li>🌱 남은 씨앗을 심어 땅을 기름지게 키워 보세요</li></ul>'
+    + '<button type="button" class="intro-go">자유롭게 시작하기</button></div>';
+  document.body.appendChild(root);
+  const shades = [...root.querySelectorAll('.q-shade')], ring = root.querySelector('.q-ring'), spotBtn = root.querySelector('.q-spot');
+  const say = root.querySelector('.q-say'), sayN = say.querySelector('small'), sayT = say.querySelector('p');
+  const done = root.querySelector('.q-done'), doneBtn = done.querySelector('button');
+  let on = false, step = null, open = [];          // open: 지금 누를 수 있는 요소들
+
+  const focusables = () => open.flatMap((e) => (e.matches('button') ? [e] : [...e.querySelectorAll('button')])).filter((b) => !b.disabled);
+  const box = (e, x, y, w, h) => { e.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`; };
+  // 구멍 r 만 남기고 네 조각으로 덮는다. r 이 없으면 전체를 덮는다
+  function cover(r) {
+    const W = innerWidth, H = innerHeight;
+    if (!r) r = { left: 0, top: 0, right: 0, bottom: 0 };
+    box(shades[0], 0, 0, W, r.top); box(shades[1], 0, r.bottom, W, H - r.bottom);
+    box(shades[2], 0, r.top, r.left, r.bottom - r.top); box(shades[3], r.right, r.top, W - r.right, r.bottom - r.top);
+  }
+  // 요소들을 모두 담는 네모. 스크롤되는 창 밖으로 나간 부분은 뺀다
+  function rectOf(list) {
+    const rs = list.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+    if (!rs.length) return null;
+    const r = { left: Math.min(...rs.map((a) => a.left)) - PAD, top: Math.min(...rs.map((a) => a.top)) - PAD, right: Math.max(...rs.map((a) => a.right)) + PAD, bottom: Math.max(...rs.map((a) => a.bottom)) + PAD };
+    const s = list[0].closest('.sheet')?.getBoundingClientRect();
+    if (s) { r.left = Math.max(r.left, s.left); r.top = Math.max(r.top, s.top); r.right = Math.min(r.right, s.right); r.bottom = Math.min(r.bottom, s.bottom); }
+    return r.bottom > r.top && r.right > r.left ? r : null;
+  }
+  function enter(s) {
+    sayN.textContent = `📜 첫 퀘스트 ${s.n}/${QUEST_TOTAL}`;
+    root.dataset.kind = s.kind;
+    if (s.kind === 'done') { open = [doneBtn]; doneBtn.focus(); }
+    else if (s.kind === 'spot') { open = [spotBtn]; spotBtn.focus({ preventScroll: true }); }
+    else open = [];
+  }
+  function tick() {
+    if (!on) return;
+    const s = nextStep(state());
+    root.classList.toggle('hidden', !s);
+    if (!s) { step = null; open = []; return; }
+    if (s.kind === 'quit') return end(false);
+    const fresh = step?.id !== s.id;
+    if (fresh) enter(s);
+    if (step?.text !== s.text) sayT.innerHTML = s.text;
+    step = s;
+    let r = null;
+    if (s.kind === 'el') {
+      const found = [...document.querySelectorAll(s.sel)];
+      const main = found.at(-1);                   // 창 아래쪽에 있는 것이 지금 누를 버튼이다
+      if (main && (fresh || main !== open.at(-1))) { main.scrollIntoView({ block: 'center' }); (main.matches('button') ? main : main.querySelector('button'))?.focus({ preventScroll: true }); }
+      open = found; r = rectOf(found);
+    } else if (s.kind === 'spot') {                // 화면 밖에 있는 곳이면 가장자리에 붙여 보여 준다
+      const [x, y] = place(s.go);
+      const w = spotBtn.offsetWidth / 2 + 10;
+      spotBtn.style.left = `${Math.min(innerWidth - w, Math.max(w, x))}px`;
+      spotBtn.style.top = `${Math.min(innerHeight - 130, y)}px`;
+    }
+    cover(r);
+    ring.style.display = r ? '' : 'none';
+    if (r) box(ring, r.left, r.top, r.right - r.left, r.bottom - r.top);
+    // 말풍선: 창이 열려 있으면 창 위에, 아니면 밝은 곳의 위아래 가운데 넓은 쪽에. 그 밖에는 화면 위쪽
+    const h = say.offsetHeight, sheet = r && open[0].closest('.sheet')?.getBoundingClientRect().top;
+    if (s.kind === 'spot') spotBtn.style.top = `${Math.max(70 + h + 14 + spotBtn.offsetHeight, parseFloat(spotBtn.style.top))}px`;
+    say.style.top = `${sheet > h + 18 ? sheet - h - 10 : !r ? 70 : r.top >= innerHeight - r.bottom ? Math.max(8, r.top - h - 14) : Math.min(innerHeight - h - 8, r.bottom + 14)}px`;
+  }
+  // 키보드: 게임 키는 막고, Tab·Enter 는 지금 누를 버튼에만 듣게 한다
+  function onKey(e) {
+    if (!on || root.classList.contains('hidden')) return;
+    const list = focusables(), i = list.indexOf(document.activeElement);
+    if (e.key === 'Tab') { e.preventDefault(); if (list.length) list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length].focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { if (i >= 0) return; e.preventDefault(); list[0]?.focus(); }
+    else if (!GAME_KEYS.test(e.code)) return;
+    e.stopImmediatePropagation();
+  }
+  spotBtn.addEventListener('click', () => { if (step?.kind === 'spot') go(step.go); });
+  doneBtn.addEventListener('click', () => end(true));
+  function end(finished) {
+    if (!on) return;
+    on = false; step = null; open = [];
+    root.classList.add('hidden'); removeEventListener('keydown', onKey, true);
+    onEnd(finished);
+  }
+  return {
+    get on() { return on; },
+    get step() { return step; },
+    start() { if (on) return; on = true; addEventListener('keydown', onKey, true); },
+    tick,
+  };
+}
