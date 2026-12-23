@@ -172,7 +172,7 @@ export function createCharacter(opts = {}) {
   let bowHold = false;  // 인사하고 서 있는 중(계속 유지)
   let sitWant = false, sitMode = 'chair';
   let sitK = 0, bowK = 0;   // 0 = 평소 모습, 1 = 앉은/인사한 모습 (부드럽게 바뀜)
-  const SIT = { chair: { drop: 0.12, leg: -1.25 }, floor: { drop: 0.5, leg: -1.5 } };   // 의자에 앉기 / 평상 바닥에 앉기
+  const SIT = { chair: { drop: 0.12, leg: -1.25 }, floor: { drop: 0.5, leg: -1.5 }, edge: { drop: 0.54, leg: -0.75 } };   // 의자에 앉기 / 평상 바닥에 앉기 / 물가에 걸터앉아 발 담그기
   const ease = (k, want, dt, rate) => k + (want - k) * Math.min(1, dt * rate);
 
   function update(dt, speed01) {

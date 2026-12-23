@@ -1,0 +1,96 @@
+// 🍃 홍천 9경 산책의 공통 화면: 이야기 글, 도장 카드, 빛나는 고리와 자연 조각. 갈 때 그리고(show) 떠나면 지운다(hide)
+// 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js)
+import * as THREE from 'three';
+import { disposeModel } from './gfx.js';
+import { NINE_REWARD } from './nine-walk.js';
+
+// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
+// getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome()
+export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome }) {
+  const { name, at, stops, items } = zone;
+  const panel = document.createElement('div'); panel.className = 'nine-story hidden'; panel.setAttribute('role', 'status');
+  panel.innerHTML = '<small></small><p></p>';
+  const card = document.createElement('div'); card.className = 'nine-card hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', `${name} 산책을 마쳤어요`);
+  card.innerHTML = `<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>${name}</b></div><h2>${name} 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>`
+    + '<div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
+  document.body.append(panel, card);
+  const closeCard = () => card.classList.add('hidden');
+  card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); restart(); });
+  card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
+
+  let g = null, walk = null, animate = null, rings = [], gems = [], time = 0;
+  const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+
+  const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
+  // 같은 모형 여러 개를 한 번에: list 는 { x, y, z, s: [가로, 높이, 세로], r: 돌린 각도 }
+  function many(geo, mat, list, shadow = true) {
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach((o, i) => im.setMatrixAt(i, m4.compose(v.set(o.x, o.y, o.z), q.setFromAxisAngle(up, o.r ?? 0), new THREE.Vector3(...o.s))));
+    im.castShadow = shadow; im.receiveShadow = true; g.add(im);
+  }
+  // 선을 따라 깐 띠 (길·물). half, y 는 숫자 또는 점 [x, z] 마다 다른 값을 주는 함수
+  function ribbon(line, half, y, mat) {
+    const pos = [], uv = [], idx = [], hw = typeof half === 'function' ? half : () => half, hy = typeof y === 'function' ? y : () => y; let s = 0;
+    line.forEach((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+      if (i) s += Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]);
+      const w = hw(p), h = hy(p), nx = -dz / l * w, nz = dx / l * w;
+      pos.push(p[0] - nx, h, p[1] - nz, p[0] + nx, h, p[1] + nz); uv.push(0, s / 6, 1, s / 6);
+      if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+    });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    mat.side = THREE.DoubleSide;
+    return add(geo, mat, 0, 0, 0, false);
+  }
+  function flowTexture(rand, color = '#7fbcc6') {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 34; i++) { x.strokeStyle = `rgba(255,255,255,${0.2 + 0.3 * rand()})`; x.lineWidth = 1 + rand() * 2; const a = 4 + rand() * 56, b = rand() * 230; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + 5, b + 12, a, b + 26); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+
+  function build() {
+    let s = 23; const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+    g = new THREE.Group(); g.position.set(at.x, 0, at.z); scene.add(g);
+    animate = zone.build({ g, season, rand, add, many, ribbon, flowTexture });
+    // 이야기 자리(빛나는 고리)와 자연 조각
+    rings = stops.map((o) => { const m = add(new THREE.RingGeometry(1, 1.35, 32), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.7, depthWrite: false }), o.x, zone.liftAt(o.x, o.z) + 0.12, o.z, false); m.rotation.x = -Math.PI / 2; return m; });
+    gems = items.map((o) => { const m = add(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: '#ffe98a' }), o.x, 0, o.z, false); m.userData.y = zone.liftAt(o.x, o.z) + 0.9; return m; });
+  }
+  function say(i) {
+    const p = panel.querySelector('p');
+    panel.querySelector('small').textContent = `${name} 이야기 ${i + 1}/${stops.length}`;
+    p.textContent = stops[i].text; p.classList.toggle('geo', !!stops[i].geo);
+    panel.classList.remove('hidden', 'on'); void panel.offsetWidth; panel.classList.add('on');      // 천천히 다시 나타나게
+  }
+  function finish() {
+    const first = onFinish(), got = [...walk.have].sort();
+    card.querySelector('.nine-gain').innerHTML = first ? `홍천 9경 ${name} 도장을 받았어요 · <b>+${NINE_REWARD}P</b>` : zone.again;
+    card.querySelector('.nine-items').textContent = `자연 조각 ${got.length}/${items.length}` + (got.length ? ' · ' + got.map((i) => `${items[i].emoji} ${items[i].name}`).join(', ') : '');
+    card.classList.remove('hidden'); card.querySelector('.primary').focus({ preventScroll: true });
+  }
+  function hide() {
+    if (!g) return;
+    scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
+    g = walk = animate = null; rings = []; gems = [];
+    panel.classList.add('hidden'); closeCard();
+  }
+  function restart() { walk = zone.createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
+  return {
+    hide,
+    show() { hide(); time = 0; build(); restart(); },
+    get walk() { return walk; },
+    update(dt) {
+      if (!g) return;
+      time += dt;
+      for (const e of walk.update(dt)) {
+        if (e.type === 'story') say(e.i);
+        else if (e.type === 'item') { const o = items[e.i]; gems[e.i].visible = false; onItem(e.i); toast(`${o.emoji} 자연 조각을 담았어요 · <b>${o.name}</b> (${walk.have.size}/${items.length})`, 2600); }
+        else finish();
+      }
+      rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
+      gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = m.userData.y + 0.12 * Math.sin(time * 2 + i); });
+      animate(dt, time, walk);
+    },
+  };
+}
