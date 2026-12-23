@@ -12,7 +12,7 @@ const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms
 export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) {
   let pending = [];      // { rid, t:'mk-list'|'mk-buy'|'mk-cancel', ... }
   let seen = [];         // 이미 정산한 우편 번호 (같은 우편을 두 번 받지 않게)
-  let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], venue = 'fair';
+  let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], sold = {}, venue = 'fair';
   const queue = []; let timer = 0;
 
   function pump() {
@@ -128,7 +128,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
   // 서버 응답 처리
   function onMessage(d) {
     if (d.t === 'mk-list') {
-      serverOpen = d.open; items = Array.isArray(d.items) ? d.items : []; rent = Array.isArray(d.rent) ? d.rent : []; complaints = Array.isArray(d.complaints) ? d.complaints : []; lands = Array.isArray(d.lands) ? d.lands : [];
+      sold = d.sold && typeof d.sold === 'object' ? d.sold : {}; serverOpen = d.open; items = Array.isArray(d.items) ? d.items : []; rent = Array.isArray(d.rent) ? d.rent : []; complaints = Array.isArray(d.complaints) ? d.complaints : []; lands = Array.isArray(d.lands) ? d.lands : [];
       applyMail(d.mail); onChange();
     } else if (d.t === 'mk-mail') applyMail(d.mail);
     else if (d.t === 'mk-changed') refresh();
@@ -195,5 +195,5 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
       .map((o) => (o.t === 'mk-land-list' && o.u !== LAND_UNIT ? { ...o, hv: landHv(o.lv, o.hv), u: LAND_UNIT } : o));   // 옛 점수로 저장된 밭
     seen = (Array.isArray(s?.seen) ? s.seen : []).filter((x) => typeof x === 'string').slice(-60);
   }
-  return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get pending() { return pending; } };
+  return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, soldToday: (id) => (Number.isInteger(sold[id]) ? sold[id] : 0), snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get pending() { return pending; } };
 }

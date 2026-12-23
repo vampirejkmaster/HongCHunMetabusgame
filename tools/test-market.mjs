@@ -9,7 +9,7 @@ import { createMarket } from '../src/market.js';
 
 // 서버와 클라이언트가 같은 값을 쓰는지
 assert.deepEqual(MK.MARKET, MR.MARKET);
-for (const k of ['STALL_MAX', 'STALL_PRICE', 'GENERAL_RATE', 'FAIR_RATE', 'GENERAL_SLOW', 'MAX_COMPLAINTS', 'COMPLAINT_LEN', 'PRICE_MIN', 'PRICE_MAX', 'QTY_MAX', 'MAX_MY_LISTINGS', 'MERCHANT_SEC', 'MERCHANT_LIMIT', 'GRADE_RATE', 'CROP_IDS']) assert.deepEqual(MK[k], MR[k], k);
+for (const k of ['STALL_MAX', 'STALL_PRICE', 'GENERAL_RATE', 'FAIR_RATE', 'GENERAL_SLOW', 'MAX_COMPLAINTS', 'COMPLAINT_LEN', 'PRICE_MIN', 'PRICE_MAX', 'QTY_MAX', 'MAX_MY_LISTINGS', 'MERCHANT_SEC', 'MERCHANT_LIMIT', 'GRADE_RATE', 'CROP_IDS', 'BULK_FULL', 'BULK_MID']) assert.deepEqual(MK[k], MR[k], k);
 assert.deepEqual(MK.BASE_PRICE, MR.BASE_PRICE);
 import { SPECIES } from '../src/fish-data.js';
 for (const [id, s] of Object.entries(SPECIES)) if (id !== 'goldginseng') assert.equal(MR.BASE_PRICE[id], s.price, `${id} 물고기 시세`);
@@ -98,6 +98,23 @@ const lst = { t: 'mk-list', venue: 'fair', id: 'potato', nm: '감자', grade: 1,
   assert.equal(MK.merchantSweep(kv, kst(3, 0) + 100000).out.length, 0, '일반 시장은 5일장(최대 120초)보다 느려 120초 전엔 안 사 감');
   const g = MK.merchantSweep(kv, kst(3, 0) + 250000);
   assert.equal(g.out.length, 1, '일반 시장은 시세 이하만 사 감'); assert.equal(g.out[0].mail.pts, 50);
+}
+// 많이 팔면 값 내리기: 일반 시장 상인만, 사람별·작물별·하루(한국 시간)
+for (const q of [1, 50, 99]) for (const s of [0, 60, 100, 150, 199, 200, 500]) assert.equal(MK.bulkPay(10, q, s), MR.bulkPay(10, q, s));
+assert.deepEqual([[99, 0], [20, 90], [20, 190], [99, 150], [10, 300]].map(([q, s]) => MR.bulkPay(10, q, s)), [990, 170, 120, 595, 50]);
+{
+  const kv = fakeKv(), noon = kst(12, 0); let n = 0;
+  const sell = (pid, id, qty, at, venue = 'general') => { MK.handle(kv, pid, '가', { t: 'mk-list', id, nm: '작물', grade: 1, qty, price: 10, venue, rid: 'bulk' + String(n++).padStart(4, '0') }, at); return MK.merchantSweep(kv, at + 250000).out.reduce((s, o) => s + o.mail.pts, 0); };
+  assert.equal(sell('A', 'corn', 90, noon), 900); assert.equal(sell('A', 'corn', 20, noon), 170, '100개를 넘긴 10개는 0.7배');
+  assert.deepEqual(MK.soldToday(kv, 'A', noon), { corn: 110 });
+  assert.equal(sell('A', 'potato', 20, noon), 200, '작물마다 따로'); assert.equal(sell('B', 'corn', 20, noon), 200, '사람마다 따로');
+  assert.equal(sell('A', 'corn', 99, noon), 675, '90개 0.7배 + 9개 0.5배');
+  for (let k = 0; k < 3; k++) assert.equal(sell('A', 'megi', 90, noon), 900, '물고기는 안 센다');
+  assert.equal(sell('A', 'corn', 10, kst(23, 50)), 50); assert.equal(sell('A', 'corn', 10, kst(23, 58)), 100, '자정을 넘겨 팔리면 다음 날 몫');
+  MK.handle(kv, 'A', '가', { t: 'mk-list', id: 'garlic', nm: '마늘', grade: 1, qty: 50, price: 10, venue: 'general', rid: 'bulkbuy1' }, noon);
+  MK.handle(kv, 'B', '나', { t: 'mk-buy', lid: MK.listings(kv)[0].lid, n: 50, rid: 'bulkbuy2' }, noon); assert.equal(MK.soldToday(kv, 'A', noon).garlic, undefined, '이웃이 사면 안 센다');
+  MK.handle(kv, 'A', '가', { t: 'mk-stall-rent', slot: 1, rid: 'bulkrent' }, T); assert.equal(sell('A', 'corn', 99, T, 'fair'), 990, '5일장은 안 센다');
+  MK.purge(kv, kstD(19, 10, 0)); assert.deepEqual(MK.soldToday(kv, 'A', noon), {}, '지난 날 기록은 지운다'); assert.equal(MK.soldToday(kv, 'A', kstD(19, 10, 0)).corn, 10);
 }
 // ---- 🪧 군청 좌판 대여·📮 민원 ----
 {

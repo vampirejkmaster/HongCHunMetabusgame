@@ -1,6 +1,6 @@
 // 🧺 5일장 창 화면
 import { ITEMS, GRADES } from './items.js';
-import { PRICE_MIN, PRICE_MAX, untilText, OPEN_RULE_TEXT, merchantPrice } from './market-rules.js';
+import { PRICE_MIN, PRICE_MAX, untilText, OPEN_RULE_TEXT, merchantPrice, bulkPay, BULK_FULL, BULK_MID, CROP_IDS } from './market-rules.js';
 
 const gradeName = (g) => (g < 0 ? '낱개' : GRADES[g]);
 const clockText = (c, venue) => {
@@ -11,6 +11,15 @@ const clockText = (c, venue) => {
 export function createMarketUI(market, wallet, bodyEl, toast) {
   let tab = 'buy', pick = null, qty = 1, price = 10;
   const choose = (id, grade) => { pick = { id, grade, venue: market.venue }; price = Math.min(PRICE_MAX, Math.max(PRICE_MIN, merchantPrice(id, grade, market.venue))); qty = 1; };   // 고르면 상인이 사 가는 값으로 맞춰 둔다
+
+  // 일반 시장 상인에게 작물을 많이 팔면 값이 내려가요: 오늘 판 개수와, 지금 내놓으면 실제로 받을 돈을 알려 줘요
+  function bulkNote() {
+    if (market.venue !== 'general' || !CROP_IDS.includes(pick.id) || price > merchantPrice(pick.id, pick.grade, 'general')) return '';
+    const sold = market.soldToday(pick.id);
+    const waiting = market.itemsOf('general').filter((l) => l.mine && l.id === pick.id && l.price <= merchantPrice(l.id, l.grade, 'general')).reduce((s, l) => s + l.qty, 0);
+    const pay = bulkPay(price, qty, sold + waiting);
+    return `<p class="hint small">📉 오늘 상인에게 판 ${ITEMS[pick.id].name} <b>${sold}개</b>${waiting ? ` (팔리는 중 ${waiting}개)` : ''} · 하루 ${BULK_FULL}개까지 제값, ${BULK_MID}개까지 0.7배, 그 뒤 0.5배${pay < qty * price ? `<br>상인이 사 가면 <b>약 ${pay}P</b>를 받아요` : ''}</p>`;
+  }
 
   function render() {
     const c = market.clock();
@@ -41,6 +50,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
         <div class="srow"><span>개당 가격</span><button data-p="-1">−</button><b>${price}P</b><button data-p="1">＋</button></div>
         ${price > merchantPrice(pick.id, pick.grade, venue) ? '<p class="hint small">상인이 쳐주는 값보다 비싸서 다른 이웃이 살 때까지 기다려야 해요.</p>' : ''}
+        ${bulkNote()}
         <button class="primary" data-sell ${!c.open || !market.connected() || (venue === 'fair' && !market.myRent) ? 'disabled' : ''}>${!c.open ? '장이 닫혀 있어요' : venue === 'fair' && !market.myRent ? '좌판을 신청해야 팔 수 있어요' : `내놓기 (합계 ${qty * price}P)`}</button>` : ''}</div>`;
       const mine = market.itemsOf(venue).filter((l) => l.mine);
       html += '<h4>내 판매중</h4>' + (mine.length ? mine.map((l) => `<div class="trow"><span class="emoji">${ITEMS[l.id]?.emoji ?? '📦'}</span>

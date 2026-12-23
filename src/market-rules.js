@@ -9,6 +9,12 @@ export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한
 // 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. server/src/market.js 와 같은 값
 export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
 export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic'];
+// 많이 팔면 값 내리기: 일반 시장의 떠돌이 상인은 한 사람의 같은 작물을 하루(한국 시간) 100개까지 제값, 200개까지 0.7배, 그 뒤 0.5배로 산다. server/src/market.js 와 같은 값
+export const BULK_FULL = 100, BULK_MID = 200;
+export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이미 상인에게 판 개수
+  const upTo = (n) => Math.min(Math.max(n - sold, 0), qty), full = upTo(BULK_FULL), mid = upTo(BULK_MID) - full;
+  return Math.round((price * (full * 10 + mid * 7 + (qty - full - mid) * 5)) / 10);
+};
 export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
 export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99;
