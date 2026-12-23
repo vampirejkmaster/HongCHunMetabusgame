@@ -33,7 +33,7 @@ import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createMiyakgol, MK_SPAWN, MK_MOOD } from './miyakgol.js';
-import { MK, MK_REWARD, SPRING, cleanRecord, viewYaw, waterAt } from './miyak-rules.js';
+import { MK, MK_REWARD, SPRING, cleanRecord, waterAt } from './miyak-rules.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -1319,7 +1319,7 @@ function launchLeaf() { miyak.walk.launch(); toast('🍃 나뭇잎 배를 띄웠
 function walkMiyakgol(dt) {
   const p = player.root.position;
   if (!riding) miyak.update(dt);
-  const w = miyak.walk, a = w.at, still = riding || w.resting || w.finished;
+  const w = miyak.walk, a = w.at, still = riding || w.resting || w.standing || w.finished;
   if (w.resting !== sitting) { sitting = w.resting; player.sit(sitting, 'floor'); }      // 샘 앞에서는 물가에 앉는다
   p.set(MK.x + a.x, miyak.lift(MK.x + a.x, MK.z + a.z), MK.z + a.z);
   facing = w.resting ? Math.atan2(SPRING.x - a.x, SPRING.z - a.z) : a.yaw;
@@ -1327,7 +1327,7 @@ function walkMiyakgol(dt) {
   player.update(dt, still ? 0 : 0.6);
   sunFollow(p);
 }
-// 미약골의 화면: 길과 볼거리 쪽으로 천천히 돈다. 직접 둘러본 뒤 8초는 그대로 둔다
+// 미약골의 화면: 길과 볼거리, 띄운 배 쪽으로 천천히 돈다. 직접 둘러본 뒤 8초는 그대로 둔다
 let lookAt = -Infinity, wheelSpin = 0;
 function updateMiyakgol(dt) {
   const on = playing && area === 'miyakgol';
@@ -1343,7 +1343,7 @@ function updateMiyakgol(dt) {
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;
   if (wheelSpin) { const d = wheelSpin * ease(7); camYaw += d; wheelSpin = Math.abs(wheelSpin) < 0.003 ? 0 : wheelSpin - d; }
   if (now - lookAt < 8000) return;
-  const p = player.root.position, to = viewYaw(p.x - MK.x, p.z - MK.z) + (miyak.walk.resting ? 0.5 : 0);
+  const to = miyak.walk.view;
   camYaw += Math.atan2(Math.sin(to - camYaw), Math.cos(to - camYaw)) * ease(0.9);
 }
 

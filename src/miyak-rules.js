@@ -58,10 +58,16 @@ export const STOPS = [
   { x: 38, z: -8, look: FALLS, text: '띄운 나뭇잎이 저만치 앞서갑니다. 오늘 걱정도 하나쯤 물에 맡겨 두고 걸어 보세요.' },
 ];
 export const STOP_R = 5;
-// 화면이 바라볼 방향: 볼거리 앞에서는 그쪽, 그 밖에는 산책로가 뻗은 쪽
-export function viewYaw(x, z) {
-  const s = STOPS.find((o) => o.look && Math.hypot(x - o.x, z - o.z) < 8);
-  return s ? Math.atan2(s.look.x - x, s.look.z - z) : pointAt(LOOP, nearestOn(LOOP, x, z).s).yaw;
+// 걷다가 잠깐 멈춰 서서 보는 자리(산책로 길이 s, 초): 다리 앞에서 간판, 촛대바위 앞
+const SIGN_AT = 6, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: nearestOn(LOOP, -24, -31).s, sec: 3 }];
+// 화면이 바라볼 방향: 간판·볼거리 앞에서는 그쪽, 배를 띄운 뒤에는 나란히 흘러가는 배 쪽, 그 밖에는 산책로가 뻗은 쪽
+function viewYaw(s, boat, resting) {
+  const { x, z, yaw } = pointAt(LOOP, s), to = (o) => Math.atan2(o.x - x, o.z - z);
+  if (s <= SIGN_AT) return to(SIGN);
+  if (resting) return to(SPRING) + 0.5;
+  if (boat !== null) { const a = to(pointAt(STREAM, boat)); return a + 0.19 * Math.sign(Math.sin(yaw - a)); }      // 배가 사람 뒤에 숨지 않게 길 쪽으로 조금 비켜 본다
+  const o = STOPS.find((p) => p.look && Math.hypot(x - p.x, z - p.z) < 8);
+  return o ? to(o.look) : yaw;
 }
 // 물소리: 샘 앞에서 가장 크고(1), 물길 옆은 그 절반 아래, 14 밖은 0. x, z: 소리가 나는 쪽
 export function waterAt(x, z) {
@@ -95,18 +101,24 @@ export function cleanRecord(d) {
 // 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
 export function createWalk(items = []) {
   const read = new Set(), have = new Set(items);
-  let s = 0, wait = 0, sit = SIT, boat = null, finished = false;
+  let s = 0, wait = 0, sit = SIT, stops = 0, stand = 0, boat = null, finished = false;
   const launch = () => { if (boat === null) boat = 1; };
   return {
     read, have, launch,
     get at() { return pointAt(LOOP, s); }, get boat() { return boat; }, get finished() { return finished; },
     get waiting() { return s >= REST_AT && boat === null; },               // 샘 앞에 앉아 배 띄우기를 기다리는 중
     get resting() { return s >= REST_AT && (boat === null || sit > 0); },
+    get standing() { return stand > 0; },                                   // 간판·촛대바위 앞에 잠깐 서 있는 중
+    get view() { return viewYaw(s, boat, this.resting); },
     update(dt) {
       const out = []; if (finished) return out;
       if (this.waiting) { if ((wait += dt) >= WAIT) launch(); }
       else if (this.resting) sit -= dt;
-      else s = Math.min(LOOP_LEN, s + WALK_SPEED * dt);
+      else if (stand > 0) stand -= dt;
+      else {
+        s = Math.min(LOOP_LEN, s + WALK_SPEED * dt);
+        if (s >= PAUSES[stops]?.s) { s = PAUSES[stops].s; stand = PAUSES[stops++].sec; }
+      }
       const { x, z } = pointAt(LOOP, s), near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
       STOPS.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R)) { read.add(i); out.push({ type: 'story', i }); } });
       ITEMS.forEach((o, i) => { if (!have.has(i) && near(o, ITEM_R)) { have.add(i); out.push({ type: 'item', i }); } });
