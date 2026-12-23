@@ -1,5 +1,5 @@
 {
- "version": "98954ae1a8",
+ "version": "6b07170770",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -36,6 +36,7 @@
   "src/hc-traffic.js",
   "src/home.js",
   "src/hongcheon.js",
+  "src/inapp.js",
   "src/items.js",
   "src/lots.js",
   "src/main.js",
