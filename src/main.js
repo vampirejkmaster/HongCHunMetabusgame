@@ -13,7 +13,7 @@ import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
-import { playRestMusic } from './rest-music.js';
+import { createWalkSound } from './walk-sound.js';
 import { playScenery } from './music.js';
 import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
@@ -33,7 +33,7 @@ import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createMiyakgol, MK_SPAWN, MK_MOOD } from './miyakgol.js';
-import { MK, MK_REWARD, SPRING, cleanRecord, viewYaw } from './miyak-rules.js';
+import { MK, MK_REWARD, SPRING, cleanRecord, viewYaw, waterAt } from './miyak-rules.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -349,7 +349,8 @@ function setTarget(x, z) {
 }
 
 function handleTap(cx, cy) {
-  if (!playing || busy || weedI >= 0 || area === 'miyakgol') return;      // 미약골은 저절로 걷는다
+  if (!playing || busy || weedI >= 0) return;
+  if (area === 'miyakgol') { peekWalk(); return; }                       // 미약골은 저절로 걷는다
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
 
@@ -1265,7 +1266,6 @@ const nineRecord = () => cleanRecord(save.data.nine?.miyakgol);
 const saveNine = (patch) => save.write({ nine: { ...save.data.nine, miyakgol: { ...nineRecord(), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 const miyak = createMiyakgol({
   scene, season: weather.season, toast, getRecord: nineRecord, onHome: () => leaveMiyakgol(),
-  getMusic: () => (bgmAt === 'stream' ? bgm : null), isMuted: () => muted,
   onItem: (i) => saveNine({ items: [...new Set([...nineRecord().items, i])] }),
   onFinish() {
     cancelTarget(); keys.clear(); endStick();
@@ -1274,9 +1274,25 @@ const miyak = createMiyakgol({
     return true;
   },
 });
+const walkSound = createWalkSound('./assets/music/miyakgol.mp3');
+// 산책하는 동안은 버튼을 모두 숨기고 전체 화면으로 본다. 화면을 누르면 나가기와 소리 버튼이 4초 동안 나온다
+let peekTimer = 0;
+function peekWalk() {
+  document.body.classList.add('nine-peek'); clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => document.body.classList.remove('nine-peek'), 4000);
+}
+addEventListener('keydown', () => { if (playing && area === 'miyakgol') peekWalk(); });
+let walkFull = false;
+function setFull(on) {              // 아이폰 사파리처럼 전체 화면을 막는 곳에서는 버튼만 숨긴다
+  const el = document.documentElement;
+  try {
+    if (on && !document.fullscreenElement) (el.requestFullscreen?.() ?? Promise.reject()).then(() => { walkFull = true; }, () => {});
+    else if (!on && walkFull) { walkFull = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  } catch {}
+}
 function travelMiyakgol() {
   if (riding) return;
-  riding = true;
+  riding = true; setFull(true); if (!muted) walkSound.prime();
   playBusRide(faceName(), '미약골', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterMiyakgol(); });
 }
 function enterMiyakgol() {
@@ -1291,8 +1307,8 @@ function enterMiyakgol() {
   showPlace('🍃 홍천 9경 · 미약골');
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
-  miyak.show(); playing = true; placeCamera(true);
-  toast('🍃 저절로 천천히 걸어요. 화면을 끌거나 휠을 돌려 주변을 둘러보세요', 5000);
+  miyak.show(); playing = true; placeCamera(true); walkSound.rewind();
+  toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 나가기 버튼이 나와요', 5000);
 }
 function leaveMiyakgol() {
   if (riding) return;
@@ -1316,7 +1332,13 @@ let lookAt = -Infinity, wheelSpin = 0;
 function updateMiyakgol(dt) {
   const on = playing && area === 'miyakgol';
   weather.setMood(on ? MK_MOOD : null);
+  if (!on && document.body.classList.contains('nine-walk')) setFull(false);      // 버스를 타고 가는 동안에는 전체 화면을 그대로 둔다
+  document.body.classList.toggle('nine-walk', on);
   if (!on) { miyak.hide(); return; }
+  if (bgm?.setWater) {              // 물이 화면 오른쪽에 있으면 오른쪽에서 들린다
+    const q = player.root.position, w = waterAt(q.x - MK.x, q.z - MK.z), dx = w.x + MK.x - q.x, dz = w.z + MK.z - q.z;
+    bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)));
+  }
   const now = performance.now(), ease = (k) => 1 - Math.exp(-dt * k);
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;
   if (wheelSpin) { const d = wheelSpin * ease(7); camYaw += d; wheelSpin = Math.abs(wheelSpin) < 0.003 ? 0 : wheelSpin - d; }
@@ -1541,13 +1563,13 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
 // ---------- 마을 배경음악: 마을을 걷는 동안만 잔잔하게. 버스·쉬기 장면은 자기 음악이 있어 비켜 준다 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
-let bgmAt = '';              // 미약골에서는 시냇물 소리
+let bgmAt = '';              // 미약골에서는 산책 음악과 물소리
 function syncBgm() {
   const at = area === 'miyakgol' ? 'stream' : 'village';
   if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
   bgmAt = at;
   const want = playing && !riding && !isResting() && !muted && !document.hidden;
-  if (want && !bgm) bgm = at === 'stream' ? playRestMusic(8, 0.5) : playScenery({ season: weather.season, loop: true, vol: 0.35 });
+  if (want && !bgm) bgm = at === 'stream' ? walkSound.play() : playScenery({ season: weather.season, loop: true, vol: 0.35 });
   else if (!want && bgm) { bgm.stop(); bgm = null; }
 }
 document.addEventListener('visibilitychange', syncBgm);
