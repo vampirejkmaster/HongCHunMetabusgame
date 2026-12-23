@@ -296,8 +296,30 @@ export function createFarm(scene, onChange, onWeeds) {
     ripe: (p) => (p.crop.water >= R.ROT_WATER ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
   };
 
+  // 🌟 황금빛 땅이 된 밭을 5초 동안 금빛으로 반짝이게 한다
+  const CELEBRATE_SEC = 5, glows = [], still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function celebrate(i) {
+    const v = views[i], g = new THREE.Group(), n = 70;
+    const pos = new Float32Array(n * 3).map((_, k) => (k % 3 === 1 ? Math.random() * 1.6 : (Math.random() - 0.5) * (k % 3 ? FIELD.d : FIELD.w)));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffd84a', size: 0.22, transparent: true, depthWrite: false }));
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.w, FIELD.d), new THREE.MeshBasicMaterial({ color: '#ffcf33', transparent: true, depthWrite: false }));
+    sheet.rotation.x = -Math.PI / 2; sheet.position.y = RIDGE_TOP + 0.05;
+    g.add(sheet, stars); g.position.set(v.x, v.y, v.z); scene.add(g);
+    glows.push({ g, stars, sheet, at: performance.now() });
+  }
+  function updateGlows() {
+    for (let k = glows.length - 1; k >= 0; k--) {
+      const { g, stars, sheet, at } = glows[k], e = (performance.now() - at) / 1000, left = 1 - e / CELEBRATE_SEC;
+      if (left <= 0) { scene.remove(g); for (const m of [stars, sheet]) { m.geometry.dispose(); m.material.dispose(); } glows.splice(k, 1); continue; }
+      stars.position.y = still ? 0.3 : e * 0.5;
+      stars.material.opacity = left; sheet.material.opacity = left * (still ? 0.5 : 0.5 + 0.15 * Math.sin(e * 5));
+    }
+  }
+
   function update() {
     const t = now();
+    updateGlows();
     sprinklers.forEach((g, k) => { const on = R.sprinklerOn(state, 2 * k, t); g.visible = on; if (on) g.userData.spray.scale.setScalar(1 + 0.12 * Math.sin(t * 9)); });
     for (const v of views) {
       const own = v.i < state.owned;
@@ -318,7 +340,7 @@ export function createFarm(scene, onChange, onWeeds) {
       v.wasWeedy = wd;
       // 심지 않고 손대지 않으면 게임 시간 3일 뒤 밭이 초기화된다 (게임 하루 = 실제 48분)
       const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / R.WEED_DAYS)))}일 남음`;
-      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv]} ${p.hv}/${R.LAND_NEED[p.lv]}점`;
+      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv + 1]}까지 ${R.landGoal(p)}`;
       const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
       v.label.classList.toggle('ripe', ph === 'ripe');
@@ -343,7 +365,7 @@ export function createFarm(scene, onChange, onWeeds) {
     bestTool: () => R.bestTool(state),
     expire: () => { const n = R.expire(state, now()); if (n) onChange(); return n; },
     get state() { return state; },
-    plots: views, meshes, update, updateLabels,
+    plots: views, meshes, update, updateLabels, celebrate,
     get owned() { return state.owned; },
     phase: (i) => R.phaseOf(state.plots[i], now()),
     tillSeconds: () => R.tillSeconds(state),

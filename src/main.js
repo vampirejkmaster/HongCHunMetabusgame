@@ -7,7 +7,7 @@ import { createPlaces } from './places.js';
 import { buildingName } from './place-names.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
-import { isInSeason, yieldOf, WATER_MAX, ROT_WATER } from './farm-rules.js';
+import { isInSeason, yieldOf, LAND_MAX, WATER_MAX, ROT_WATER } from './farm-rules.js';
 import { GRADES, mulchBroken, PESTS } from './farm-rules.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
@@ -786,7 +786,8 @@ function currentAction() {
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
-      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 작물이 더 빨리 자라요!` : ''), box.landUp ? 4200 : 2600);
+      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
+      if (box?.landUp === LAND_MAX) { farm.celebrate(i); player.wave(); }
     }];
     return null;
   }

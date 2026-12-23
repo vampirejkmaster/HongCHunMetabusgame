@@ -4,7 +4,7 @@
 import { ITEMS } from './items.js';
 import { TEST, MARKET, marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS } from './market-rules.js';
 import { LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
-import { PLOT_COUNT } from './farm-rules.js';
+import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
 
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
@@ -23,7 +23,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
   }
   const post = (msg) => { queue.push(msg); pump(); };
   const wire = (op) => (op.t === 'mk-list' ? { t: op.t, rid: op.rid, venue: op.venue ?? 'fair', id: op.id, nm: ITEMS[op.id].name, grade: op.grade, qty: op.qty, price: op.price }
-    : op.t === 'mk-land-list' ? { t: op.t, rid: op.rid, price: op.price, lv: op.lv, hv: op.hv }
+    : op.t === 'mk-land-list' ? { t: op.t, rid: op.rid, price: op.price, lv: op.lv, hv: op.hv, u: LAND_UNIT }
     : op.t === 'mk-stall-rent' ? { t: op.t, rid: op.rid, slot: op.slot }
     : op.t === 'mk-complaint' ? { t: op.t, rid: op.rid, text: op.text }
     : op.t === 'mk-buy' ? { t: op.t, rid: op.rid, lid: op.lid, n: op.n } : { t: op.t, rid: op.rid, lid: op.lid });
@@ -105,7 +105,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
     if (lands.filter((l) => l.mine).length + pending.filter((o) => o.t === 'mk-land-list').length >= MAX_MY_LANDS) return { ok: false, msg: `밭은 ${MAX_MY_LANDS}개까지만 내놓을 수 있어요` };
     const land = farm.takePlot(i);
     if (!land) return { ok: false, msg: '작물을 심어 둔 밭이나 마지막 하나 남은 밭은 내놓을 수 없어요' };
-    addPending({ rid: rid(), t: 'mk-land-list', price, lv: land.lv, hv: land.hv });
+    addPending({ rid: rid(), t: 'mk-land-list', price, lv: land.lv, hv: land.hv, u: LAND_UNIT });
     return { ok: true, msg: '부동산에 내놓는 중이에요…' };
   }
   function landBuy(lid) {
@@ -191,7 +191,8 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
     const ok = (o) => o && /^[0-9a-z]{4,16}$/.test(o.rid) && ((o.t === 'mk-stall-rent' && Number.isInteger(o.slot) && Number.isInteger(o.cost)) || (o.t === 'mk-complaint' && typeof o.text === 'string') || (o.t === 'mk-list' && ITEMS[o.id] && Number.isInteger(o.grade) && Number.isInteger(o.qty) && Number.isInteger(o.price))
       || ((o.t === 'mk-buy') && typeof o.lid === 'string' && Number.isInteger(o.n) && Number.isInteger(o.cost)) || (o.t === 'mk-cancel' && typeof o.lid === 'string')
       || (o.t === 'mk-land-list' && Number.isInteger(o.price) && Number.isInteger(o.lv) && Number.isInteger(o.hv)) || (o.t === 'mk-land-buy' && typeof o.lid === 'string' && Number.isInteger(o.cost)) || (o.t === 'mk-land-cancel' && typeof o.lid === 'string'));
-    pending = (Array.isArray(s?.pending) ? s.pending : []).filter(ok).slice(0, 20);
+    pending = (Array.isArray(s?.pending) ? s.pending : []).filter(ok).slice(0, 20)
+      .map((o) => (o.t === 'mk-land-list' && o.u !== LAND_UNIT ? { ...o, hv: landHv(o.lv, o.hv), u: LAND_UNIT } : o));   // 옛 점수로 저장된 밭
     seen = (Array.isArray(s?.seen) ? s.seen : []).filter((x) => typeof x === 'string').slice(-60);
   }
   return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get pending() { return pending; } };

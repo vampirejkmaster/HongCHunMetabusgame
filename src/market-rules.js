@@ -6,6 +6,9 @@ export const TEST = { alwaysOpen: false };
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지(나중에 늘리기 쉽게 상수로), 한 자리 STALL_PRICE P. server/src/market.js 와 같은 값
 export const STALL_MAX = 10, STALL_PRICE = 5000;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
+// 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. server/src/market.js 와 같은 값
+export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
+export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic'];
 export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
 export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99;
@@ -37,3 +40,5 @@ export const OPEN_RULE_TEXT = '닷새마다 저녁 6시부터 30분';
 export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
  sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
+// 떠돌이 상인이 쳐주는 개당 값(이 값 이하로 내놓으면 사 간다). server/src/market.js 의 limitOf 와 같은 식
+export const merchantPrice = (id, grade, venue) => Math.max(1, Math.round((BASE_PRICE[id] ?? 8) * MERCHANT_LIMIT * venueRate(venue) * (CROP_IDS.includes(id) ? GRADE_RATE[grade] ?? 1 : 1)));
