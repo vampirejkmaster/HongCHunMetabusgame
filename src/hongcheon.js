@@ -5,7 +5,7 @@ import { makeMat } from './gfx.js';
 import { createHcTraffic } from './hc-traffic.js';
 
 export const HC = { cx: 400, cz: 0 };
-export const HC_BOUNDS = { minX: HC.cx - 24, maxX: HC.cx + 24, minZ: HC.cz - 0.5, maxZ: HC.cz + 27 };
+export const HC_BOUNDS = { minX: HC.cx - 24, maxX: HC.cx + 24, minZ: HC.cz - 0.5, maxZ: HC.cz + 19.2 };   // 남쪽은 도로 앞까지만: 차가 다니는 길에는 못 들어간다
 export const HC_SPAWN = { x: HC.cx, z: HC.cz + 14 };   // 현관(z=6)에서 8칸 남쪽 — 처음에 건물 전체가 보이게
 export const BOARD_POS = { x: HC.cx + 7, z: HC.cz + 9 };
 

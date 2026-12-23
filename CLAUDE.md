@@ -24,11 +24,8 @@
 | 낚시 | `src/fish-data.js`, `src/fishing-rules.js`, `src/fish-gear.js` |
 | 시설·먹거리·표 | `src/estate-rules.js`, `src/snacks.js`, `src/chicken.js`, `src/tickets.js` |
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
+| 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |
+| 시장 손님 대화 | `src/hongcheon-talk.js` |
 
 ## 시험
 화면 없이 `node tools/test-<이름>.mjs`. 서버 시험은 `server/test/`.
-
-## 출시 전에 정리할 시험용 설정
-- `src/testmode.js`: 주소 끝 `?testpoints=`로 포인트를 채울 수 있다.
-- `src/elder-talk.js`의 `TEST_RULE = true`: 어르신에게서 4번 말로만 풀려난다.
-- `src/main.js`의 `festivalOpen`: 꽁꽁축제가 항상 열려 있다.

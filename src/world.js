@@ -90,7 +90,10 @@ export function buildWorld(scene) {
   const trunkMat = mat('#6b4a2e');
   const leafMats = [mat('#2f5a35'), mat('#3c6b3c'), mat('#4a7a3f')];
   const roundLeafMats = [mat('#6f9a45'), mat('#6f9a45'), mat('#6f9a45')];   // 계절마다 색을 바꿀 수 있게 세 벌 (단풍은 색이 서로 다르게)
+  const nature = [];                // 부딪히는 나무 밑동·바위 { x, z, r } (걸을 수 있는 곳 것만)
+  const solid = (x, z, r) => { if (Math.hypot(x, z) < WALK_RADIUS + 2) nature.push({ x, z, r }); };
   function addPine(x, z, s) {
+    solid(x, z, 0.25 * s);
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 1.4 * s, 6), trunkMat);
     trunk.position.y = 0.7 * s;
@@ -107,6 +110,7 @@ export function buildWorld(scene) {
     scene.add(g);
   }
   function addRoundTree(x, z, s) {
+    solid(x, z, 0.22 * s);
     const g = new THREE.Group();
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.2 * s, 6), trunkMat);
     trunk.position.y = 0.6 * s;
@@ -139,7 +143,8 @@ export function buildWorld(scene) {
   for (let i = 0; i < 25; i++) {
     const x = (rand() - 0.5) * 80, z = (rand() - 0.5) * 80;
     if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18 || inLot(x, z)) continue;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + rand() * 0.6, 0), rockMat);
+    const r = 0.3 + rand() * 0.6; solid(x, z, r);
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
     rock.position.set(x, heightAt(x, z), z);
     rock.rotation.set(rand(), rand(), rand());
     rock.castShadow = rock.receiveShadow = true;
@@ -156,5 +161,5 @@ export function buildWorld(scene) {
     groundMeshes.push(pad);
   }
 
-  return { groundMeshes, ground, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => inRiver(x, z) };
+  return { groundMeshes, ground, nature, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => inRiver(x, z) };
 }
