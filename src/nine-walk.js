@@ -1,0 +1,72 @@
+// 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js. THREE·화면을 쓰지 않는다
+export const NINE_REWARD = 20;           // 구역마다 처음 완주했을 때 한 번만
+const WALK_SPEED = 1.8, STOP_R = 5, ITEM_R = 2.6;      // 저절로 걷는 빠르기, 이야기·자연 조각이 나오는 거리
+
+// 점들을 지나는 부드러운 곡선을 잘게 나눈 점 목록 (closed: 한 바퀴 이어짐)
+export function smooth(pts, closed, div = 12) {
+  const n = pts.length, g = (i) => (closed ? pts[(i + n) % n] : pts[Math.min(n - 1, Math.max(0, i))]), out = [];
+  for (let i = 0; i < (closed ? n : n - 1); i++) for (let k = 0; k < div; k++) {
+    const t = k / div, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+    out.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)));
+  }
+  if (!closed) out.push(pts[n - 1]);
+  return out;
+}
+// 선 위에서 (x, z)에 가장 가까운 자리: { d: 거리, s: 처음부터 잰 길이 }
+export function nearestOn(line, x, z) {
+  let best = { d: Infinity, s: 0 }, s = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.hypot(dx, dz) || 1e-6;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (len * len))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+    if (d < best.d) best = { d, s: s + len * t };
+    s += len;
+  }
+  return best;
+}
+// 처음부터 s 만큼 간 자리 { x, z, yaw }
+export function pointAt(line, s) {
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.hypot(dx, dz);
+    if (s <= len || i === line.length - 1) { const t = Math.min(1, s / len); return { x: ax + dx * t, z: az + dz * t, yaw: Math.atan2(dx, dz) }; }
+    s -= len;
+  }
+}
+export const lengthOf = (line) => line.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
+
+// 저장된 완주·조각 기록을 안전한 값으로 (조각은 구역마다 3개)
+export function cleanRecord(d) {
+  return { done: d?.done === true, items: [0, 1, 2].filter((i) => Array.isArray(d?.items) && d.items.includes(i)) };
+}
+
+// 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
+// Z: { loop 길, stops, items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
+//      after(act, dt, x, z) 미션을 한 뒤 흘러가는 값, view(s, act, resting) 화면이 바라볼 방향 }
+export function makeWalk(Z, items = []) {
+  const len = lengthOf(Z.loop), read = new Set(), have = new Set(items);
+  let s = 0, wait = 0, sit = Z.sit, stops = 0, stand = 0, act = null, finished = false;
+  const launch = () => { if (act === null) act = 1; };
+  return {
+    read, have, launch,
+    get at() { return pointAt(Z.loop, s); }, get act() { return act; }, get finished() { return finished; },
+    get waiting() { return s >= Z.restAt && act === null; },               // 물가에 앉아 미션 버튼을 기다리는 중
+    get resting() { return s >= Z.restAt && (act === null || sit > 0); },
+    get standing() { return stand > 0; },                                   // 볼거리 앞에 잠깐 서 있는 중
+    get view() { return Z.view(s, act, this.resting); },
+    update(dt) {
+      const out = []; if (finished) return out;
+      if (this.waiting) { if ((wait += dt) >= Z.wait) launch(); }
+      else if (this.resting) sit -= dt;
+      else if (stand > 0) stand -= dt;
+      else {
+        s = Math.min(len, s + WALK_SPEED * dt);
+        if (s >= Z.pauses[stops]?.s) { s = Z.pauses[stops].s; stand = Z.pauses[stops++].sec; }
+      }
+      const { x, z } = pointAt(Z.loop, s), near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
+      Z.stops.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R)) { read.add(i); out.push({ type: 'story', i }); } });
+      Z.items.forEach((o, i) => { if (!have.has(i) && near(o, ITEM_R)) { have.add(i); out.push({ type: 'item', i }); } });
+      if (act !== null) act = Z.after(act, dt, x, z);
+      if (s >= len) { finished = true; out.push({ type: 'finish' }); }
+      return out;
+    },
+  };
+}
