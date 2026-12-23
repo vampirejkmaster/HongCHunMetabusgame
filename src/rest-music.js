@@ -63,10 +63,11 @@ export function playRestMusic(hour = new Date().getHours(), vol = 0.8) {
     const track = TRACKS[trackFor(hour)];
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     ctx.resume();
-    const out = ctx.createGain();
+    const master = ctx.createGain(), out = ctx.createGain();      // out: 음악, master: 음악 + 목소리
+    master.connect(ctx.destination);
     out.gain.setValueAtTime(0.0001, ctx.currentTime);
     out.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 1);
-    out.connect(ctx.destination);
+    out.connect(master);
     track.bed(ctx, out);
     let n = 0, next = ctx.currentTime + 0.1;
     const fill = () => {
@@ -75,13 +76,19 @@ export function playRestMusic(hour = new Date().getHours(), vol = 0.8) {
     };
     fill();
     timer = setInterval(fill, 500);
+    const duck = (v) => { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(v, ctx.currentTime, 0.4); };
     return {
+      // 목소리를 at초부터 들려주고, 그동안 음악을 작게 한다. 돌려준 함수를 부르면 멈춘다
+      speak(buffer, at = 0) {
+        const src = ctx.createBufferSource(); src.buffer = buffer; src.connect(master);
+        src.onended = () => duck(vol); duck(vol * 0.35); src.start(0, at);
+        return () => { try { src.stop(); } catch {} };
+      },
       stop(fade = 0.8) {
         clearInterval(timer);
         try {
-          out.gain.cancelScheduledValues(ctx.currentTime);
-          out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), ctx.currentTime);
-          out.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + fade);
+          master.gain.setValueAtTime(1, ctx.currentTime);
+          master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + fade);
         } catch {}
         setTimeout(() => ctx.close().catch(() => {}), fade * 1000 + 200);
       },

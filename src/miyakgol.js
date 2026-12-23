@@ -9,22 +9,22 @@ export const MK_SPAWN = { x: MK.x + STOPS[0].x, z: MK.z + STOPS[0].z };
 // 이른 아침 옅은 안개 (weather.setMood)
 export const MK_MOOD = { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' };
 const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#5f9448', '#4d8050'], autumn: ['#5b7a45', '#d08a34', '#c05a35'], winter: ['#55705c', '#98917c', '#7d8a78'] };
-const HINT = { boat: '🍃 샘에서 <b>나뭇잎 배</b>를 띄우면 다음 이야기가 이어져요', story: '✨ 아직 듣지 못한 이야기가 있어요. 땅에서 <b>빛나는 고리</b>를 따라가 보세요' };
 
 // getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome()
-export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFinish, onHome }) {
+export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFinish, onHome, getMusic, isMuted }) {
   const panel = document.createElement('div'); panel.id = 'nine-story'; panel.className = 'hidden'; panel.setAttribute('role', 'status');
   panel.innerHTML = '<small></small><p></p>';
   const card = document.createElement('div'); card.id = 'nine-card'; card.className = 'hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'nine-title');
   card.innerHTML = '<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>미약골</b></div><h2 id="nine-title">미약골 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>'
-    + '<div class="catch-btns"><button type="button" class="primary" data-go="stay">조금 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
+    + '<div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
   document.body.append(panel, card);
   const closeCard = () => card.classList.add('hidden');
-  card.querySelector('[data-go="stay"]').addEventListener('click', closeCard);
+  card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); restart(); });
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
 
   const labelsEl = document.getElementById('labels');
-  let g = null, walk = null, ground = null, water = null, falls = null, boat = null, rings = [], gems = [], tags = [], time = 0;
+  let g = null, walk = null, water = null, falls = null, boat = null, rings = [], gems = [], tags = [], time = 0;
+  let voices = null, talk = null, queue = [];        // 녹음한 나레이션(undefined: 불러오는 중, null: 없음), 지금 읽는 이야기, 기다리는 이야기
   const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
 
   const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
@@ -63,7 +63,7 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
     let s = 23; const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
     g = new THREE.Group(); g.position.set(MK.x, 0, MK.z); scene.add(g);
     const leaf = LEAF[season] ?? LEAF.summer, rock = makeMat('#8f938c'), moss = makeMat('#6f8a55'), wood = makeMat('#8a6240');
-    ground = add(new THREE.PlaneGeometry(300, 300), makeMat({ spring: '#8aa867', summer: '#6f9155', autumn: '#a08f58', winter: '#a3a48f' }[season] ?? '#6f9155'), 0, 0, 0, false); ground.rotation.x = -Math.PI / 2;
+    const ground = add(new THREE.PlaneGeometry(300, 300), makeMat({ spring: '#8aa867', summer: '#6f9155', autumn: '#a08f58', winter: '#a3a48f' }[season] ?? '#6f9155'), 0, 0, 0, false); ground.rotation.x = -Math.PI / 2;
     ribbon([...TRAIL, TRAIL[0]], 1.25, 0.03, makeMat('#c9b186'));
     const flow = flowTexture(rand);
     ribbon(STREAM, STREAM_HALF + 0.45, 0.045, makeMat('#94917f'));
@@ -111,9 +111,30 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
     boat.add(hull, stem); boat.userData.tag = tag('🍃 내 나뭇잎 배', 0, 1.2, 0, 60);
   }
 
+  function loadVoices() {
+    if (voices) return;
+    voices = STOPS.map(() => undefined);
+    STOPS.forEach(async (_, i) => {
+      try {
+        const r = await fetch(`./assets/voice/miyakgol/${i + 1}.mp3`); if (!r.ok) throw 0;
+        voices[i] = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await r.arrayBuffer());
+      } catch { voices[i] = null; }                   // 목소리를 못 불러오면 글만 보여 준다
+    });
+  }
+  // 이야기를 하나씩 읽는다. 앞 목소리가 끝나야 다음 글이 나오고, 소리가 끊겼다 돌아오면 멈춘 데부터 잇는다
+  function narrate(dt) {
+    if (!talk) { if (!queue.length) return; talk = { i: queue.shift(), t: 0, wait: 0, music: null }; say(talk.i); }
+    const buf = talk.wait < 5 ? voices[talk.i] : null, music = getMusic();
+    if (buf === undefined) { talk.wait += dt; return; }
+    if (buf && music && talk.music !== music) { talk.music = music; talk.stop = music.speak?.(buf, talk.t); }
+    if (music || isMuted()) talk.t += dt;
+    if (talk.t > (buf?.duration ?? 8)) talk = null;
+  }
+  function hush() { talk?.stop?.(); talk = null; queue = []; }
+
   function say(i) {
     const p = panel.querySelector('p');
-    panel.querySelector('small').textContent = `미약골 이야기 ${walk.read.size}/${STOPS.length}`;
+    panel.querySelector('small').textContent = `미약골 이야기 ${i + 1}/${STOPS.length}`;
     p.textContent = STOPS[i].text; p.classList.toggle('geo', !!STOPS[i].geo);
     panel.classList.remove('hidden', 'on'); void panel.offsetWidth; panel.classList.add('on');      // 천천히 다시 나타나게
   }
@@ -126,31 +147,30 @@ export function createMiyakgol({ scene, season, toast, getRecord, onItem, onFini
 
   function hide() {
     if (!g) return;
-    scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
+    hush(); scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
     tags.forEach((t) => t.el.remove()); tags = [];
-    g = walk = ground = water = falls = boat = null; rings = []; gems = [];
+    g = walk = water = falls = boat = null; rings = []; gems = [];
     panel.classList.add('hidden'); closeCard();
   }
+  function restart() { hush(); walk = createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
   return {
     hide,
-    show() { hide(); time = 0; walk = createWalk(getRecord().items); build(); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); },
-    get ground() { return ground; }, get walk() { return walk; },
+    show() { hide(); time = 0; loadVoices(); build(); restart(); },
+    get walk() { return walk; },
     get cardOpen() { return !card.classList.contains('hidden'); },
-    canLaunch: (x, z) => !!walk?.canLaunch(x - MK.x, z - MK.z),
-    launch() { walk.launch(); },
-    // 물에 발을 담그는 깊이 (다리 위는 0)
-    sink: (x, z) => (Math.hypot(x - MK.x - BRIDGE.x, z - MK.z - BRIDGE.z) < 3.2 ? -0.16 : nearestOn(STREAM, x - MK.x, z - MK.z).d < STREAM_HALF ? 0.12 : 0),
-    update(dt, p) {
+    // 다리 위에서는 널빤지 높이만큼 올라선다
+    lift: (x, z) => 0.16 * Math.min(1, Math.max(0, (3.6 - Math.hypot(x - MK.x - BRIDGE.x, z - MK.z - BRIDGE.z)) / 0.5)),
+    update(dt) {
       if (!g) return;
       time += dt;
       water.material.map.offset.y -= dt * 0.16; falls.map.offset.y += dt * 0.9;
-      for (const e of walk.update(dt, p.x - MK.x, p.z - MK.z)) {
-        if (e.type === 'story') say(e.i);
+      for (const e of walk.update(dt)) {
+        if (e.type === 'story') queue.push(e.i);
         else if (e.type === 'item') { const o = ITEMS[e.i]; gems[e.i].visible = false; onItem(e.i); toast(`${o.emoji} 자연 조각을 담았어요 · <b>${o.name}</b> (${walk.have.size}/${ITEMS.length})`, 2600); }
-        else if (e.type === 'hint') toast(HINT[e.hint], 3600);
         else finish();
       }
-      rings.forEach((m, i) => { m.visible = !walk.read.has(i) && !(STOPS[i].boat && walk.boat === null); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
+      narrate(dt);
+      rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = 0.9 + 0.12 * Math.sin(time * 2 + i); });
       boat.visible = walk.boat !== null;
       if (boat.visible) {
