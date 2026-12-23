@@ -6,6 +6,7 @@ import { makeMat } from './gfx.js';
 import { ITEMS } from './items.js';
 import { shopProps, goodsMesh } from './market-props.js';
 import { poolStalls } from './stall-pool.js';
+import { buildPriceBoard } from './price-board.js';
 
 export const GMARKET = { x: 2400, z: 0 };
 export const GM_BOUNDS = { minX: GMARKET.x - 17, maxX: GMARKET.x + 17, minZ: -22, maxZ: 38.5 };
@@ -50,6 +51,10 @@ export function createGMarket(scene, createCharacter) {
   office.position.set(ox, 0, oz); root.add(office);
   tag('🛒 시장 거래소', new THREE.Vector3(ox, 3.5, oz));
 
+  // 시세 게시판과 안내원: 공터 입구 오른쪽
+  const board = buildPriceBoard(createCharacter, 'general', 4.2, 33); root.add(board.group);
+  tag('📋 시세 안내', board.tagPos).always = true;
+
   // 입구 아치 간판
   for (const sx of [-1, 1]) root.add(box(0.3, 5.6, 0.3, mat('#b8453d'), sx * 5.6, 2.8, 37.5));
   root.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5.6, 37.5), box(10, 0.9, 0.34, mat('#f4efe2'), 0, 5.6, 37.5));
@@ -82,6 +87,7 @@ export function createGMarket(scene, createCharacter) {
   function update(dt) {
     clock += dt;
     for (const ch of vendors) if (ch.root.visible) ch.update(dt, 0);
+    board.update(dt);
     for (const s of shoppers) {
       const p = s.ch.root.position; p.z += s.dir * s.speed * dt;
       if (p.z > 33 || p.z < -19) { s.dir = -s.dir; p.z = Math.max(-19, Math.min(33, p.z)); }
@@ -121,5 +127,5 @@ export function createGMarket(scene, createCharacter) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(p.x * 0.5 + 0.5) * window.innerWidth}px, ${(-p.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { setStalls, updateLabels, update, ground, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
+  return { setStalls, updateLabels, update, ground, board: { group: board.group, x: GMARKET.x + board.front.x, z: GMARKET.z + board.front.z }, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
 }

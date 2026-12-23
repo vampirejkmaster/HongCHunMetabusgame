@@ -3,7 +3,7 @@
 export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99, MAX_MY_LISTINGS = 5, MAX_LISTINGS = 300;
 export const MERCHANT_SEC = [60, 120], MERCHANT_LIMIT = 1.0;
-export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11,
+export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
  sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
 export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작물을 넣을 때 BASE_PRICE 에도 한 줄 더할 것)
@@ -11,8 +11,17 @@ export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 // 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
 export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지, 한 자리 STALL_PRICE P. src/market-rules.js 와 같은 값
-export const STALL_MAX = 10, STALL_PRICE = 5000;
+export const STALL_MAX = 10, STALL_PRICE = 450;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
+// 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. src/market-rules.js 와 같은 값
+export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
+export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic'];
+// 많이 팔면 값 내리기: 일반 시장의 떠돌이 상인은 한 사람의 같은 작물을 하루(한국 시간) 100개까지 제값, 200개까지 0.7배, 그 뒤 0.5배로 산다. src/market-rules.js 와 같은 값
+export const BULK_FULL = 100, BULK_MID = 200;
+export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이미 상인에게 판 개수
+  const upTo = (n) => Math.min(Math.max(n - sold, 0), qty), full = upTo(BULK_FULL), mid = upTo(BULK_MID) - full;
+  return Math.round((price * (full * 10 + mid * 7 + (qty - full - mid) * 5)) / 10);
+};
 export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
 export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
@@ -33,11 +42,18 @@ export function fairRound(nowMs, m = cfg.m) {
 }
 const all = (kv, prefix) => [...kv.list({ prefix })].map(([k, v]) => [k.slice(prefix.length), v]);
 export const listings = (kv) => all(kv, 'mk:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
-export const lands = (kv) => all(kv, 'ld:').map(([lid, v]) => ({ lid, ...v })).sort((a, b) => a.at - b.at);
+// 밭의 hv(쌓은 점수·횟수): u 가 2 면 새 횟수제, 없으면 옛 점수제라 채운 비율 그대로 바꾼다. src/farm-rules.js 의 LAND_UNIT·landHv 와 같다
+export const LAND_UNIT = 2;
+export const landHv = (lv, hv) => Math.floor(hv * ([1, 1 / 2, 1 / 3][lv] ?? 0) + 1e-9);
+const landOf = (l) => ({ lv: l.lv, hv: l.u === LAND_UNIT ? l.hv : landHv(l.lv, l.hv) });
+export const lands = (kv) => all(kv, 'ld:').map(([lid, v]) => ({ lid, ...v, ...landOf(v) })).sort((a, b) => a.at - b.at);
 export const rentals = (kv, round) => all(kv, `rent:${round}:`).map(([k, v]) => ({ slot: Number(k), ...v })).sort((a, b) => a.at - b.at);
 export const complaintsOf = (kv, pid) => all(kv, `cv:${pid}:`).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.at - a.at);
 const venueOf = (l) => l.venue === 'general' ? 'general' : 'fair';
-const limitOf = (l) => Math.round(basePrice(l.crop) * MERCHANT_LIMIT * (venueOf(l) === 'general' ? GENERAL_RATE : FAIR_RATE));
+export const limitOf = (l) => Math.max(1, Math.round(basePrice(l.crop) * MERCHANT_LIMIT * (venueOf(l) === 'general' ? GENERAL_RATE : FAIR_RATE) * (CROP_IDS.includes(l.crop) ? GRADE_RATE[l.grade] ?? 1 : 1)));
+export const dayOf = (now) => Math.floor((now + 9 * 3600000) / 86400000);   // 한국 시간 날짜 번호
+const soldKey = (pid, crop, now) => `sold:${dayOf(now)}:${pid}:${crop}`;
+export const soldToday = (kv, pid, now) => Object.fromEntries(all(kv, `sold:${dayOf(now)}:${pid}:`));   // { 작물: 오늘 상인에게 판 개수 }
 let seq = 0;
 const newId = (now) => `${now.toString(36)}${(seq++ % 1296).toString(36).padStart(2, '0')}`;
 const addMail = (kv, pid, mail, now) => { const id = newId(now); kv.put(`mail:${pid}:${id}`, mail); return { id, ...mail }; };
@@ -98,7 +114,7 @@ function run(kv, pid, name, req, now) {
     const cur = lands(kv);
     if (cur.filter((l) => l.pid === pid).length >= MAX_MY_LANDS) return no(`밭은 ${MAX_MY_LANDS}개까지만 내놓을 수 있어요`);
     if (cur.length >= MAX_LANDS) return no('부동산 게시판이 가득 찼어요');
-    kv.put(`ld:${newId(now)}`, { pid, seller: name, price, lv, hv, at: now });
+    kv.put(`ld:${newId(now)}`, { pid, seller: name, price, ...landOf({ lv, hv, u: req.u }), u: LAND_UNIT, at: now });
     return { res: { ok: true, msg: '부동산에 밭을 내놓았어요' }, mails: [] };
   }
   if (req.t === 'mk-land-buy') {
@@ -107,13 +123,13 @@ function run(kv, pid, name, req, now) {
     if (l.pid === pid) return no('내 밭은 살 수 없어요');
     kv.delete(`ld:${req.lid}`);
     const mail = addMail(kv, l.pid, { pts: l.price, text: `🏢 내놓은 밭이 팔렸어요 +${l.price}P (${name})` }, now);
-    return { res: { ok: true, msg: '밭을 샀어요', land: { lv: l.lv, hv: l.hv }, cost: l.price }, mails: [{ to: l.pid, mail }] };
+    return { res: { ok: true, msg: '밭을 샀어요', land: landOf(l), cost: l.price }, mails: [{ to: l.pid, mail }] };
   }
   if (req.t === 'mk-land-cancel') {
     const l = kv.get(`ld:${req.lid}`);
     if (!l || l.pid !== pid) return no('이미 팔렸어요');
     kv.delete(`ld:${req.lid}`);
-    return { res: { ok: true, msg: '내놓은 밭을 거둬들였어요', land: { lv: l.lv, hv: l.hv } }, mails: [] };
+    return { res: { ok: true, msg: '내놓은 밭을 거둬들였어요', land: landOf(l) }, mails: [] };
   }
   if (req.t === 'mk-stall-rent') {                       // 🪧 이번 5일장 좌판 신청 (홍천군청 창구). 값은 클라이언트가 먼저 빼고, 실패하면 돌려받아요
     const slot = req.slot, round = fairRound(now);
@@ -149,7 +165,13 @@ export function merchantSweep(kv, now) {
     const due = merchantDue(l);
     if (due > now) { next = next === null ? due : Math.min(next, due); continue; }
     kv.delete(`mk:${l.lid}`);
-    out.push({ to: l.pid, mail: addMail(kv, l.pid, { pts: l.qty * l.price, text: `🧺 ${l.nm} ${l.qty}개를 떠돌이 상인이 사 갔어요 +${l.qty * l.price}P` }, now) });
+    let pts = l.qty * l.price;
+    if (venueOf(l) === 'general' && CROP_IDS.includes(l.crop)) {
+      const key = soldKey(l.pid, l.crop, now), sold = kv.get(key) ?? 0;
+      pts = bulkPay(l.price, l.qty, sold); kv.put(key, sold + l.qty);
+    }
+    const less = pts < l.qty * l.price ? ' (오늘 많이 팔아 값이 내렸어요)' : '';
+    out.push({ to: l.pid, mail: addMail(kv, l.pid, { pts, text: `🧺 ${l.nm} ${l.qty}개를 떠돌이 상인이 사 갔어요 +${pts}P${less}` }, now) });
   }
   return { out, next };
 }
@@ -160,4 +182,4 @@ export function nextDue(kv, now) {
   const d = listings(kv).filter((l) => l.price <= limitOf(l) && (venueOf(l) === 'general' || fairOpen)).map(merchantDue);
   return d.length ? Math.max(now + 1000, Math.min(...d)) : null;
 }
-export function purge(kv, now) { const keep = fairRound(now) - 3; for (const [k] of [...kv.list({ prefix: 'rent:' })]) if (Number(k.split(':')[1]) < keep) kv.delete(k); for (const [k, v] of [...kv.list({ prefix: 'rid:' })]) if (now - v.at > RID_KEEP_MS) kv.delete(k); }
+export function purge(kv, now) { for (const [k] of [...kv.list({ prefix: 'sold:' })]) if (Number(k.split(':')[1]) < dayOf(now)) kv.delete(k); const keep = fairRound(now) - 3; for (const [k] of [...kv.list({ prefix: 'rent:' })]) if (Number(k.split(':')[1]) < keep) kv.delete(k); for (const [k, v] of [...kv.list({ prefix: 'rid:' })]) if (now - v.at > RID_KEEP_MS) kv.delete(k); }

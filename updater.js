@@ -18,15 +18,17 @@
       .catch(function () { return null; });
   }
 
-  function tried(ver) {
-    try { return sessionStorage.getItem(TRY_KEY) === ver; } catch (e) { return true; }
+  function tried(ver, key) {
+    try { return sessionStorage.getItem(key || TRY_KEY) === ver; } catch (e) { return true; }
   }
 
   function refreshCaches(info) {
     // 옛 파일이 브라우저 캐시에 남아 있으면 새로 받아 덮어써요
-    var files = ['index.html', 'style.css', 'updater.js'].concat(info.files || []);
-    return Promise.all(files.map(function (f) {
-      return fetch(f + (f === 'index.html' ? '' : '?v=' + info.version), { cache: 'reload' }).catch(function () {});
+    // src 파일끼리는 ?v= 없이 서로 부르므로 그 주소로도 새로 받아요
+    var src = info.files || [];
+    var urls = ['index.html'].concat(src, ['style.css', 'updater.js', 'src/main.js'].map(function (f) { return f + '?v=' + info.version; }));
+    return Promise.all(urls.map(function (u) {
+      return fetch(u, { cache: 'reload' }).catch(function () {});
     }));
   }
 
@@ -36,8 +38,8 @@
     location.replace(url.toString());
   }
 
-  function autoUpdate(info) {
-    try { sessionStorage.setItem(TRY_KEY, info.version); } catch (e) { return; }
+  function autoUpdate(info, key) {
+    try { sessionStorage.setItem(key || TRY_KEY, info.version); } catch (e) { return; }
     var done = false;
     var go = function () { if (!done) { done = true; reloadTo(info); } };
     setTimeout(go, 4000); // 받기가 늦어져도 4초 뒤엔 넘어가요
@@ -76,6 +78,12 @@
       else showBanner(info); // 이미 한 번 시도했는데도 같으면(캐시 문제) 알림으로만
     });
   }
+
+  // 옛 파일과 새 파일이 섞이면 게임이 시작되지 못해요(SyntaxError): 파일을 새로 받아 한 번만 다시 열어요
+  window.addEventListener('error', function (e) {
+    if (!(e.error instanceof SyntaxError)) return;
+    latest().then(function (info) { if (info && info.version && !tried(info.version, 'hc.updFix')) autoUpdate(info, 'hc.updFix'); });
+  });
 
   check(true);
   setInterval(function () { check(false); }, CHECK_MS);
