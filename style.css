@@ -320,6 +320,13 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .intro-note { margin: 12px 0 0; font-size: 12px; color: var(--ink-soft); }
 .region-card.from-intro { animation: intro-rise .9s ease both; }
 .region-card.from-intro .game-title { animation: intro-title 1.1s ease both; }
+.inapp-card { max-width: 340px; }
+.inapp-card h1 { margin: 8px 0 10px; font-size: 24px; line-height: 1.35; }
+.inapp-card > p { line-height: 1.6; word-break: keep-all; }
+.inapp-guide { margin-top: 18px; padding: 14px 16px; border-radius: 18px; background: var(--cream); text-align: left; line-height: 1.6; }
+.inapp-guide ol { margin: 6px 0 0; padding-left: 20px; }
+.inapp-key { display: inline-block; padding: 0 8px; border-radius: 8px; background: var(--cream-dim); font-weight: 700; }
+.inapp-stay { display: block; margin: 16px auto 0; padding: 12px 18px; border: 0; background: none; font: inherit; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes intro-title { from { opacity: 0; letter-spacing: .25em; } to { opacity: 1; letter-spacing: normal; } }
 @media (prefers-reduced-motion: reduce) { .intro-card, .region-card.from-intro, .region-card.from-intro .game-title { animation: none; } }

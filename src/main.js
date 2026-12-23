@@ -50,6 +50,7 @@ import { currentQuality, saveQuality, applyQuality } from './gfx.js';
 import { QUALITY, nextQuality } from './gfx-rules.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
+import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
 import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
@@ -198,6 +199,20 @@ let camPitch = CAMERA_VIEWS[0].pitch; // 위아래 각도 (클수록 위에서 �
 let camDist = CAMERA_VIEWS[0].dist;   // 캐릭터와의 거리
 const camLook = new THREE.Vector3();
 const camGoal = new THREE.Vector3();
+// 군청 앞 버스 도착 연출: 'bus'(버스 기다림) → 'walk'(내려서 걸음) → 'turn'(평소 시점으로 돌아감) → null. 끝날 때까지 조작을 막아요
+let arriving = null, arriveT = 0;
+const HC_VIEW = { yaw: Math.PI, pitch: 0.5, dist: 38 };       // 군청 건물이 한눈에 보이게 멀리서
+const BUS_VIEW = { yaw: 0.9, pitch: 0.3, dist: 13 };          // 버스 문이 보이는 마당 쪽에서
+const TURN_SEC = 1;
+function setArriving(v) { arriving = v; arriveT = 0; document.body.inert = !!v; }
+function updateArrival(dt) {
+  if (arriving === 'walk' && !target) setArriving('turn');
+  if (arriving !== 'turn') return;
+  arriveT = Math.min(1, arriveT + dt / TURN_SEC);
+  const k = arriveT * arriveT * (3 - 2 * arriveT), mix = (key) => BUS_VIEW[key] + (HC_VIEW[key] - BUS_VIEW[key]) * k;
+  camYaw = mix('yaw'); camPitch = mix('pitch'); camDist = mix('dist');
+  if (arriveT >= 1) setArriving(null);
+}
 function placeCamera(instant) {
   const p = player.root.position;
   camGoal.set(p.x, p.y + 1.2, p.z);
@@ -218,6 +233,7 @@ const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
 window.addEventListener('keydown', (e) => {
+  if (arriving) return;
   if (KEYMAP[e.code]) stopAutoShop('🚶 자동 이동을 멈췄어요');
   if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); cancelTarget(); focusPlot = -1; e.preventDefault(); }
 });
@@ -241,6 +257,7 @@ function cancelTarget() { target = null; pending = null; marker.visible = false;
 
 // 모든 화면(두촌·농장·낚시터 등) 왼쪽 아래 조이스틱: 엄지로 끌면 그 방향(360도)으로 걷는다. 화면 위쪽 = 앞(시점 기준)
 const stick = { x: 0, y: 0, id: null };
+let endStick;             // 조이스틱 놓기(인자 없이 부르면 강제로)
 const stickOn = () => stick.id !== null && (stick.x || stick.y);
 {
   const pad = document.getElementById('fish-pad'), knob = document.getElementById('fish-knob');
@@ -254,7 +271,7 @@ const stickOn = () => stick.id !== null && (stick.x || stick.y);
     stick.x = Math.hypot(dx, dy) < 8 ? 0 : dx / R; stick.y = Math.hypot(dx, dy) < 8 ? 0 : dy / R;
     if (stickOn()) { cancelTarget(); focusPlot = -1; }
   };
-  const endStick = (e) => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; pad.classList.remove('on'); };
+  endStick = (e) => { if (e && e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; pad.classList.remove('on'); };
   pad.addEventListener('pointerdown', (e) => { e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ } stick.id = e.pointerId; pad.classList.add('on'); setStick(e); });
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) setStick(e); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, endStick);
@@ -922,7 +939,7 @@ let playing = false;
 const regionBtns = [];
 REGIONS.forEach((r) => {
   const b = document.createElement('button');
-  b.textContent = r.name;
+  b.textContent = r.label || r.name;
   b.addEventListener('click', () => {
     if (r.open && !residence.canEnter(r.id)) toast(`${BLOCK_MSG}<br><small>(이전 비용 ${TRANSFER_COST.toLocaleString('ko-KR')}P · 추후 열려요)</small>`, 3000);
     else if (r.open) enterRegion(r);
@@ -949,7 +966,7 @@ function enterRegion(r) {
   facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
   if (area === 'chulleong') { camDist = 30; camPitch = 0.6; viewIndex = 1; }
-  else if (area === 'hongcheon') { camDist = 38; camPitch = 0.5; viewIndex = 1; }   // 군청 건물이 한눈에 보이게 멀리서
+  else if (area === 'hongcheon') { camYaw = BUS_VIEW.yaw; camDist = BUS_VIEW.dist; camPitch = BUS_VIEW.pitch; viewIndex = 1; }   // 내리는 모습이 보이게. 내린 뒤 HC_VIEW 로 돌아간다
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
   mp.setRoom(roomFor(area, curFace));     // 마을은 내 면 방, 홍천읍은 홍천읍 방, 철정리는 혼자
@@ -961,7 +978,9 @@ function enterRegion(r) {
   placeCamera(true);
   if (area === 'hongcheon') {   // 도로에 버스가 와서 서면 사람이 내려 마당 쪽으로 걸어간다
     player.root.visible = false;
-    hc.traffic.arrive(() => { player.root.visible = true; if (area === 'hongcheon') setTarget(HC_SPAWN.x, HC_SPAWN.z); });
+    endStick();
+    setArriving('bus');
+    hc.traffic.arrive(() => { player.root.visible = true; setTarget(HC_SPAWN.x, HC_SPAWN.z); setArriving('walk'); });
   }
   refreshFarmUI();
   toast(area === 'chulleong'
@@ -1359,7 +1378,7 @@ function afterIntro() {
 function startOnboarding() {
   enterRegion(REGIONS.find((x) => x.id === 'hongcheon-eup'));
   toast('📢 지낼 면을 <b>민원과</b>를 통해 입주신청을 하셔야 합니다', 2600);
-  const walkIn = () => { if (area !== 'hongcheon' || residence.region || riding) return; if (!player.root.visible) return void setTimeout(walkIn, 500); setTarget(HC_SPAWN.x, 6.0); };
+  const walkIn = () => { if (area !== 'hongcheon' || residence.region || riding) return; if (arriving) return void setTimeout(walkIn, 300); setTarget(HC_SPAWN.x, 6.0); };
   setTimeout(walkIn, 2000);   // 군청 현관까지 자동으로 걸어가면 저절로 안으로 들어가요
   if (resetNotice) { markResetNoticed(); setTimeout(() => toast('🔄 서비스를 새로 정비하면서 기록이 초기화됐어요. 처음부터 새로 시작해요', 5000), 3200); }
 }
@@ -1370,11 +1389,11 @@ function goToResidence(id) {
   riding = true; setSheet(null); cancelTarget(); keys.clear();
   playBusRide('홍천읍', r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
 }
-(function setupIntro() {
-  let seen = false;
-  try { seen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ seen = true; }
+let introSeen = false;
+try { introSeen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ introSeen = true; }
+inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 열었으면 안내를 먼저 보여 준다
   const force = new URLSearchParams(location.search).get('intro') === '1';
-  if (seen && !force) { if (!residence.region) { regionScreen.classList.add('hidden'); setTimeout(startOnboarding, 0); } return; }   // 모듈이 다 불린 뒤에 시작
+  if (introSeen && !force) { if (!residence.region) { regionScreen.classList.add('hidden'); setTimeout(startOnboarding, 0); } return; }   // 모듈이 다 불린 뒤에 시작
   const startEl = document.getElementById('intro-start');
   regionScreen.classList.add('hidden');
   startEl.classList.remove('hidden');
@@ -1388,7 +1407,7 @@ function goToResidence(id) {
       afterIntro();
     });
   }, { once: true });
-})();
+});
 
 // ---------- 마을 배경음악: 마을을 걷는 동안만 잔잔하게. 버스·쉬기 장면은 자기 음악이 있어 비켜 준다 ----------
 let bgm = null, muted = false;
@@ -1430,6 +1449,7 @@ function frame() {
   updateElderGate(dt);
   if (playing) {
     updatePlayer(dt);
+    updateArrival(dt);
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
     placeCamera(false);
@@ -1476,6 +1496,7 @@ window.__game = {
   fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch,
   get caught() { return caught; },
   get playing() { return playing; },
+  get arriving() { return arriving; },
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);

@@ -88,9 +88,14 @@ export function createHcTraffic(root) {
     return { gap, o: best };
   };
 
+  const drop = (v) => { v.state = 'off'; v.m.visible = false; root.remove(v.m); list.splice(list.indexOf(v), 1); arrival = null; };
+
   function arrive(onDoor) {
-    if (arrival) { onDoor(HC_DOOR); return; }   // 이미 버스가 오는 중이면 바로 내린다
-    const v = add(bus, 8, -1, 7.4, 34); v.state = 'in';
+    if (arrival) drop(arrival.v);   // 지난번 버스가 남아 있으면 치우고 새로 온다
+    for (const o of list) {         // 느린 경운기 등에 막히지 않게 버스 앞뒤 차선을 비운다(잠시 뒤 도로 끝에서 다시 나온다)
+      if (o.dir === -1 && o.x > -25 && o.x < 40) { o.x = -(X_END + 5); o.m.visible = false; o.wait = 3 + Math.random() * 9; }
+    }
+    const v = add(bus, 12, -1, 7.4, 24); v.state = 'in';
     arrival = { v, onDoor, t: 0 };
   }
 
@@ -116,7 +121,7 @@ export function createHcTraffic(root) {
       if (v.state === 'in' && v.x <= HC_STOP.x + 0.05) { v.x = HC_STOP.x; v.cur = 0; v.state = 'stop'; arrival.t = 0; }
       v.m.position.x = v.x;
       if (Math.abs(v.x) > X_END + 4) {
-        if (v === arrival?.v) { v.state = 'off'; v.m.visible = false; root.remove(v.m); list.splice(list.indexOf(v), 1); arrival = null; }
+        if (v === arrival?.v) drop(v);
         else { v.m.visible = false; v.wait = 3 + Math.random() * 9; }
       }
     }
