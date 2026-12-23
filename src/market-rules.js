@@ -34,6 +34,6 @@ export function untilText(ms) {
 }
 export const OPEN_RULE_TEXT = '닷새마다 저녁 6시부터 30분';
 // 시세(개당 P). 작물 값은 farm-rules.js 의 basePrice 와 같아야 한다
-export const BASE_PRICE = { corn: 10, potato: 8, cabbage: 12, cucumber: 9, pumpkin: 13, carrot: 9, garlic: 11,
+export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
  sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };

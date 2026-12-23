@@ -7,7 +7,7 @@ import { createPlaces } from './places.js';
 import { buildingName } from './place-names.js';
 import { createChicken, createChickenUI } from './chicken.js';
 import { createFarm, CROPS } from './farm.js';
-import { isInSeason, WATER_MAX, ROT_WATER } from './farm-rules.js';
+import { isInSeason, yieldOf, WATER_MAX, ROT_WATER } from './farm-rules.js';
 import { GRADES, mulchBroken, PESTS } from './farm-rules.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
@@ -773,7 +773,7 @@ function currentAction() {
       const c = CROPS[id];
       return [`🌱 ${c.emoji}${c.name} 심기${isInSeason(id, weather.season) ? '' : ' (비제철)'}`, () => {
         if (!farm.plant(i, id, weather.season)) needShop('씨앗이');
-        else if (!isInSeason(id, weather.season)) toast('🍂 제철이 아니라 더디 자라고 수확도 적어요', 2600);
+        else if (!isInSeason(id, weather.season)) toast(`🍂 제철이 아니라 ${yieldOf(id, true)}개만 거둬요 (제철이면 ${yieldOf(id, false)}개)`, 2600);
       }];
     }
     if ((ph === 'planting' || ph === 'growing' || ph === 'ripe') && farm.weedy(i)) return ['🌿 잡초뽑기', () => startWeed(i)];   // 잡초가 났으면 먼저 뽑는다

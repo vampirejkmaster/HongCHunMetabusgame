@@ -25,20 +25,21 @@ export const MULCH_HIT_CHANCE = 0.10;
 export const PESTS = { mole: { name: '두더지', emoji: '🕳️', does: '밭을 파헤쳤어요' }, rat: { name: '쥐', emoji: '🐀', does: '비닐을 갉아먹었어요' }, cat: { name: '고양이', emoji: '🐈', does: '비닐을 건드려 놨어요' } };
 export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 이 동안 물을 줄 수 있다
 export const WATER_MAX = 10;       // 물은 10번까지 줄 수 있다. 10번을 다 주면 작물이 썩는다 (아래 gradeOf)
-export const OFF_SEASON_TIME = 2;  // 제철이 아닐 때 자라는 시간 배수
-export const OFF_SEASON_YIELD = 0.5;   // 제철이 아닐 때 수확량 배수
+export const SEASON_YIELD = 1.5;   // 제철에 심었을 때 수확량 배수 (계절은 자라는 시간에 영향을 주지 않는다)
 
 // 작물 카드. 새 작물은 여기에 한 줄 + items.js 카드 + farm.js 모양(buildCrop)을 더한다. 모든 값은 임시.
-// growSec: 제철에 심었을 때 자라는 시간(초), seasons: 제철(심을 때의 계절), seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
+// growSec: 자라는 시간(초), yield: 제철이 아닐 때 수확량, seasons: 제철(심을 때의 계절), seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
+// 자라는 시간·수확량·씨앗값은 모든 작물이 같다. 시세는 market-rules.js · server/src/market.js 와 같아야 한다
+const SAME = { yield: 10, growSec: 300, seedPrice: 20 };
 export const CROPS = {
-  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', yield: 12, basePrice: 10, growSec: 30, seasons: ['summer'], seedPrice: 5 },
-  potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', yield: 10, basePrice: 8, growSec: 40, seasons: ['summer', 'autumn'], seedPrice: 5 },   // 초가을 수확
-  cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', yield: 8, basePrice: 12, growSec: 50, seasons: ['autumn'], seedPrice: 6 },
+  corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', basePrice: 10, seasons: ['summer'], ...SAME },
+  potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', basePrice: 10, seasons: ['summer', 'autumn'], ...SAME },   // 초가을 수확
+  cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', basePrice: 12, seasons: ['autumn'], ...SAME },
   // 계절 작물 추가: 봄 오이, 여름 호박, 가을 당근, 겨울 마늘 (값은 모두 임시)
-  cucumber: { name: '오이', boxName: '홍천오이', emoji: '🥒', yield: 10, basePrice: 9, growSec: 35, seasons: ['spring'], seedPrice: 5 },
-  pumpkin: { name: '호박', boxName: '홍천호박', emoji: '🎃', yield: 8, basePrice: 13, growSec: 55, seasons: ['summer'], seedPrice: 6 },
-  carrot: { name: '당근', boxName: '홍천당근', emoji: '🥕', yield: 10, basePrice: 9, growSec: 45, seasons: ['autumn'], seedPrice: 5 },
-  garlic: { name: '마늘', boxName: '홍천마늘', emoji: '🧄', yield: 12, basePrice: 11, growSec: 60, seasons: ['winter'], seedPrice: 6 },   // 멀칭 비닐을 뚫고 올라오는 겨울 작물
+  cucumber: { name: '오이', boxName: '홍천오이', emoji: '🥒', basePrice: 11, seasons: ['spring'], ...SAME },
+  pumpkin: { name: '호박', boxName: '홍천호박', emoji: '🎃', basePrice: 12, seasons: ['summer'], ...SAME },
+  carrot: { name: '당근', boxName: '홍천당근', emoji: '🥕', basePrice: 10, seasons: ['autumn'], ...SAME },
+  garlic: { name: '마늘', boxName: '홍천마늘', emoji: '🧄', basePrice: 12, seasons: ['winter'], ...SAME },   // 멀칭 비닐을 뚫고 올라오는 겨울 작물
 };
 
 export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
@@ -49,9 +50,9 @@ export const LAND_MAX = 3;
 export const LAND_POINTS = [1, 2, 3, 4];          // 수확 한 번의 점수: 품질 하 1 · 중 2 · 상 3 · 최상 4 (퇴비를 줘야 심을 수 있으니 수확은 모두 퇴비 수확이다. 썩어서 버린 수확은 점수 없음)
 export const LAND_NEED = [15, 30, 45];            // 지금 단계에서 다음 단계로 오르는 데 필요한 점수 (일반→조금 15, 조금→매우 30, 매우→황금빛 45)
 export const LAND_DECAY_SEC = 7 * 86400;          // 이 시간 동안 수확이 없으면 한 단계 하락
-export const LAND_GROW_MULT = [1, 1 / 2, 1 / 3, 1 / 6];  // 자라는 시간 배수: 1분 → 30초 → 20초 → 10초 (작물마다 기본 시간에 곱한다)
-export const growSecOf = (id, off, mult = 1) => CROPS[id].growSec * (off ? OFF_SEASON_TIME : 1) * mult;
-export const yieldOf = (id, off) => (off ? Math.max(1, Math.floor(CROPS[id].yield * OFF_SEASON_YIELD)) : CROPS[id].yield);
+export const LAND_GROW_MULT = [1, 1 / 2, 1 / 3, 1 / 6];  // 자라는 시간 배수 (기본 시간에 곱한다)
+export const growSecOf = (id, mult = 1) => CROPS[id].growSec * mult;
+export const yieldOf = (id, off) => (off ? CROPS[id].yield : Math.floor(CROPS[id].yield * SEASON_YIELD));
 
 // ---- 품질 4등급. 가격 반영은 아직 안 함(자리표시) ----
 export const GRADES = ['하', '중', '상', '최상'];
@@ -110,7 +111,7 @@ export function newFarm() {
 }
 
 // 심을 때 정해진 땅 등급 배수(gm)로 자라는 시간을 잰다 (자라는 도중에 등급이 바뀌어도 그대로)
-const growOf = (c) => growSecOf(c.id, c.off, c.gm ?? 1);
+const growOf = (c) => growSecOf(c.id, c.gm ?? 1);
 // 뿌려 둔 퇴비가 아직 유효한지: 멀칭·작물이 올라간 뒤엔 그대로, 그 전엔 5일 안에서만
 const compostOk = (p, now) => p.compost !== null && (!!p.crop || now - p.compost < COMPOST_KEEP_SEC);
 // 동물이 망가뜨린 멀칭인지. 멀칭을 끝낸 직후(pestAt = 멀칭 시작 + MULCH_SEC)부터, 수확 때 굴린 것은 수확한 직후부터 망가져 있다

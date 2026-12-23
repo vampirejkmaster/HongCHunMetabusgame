@@ -283,6 +283,7 @@ export function createFarm(scene, onChange, onWeeds) {
     scene.add(v.crop);
   }
 
+  const leftText = (sec) => { const s = Math.ceil(sec); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`; };
   const LABEL = {
     wild: () => '🌿 돌·풀밭 · 밭갈기 필요',
     cleared: () => '💩 퇴비 필요',
@@ -290,8 +291,8 @@ export function createFarm(scene, onChange, onWeeds) {
     composted: (p, t) => (R.mulchBroken(p, t) ? `${R.PESTS[p.pest].emoji} ${R.PESTS[p.pest].name}가 멀칭을 망쳤어요 · 고치기` : '⬛ 멀칭 필요 (퇴비 유지 중)'),
     mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
     mulched: () => '🌱 심기 가능',
-    planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${Math.ceil(R.remainOf(p, t))}초`,
-    growing: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${Math.ceil(R.remainOf(p, t))}초`,
+    planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
+    growing: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
     ripe: (p) => (p.crop.water >= R.ROT_WATER ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
   };
 

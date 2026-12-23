@@ -79,21 +79,21 @@ const lst = { t: 'mk-list', venue: 'fair', id: 'potato', nm: '감자', grade: 2,
 {
   const kv = fakeKv();
   MK.handle(kv, 'A', '가', { t: 'mk-stall-rent', slot: 1, rid: 'renta001' }, T);
-  MK.handle(kv, 'A', '가', { ...lst, price: 8, rid: 'aaaa0001' }, T);       // 감자 시세 8 → 사 감
-  MK.handle(kv, 'A', '가', { ...lst, price: 11, rid: 'aaaa0002' }, T);      // 5일장 한도(8×1.25=10)보다 비쌈
-  MK.handle(kv, 'A', '가', { ...lst, price: 10, rid: 'aaaa0005' }, T);      // 시세보다 비싸도 5일장에선 팔림
+  MK.handle(kv, 'A', '가', { ...lst, price: 10, rid: 'aaaa0001' }, T);      // 감자 시세 10 → 사 감
+  MK.handle(kv, 'A', '가', { ...lst, price: 14, rid: 'aaaa0002' }, T);      // 5일장 한도(10×1.25=12.5 → 13)보다 비쌈
+  MK.handle(kv, 'A', '가', { ...lst, price: 13, rid: 'aaaa0005' }, T);      // 시세보다 비싸도 5일장에선 팔림
   assert.equal(MK.merchantSweep(kv, T + 30000).out.length, 0, '60초 전에는 안 사 감');
   assert(MK.nextDue(kv, T) > T + 59000 && MK.nextDue(kv, T) <= T + 120000);
   const r = MK.merchantSweep(kv, T + 130000);
-  assert.equal(r.out.length, 2, '5일장은 시세보다 비싼 값(10P)도 사 간다'); assert.deepEqual(r.out.map((o) => o.mail.pts).sort(), [40, 50]);
-  assert.equal(MK.listings(kv).length, 1, '한도(10P)보다 비싼 것은 남는다');
+  assert.equal(r.out.length, 2, '5일장은 시세보다 비싼 값(13P)도 사 간다'); assert.deepEqual(r.out.map((o) => o.mail.pts).sort(), [50, 65]);
+  assert.equal(MK.listings(kv).length, 1, '한도(13P)보다 비싼 것은 남는다');
   assert.equal(MK.merchantSweep(kv, kst(18, 45)).out.length, 0, '5일장이 닫힌 시간엔 5일장 물건을 안 사 감');
-  // 일반 시장: 시세(감자 8) 이하만, 5일장보다 2배 느리게, 장이 닫힌 시간에도
-  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 8, rid: 'aaaa0003' }, kst(3, 0));
-  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 9, rid: 'aaaa0004' }, kst(3, 0));
+  // 일반 시장: 시세(감자 10) 이하만, 5일장보다 2배 느리게, 장이 닫힌 시간에도
+  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 10, rid: 'aaaa0003' }, kst(3, 0));
+  MK.handle(kv, 'A', '가', { ...lst, venue: 'general', price: 11, rid: 'aaaa0004' }, kst(3, 0));
   assert.equal(MK.merchantSweep(kv, kst(3, 0) + 100000).out.length, 0, '일반 시장은 5일장(최대 120초)보다 느려 120초 전엔 안 사 감');
   const g = MK.merchantSweep(kv, kst(3, 0) + 250000);
-  assert.equal(g.out.length, 1, '일반 시장은 시세 이하만 사 감'); assert.equal(g.out[0].mail.pts, 40);
+  assert.equal(g.out.length, 1, '일반 시장은 시세 이하만 사 감'); assert.equal(g.out[0].mail.pts, 50);
 }
 // ---- 🪧 군청 좌판 대여·📮 민원 ----
 {

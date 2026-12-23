@@ -1,5 +1,5 @@
 // 종묘사: 두촌농협에 들어가면 열리는 창. 포인트로 퇴비·멀칭 비닐·작물 씨앗·도구를 산다.
-import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, sprinklerCount, SPRK_MAX } from './farm-rules.js';
+import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, yieldOf, sprinklerCount, SPRK_MAX } from './farm-rules.js';
 
 const SEASON_NAME = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
 const cropSeasons = (id) => CROPS[id].seasons.map((s) => SEASON_NAME[s]).join('·');
@@ -22,7 +22,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
   function detail(it) {
     if (it.sprinkler) return ` · 밭 2개 사이에 설치돼 자동으로 물을 줘요 · 게임 시간 10일 뒤 사라져요 · 가진 것 ${sprinklerCount(farm.state)}/${SPRK_MAX}개`;
     if (it.tool) return ` · 밭을 ${TILL_SEC}초에 갈아요 · 부서질 확률 ${Math.round(it.breakRate * 100)}%`;
-    if (it.crop) return ` · 제철 ${cropSeasons(it.crop)}${isInSeason(it.crop, getSeason()) ? ' (지금 제철)' : ' (지금은 제철이 아니라 더디고 적게 나요)'}`;
+    if (it.crop) return ` · 제철 ${cropSeasons(it.crop)}${isInSeason(it.crop, getSeason()) ? ' (지금 제철)' : ' (지금은 제철이 아니에요)'} · 수확 ${yieldOf(it.crop, !isInSeason(it.crop, getSeason()))}개`;
     return '';
   }
   let tab = 'seed';
