@@ -26,6 +26,7 @@
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
+| 홍천 9경(미약골) 이야기·산책로·보상 | `src/miyak-rules.js` |
 
 ## 시험
 화면 없이 `node tools/test-<이름>.mjs`. 서버 시험은 `server/test/`.

@@ -13,6 +13,7 @@ import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
+import { playRestMusic } from './rest-music.js';
 import { playScenery } from './music.js';
 import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
@@ -31,6 +32,8 @@ import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
+import { createMiyakgol, MK_SPAWN, MK_MOOD } from './miyakgol.js';
+import { MK, MK_BOUNDS, MK_REWARD, SPRING, cleanRecord, viewYaw } from './miyak-rules.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -119,7 +122,7 @@ const cl = createChulleong(scene);
 const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
-const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm'];
+const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
 const groundH = (x, z) => (FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -329,7 +332,7 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
 }, { passive: false });
 
-const BOUNDS = { bazaar: BZ_BOUNDS, gmarket: GM_BOUNDS, gunchung: GC_BOUNDS, hongcheon: HC_BOUNDS, chulleong: CL_BOUNDS, myfarm: MF_BOUNDS, festival: FEST_BOUNDS };
+const BOUNDS = { bazaar: BZ_BOUNDS, gmarket: GM_BOUNDS, gunchung: GC_BOUNDS, hongcheon: HC_BOUNDS, chulleong: CL_BOUNDS, myfarm: MF_BOUNDS, festival: FEST_BOUNDS, miyakgol: MK_BOUNDS };
 const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ : area === 'fishing' ? fr.walkable(x, z, canWade()) : Math.hypot(x, z) <= WALK_RADIUS; };
 // 지금 있는 곳에서 지나갈 수 없는 것들
 const solidsNow = () => solidsOf(area, {
@@ -378,7 +381,7 @@ function handleTap(cx, cy) {
     return;
   }
   if (area === 'fishing' || area === 'festival') { tapFishing(); return; }
-  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
+  const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : area === 'miyakgol' ? [miyak.ground] : world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
   if (area === 'duchon' && Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
@@ -597,7 +600,7 @@ function updatePlayer(dt) {
   let diff = facing - player.root.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.root.rotation.y += diff * Math.min(1, dt * 12);
-  p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : area === 'fishing' && fr.inWater(p.x, p.z) ? 0.45 : 0);
+  p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : area === 'fishing' && fr.inWater(p.x, p.z) ? 0.45 : area === 'miyakgol' ? miyak.sink(p.x, p.z) : 0);
   player.update(dt, speed01);
 
   sun.position.set(p.x + 20, p.y + 30, p.z + 12);
@@ -762,6 +765,7 @@ function arrive(i, kind) {
 function currentAction() {
   if (area === 'bazaar') return [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
   if (area === 'gmarket') return [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
+  if (area === 'miyakgol') return miyak.canLaunch(player.root.position.x, player.root.position.z) ? ['🍃 나뭇잎 배 띄우기', launchLeaf] : [`🏡 ${faceName()}으로 돌아가기`, leaveMiyakgol];
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -969,6 +973,10 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
+{ // 홍천 9경(시범): 지금은 미약골 한 곳
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'nine-btn'; b.className = 'region-btn open'; b.textContent = '🍃 홍천 9경 미약골';
+  b.addEventListener('click', travelMiyakgol); grid.appendChild(b);
+}
 
 function enterRegion(r) {
   if (r.myeon) curFace = r.id;
@@ -1250,6 +1258,74 @@ function leaveBazaar() {
   playBusRide('홍천 5일장', faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
 }
 
+// ---------- 홍천 9경 · 미약골(시범): 지역 화면에서 버스로. 한 바퀴 걸으며 이야기를 듣고 나뭇잎 배를 띄운다 ----------
+const nineRecord = () => cleanRecord(save.data.nine?.miyakgol);
+const saveNine = (patch) => save.write({ nine: { ...save.data.nine, miyakgol: { ...nineRecord(), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
+const miyak = createMiyakgol({
+  scene, season: weather.season, toast, getRecord: nineRecord, onHome: () => leaveMiyakgol(),
+  onItem: (i) => saveNine({ items: [...new Set([...nineRecord().items, i])] }),
+  onFinish() {
+    cancelTarget(); keys.clear(); endStick();
+    if (nineRecord().done) return false;
+    trade.wallet.points += MK_REWARD; saveNine({ done: true }); refreshHud();
+    return true;
+  },
+});
+function travelMiyakgol() {
+  if (riding) return;
+  riding = true;
+  playBusRide(faceName(), '미약골', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterMiyakgol(); });
+}
+function enterMiyakgol() {
+  area = 'miyakgol';
+  cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
+  player.root.visible = true;
+  player.root.position.set(MK_SPAWN.x, 0, MK_SPAWN.z);
+  facing = -Math.PI / 2; player.root.rotation.y = facing; camYaw = facing;      // 다리를 건너 서쪽 길로
+  camDist = 14; camPitch = 0.38; dragAt = 0; refreshHud(); viewIndex = 1;
+  armed.clear(); mp.setRoom(roomFor(area));
+  showPlace('🍃 홍천 9경 · 미약골');
+  document.getElementById('minimap-wrap').classList.add('hidden');
+  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  miyak.show(); playing = true; placeCamera(true);
+  toast('🍃 천천히 한 바퀴 걸어 보세요. 이야기는 저절로 나와요', 3600);
+}
+function leaveMiyakgol() {
+  if (riding) return;
+  riding = true; setSheet(null); cancelTarget(); keys.clear();
+  playBusRide('미약골', faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
+}
+// 배를 띄우면 물가에 앉고, 화면이 낮아져 물이 가까이 보였다가 돌아온다. 움직이거나 화면을 만지면 바로 끝난다
+let leafCam = null;
+let dragAt = 0, movedAt = 0;       // 화면을 마지막으로 만진 때. 만진 뒤 4초는 화면을 저절로 돌리지 않는다
+function launchLeaf() {
+  const p = player.root.position;
+  cancelTarget(); keys.clear();
+  facing = Math.atan2(MK.x + SPRING.x - p.x, MK.z + SPRING.z - p.z); player.root.rotation.y = facing;
+  sitting = true; player.sit(true, 'floor'); miyak.launch();
+  leafCam = { t: 0, yaw: camYaw, dist: camDist, pitch: camPitch, turn: Math.atan2(Math.sin(facing + 0.5 - camYaw), Math.cos(facing + 0.5 - camYaw)) };
+  toast('🍃 나뭇잎 배를 띄웠어요. 물길을 따라 함께 내려가 보세요', 3600);
+}
+function updateMiyakgol(dt) {
+  const on = playing && area === 'miyakgol';
+  weather.setMood(on ? MK_MOOD : null);
+  if (!on) { miyak.hide(); leafCam = null; return; }
+  if (!riding) miyak.update(dt, player.root.position);
+  if (pointers.size && gesture?.moved) dragAt = performance.now();
+  if (!leafCam) {                  // 걷는 동안 화면이 길과 볼거리 쪽으로 천천히 돈다
+    const now = performance.now(); if (move.lengthSq() > 0) movedAt = now;
+    if (now - dragAt < 4000 || dragAt > movedAt) return;      // 서서 직접 돌려 본 화면은 다시 걸을 때까지 그대로
+    const q = player.root.position, to = viewYaw(q.x - MK.x, q.z - MK.z, move.x, move.z);
+    if (to !== null) camYaw += Math.atan2(Math.sin(to - camYaw), Math.cos(to - camYaw)) * (1 - Math.exp(-dt * 1.5));
+    return;
+  }
+  leafCam.t += dt;
+  const k = Math.min(1, leafCam.t / 1.2, Math.max(0, (5 - leafCam.t) / 1.2)), e = k * k * (3 - 2 * k), c = leafCam;   // 1.2초 다가가고, 머물고, 1.2초 돌아온다
+  if (pointers.size || !sitting) { leafCam = null; camDist = c.dist; camPitch = c.pitch; return; }
+  camYaw = c.yaw + c.turn * Math.min(1, c.t / 1.2); camDist = c.dist + (8 - c.dist) * e; camPitch = c.pitch + (0.24 - c.pitch) * e;
+  if (c.t >= 5) leafCam = null;
+}
+
 // 내 개인 농장(별도 맵)으로 가기. 두촌면 안에서 부르는 길이라 버스 연출 없이 바로 가요
 function travelMyFarm() {
   if (riding) return;
@@ -1277,7 +1353,7 @@ function travelFish(id) {
   if (riding) return;
   if (id === 'ice' && !festivalOpen()) { toast('🧊 꽁꽁낚시터는 겨울에만 열려요', 2200); return; }
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : faceName();
+  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : area === 'miyakgol' ? '미약골' : faceName();
   const toName = id === 'home' ? faceName() : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(curR()); else enterFishArea(id); });
@@ -1466,9 +1542,13 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
 // ---------- 마을 배경음악: 마을을 걷는 동안만 잔잔하게. 버스·쉬기 장면은 자기 음악이 있어 비켜 준다 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
+let bgmAt = '';              // 미약골에서는 시냇물 소리
 function syncBgm() {
+  const at = area === 'miyakgol' ? 'stream' : 'village';
+  if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
+  bgmAt = at;
   const want = playing && !riding && !isResting() && !muted && !document.hidden;
-  if (want && !bgm) bgm = playScenery({ season: weather.season, loop: true, vol: 0.35 });
+  if (want && !bgm) bgm = at === 'stream' ? playRestMusic(8, 0.5) : playScenery({ season: weather.season, loop: true, vol: 0.35 });
   else if (!want && bgm) { bgm.stop(); bgm = null; }
 }
 document.addEventListener('visibilitychange', syncBgm);
@@ -1507,10 +1587,12 @@ function frame() {
     updateArrival(dt);
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
+    updateMiyakgol(dt);
     placeCamera(false);
     marker.rotation.z += dt * 2;
     if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list());
   } else {
+    updateMiyakgol(dt);
     idleSpin += dt * 0.08;
     camera.position.set(Math.sin(idleSpin) * 30, 18, Math.cos(idleSpin) * 30);
     camera.lookAt(0, 0, 0);
@@ -1537,6 +1619,7 @@ function frame() {
   hc.updateLabels(camera, playing && area === 'hongcheon');
   if (area === 'hongcheon') hc.traffic.update(dt);
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
+  miyak.updateLabels(camera, playing && area === 'miyakgol' && !miyak.cardOpen, player.root.position);
   mp.updateLabels(camera, playing);
   tutorial.tick();
   if (tutorial.step?.id === 'growing') farm.hurry(0, QUEST_GROW_SEC);
@@ -1554,7 +1637,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },
-  tutorial, questState,
+  tutorial, questState, miyak, enterMiyakgol,
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);

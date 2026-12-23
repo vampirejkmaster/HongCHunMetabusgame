@@ -57,7 +57,7 @@ export const TRACKS = {
 export const trackFor = (hour) => (hour >= 5 && hour < 11 ? 'morning' : hour >= 11 && hour < 18 ? 'afternoon' : 'evening');
 
 // 재생: 부드럽게 커지고 stop() 하면 부드럽게 사라진다. 소리가 막혀 있으면 조용히 건너뛴다.
-export function playRestMusic(hour = new Date().getHours()) {
+export function playRestMusic(hour = new Date().getHours(), vol = 0.8) {
   let ctx, timer = 0;
   try {
     const track = TRACKS[trackFor(hour)];
@@ -65,7 +65,7 @@ export function playRestMusic(hour = new Date().getHours()) {
     ctx.resume();
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, ctx.currentTime);
-    out.gain.exponentialRampToValueAtTime(0.8, ctx.currentTime + 1);
+    out.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 1);
     out.connect(ctx.destination);
     track.bed(ctx, out);
     let n = 0, next = ctx.currentTime + 0.1;
