@@ -1,6 +1,6 @@
 // 🧺 5일장 창 화면
 import { ITEMS, GRADES } from './items.js';
-import { PRICE_MIN, PRICE_MAX, untilText, OPEN_RULE_TEXT, merchantPrice, bulkPay, BULK_FULL, BULK_MID, CROP_IDS } from './market-rules.js';
+import { PRICE_MIN, PRICE_MAX, QTY_MAX, untilText, OPEN_RULE_TEXT, merchantPrice, bulkPay, BULK_FULL, BULK_MID, CROP_IDS } from './market-rules.js';
 
 const gradeName = (g) => (g < 0 ? '낱개' : GRADES[g]);
 const clockText = (c, venue) => {
@@ -27,7 +27,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
     if (!pick || !stock.some((e) => e.id === pick.id && e.grade === pick.grade)) { if (stock[0]) choose(stock[0].id, stock[0].grade); else pick = null; }
     else if (pick.venue !== market.venue) choose(pick.id, pick.grade);   // 5일장 ↔ 일반 시장: 값 한도가 달라요
     const have = pick ? stock.find((e) => e.id === pick.id && e.grade === pick.grade).qty : 0;
-    qty = Math.min(Math.max(1, qty), Math.max(1, have, 1));
+    qty = Math.max(1, Math.min(qty, have, QTY_MAX));
     const venue = market.venue;
     let html = `<p class="hint"><b>${clockText(c, venue)}</b></p>
       ${venue === 'fair' && !market.myRent ? '<p class="hint">🪧 이번 5일장 좌판을 신청하지 않아서 물건을 올려 팔 수는 없어요. 사기와 구경만 돼요. (홍천군청 좌판 창구에서 신청)</p>' : ''}
@@ -47,7 +47,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
         <p class="hint">창고에서 내놓을 물건</p>
         <div class="tabs">${stock.length ? stock.map((e) => `<button data-pick="${e.id}|${e.grade}" class="${pick && pick.id === e.id && pick.grade === e.grade ? 'on' : ''}">${ITEMS[e.id].emoji}${gradeName(e.grade)} ${e.qty}</button>`).join('') : '<span class="hint">창고에 팔 물건이 없어요</span>'}</div>
         ${pick ? `<p class="hint">${venue === 'fair' ? '5일장 시세' : '일반 시장 시세'} <b>${merchantPrice(pick.id, pick.grade, venue)}P</b> · ${ITEMS[pick.id].name} ${gradeName(pick.grade)} (떠돌이 상인은 이 값까지만 사 가요${ITEMS[pick.id].kind === 'crop' ? '. 품질이 좋을수록 값이 올라요' : ''})</p>
-        <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
+        <div class="srow qty"><span>개수</span><button data-q="-10" aria-label="10개 빼기">−10</button><button data-q="-1" aria-label="1개 빼기">−</button><b>${qty}</b><button data-q="1" aria-label="1개 더하기">＋</button><button data-q="10" aria-label="10개 더하기">＋10</button></div>
         <div class="srow"><span>개당 가격</span><button data-p="-1">−</button><b>${price}P</b><button data-p="1">＋</button></div>
         ${price > merchantPrice(pick.id, pick.grade, venue) ? '<p class="hint small">상인이 쳐주는 값보다 비싸서 다른 이웃이 살 때까지 기다려야 해요.</p>' : ''}
         ${bulkNote()}
@@ -68,7 +68,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
     if (d.tab) { tab = d.tab; market.refresh(); }
     else if (d.buy) say(market.buy(d.buy, d.n === 'all' ? 'all' : Number(d.n)));
     else if (d.pick) { const [id, g] = d.pick.split('|'); choose(id, Number(g)); }
-    else if (d.q) qty += Number(d.q);
+    else if (d.q) qty = qty === 1 && d.q === '10' ? 10 : qty + Number(d.q);   // 1에서 ＋10은 11이 아니라 10
     else if (d.p) price = Math.min(PRICE_MAX, Math.max(PRICE_MIN, price + Number(d.p)));
     else if (d.sell !== undefined && pick) { const r = market.list(pick.id, pick.grade, qty, price); say(r); if (r.ok) qty = 1; }
     else if (d.cancel) say(market.cancel(d.cancel));
