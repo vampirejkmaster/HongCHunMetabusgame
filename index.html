@@ -30,6 +30,21 @@
     </div>
   </section>
 
+  <!-- 0-1) 인스타·페이스북·카카오톡 안에서 열었을 때만: 외부 브라우저 안내 (src/inapp.js) -->
+  <section id="inapp" class="overlay intro-start hidden" role="dialog" aria-labelledby="inapp-title">
+    <div class="intro-card inapp-card">
+      <p class="intro-eyebrow">🌱 홍천 한 달 살이</p>
+      <h1 id="inapp-title">크롬이나 사파리에서<br>열면 더 좋아요</h1>
+      <p id="inapp-text">여기서 키운 밭과 포인트는 다른 브라우저로 옮길 수 없어요. 화면을 끌다가 창이 닫힐 수도 있어요.</p>
+      <button id="inapp-go" type="button" class="intro-go">외부 브라우저에서 열기</button>
+      <div id="inapp-guide" class="inapp-guide hidden">
+        <b>직접 여는 방법</b>
+        <ol><li>화면 구석의 메뉴 <span class="inapp-key">⋯</span> 를 눌러요</li><li><span class="inapp-key">🌐 외부 브라우저에서 열기</span> 를 골라요</li></ol>
+      </div>
+      <button id="inapp-stay" type="button" class="inapp-stay">그냥 여기서 할게요</button>
+    </div>
+  </section>
+
   <!-- 1) 지역 선택 화면 -->
   <section id="region-screen" class="overlay">
     <div class="region-card">
@@ -37,7 +52,7 @@
       <p class="game-sub">홍천에 살어리랏다</p>
       <p class="eyebrow">어디서 한 달을 살아 볼까요? 지역을 골라 주세요</p>
       <div class="region-grid" id="region-grid"></div>
-      <p class="region-note">입주 신청한 <b>내 면</b>과 <b>홍천읍(군청 앞)</b>·철정리만 들어갈 수 있어요. 다른 면은 주소지 이전이 필요해요.</p>
+      <p class="region-note">입주 신청한 <b>내 면</b>과 <b>홍천군청</b>·철정리만 들어갈 수 있어요. 다른 면은 주소지 이전이 필요해요.</p>
       <p class="disclaimer">홍천군 공식 서비스가 아닌 개인 제작 비공식 프로젝트예요.</p>
     </div>
   </section>
