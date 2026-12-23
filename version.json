@@ -1,5 +1,5 @@
 {
- "version": "d5e3c4f939",
+ "version": "d313582127",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -47,6 +47,8 @@
   "src/market-visitors.js",
   "src/market.js",
   "src/minimap.js",
+  "src/miyak-rules.js",
+  "src/miyakgol.js",
   "src/multiplayer.js",
   "src/music.js",
   "src/myfarm.js",
