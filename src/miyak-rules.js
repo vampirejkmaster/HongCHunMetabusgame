@@ -2,8 +2,8 @@
 // 길과 물길 모양은 게임을 위해 지어낸 것이고 실제 탐방로가 아니다. 좌표는 MK 를 가운데로 한 값
 export const MK = { x: 3400, z: 0 };
 export const MK_REWARD = 20;             // 처음 완주했을 때 한 번만
-const HALF = 50;
-export const MK_BOUNDS = { minX: MK.x - HALF, maxX: MK.x + HALF, minZ: MK.z - HALF, maxZ: MK.z + HALF };
+export const WALK_SPEED = 1.8;           // 저절로 걷는 빠르기. 산책로 한 바퀴 약 2분 20초
+const WAIT = 12, SIT = 5;                // 샘 앞에 앉아 배 띄우기를 기다리는 시간(지나면 저절로 띄운다), 띄운 뒤 더 앉아 있는 시간
 
 // 점들을 지나는 부드러운 곡선을 잘게 나눈 점 목록 (closed: 한 바퀴 이어짐)
 function smooth(pts, closed, div = 12) {
@@ -41,11 +41,12 @@ export function pointAt(line, s) {
 }
 export const lengthOf = (line) => line.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0);
 
-export const SPRING = { x: 2, z: -31 }, SPRING_R = 8.5;            // 이 안에서 나뭇잎 배를 띄운다
+export const SPRING = { x: 2, z: -31 };
 export const SIGN = { x: -12, z: 40.5 };
 export const CANDLE = { x: -30, z: -45, r: 1.8 }, FALLS = { x: 25.6, z: -5.5, r: 2.4 };
 // 산책로와 물길이 만나는 자리 = 나무다리
 export const BRIDGE = (() => { let b = { d: Infinity }; for (const p of STREAM) { const n = nearestOn(TRAIL, ...p); if (n.d < b.d) b = { d: n.d, x: p[0], z: p[1], yaw: pointAt(TRAIL, n.s).yaw }; } return b; })();
+const LOOP_LEN = lengthOf(LOOP), REST_AT = nearestOn(LOOP, 2, -38).s;      // 한 바퀴 길이, 샘 앞에 앉는 자리
 const BOAT_END = nearestOn(STREAM, BRIDGE.x, BRIDGE.z).s - 1;     // 배는 다리 앞에서 멈춘다
 
 // 이야기 다섯. geo: 땅·물의 특성을 알려 주는 글 · look: 그 앞에서 화면이 바라볼 것
@@ -54,16 +55,13 @@ export const STOPS = [
   { x: -43, z: 3, text: '높은 산 사이로 골이 깊어 숲 그늘이 짙습니다. 서두르지 않으셔도 됩니다. 물도 아직 천천히 흐릅니다.' },
   { x: -24, z: -31, look: CANDLE, text: '우뚝 솟은 촛대바위입니다. 바위마다 모양이 아름다워 미암동, 미약골이라 불렀다고 전합니다.' },
   { x: 2, z: -38, look: SPRING, geo: true, text: '땅속에서 샘물이 솟습니다. 이 물이 400리를 흘러 북한강 청평댐까지 갑니다.' },
-  { x: 38, z: -8, look: FALLS, boat: true, text: '띄운 나뭇잎이 저만치 앞서갑니다. 오늘 걱정도 하나쯤 물에 맡겨 두고 걸어 보세요.' },   // 배를 띄운 뒤에만 나온다
+  { x: 38, z: -8, look: FALLS, text: '띄운 나뭇잎이 저만치 앞서갑니다. 오늘 걱정도 하나쯤 물에 맡겨 두고 걸어 보세요.' },
 ];
 export const STOP_R = 5;
-// 걷는 동안 화면이 바라볼 방향: 볼거리 앞에서는 그쪽, 그 밖에는 산책로가 뻗은 쪽(mx, mz: 걷는 방향). 산책로를 벗어나거나 서 있으면 null
-export function viewYaw(x, z, mx, mz) {
+// 화면이 바라볼 방향: 볼거리 앞에서는 그쪽, 그 밖에는 산책로가 뻗은 쪽
+export function viewYaw(x, z) {
   const s = STOPS.find((o) => o.look && Math.hypot(x - o.x, z - o.z) < 8);
-  if (s) return Math.atan2(s.look.x - x, s.look.z - z);
-  const n = nearestOn(LOOP, x, z); if (n.d > 6 || (!mx && !mz)) return null;
-  const { yaw } = pointAt(LOOP, n.s);
-  return Math.sin(yaw) * mx + Math.cos(yaw) * mz >= 0 ? yaw : yaw + Math.PI;
+  return s ? Math.atan2(s.look.x - x, s.look.z - z) : pointAt(LOOP, nearestOn(LOOP, x, z).s).yaw;
 }
 export const ITEMS = [
   { name: '이끼', emoji: '🌿', x: -39.5, z: -13 },
@@ -83,43 +81,31 @@ export const TREES = (() => {
   }
   return out;
 })();
-// 지나갈 수 없는 것: 큰 바위는 돌아가고(hw), 나무는 부딪히면 비켜 간다 (solids.js 가 쓴다)
-export const MK_SOLIDS = [
-  ...[CANDLE, FALLS].map((o) => ({ x: MK.x + o.x, z: MK.z + o.z, r: o.r, hw: o.r, hd: o.r, rot: 0 })),
-  ...TREES.map((t) => ({ x: MK.x + t.x, z: MK.z + t.z, r: 0.3 * t.k })),
-];
-
 // 저장된 완주·조각 기록을 안전한 값으로
 export function cleanRecord(d) {
   return { done: d?.done === true, items: ITEMS.map((_, i) => i).filter((i) => Array.isArray(d?.items) && d.items.includes(i)) };
 }
 
-// 한 번의 산책. update(dt, x, z) → 이번에 일어난 일들 [{ type: 'story'|'item'|'hint'|'finish', … }]
+// 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
 export function createWalk(items = []) {
   const read = new Set(), have = new Set(items);
-  let boat = null, finished = false, hinted = '';
+  let s = 0, wait = 0, sit = SIT, boat = null, finished = false;
+  const launch = () => { if (boat === null) boat = 1; };
   return {
-    read, have,
-    get boat() { return boat; }, get finished() { return finished; },
-    canLaunch: (x, z) => boat === null && Math.hypot(x - SPRING.x, z - SPRING.z) < SPRING_R,
-    launch() { if (boat === null) boat = 1; },
-    update(dt, x, z) {
-      const out = [], near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
-      STOPS.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R) && !(o.boat && boat === null)) { read.add(i); out.push({ type: 'story', i }); } });
+    read, have, launch,
+    get at() { return pointAt(LOOP, s); }, get boat() { return boat; }, get finished() { return finished; },
+    get waiting() { return s >= REST_AT && boat === null; },               // 샘 앞에 앉아 배 띄우기를 기다리는 중
+    get resting() { return s >= REST_AT && (boat === null || sit > 0); },
+    update(dt) {
+      const out = []; if (finished) return out;
+      if (this.waiting) { if ((wait += dt) >= WAIT) launch(); }
+      else if (this.resting) sit -= dt;
+      else s = Math.min(LOOP_LEN, s + WALK_SPEED * dt);
+      const { x, z } = pointAt(LOOP, s), near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
+      STOPS.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R)) { read.add(i); out.push({ type: 'story', i }); } });
       ITEMS.forEach((o, i) => { if (!have.has(i) && near(o, ITEM_R)) { have.add(i); out.push({ type: 'item', i }); } });
-      if (boat !== null) {                                        // 배는 나보다 조금 앞서 가고, 내가 멈추거나 물가를 떠나면 기다린다
-        const n = nearestOn(STREAM, x, z);
-        if (n.d < 14) boat = Math.max(boat, Math.min(boat + 7 * dt, n.s + 7, BOAT_END));
-      }
-      // 모자란 것이 있으면 그 자리에 갈 때마다 한 번 알려 준다
-      let hint = '';
-      if (boat === null && near(STOPS[4], STOP_R)) hint = 'boat';
-      else if (near(STOPS[0], STOP_R) && !finished && read.size > 1) {
-        if (read.size === STOPS.length) { finished = true; out.push({ type: 'finish' }); }
-        else hint = boat === null ? 'boat' : 'story';
-      }
-      if (hint && hint !== hinted) out.push({ type: 'hint', hint });
-      hinted = hint;
+      if (boat !== null) boat = Math.max(boat, Math.min(boat + 7 * dt, nearestOn(STREAM, x, z).s + 7, BOAT_END));   // 배는 나보다 조금 앞서 흘러간다
+      if (s >= LOOP_LEN) { finished = true; out.push({ type: 'finish' }); }
       return out;
     },
   };
