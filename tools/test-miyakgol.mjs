@@ -1,6 +1,6 @@
 // 미약골 산책: 저절로 한 바퀴를 걸어 완주되는지, 배를 안 눌러도 이어지는지, 길을 막는 나무가 없는지. node tools/test-miyakgol.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, nearestOn, lengthOf, cleanRecord, createWalk, viewYaw, waterAt } from '../src/miyak-rules.js';
+import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, nearestOn, lengthOf, cleanRecord, createWalk, waterAt, SIGN, pointAt } from '../src/miyak-rules.js';
 
 const loop = [...TRAIL, TRAIL[0]], LOOP = lengthOf(loop);
 assert(LOOP > 220 && LOOP < 270, `한 바퀴 ${LOOP}`); assert(TREES.length > 120, `나무 ${TREES.length}`);
@@ -30,8 +30,16 @@ assert(w.boat > 80, '배도 다리까지 내려온다'); assert.equal(w.update(1
 // 배를 누르지 않아도 저절로 띄우고 완주한다. 이미 모은 조각은 다시 안 나온다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 assert(w.finished && w.boat > 80); assert(lazy.rest > 15 && lazy.rest < 19); assert(!lazy.log.some((e) => e.type === 'item'));
-// 화면은 걷는 쪽을, 볼거리 앞에서는 그것을 바라본다
-assert(Math.sin(viewYaw(-14, 35)) < -0.8); assert(Math.abs(viewYaw(2, -38)) < 0.01, '샘은 남쪽');
+// 간판 앞 2초, 촛대바위 앞 3초를 서 있고 그쪽을 본다. 배를 띄운 뒤에는 끝까지 배가 화면 가운데 가까이 있다
+{
+  const v = createWalk(), stands = [], off = (o, a) => { const d = Math.atan2(o.x - a.x, o.z - a.z) - v.view; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
+  for (let was = false; !v.finished; was = v.standing) {
+    if (v.waiting) v.launch(); v.update(0.05);
+    if (v.standing) { if (!was) stands.push(0); stands[stands.length - 1] += 0.05; assert(off([SIGN, CANDLE][stands.length - 1], v.at) < 0.01, '멈춘 곳에서 볼거리를 본다'); }
+    if (v.boat !== null && !v.resting) assert(off(pointAt(STREAM, v.boat), v.at) < 0.2, '배가 화면 안에');
+  }
+  assert.equal(stands.length, 2); assert(Math.abs(stands[0] - 2) < 0.11 && Math.abs(stands[1] - 3) < 0.11, `멈춘 시간 ${stands}`);
+}
 // 물소리는 샘 앞에서 가장 크고 숲길에서는 없다
 assert.equal(waterAt(2, -38).v, 1); assert.equal(waterAt(-43, 3).v, 0); assert.equal(waterAt(-24, -31).v, 0); assert(waterAt(38, -8).v > 0.15 && waterAt(38, -8).v < 0.4);
 assert.deepEqual(cleanRecord(undefined), { done: false, items: [] }); assert.deepEqual(cleanRecord({ done: 1, items: [2, 9, 'x', 0] }), { done: false, items: [0, 2] });
