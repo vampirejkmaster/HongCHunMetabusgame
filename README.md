@@ -152,7 +152,7 @@ PR(브랜치)마다 `https://<브랜치>.hongcheon-preview.pages.dev` 주소가 
 - 시험: `node tools/test-market.mjs` (좌판 신청·민원·일반 시장 포함). 5일장 항상 열림(`TEST.alwaysOpen`, 서버 `MARKET_ALWAYS_OPEN`)이 켜져 있어도 신청 규칙은 동작해요.
 
 ## 첫 접속 입주신청(주소지 이전)
-- 흐름: 인트로 → 홍천읍 군청 앞 안내 → 2초 뒤 군청 안으로 자동 이동 → ③ 주소지 이전 창구 → 면 선택(특징·명소) → 확인창 → 5초 접수 확인 → 카운트다운 → 주민등록증 → 🎂 → 이동. 코드: `src/residence.js`(면 정보·입주 규칙·이전 비용 상수), `src/gunchung-ui.js`('move' 화면), `src/main.js`(startOnboarding·goToResidence).
+- 흐름: 첫 화면 → 인트로 → 첫 퀘스트 안내(`src/tutorial.js`)를 따라 군청 안으로 → ③ 주소지 이전 창구 → 면 선택(특징·명소) → 확인창 → 5초 접수 확인 → 카운트다운 → 주민등록증 → 🎂 → 이동. 코드: `src/residence.js`(면 정보·입주 규칙·이전 비용 상수), `src/gunchung-ui.js`('move' 화면), `src/main.js`(startOnboarding·goToResidence).
 - 입주 기록은 `save.data.residence`(history 배열은 추후 주소지 이전용). 지역 선택 화면은 내 면·홍천읍·철정리만 활성화.
 - 모든 면은 두촌면 지도를 복사해 쓰고, 건물 이름만 면 이름으로 바뀝니다(`MAP_OF`는 계속 `'duchon'`, 이름은 `src/place-names.js`). 아래 "지도 가이드라인" 참고.
 - 저장 버전: `src/save.js`의 `SAVE_VERSION`을 올리면 새 아이디·새 저장칸으로 처음부터 시작합니다(옛 저장은 브라우저에 남음). 시험: `node tools/test-residence.mjs`.

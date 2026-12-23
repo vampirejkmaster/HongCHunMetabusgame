@@ -30,7 +30,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
     const season = getSeason();
     const tabs = document.createElement('div'); tabs.className = 'tabs'; tabs.setAttribute('role', 'tablist');
     for (const c of SHOP_CATS) {
-      const t = document.createElement('button'); t.type = 'button'; t.textContent = c.name;
+      const t = document.createElement('button'); t.type = 'button'; t.textContent = c.name; t.dataset.tab = c.id;
       t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(c.id === tab));
       t.classList.toggle('on', c.id === tab);
       t.onclick = () => { tab = c.id; render(); };
@@ -50,12 +50,12 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
       s.textContent = `${it.price}P` + (it.sprinkler ? '' : ` · 가진 것 ${owned(it)}개`) + detail(it);
       info.append(n, s);
       const btns = document.createElement('div'); btns.className = 'btns';
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = '사기';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '사기'; b.dataset.buy = it.id;
       b.onclick = () => { toast(buy(it), 1800); render(); };
       btns.append(b);
       row.append(info, btns);
       return row;
     }));
   }
-  return { render };
+  return { render, get tab() { return tab; } };
 }

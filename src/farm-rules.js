@@ -226,6 +226,13 @@ export function water(f, i, now) {
   p.crop.water++;
   return true;
 }
+// 첫 퀘스트의 첫 작물만: sec 초 뒤에 익도록 앞당긴다. 이미 그보다 빠르면 false
+export function hurry(f, i, now, sec) {
+  const p = f.plots[i], left = p?.crop ? remainOf(p, now) : 0;
+  if (left <= sec) return false;
+  p.crop.t0 -= left - sec;
+  return true;
+}
 // 수확하면 박스 하나. 시간 안에 거뒀으므로 돌·풀 없이 퇴비부터 다시 한다
 // 물을 10번 다 줬으면 썩어서 보관함에 넣지 못하고 { rotten: true, crop } 를 돌려준다
 export function harvest(f, i, now, random = Math.random) {

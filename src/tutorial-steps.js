@@ -1,0 +1,69 @@
+// 처음 온 사람의 첫 퀘스트: 군청 → 주민등록 → 내 면 → 농협 → 내 농장 → 첫 수확.
+// 지금 게임 상태만 보고 다음 할 일을 정한다. 단계 번호를 따로 저장하지 않아 새로고침해도 이어진다. DOM·THREE 를 쓰지 않는다 (시험: node tools/test-tutorial.mjs)
+export const QUEST_TOTAL = 12;
+export const QUEST_WATER = 5;        // 물은 5번(품질 '상'이 되는 횟수)까지 함께 준다
+export const QUEST_GROW_SEC = 10;    // 물을 다 주면 첫 작물만 이 시간 뒤에 익는다
+
+// 밭 단계에 맞춰 아직 모자란 재료 하나. 없으면 null
+export function needOf(phase, items, seeds) {
+  const before = (...list) => list.includes(phase);
+  if (before('wild', 'cleared') && !items.compost) return { id: 'compost', tab: 'fert', name: '퇴비' };
+  if (before('wild', 'cleared', 'composting', 'composted') && !items.mulch) return { id: 'mulch', tab: 'fert', name: '멀칭 비닐' };
+  if (before('wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched') && !Object.values(seeds).some((n) => n > 0)) return { id: 'seed:corn', tab: 'seed', name: '옥수수씨앗' };
+  return null;
+}
+
+// c: 지금 상태(main.js 의 questState). 돌려주는 값 { id, n, text, kind, sel?, go? }
+//  el   = sel 로 고른 화면 버튼만 누를 수 있다      spot = 게임 속 그 자리에 "여기를 누르세요" 버튼(go)을 띄운다
+//  wait = 기다리는 동안 아무것도 누를 수 없다        done = 끝 축하 창     quit = 이어 갈 수 없어 조용히 끝낸다
+//  null = 버스·제목 화면처럼 안내를 숨길 때
+export function nextStep(c) {
+  if (!c.playing || c.riding || c.weeding) return null;
+  const el = (id, n, text, sel) => ({ id, n, text, kind: 'el', sel });
+  const spot = (id, n, text, go) => (c.moving ? { id: `${id}-walk`, n, text: '🚶 걸어가고 있어요…', kind: 'wait' } : { id, n, text, kind: 'spot', go });
+  const wait = (id, n, text) => ({ id, n, text, kind: 'wait' });
+  if (c.harvested) return { id: 'done', n: QUEST_TOTAL, text: '', kind: 'done' };
+
+  if (c.area === 'gunchung') {
+    if (c.sheet !== 'gunchung') return spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
+    if (c.phase === 'wait' || c.phase === 'count') return wait('issue', 3, '주민등록증을 만들고 있어요. 잠깐만 기다려 주세요');
+    if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>확인</b>을 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
+    if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
+    if (c.phase === 'confirm') return el('confirm', 3, '이 면이 마음에 들면 <b>확인</b>, 다시 고르려면 <b>취소</b>를 눌러요', '#gunchung-body .confirm-box .btns2');
+    if (c.picked) return el('apply', 3, '<b>🏠 주소지 이전</b>을 눌러 신청해요. 다른 면을 눌러 바꿔도 돼요', '#gunchung-body [data-act="apply"], #gunchung-body .move-grid');
+    return el('pick', 3, '한 달 동안 지낼 <b>면</b>을 하나 골라 눌러요', '#gunchung-body .move-grid');
+  }
+  if (!c.region) {
+    if (c.arriving) return wait('arrive', 1, '🚌 홍천군청 앞에 도착했어요. 버스에서 내리고 있어요');
+    return spot('gate', 1, '홍천에 살려면 먼저 주민등록을 해야 해요. <b>군청</b>으로 들어가요', 'gate');
+  }
+  if (c.need && c.broke) return { id: 'quit', n: 0, text: '', kind: 'quit' };
+
+  if (c.area === 'duchon') {
+    if (c.need) {
+      if (c.sheet !== 'coop') return spot('coop', 5, '농사 재료를 사러 <b>농협</b>에 가요', 'coop');
+      if (c.tab !== c.need.tab) return el('tab', 5, `<b>${c.need.tab === 'fert' ? '비료' : '씨앗'}</b> 칸을 눌러요`, `#shop-body [data-tab="${c.need.tab}"]`);
+      return el(`buy-${c.need.id}`, 5, `<b>${c.need.name}</b> 옆의 <b>사기</b>를 눌러요`, `#shop-body [data-buy="${c.need.id}"]`);
+    }
+    if (c.sheet === 'coop') return el('coop-close', 5, '재료를 다 샀어요. <b>✕</b>를 눌러 창을 닫아요', '#coop-close');
+    return el('farm', 6, '<b>🌱 재배</b>를 누르면 내 농장으로 가요', '.bottom-menu [data-action="farm"]');
+  }
+  if (c.area !== 'myfarm') return spot('home', 4, '우리 면으로 돌아가요', 'home');
+
+  if (c.need) return spot('leave', 5, `재료(<b>${c.need.name}</b>)가 모자라요. 마을로 나가서 사 와요`, 'leave');
+  if (c.busy) return wait('tilling', 7, '⛏️ 밭을 갈고 있어요…');
+  if (!c.near) return spot('plot', 7, '내 <b>밭</b> 앞으로 가요', 'plot');
+  const act = (id, n, text) => el(id, n, text, '#act-btn');
+  if (c.weedy) return act('weed', 11, '잡초가 났어요! <b>잡초뽑기</b>를 누르고 빠르게 연타해요');
+  switch (c.plot) {
+    case 'wild': return act('till', 7, '돌과 풀을 치워야 해요. <b>밭 갈기</b>를 눌러요');
+    case 'cleared': return act('compost', 8, '흙에 영양을 줘요. <b>퇴비 뿌리기</b>를 눌러요');
+    case 'composting': return wait('composting', 8, '💩 퇴비가 흙에 섞이고 있어요…');
+    case 'composted': return act('mulch', 9, '비닐을 덮어 땅을 지켜요. <b>멀칭하기</b>를 눌러요');
+    case 'mulching': return wait('mulching', 9, '⬛ 비닐을 덮고 있어요…');
+    case 'mulched': return act('plant', 10, '이제 씨앗을 심어요. <b>심기</b>를 눌러요');
+    case 'ripe': return act('harvest', 12, '다 자랐어요! <b>수확하기</b>를 눌러요');
+    default: return c.water < QUEST_WATER ? act('water', 11, `<b>물 주기</b>를 ${QUEST_WATER}번 눌러요 (${c.water}/${QUEST_WATER}). 5~6번이 가장 좋아요`)
+      : wait('growing', 11, '🌱 쑥쑥 자라고 있어요… 첫 작물은 금방 자라요 <small>(다음부터는 5분)</small>');
+  }
+}

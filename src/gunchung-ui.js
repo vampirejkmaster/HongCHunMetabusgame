@@ -124,5 +124,5 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     }
     render();
   });
-  return { render, show, mounted, _phase: () => phase };
+  return { render, show, mounted, _phase: () => phase, _picked: () => picked };
 }
