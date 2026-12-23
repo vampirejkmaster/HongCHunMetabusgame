@@ -1,5 +1,5 @@
 {
- "version": "3e95384a5e",
+ "version": "39d7faa18f",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -83,6 +83,7 @@
   "src/tutorial-steps.js",
   "src/tutorial.js",
   "src/underwater.js",
+  "src/walk-sound.js",
   "src/warehouse-ui.js",
   "src/weather.js",
   "src/weedgame.js",
