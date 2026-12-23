@@ -1,5 +1,5 @@
 {
- "version": "d25065001e",
+ "version": "8b58135855",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -74,7 +74,10 @@
   "src/terrain-data.js",
   "src/testmode.js",
   "src/tickets.js",
+  "src/title.js",
   "src/trade.js",
+  "src/tutorial-steps.js",
+  "src/tutorial.js",
   "src/underwater.js",
   "src/warehouse-ui.js",
   "src/weather.js",
