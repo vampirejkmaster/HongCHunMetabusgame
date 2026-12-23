@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
+import { buildPriceBoard } from './price-board.js';
 
 export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
 export const BZ_BOUNDS = { minX: BAZAAR.x - 21, maxX: BAZAAR.x + 21, minZ: -10, maxZ: 36.5 };
@@ -96,6 +97,10 @@ export function createBazaar(scene, createCharacter) {
   const officeFront = world(OFFICE.x, OFFICE.z + 2);
   tag('🧺 5일장 거래소', new THREE.Vector3(OFFICE.x, 3.4, OFFICE.z));
 
+  // 시세 게시판과 안내원: 입구 앞 공터 오른쪽
+  const board = buildPriceBoard(createCharacter, 'fair', 5, 29.5); root.add(board.group);
+  tag('📋 시세 안내', board.tagPos).always = true;
+
   // 북쪽 줄: 먹거리 4곳 (사무소와 겹치지 않게 동쪽으로), 남쪽 줄: 물건 파는 좌판 5곳
   const vendors = [];
   function addVendor(lx, lz, ry) {
@@ -160,6 +165,7 @@ export function createBazaar(scene, createCharacter) {
   function update(dt) {
     clock += dt;
     for (const ch of vendors) ch.update(dt, 0);
+    board.update(dt);
     for (const s of shoppers) {
       const p = s.ch.root.position;
       p.x += s.dir * s.speed * dt;
@@ -210,6 +216,7 @@ export function createBazaar(scene, createCharacter) {
     setOpen, setStalls, updateLabels, update, ground,
     get open() { return open; },
     office: officeFront,
+    board: { group: board.group, ...world(board.front.x, board.front.z) },
     food,                                  // [{snack, x, z}]
   };
 }
