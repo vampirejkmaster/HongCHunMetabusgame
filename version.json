@@ -1,5 +1,5 @@
 {
- "version": "945477266d",
+ "version": "3ac93ab472",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -78,6 +78,7 @@
   "src/snack-ui.js",
   "src/snacks.js",
   "src/solids.js",
+  "src/sound.js",
   "src/stall-pool.js",
   "src/terrain-data.js",
   "src/tickets.js",
