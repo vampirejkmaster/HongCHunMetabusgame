@@ -71,6 +71,7 @@ import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
 import { createTitle } from './title.js';
 import { createTitleMusic } from './title-music.js';
+import { createSound, songFor } from './sound.js';
 import { solidsOf, step as walkStep, route } from './solids.js';
 import { createTutorial } from './tutorial.js';
 import { needOf, QUEST_WATER, QUEST_GROW_SEC } from './tutorial-steps.js';
@@ -675,6 +676,8 @@ function refreshFarmUI() {
 }
 
 // ---------- 농사 행동 ----------
+const sound = createSound();          // 마을·장터·강 음악과 효과음
+const DIG_FIRST = 0.67, DIG_EVERY = 0.9;   // 괭이가 땅에 닿는 때(초). character.js 의 밭 가는 동작과 맞춘다
 const actBtn = document.getElementById('act-btn');
 // 농사 재료(퇴비·멀칭 비닐·씨앗 등)가 없으면 안내 뒤 두촌농협으로 자동으로 걸어가요. 화면을 터치하면 자동 이동이 멈춰요.
 let autoShopTimer = null, autoShopWalking = false;
@@ -758,7 +761,7 @@ const TOOL_NAME = { shovel: '삽', fork: '쇠스랑', hoe: '괭이' };
 function startTill(i) {
   if (sitting) standUp();
   cancelTarget(); keys.clear();
-  busy = { i, left: farm.tillSeconds() };
+  busy = { i, left: farm.tillSeconds(), dig: DIG_FIRST };
 }
 function arrive(i, kind) {
   if (kind === 'pullweed') {                       // 자라는 동안 난 잡초 뽑기
@@ -812,6 +815,7 @@ function currentAction() {
     }];
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
+      if (box && !box.rotten) sound.play('harvest');
       if (box && tutorial.on) { questHarvested = true; saveAll(); save.write({ quest: 'done' }); }
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
       else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
@@ -834,8 +838,9 @@ function updateAction(dt) {
     if (!playing) busy = null;                                     // 지역 화면으로 나가면 취소
     else if ((busy.left -= dt) <= 0) {
       const r = farm.till(busy.i); busy = null;
+      if (r) sound.play('stone');                                  // 밭의 돌·풀이 치워지는 순간
       if (r?.broke) toast(`💥 ${TOOL_NAME[r.broke]}${r.broke === 'hoe' ? '가' : '이'} 부서졌어요 (남은 ${farm.state.items[r.broke]}개)`, 2800);
-    }
+    } else if ((busy.dig -= dt) <= 0) { busy.dig += DIG_EVERY; sound.play('till'); }
   }
   // 도구는 밭에 가서 갈아야 할 때만 손에 든다
   const at = playing && area === 'myfarm' ? nearPlot() : -1;
@@ -1576,7 +1581,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   }
 });
 
-// ---------- 소리: 첫 화면 음악과 9경의 산책 음악·물소리. 마을·버스·쉬는 의자에는 아직 음악이 없다 ----------
+// ---------- 소리: 곳마다 다른 음악(sound.js 의 songFor), 9경의 산책 음악·물소리. 버스·쉬는 의자에는 음악이 없다 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
 let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
@@ -1589,6 +1594,8 @@ function syncBgm() {
   const want = at && playing && !riding && !isResting() && !muted && !document.hidden;
   if (want && !bgm) bgm = NINE[at].sound.play();
   else if (!want && bgm) { bgm.stop(); bgm = null; }
+  const p = player.root.position, near = Math.hypot(p.x - chickenShop.entrance.x, p.z - chickenShop.entrance.z);
+  sound.music(playing && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
 }
 document.addEventListener('visibilitychange', syncBgm);
 const soundBtn = document.getElementById('btn-sound');
@@ -1597,11 +1604,13 @@ function showSound() {
   soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
 }
 function setMuted(v) {
-  muted = v; showSound(); syncBgm();
+  muted = v; sound.enable(!v); showSound(); syncBgm();
   try { localStorage.setItem('hc.muted', muted ? '1' : '0'); } catch {}
 }
 soundBtn.addEventListener('click', () => setMuted(!muted));
-showSound();
+sound.enable(!muted); showSound();
+// 버튼을 누를 때마다 톡. 수확처럼 자기 소리가 있는 것은 그 소리가 함께 난다
+addEventListener('click', (e) => { if (e.target.closest?.('button, [role="button"]')) sound.play('click'); }, true);
 
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock(), introEl = document.getElementById('intro-start');
