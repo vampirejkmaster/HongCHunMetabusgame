@@ -535,7 +535,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 #intro-start .title-gate { position: absolute; inset: 0; width: 100%; border: 0; padding: 0 0 max(17vh, 90px); display: flex; align-items: flex-end; justify-content: center; background: none; outline: none; cursor: pointer; }
 .title-gate span { padding: 14px 26px; border-radius: 30px; background: #fffbeeeb; color: #2f7d2c; font: 24px Jua, sans-serif; box-shadow: 0 4px 12px #3b241059; animation: gate-breathe 2s ease-in-out infinite; }
 .title-gate:focus-visible span { outline: 4px solid #ffe36a; }
-@media (orientation: landscape) { #intro-start .title-gate { padding-bottom: 9vh; } }      /* 농부를 가리지 않게 */
+@media (orientation: landscape) { #intro-start .title-gate { padding-bottom: 28px; } #intro-start .title-gate span { padding: 8px 20px; font-size: 18px; } }      /* 농부를 가리지 않게 */
 @keyframes gate-breathe { 50% { transform: scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .title-gate span { animation: none; } }
 .title-art [role="button"]:focus { outline: none; }
