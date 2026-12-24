@@ -42,9 +42,9 @@ export function readLights(saved) {
   let s = {}; try { s = JSON.parse(saved) ?? {}; } catch { /* 깨진 저장은 기본값으로 */ }
   return Object.fromEntries(LIGHTS.filter((l) => typeof s[l.id] === 'boolean').map((l) => [l.id, s[l.id]]));
 }
-// 지금 켤 것. picked: 직접 고른 값, hour: 게임 시각, nine: 9경에 있으면 그곳의 { fog, rays }(9경은 게임 시각과 상관없이 늘 아침·낮)
+// 지금 켤 것. picked: 직접 고른 값, hour: 게임 시각, nine: 9경에 있으면 그곳의 { fog, rays, motes }(9경은 게임 시각과 상관없이 곳마다 늘 같은 때)
 export function lightsNow(picked, hour, nine = null) {
-  const auto = { motes: !nine && isNightHour(hour), rays: nine ? nine.rays : hour >= RAYS_FROM && hour < RAYS_TO, fog: !!nine?.fog };
+  const auto = { motes: nine ? !!nine.motes : isNightHour(hour), rays: nine ? nine.rays : hour >= RAYS_FROM && hour < RAYS_TO, fog: !!nine?.fog };
   return Object.fromEntries(LIGHTS.map((l) => [l.id, picked[l.id] ?? (l.auto ? auto[l.id] : !!l.on)]));
 }
 

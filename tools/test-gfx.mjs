@@ -22,7 +22,7 @@ const base = ['shadow', 'rim', 'vignette', 'grade'], lit = (h, nine, picked = {}
 for (const h of [8, 12, 18.9]) assert.deepEqual(lit(h), base);
 for (const h of [19, 23, 0, 5.9]) assert.deepEqual(lit(h), [...base, 'motes']);
 for (const h of [6, 7.9]) assert.deepEqual(lit(h), [...base, 'rays']);
-for (const h of [7, 12, 22]) { assert.deepEqual(lit(h, { fog: true, rays: true }), [...base, 'rays', 'fog']); assert.deepEqual(lit(h, { fog: false, rays: true }), [...base, 'rays']); }
+for (const h of [7, 12, 22]) { assert.deepEqual(lit(h, { fog: true, rays: true }), [...base, 'rays', 'fog']); assert.deepEqual(lit(h, { fog: false, rays: true }), [...base, 'rays']); assert.deepEqual(lit(h, { fog: false, rays: false, motes: true }), [...base, 'motes']); }
 assert.deepEqual(lit(7, null, { rays: false, rim: false, bloom: true }), ['shadow', 'vignette', 'grade', 'bloom']);
 assert.deepEqual(readLights('{"fog":false,"rim":"x","이상":true}'), { fog: false });
 for (const bad of [null, '', '{깨짐', 'null']) assert.deepEqual(readLights(bad), {});

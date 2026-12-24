@@ -65,7 +65,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     if (mood) { sky.set(mood.sky); light = mood.light; hemiI = mood.hemi; fogNear = mood.fogNear; fogFar = mood.fogFar; }
     scene.background = sky;
     scene.fog.color.copy(sky); scene.fog.near = fogNear; scene.fog.far = fogFar;
-    sun.intensity = light; hemi.intensity = hemiI;
+    sun.intensity = light; hemi.intensity = hemiI; sun.color.set(mood?.sun ?? '#fff4dd');
     rain.visible = !mood && kind === 'rain';
     snow.visible = !mood && kind === 'snow';
     if (mood) { onText(mood.text); return; }

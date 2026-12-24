@@ -106,7 +106,7 @@ export function createSeasonscape({ scene, camera, world, hc, weather }) {
   cover = weather.kind === 'snow' ? 0.4 : season === 'winter' ? 0.7 : 0;
   apply();
 
-  function update(dt) {
+  function update(dt, hide = false) {
     const kind = weather.kind;
     // 눈 쌓임: 눈이 오면 천천히 늘고(약 30초에 가득), 그치면 겨울엔 어느 정도 남고 다른 계절엔 녹는다
     const target = kind === 'snow' ? 1 : season === 'winter' ? 0.7 : 0;
@@ -115,7 +115,7 @@ export function createSeasonscape({ scene, camera, world, hc, weather }) {
     if (Math.abs(cover - applied) > 0.015 || (cover === 0 && applied !== 0) || (cover === target && applied !== cover)) apply();
 
     if (!pts) return;
-    pts.visible = kind !== 'rain' && kind !== 'snow';
+    pts.visible = !hide && kind !== 'rain' && kind !== 'snow';
     if (!pts.visible) return;
     const t = performance.now() / 1000;
     for (let i = 0; i < N; i++) {

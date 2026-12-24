@@ -602,6 +602,7 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-walk #act-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 142px); }
 .nine-walk #toast { top: calc(max(10px, env(safe-area-inset-top)) + 52px); bottom: auto; }
 .nine-walk.nine-peek #act-btn, .nine-walk.nine-peek #btn-sound { visibility: visible; }
+.nine-walk.nine-sky :is(.nine-story, #toast, #act-btn, #btn-sound) { visibility: hidden; }
 .nine-walk .nine-story { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px); }
 @media (max-height: 480px) { .nine-stamp { display: none; } }
 @media (prefers-reduced-motion: reduce) { .nine-story.on { animation: none; } }
