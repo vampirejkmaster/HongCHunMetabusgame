@@ -26,13 +26,19 @@ export function songFor(area, chicken = Infinity, now = null) {
 export function createSound() {
   let ctx = null, duck, out, cur = null, node = null, on = false, retryAt = 0;
   const se = {};
-  const load = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(url); return ctx.decodeAudioData(await r.arrayBuffer()); };
+  const files = new Map();                     // 받아 둔 파일. 풀어 놓은 소리는 커서(곡마다 약 15MB) 틀 때 푼다
+  function get(url) {
+    if (!files.has(url)) files.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); }).catch((e) => { files.delete(url); throw e; }));
+    return files.get(url);
+  }
+  const load = async (url) => ctx.decodeAudioData((await get(url)).slice(0));      // 풀면 원본이 비므로 복사해서 쓴다
   function open() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     out = ctx.createGain(); out.connect(ctx.destination);
     duck = ctx.createGain(); duck.connect(out);
     for (const [k, e] of Object.entries(EFFECTS)) load(e.url).then((b) => { se[k] = b; }, () => { /* 못 받으면 소리 없이 */ });
+    for (const s of Object.values(SONGS)) get(s.url).catch(() => { /* 틀 때 다시 받는다 */ });      // 첫 화면에서 미리 받아 두어 도착하자마자 나오게
   }
   // 휴대폰은 사람이 누를 때만 소리를 열어 준다. 전화 등으로 멈췄을 때도 다음 누름에 다시 연다
   const wake = () => { if (!on) return; try { open(); if (ctx.state !== 'running') ctx.resume().catch(() => {}); } catch { /* 소리를 못 쓰는 기기 */ } };
@@ -45,7 +51,7 @@ export function createSound() {
       if (node !== me) return;                                     // 받는 동안 다른 곳으로 갔다
       const src = ctx.createBufferSource(), gain = ctx.createGain();
       src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + S.len;
-      gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(S.vol, ctx.currentTime + 1.2);
+      gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(S.vol, ctx.currentTime + 0.3);
       src.connect(gain); gain.connect(duck); src.start(0, PAD);
       Object.assign(me, { src, gain });
     } catch { if (node === me) { node = null; cur = null; retryAt = performance.now() + 10000; } }   // 못 받으면 10초 뒤에 다시
