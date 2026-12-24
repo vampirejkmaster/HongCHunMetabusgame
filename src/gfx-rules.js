@@ -24,6 +24,23 @@ export function pickQuality({ mobile = false, cores = 4, dpr = 1 } = {}) {
 export const nextQuality = (q) => QUALITY_ORDER[(QUALITY_ORDER.indexOf(q) + 1) % QUALITY_ORDER.length];
 export const isQuality = (q) => Object.prototype.hasOwnProperty.call(QUALITY, q);
 
+// 빛 효과(src/lights.js). 하나씩 켜고 끈다. light: 낮은 품질의 기기에서도 처음부터 켜 두는 가벼운 것
+export const LIGHTS = [
+  { id: 'shadow', icon: '🌳', name: '그림자', note: '햇빛을 가린 자리에 또렷한 그늘', light: true },
+  { id: 'rim', icon: '🌅', name: '가장자리 빛', note: '사람과 나무의 해 쪽 테두리가 반짝' },
+  { id: 'rays', icon: '🌤️', name: '빛줄기', note: '나무 사이로 비쳐 드는 햇살' },
+  { id: 'bloom', icon: '💡', name: '번지는 빛', note: '밝은 곳이 은은하게 번짐' },
+  { id: 'fog', icon: '🌫️', name: '안개', note: '땅에 낮게 깔려 흐르는 안개' },
+  { id: 'motes', icon: '✨', name: '빛 입자', note: '햇살에 떠다니는 빛 가루, 밤에는 반딧불', light: true },
+  { id: 'vignette', icon: '🔲', name: '비네트', note: '화면 가장자리를 살짝 어둡게' },
+  { id: 'grade', icon: '🎨', name: '색보정', note: '따뜻하고 진한 색감' },
+];
+// 저장해 둔 값을 읽는다. 없거나 깨진 항목은 기기 품질에 맞춘 기본값
+export function pickLights(saved, quality) {
+  let s = {}; try { s = JSON.parse(saved) ?? {}; } catch { /* 깨진 저장은 기본값으로 */ }
+  return Object.fromEntries(LIGHTS.map((l) => [l.id, typeof s[l.id] === 'boolean' ? s[l.id] : quality !== 'low' || !!l.light]));
+}
+
 // ---- 외부 모델(GLB) 자리 배치 규칙 (THREE 없음) ----
 // 모델 파일은 원점·바닥 기준으로 정리돼 있다고 보고, 여기서는 놓을 자리·방향·크기만 다룬다.
 export const ASSET_FOLDER = './assets/models/';

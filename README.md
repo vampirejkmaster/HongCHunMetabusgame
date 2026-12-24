@@ -134,6 +134,7 @@
 - 🥾 웨이더(120P)를 사면 홍천강 얕은 물에 들어가 더 큰 어종을 노릴 수 있고, 밤(19~6시)엔 🔦 헤드랜턴(40P)도 있어야 해요. 캐릭터를 누르면 헤드랜턴을 켜고 꺼요
 
 ## 🎨 그래픽 기준 (뼈대)
+- `src/lights.js`: 빛 효과 8가지(✨ 버튼으로 하나씩 켜고 끔). 그림자·빛 입자는 장면 안에서, 나머지는 다 그린 화면 위에 입혀요. 모두 끄면 예전처럼 바로 그려요
 - `src/gfx-rules.js`: 색 팔레트, 재질 기본값(거칠기 높음·반짝임 없음), 그래픽 품질 낮음·보통·높음(화면 배율·그림자 해상도·범위). 시험 `node tools/test-gfx.mjs`
 - `src/gfx.js`: `makeMat`(모든 모형 재질 공용), `enableShadows`, `currentQuality/applyQuality`(위쪽 🖼️ 버튼, 주소 끝 `?quality=low|mid|high`, 기기에 저장), `loadModel(url, fallback)`(GLB 불러오기, 실패하면 코드 모형으로 대체)
 - GLB 불러오기: `vendor/jsm/loaders/GLTFLoader.js`(three r170 예제). 쓰는 모델 파일은 출처·라이선스를 기록할 것
