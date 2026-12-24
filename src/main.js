@@ -52,7 +52,8 @@ import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { currentQuality, saveQuality, applyQuality } from './gfx.js';
-import { QUALITY, nextQuality } from './gfx-rules.js';
+import { LIGHTS, QUALITY, nextQuality, pickLights } from './gfx-rules.js';
+import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
 import { inAppNotice } from './inapp.js';
@@ -116,6 +117,12 @@ document.getElementById('btn-quality').addEventListener('click', () => {
   setQuality(nextQuality(quality));
   toast(`🖼️ 그래픽 품질: ${QUALITY[quality].name}`, 1600);
 });
+
+// 빛 효과: ✨ 버튼에서 하나씩 켜고 끈다. 기기에 저장해요
+let savedLights = null; try { savedLights = localStorage.getItem('hc.lights'); } catch { /* 저장 불가면 기본값 */ }
+const lightOn = pickLights(savedLights, quality);
+const lights = createLights({ renderer, scene, camera, sun, hemi, on: lightOn });
+const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, () => { try { localStorage.setItem('hc.lights', JSON.stringify(lightOn)); } catch {} });
 
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
@@ -866,13 +873,14 @@ const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), () => weather.season);
-const SHEETS = { price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { light: document.getElementById('light-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
   if (name !== 'estate') mp.ledger(false);
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
   if (name === 'ticket') ticketUI.render();
+  if (name === 'light') lightUI.render();
   if (name === 'coop') shop.render();
   document.body.classList.toggle('sheet-open', !!name);
   document.getElementById('fish-hud').style.visibility = name ? 'hidden' : '';     // 스타일 파일이 옛 것이어도 낚시 버튼이 창을 가리지 않게
@@ -893,6 +901,8 @@ function setSheet(name) {
   if (name === 'fishshop') fishShop.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
+document.getElementById('btn-light').addEventListener('click', () => toggleSheet('light'));
+document.getElementById('light-close').addEventListener('click', () => setSheet(null));
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
@@ -1594,7 +1604,7 @@ soundBtn.addEventListener('click', () => setMuted(!muted));
 showSound();
 
 // ---------- 매 프레임 ----------
-const clock = new THREE.Clock();
+const clock = new THREE.Clock(), introEl = document.getElementById('intro-start');
 let idleSpin = 0;
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1630,7 +1640,7 @@ function frame() {
   updateAction(dt);
   fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
-  renderer.render(scene, camera);
+  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, !NINE[area] && nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');

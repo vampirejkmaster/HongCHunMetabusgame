@@ -82,6 +82,7 @@ html, body {
 .top-right { top: max(16px, env(safe-area-inset-top)); right: 16px; }
 .top-right2 { top: max(16px, env(safe-area-inset-top)); right: 70px; }
 .top-right3 { top: max(16px, env(safe-area-inset-top)); right: 124px; }
+.top-right4 { top: max(10px, env(safe-area-inset-top)); right: 142px; }
 
 .bottom-menu {
   position: fixed;
@@ -145,6 +146,17 @@ html, body {
 .crop-card .emoji { font-size: 34px; }
 .crop-card b { display: block; font-size: 16px; }
 .crop-card small { color: var(--ink-soft); font-size: 12px; }
+
+/* ---------- 빛 효과 창 ---------- */
+.light-row { width: 100%; min-height: 44px; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: 12px; padding: 5px 10px; background: var(--cream-dim); font: inherit; color: var(--ink); cursor: pointer; }
+.light-row b { display: block; font-size: 13px; }
+.light-row small { font-size: 11px; color: var(--ink-soft); }
+.light-row i { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #b9b09c; position: relative; transition: background .15s; }
+.light-row i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.light-row[aria-checked="true"] i { background: var(--green); }
+.light-row[aria-checked="true"] i::after { transform: translateX(16px); }
+.light-all { display: flex; gap: 6px; margin-top: 8px; }
+.light-all button { flex: 1; min-height: 40px; }
 
 /* ---------- 밭 위 글자표 ---------- */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
