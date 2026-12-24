@@ -14,7 +14,6 @@ import { createHomes } from './home.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
 import { createWalkSound } from './walk-sound.js';
-import { playScenery } from './music.js';
 import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
@@ -70,6 +69,7 @@ import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, FREE_CHANCE, GRAB
 import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
 import { createTitle } from './title.js';
+import { createTitleMusic } from './title-music.js';
 import { solidsOf, step as walkStep, route } from './solids.js';
 import { createTutorial } from './tutorial.js';
 import { needOf, QUEST_WATER, QUEST_GROW_SEC } from './tutorial-steps.js';
@@ -1275,7 +1275,7 @@ const NINE = Object.fromEntries([MIYAKGOL, YONGSO].map((zone) => [zone.id, Objec
     trade.wallet.points += NINE_REWARD; saveNine(zone.id, { done: true }); refreshHud();
     return true;
   },
-}), { zone, sound: createWalkSound(zone.music, zone.flow) })]));
+}), { zone, sound: createWalkSound(zone.flow) })]));
 // 산책하는 동안은 버튼을 모두 숨기고 전체 화면으로 본다. 화면을 누르면 나가기와 소리 버튼이 4초 동안 나온다
 let peekTimer = 0;
 function peekWalk() {
@@ -1297,7 +1297,7 @@ function travelNine(id) {
   playBusRide(faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id); });
 }
 function enterNine(id) {
-  const { zone, sound } = NINE[id], start = zone.stops[0];
+  const { zone } = NINE[id], start = zone.stops[0];
   area = id;
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.visible = true;
@@ -1309,7 +1309,7 @@ function enterNine(id) {
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
-  NINE[id].show(); playing = true; placeCamera(true); sound.rewind();
+  NINE[id].show(); playing = true; placeCamera(true);
   toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 나가기 버튼이 나와요', 5000);
 }
 function leaveNine() {
@@ -1539,6 +1539,7 @@ function goToResidence(id) {
   riding = true; setSheet(null); cancelTarget(); keys.clear();
   playBusRide('홍천읍', r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
 }
+let titleSong = null;        // 첫 화면 음악. 첫 화면부터 버스 장면을 지나 마을에 들어갈 때까지 나온다
 let introSeen = false;
 try { introSeen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ introSeen = true; }
 inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 열었으면 안내를 먼저 보여 준다
@@ -1551,6 +1552,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
     sound: { get: () => !muted, set: (on) => setMuted(!on) },
     quality: { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality },
   });
+  titleSong = createTitleMusic('./assets/music/title.mp3');
   function onStart() {
     title.hide();
     if (!ride) return afterIntro();
@@ -1564,23 +1566,25 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   }
 });
 
-// ---------- 마을 배경음악: 마을을 걷는 동안만 잔잔하게. 버스·쉬기 장면은 자기 음악이 있어 비켜 준다 ----------
+// ---------- 소리: 첫 화면 음악과 9경의 물소리. 마을·버스·쉬는 의자에는 아직 음악이 없다 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
-let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
+let bgmAt = '';              // 9경에서는 구역마다 물소리
 function syncBgm() {
-  const at = NINE[area] ? area : 'village';
+  if (playing) { titleSong?.end(); titleSong = null; }
+  titleSong?.set(!muted && !document.hidden);
+  const at = NINE[area] ? area : '';
   if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
   bgmAt = at;
-  const want = playing && !riding && !isResting() && !muted && !document.hidden;
-  if (want && !bgm) bgm = NINE[area] ? NINE[area].sound.play() : playScenery({ season: weather.season, loop: true, vol: 0.35 });
+  const want = at && playing && !riding && !isResting() && !muted && !document.hidden;
+  if (want && !bgm) bgm = NINE[at].sound.play();
   else if (!want && bgm) { bgm.stop(); bgm = null; }
 }
 document.addEventListener('visibilitychange', syncBgm);
 const soundBtn = document.getElementById('btn-sound');
 function showSound() {
   soundBtn.textContent = muted ? '🔇' : '🔊';
-  soundBtn.setAttribute('aria-label', muted ? '배경음악 켜기' : '배경음악 끄기');
+  soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
 }
 function setMuted(v) {
   muted = v; showSound(); syncBgm();

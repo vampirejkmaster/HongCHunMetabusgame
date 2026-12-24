@@ -1,5 +1,5 @@
-// 9경 산책의 소리: 음악 파일 하나와, 물가에서만 아주 작게 들리는 졸졸 물소리. 둘은 따로 커지고 작아진다
-const MUSIC = 0.3, WATER = 0.22;
+// 9경 산책의 소리: 물가에서만 아주 작게 들리는 졸졸 물소리
+const WATER = 0.22;
 
 // 잡음 없이 물방울 소리만으로 만든 물소리. from~to초에 울릴 만큼 예약한다
 function drops(ctx, out, from, to, flow) {
@@ -12,36 +12,32 @@ function drops(ctx, out, from, to, flow) {
 }
 
 // flow: 물살. 클수록 물방울이 잦고 굵다
-export function createWalkSound(url, flow = 1) {
-  let ctx = null, el, music, water, pan, timer = 0, off = 0, near = 0, wet = 0;
+export function createWalkSound(flow = 1) {
+  let ctx = null, water, pan, timer = 0, off = 0, near = 0, wet = 0;
   function start() {
     clearTimeout(off);
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      el = new Audio(url); el.loop = true;
-      music = ctx.createGain(); music.gain.value = 0; ctx.createMediaElementSource(el).connect(music); music.connect(ctx.destination);
       water = ctx.createGain(); water.gain.value = 0; pan = ctx.createStereoPanner?.() ?? null;
       if (pan) { water.connect(pan); pan.connect(ctx.destination); } else water.connect(ctx.destination);
     }
-    ctx.resume(); el.play().catch(() => {});
+    ctx.resume();
   }
-  const quiet = () => { el.pause(); ctx.suspend().catch(() => {}); };
+  const quiet = () => { ctx.suspend().catch(() => {}); };
   const fade = (node, v, k = 0.4) => node.gain.setTargetAtTime(v, ctx.currentTime, k);
   return {
     // 버튼을 누른 순간에 부른다. 휴대폰은 누를 때 시작한 소리만 틀어 주므로, 버스를 타는 동안 소리 없이 틀어 둔다
     prime() { try { start(); } catch {} },
-    // 처음부터 다시 (새 산책을 시작할 때)
-    rewind() { if (el) el.currentTime = 0; },
     play() {
       try {
-        start(); fade(music, MUSIC, 0.8);
+        start();
         clearInterval(timer); wet = 0;
         timer = setInterval(() => { const t = ctx.currentTime; if (near > 0.01 && wet < t + 1) { wet = Math.max(wet, t + 0.02); drops(ctx, water, wet, t + 1.4, flow); wet = t + 1.4; } }, 300);
       } catch {}
       return {
         // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽)
         setWater(v, p) { near = v; if (!ctx) return; fade(water, v * WATER, 0.5); pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
-        stop() { clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
+        stop() { clearInterval(timer); if (!ctx) return; fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
       };
     },
   };

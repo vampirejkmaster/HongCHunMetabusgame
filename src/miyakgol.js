@@ -10,7 +10,7 @@ const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#
 
 export const MIYAKGOL = {
   id: 'miyakgol', name: '미약골', button: '🍃 홍천 9경 미약골', at: MK, stops: STOPS, items: ITEMS, createWalk, waterAt,
-  yaw: -Math.PI / 2, pitch: 0.26, face: SPRING, music: './assets/music/miyakgol.mp3',      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
+  yaw: -Math.PI / 2, pitch: 0.26, face: SPRING,      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
   act: { label: '🍃 나뭇잎 배 띄우기', toast: '🍃 나뭇잎 배를 띄웠어요. 물길을 따라 함께 내려가요' },
