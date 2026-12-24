@@ -19,8 +19,8 @@ assert.equal(crossings, 3);
 assert(edgeOf(DECK.x, DECK.z) > 4 && nearestOn(loop, DECK.x, DECK.z).d > DECK.d / 2 - 0.1); assert(Math.hypot(EYE.x - DECK.x, EYE.z - DECK.z) < 0.5 && EYE.y > DECK.h);
 assert(nearestOn(WEST, MEET.x, MEET.z).d < 0.5);
 assert.equal(STOPS.length, 5); assert.equal(STOPS.filter((s) => s.geo).length, 1);
-// 하늘: 눕기 전에는 보지 않고, 5초 넘게 하늘만 보다가, 일어나기 전에 돌아온다
-assert.equal(gazeOf(null), 0); assert.equal(gazeOf(0), 0); assert(SKY_TO - SKY_FROM > 5 && SKY_TO - SKY_FROM < 6.5);
+// 하늘: 눕기 전에는 보지 않고, 8초 넘게 하늘만 보다가, 일어나기 전에 돌아온다
+assert.equal(gazeOf(null), 0); assert.equal(gazeOf(0), 0); assert(SKY_TO - SKY_FROM > 8 && SKY_TO - SKY_FROM < 9.5);
 for (let t = SKY_FROM; t <= SKY_TO; t += 0.1) { assert(gazeOf(t) > 0.999); assert(lyingAt(t)); } assert(!lyingAt(null));
 
 function stroll(w, tap) {
@@ -41,10 +41,10 @@ let w = createWalk(); const r = stroll(w, true), stories = r.log.filter((e) => e
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 3].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2); assert(r.sky > 5 && r.sky < 6.5, `하늘 ${r.sky}`);
+[2, 3].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2); assert(r.sky > 8 && r.sky < 9.5, `하늘 ${r.sky}`);
 // 버튼을 누르지 않아도 저절로 눕고, 음악 한 곡(175초) 안에 끝난다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
-assert(w.finished && lazy.sky > 5 && lazy.t < 175, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
+assert(w.finished && lazy.sky > 8 && lazy.t - r.t < 5.2 && lazy.t < 175, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
 // 물소리: 두 물이 만나는 곳 앞에서 가장 크고 평상에서는 잔잔하다
 const v = (s) => waterAt(s.x, s.z).v; assert(v(STOPS[2]) > 0.7); assert(v(REST) > 0.1 && v(REST) < v(STOPS[2]));
 console.log(`saldun ok (한 바퀴 ${len.toFixed(0)}, ${r.t.toFixed(0)}~${lazy.t.toFixed(0)}초, 하늘 ${r.sky.toFixed(1)}초, 나무 ${TREES.length}, 이야기 ${stories.map((e) => e.t.toFixed(0))}, 물소리 ${v(STOPS[2]).toFixed(2)}/${v(REST).toFixed(2)})`);

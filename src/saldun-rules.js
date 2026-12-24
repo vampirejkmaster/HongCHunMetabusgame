@@ -54,7 +54,7 @@ export const ITEMS = [
 const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: POINT.s, sec: 3 }];
 
 // ---- 평상에 누워 하늘 보기: 누운 뒤 t초 ----
-export const SKY_FROM = 3, SKY_TO = 8.6, SIT = 11.2, WAIT = 12;      // 하늘만 보이는 때(약 5.6초), 다시 일어나 걷기까지, 버튼을 기다리는 시간
+export const SKY_FROM = 3, SKY_TO = 11.6, SIT = 14.2, WAIT = 5;      // 하늘만 보이는 때(약 8.6초), 다시 일어나 걷기까지, 버튼을 기다리는 시간
 // 하늘로 눈을 돌린 정도 0~1
 export const gazeOf = (t) => (t === null ? 0 : ramp(1.2, SKY_FROM, t) * (1 - ramp(SKY_TO, SKY_TO + 1.8, t)));
 export const lyingAt = (t) => t !== null && t < SKY_TO + 0.4;
