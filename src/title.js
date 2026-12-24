@@ -1,5 +1,9 @@
+import { createAlive, farmerSvg, RESTING } from './title-alive.js';
 // 첫 화면: 그림 위에 제목·버튼을 SVG 로 얹는다. 그림과 버튼이 함께 커지고 줄어서 화면 크기가 달라도 자리가 어긋나지 않는다
-const TALL = { src: 'assets/images/title-tall.jpg', w: 944, h: 1680 }, WIDE = { src: 'assets/images/title-wide.jpg', w: 1680, h: 944 };
+// 그림에는 농부가 없다(title-alive.js 가 그려 얹는다). ?v=2: 농부가 있던 예전 그림이 저장돼 있으면 둘로 보여서 주소를 바꾼다
+// move = 바람·물·구름 자리, sun = 해, fog = 안개 띠의 [높이, 두께], farmer = 농부 자리 [x, y, 크기] (모두 그림 단위)
+const TALL = { src: 'assets/images/title-tall.jpg?v=2', move: 'assets/images/title-tall-move.png', w: 944, h: 1680, sun: [755, 472], fog: [630, 95], farmer: [440, 980, 0.25] };
+const WIDE = { src: 'assets/images/title-wide.jpg?v=2', move: 'assets/images/title-wide-move.png', w: 1680, h: 944, sun: [1375, 335], fog: [450, 75], farmer: [782, 636, 0.2] };
 const MAX_CROP = 120;     // 이보다 더 자르면 제목이 잘린다. 넘으면 그림 전체를 보인다
 // 화면 크기 → 그림 고르기. 세로로 긴 휴대폰은 좌우를 조금 잘라 화면을 꽉 채운다. crop = 한쪽에서 잘리는 너비(그림 단위)
 export function titleLayout(w, h) {
@@ -40,16 +44,32 @@ const DIALOGS = `
 // sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
 export function createTitle({ host, onStart, sound, quality, gameUrl }) {
   if (!document.getElementById('title-font')) document.head.insertAdjacentHTML('beforeend', '<link id="title-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
-  host.innerHTML = '<div class="title-back"></div><svg class="title-art" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="홍천 한 달 살이 첫 화면"></svg>' + DIALOGS;
-  const back = host.querySelector('.title-back'), svg = host.querySelector('svg'), dlg = (n) => host.querySelector(`[data-dlg="${n}"]`);
+  host.innerHTML = '<div class="title-back"></div><canvas class="title-move" aria-hidden="true"></canvas><svg class="title-art title-scene" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><svg class="title-art title-ui" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="홍천 한 달 살이 첫 화면"></svg>' + DIALOGS;
+  const back = host.querySelector('.title-back'), svg = host.querySelector('.title-ui'), scene = host.querySelector('.title-scene'), dlg = (n) => host.querySelector(`[data-dlg="${n}"]`);
   const status = dlg('friends').querySelector('p'), url = dlg('friends').querySelector('.url');
   url.textContent = gameUrl;
+  let ready = null;           // 움직이는 그림이 나오고 있는 쪽(TALL·WIDE). 없으면 멈춘 그림을 보인다
+  const still = () => { scene.querySelector('image').style.display = ready && scene.dataset.src === ready.src ? 'none' : ''; };
+  const alive = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createAlive({
+    canvas: host.querySelector('canvas'),
+    onReady(a) { ready = a; still(); },
+    onLost() { ready = null; still(); scene.querySelector('.farmer').innerHTML = farmerSvg(RESTING); },
+    onPose(pose) { scene.querySelector('.farmer').innerHTML = farmerSvg(pose); },
+  });
   function draw() {
     const { art, slice, crop } = titleLayout(host.clientWidth, host.clientHeight), a = art === 'tall' ? TALL : WIDE;
     const id = svg.contains(document.activeElement) ? document.activeElement.id : '';
-    svg.setAttribute('viewBox', `0 0 ${a.w} ${a.h}`);
-    svg.setAttribute('preserveAspectRatio', `xMidYMid ${slice ? 'slice' : 'meet'}`);
-    svg.innerHTML = `${DEFS}<image href="${a.src}" width="${a.w}" height="${a.h}"/>${art === 'tall' ? tall(crop) : wide()}`;
+    for (const s of [scene, svg]) { s.setAttribute('viewBox', `0 0 ${a.w} ${a.h}`); s.setAttribute('preserveAspectRatio', `xMidYMid ${slice ? 'slice' : 'meet'}`); }
+    if (scene.dataset.src !== a.src) {
+      scene.dataset.src = a.src;
+      scene.innerHTML = `<image href="${a.src}" width="${a.w}" height="${a.h}"/><g class="farmer" transform="translate(${a.farmer[0]} ${a.farmer[1]}) scale(${a.farmer[2]})">${farmerSvg(RESTING)}</g>`;
+    }
+    still();
+    svg.innerHTML = DEFS + (art === 'tall' ? tall(crop) : wide());
+    if (host.clientWidth && host.clientHeight) {
+      const k = Math[slice ? 'max' : 'min'](host.clientWidth / a.w, host.clientHeight / a.h);
+      alive?.show(a, { x: (host.clientWidth - a.w * k) / 2, y: (host.clientHeight - a.h * k) / 2, w: a.w * k, h: a.h * k });
+    }
     back.style.backgroundImage = `url(${a.src})`;       // 그림이 닿지 않는 가장자리는 같은 그림을 흐리게 깐다
     if (id) document.getElementById(id)?.focus();
   }
@@ -86,5 +106,5 @@ export function createTitle({ host, onStart, sound, quality, gameUrl }) {
   host.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.close(); }));   // 바깥을 눌러도 닫힌다
   dlg('friends').querySelector('.go').addEventListener('click', copy);
   addEventListener('resize', draw); draw();
-  return { hide() { removeEventListener('resize', draw); host.querySelectorAll('dialog[open]').forEach((d) => d.close()); host.classList.add('hidden'); host.replaceChildren(); } };
+  return { hide() { removeEventListener('resize', draw); alive?.stop(); host.querySelectorAll('dialog[open]').forEach((d) => d.close()); host.classList.add('hidden'); host.replaceChildren(); } };
 }
