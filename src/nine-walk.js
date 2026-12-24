@@ -51,6 +51,7 @@ export function makeWalk(Z, items = []) {
     get waiting() { return s >= Z.restAt && act === null; },               // 물가에 앉아 미션 버튼을 기다리는 중
     get resting() { return s >= Z.restAt && (act === null || sit > 0); },
     get standing() { return stand > 0; },                                   // 볼거리 앞에 잠깐 서 있는 중
+    get stood() { return stand > 0 ? { i: stops - 1, t: Z.pauses[stops - 1].sec - stand } : null; },      // 몇 번째 자리에 몇 초째 서 있나
     get view() { return Z.view(s, act, this.resting); },
     update(dt) {
       const out = []; if (finished) return out;

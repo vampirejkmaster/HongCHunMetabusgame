@@ -246,13 +246,14 @@ function placeCamera(instant) {
   camera.lookAt(camLook);
   gazeCamera();
 }
-// 9경 평상에 누웠을 때: 사람 뒤에서 보던 화면이 누운 사람의 눈으로 옮겨가 하늘을 본다
-const gazeNow = () => NINE[area]?.zone.gaze?.(NINE[area].walk?.act ?? null) ?? 0;
+// 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기)
+const shotNow = () => NINE[area]?.zone.shot?.(NINE[area].walk) ?? null;
+const gazeNow = () => { const s = shotNow(); return s?.sky ? s.k : 0; };      // 하늘만 보는 정도. 이때는 사람·반딧불·꽃잎을 숨긴다
 const eyeCam = new THREE.PerspectiveCamera();
 function gazeCamera() {
-  const k = gazeNow(), fov = k ? 50 + (NINE[area].zone.eye.fov - 50) * k : 50;
+  const { k = 0, eye } = shotNow() ?? {}, fov = k ? 50 + (eye.fov - 50) * k : 50;
   if (k) {
-    const { at, eye } = NINE[area].zone, cp = Math.cos(eye.pitch);
+    const { at } = NINE[area].zone, cp = Math.cos(eye.pitch);
     eyeCam.position.set(at.x + eye.x, eye.y, at.z + eye.z);
     eyeCam.lookAt(eyeCam.position.x + Math.sin(eye.yaw) * cp, eye.y + Math.sin(eye.pitch), eyeCam.position.z + Math.cos(eye.yaw) * cp);
     camera.position.lerp(eyeCam.position, k); camera.quaternion.slerp(eyeCam.quaternion, k);
@@ -1389,7 +1390,7 @@ let lookAt = -Infinity, wheelSpin = 0;
 function updateNine(dt) {
   const now9 = playing ? NINE[area] : null, on = !!now9;
   weather.setMood(on ? now9.zone.mood : null);
-  document.body.classList.toggle('nine-sky', gazeNow() > 0.2);      // 하늘을 보는 동안은 글도 숨긴다
+  document.body.classList.toggle('nine-sky', shotNow()?.k > 0.2);      // 하늘이나 협곡을 올려다보는 동안은 글도 숨긴다
   if (!on && document.body.classList.contains('nine-walk')) setFull(false);      // 버스를 타고 가는 동안에는 전체 화면을 그대로 둔다
   document.body.classList.toggle('nine-walk', on);
   for (const z of Object.values(NINE)) if (z !== now9) z.hide();

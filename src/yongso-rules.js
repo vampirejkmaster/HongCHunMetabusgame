@@ -11,7 +11,9 @@ export const riverX = (z) => 5 * Math.sin(z / 19) + 2.2 * Math.sin(z / 8.5 + 1) 
 export const halfOf = (z) => 2.7 + 3.8 * bell((z + 30) / 9);                                 // z -30 언저리가 넓고 깊은 소
 export const baseOf = (z) => 1.8 * ramp(12, 0, z) + 3 * ramp(-63, -65, z);                   // 여울에서 1.8, 폭포에서 3 높아진다
 export const WATER_DROP = 0.7;           // 물은 길보다 이만큼 낮다
-export const wallOf = (z) => 10.5 + 6 * bell((z - 50) / 11);                                 // 물가에서 바위벽까지. 입구는 조금 넓다
+// 협곡: 여울 바로 위에서 바위벽이 양쪽에서 좁아지고 두 배로 높아진다
+export const GORGE_Z = -4, gorgeOf = (z) => bell((z - GORGE_Z) / 8);
+export const wallOf = (z) => 10.5 + 6 * bell((z - 50) / 11) - 4.4 * gorgeOf(z);                                 // 물가에서 바위벽까지. 입구는 조금 넓다
 export const edgeOf = (x, z) => Math.abs(x - riverX(z)) - halfOf(z);                         // 물가에서 떨어진 거리(물속은 음수)
 const REST_Z = -12;
 // 너래바위 둘레는 물 가까이까지 낮아진다
@@ -21,10 +23,10 @@ export function groundY(x, z) {
   const e = edgeOf(x, z), w = baseOf(z) - WATER_DROP, t = e - wallOf(z);
   if (e < 0) return w - 0.9 * Math.min(1, -e / 1.5);
   if (t < 0) return w + (pathY(x, z) - w) * ramp(0, 1.6, e);
-  return baseOf(z) + 9 * ramp(0, 2.5, t) + 8 * ramp(4.5, 7, t) + 0.35 * Math.max(0, t - 7);  // 턱이 하나 있는 두 단 바위벽
+  return baseOf(z) + (9 + 9 * gorgeOf(z)) * ramp(0, 2.5, t) + 8 * ramp(4.5, 7, t) + 0.35 * Math.max(0, t - 7);  // 턱이 하나 있는 두 단 바위벽
 }
 export const RIVER = Array.from({ length: 221 }, (_, i) => [riverX(i - 110), i - 110]);
-const bank = (side, z, e = 3.6) => [riverX(z) + side * (halfOf(z) + e), z], W = -1, E = 1;
+const bank = (side, z, e = 3.6 - 1.1 * gorgeOf(z)) => [riverX(z) + side * (halfOf(z) + e), z], W = -1, E = 1;
 const onRiver = (z) => ({ x: riverX(z), z });
 
 // 산책로: 동쪽 입구 → 다리 → 서쪽 물가를 거슬러 오르기 → 징검다리 → 동쪽 물가로 내려오기
@@ -53,18 +55,22 @@ export const ITEMS = [
   { name: '갈대 이삭', emoji: '🌾', ...at(W, -43, 2.2) },
   { name: '호랑이 발자국', emoji: '🐾', ...at(E, 36, 5) },
 ];
-// 간판 앞 2초, 여울 2초, 소 3초, 석탑 3초
-const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: sOf(bank(W, 8)), sec: 2 }, { s: sOf(bank(W, -30)), sec: 3 }, { s: sOf(bank(E, 26)), sec: 3 }];
+// 간판 앞 2초, 여울 2초, 협곡 8초(올려다보기), 소 3초, 석탑 3초
+const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: sOf(bank(W, 8)), sec: 2 }, { s: sOf(bank(W, GORGE_Z)), sec: 8 }, { s: sOf(bank(W, -30)), sec: 3 }, { s: sOf(bank(E, 26)), sec: 3 }];
 // 화면이 바라볼 방향: 간판·볼거리 앞에서는 그쪽, 다리에서는 상류, 징검다리에서는 폭포, 그 밖에는 앞쪽 물길을 비스듬히
 function viewYaw(s, act, resting) {
   const { x, z, yaw } = pointAt(LOOP, s), to = (o) => Math.atan2(o.x - x, o.z - z), north = Math.cos(yaw);
   if (s <= SIGN_AT) return to(SIGN);
   if (resting) return to(FEET) + 1.1;      // 옆에서 발끝과 물고기가 보이게
+  const calm = (a) => { const d = yaw - a; return a + Math.atan2(Math.sin(d), Math.cos(d)) * Math.max(ramp(0.12, 0.35, gorgeOf(z)), ramp(0.05, 0.2, gorgeOf(z - 6 * north))); };      // 협곡에서는 앞을 똑바로 봐서 화면이 벽에 박히지 않게
   const o = STOPS.find((p) => p.look && Math.hypot(x - p.x, z - p.z) < 7);
-  if (o) { const a = to(o.look); return a + 0.22 * Math.sign(Math.sin(yaw - a)); }      // 볼거리가 사람 뒤에 숨지 않게 조금 비켜 본다
+  if (o) { const a = to(o.look); return calm(a + 0.22 * Math.sign(Math.sin(yaw - a))); }      // 볼거리가 사람 뒤에 숨지 않게 조금 비켜 본다
   if (z < -46) return to(FALLS);
-  return to(onRiver(z + 16 * (z > 45 ? -1 : Math.sign(north))));
+  return calm(to(onRiver(z + 16 * (z > 45 ? -1 : Math.sign(north)))));
 }
+// 협곡 올려다보기: 멈춰 선 뒤 t초. 화면이 물 위로 내려가(k 0→1) 5초 동안 벽 아래에서 하늘까지 천천히 고개를 들고 돌아온다
+export const LOOK_AT = 2, LOOK_SEC = 8, LOOK_EYE = { x: riverX(GORGE_Z + 6), y: baseOf(GORGE_Z + 6) - WATER_DROP + 0.55, z: GORGE_Z + 6 };
+export const lookUp = (t) => ({ k: ramp(0, 1.5, t) * (1 - ramp(6.5, LOOK_SEC, t)), pitch: 0.06 + 1.02 * ramp(1.7, 6.1, t) });
 // 물소리: 골짜기라 늘 들리고, 여울과 폭포 가까이에서 커지며 소에서는 잦아든다. x, z: 소리가 나는 쪽
 export function waterAt(x, z) {
   const k = (o, near, far) => Math.min(1, Math.max(0, (far - Math.hypot(x - o.x, z - o.z)) / (far - near)));
@@ -81,7 +87,7 @@ export const TREES = (() => {
   let s = 11; const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, out = [];
   for (let n = 0; n < 6000 && out.length < 210; n++) {
     const z = (rand() - 0.5) * 190, side = rand() < 0.5 ? W : E, kind = rand(), w = wallOf(z);
-    const e = kind < 0.16 ? 8 + rand() * 1.4 : kind < 0.42 ? w + 3 + rand() : w + 8 + rand() * 16, k = (kind < 0.42 ? 0.65 : 0.9) + rand() * 0.6, [x] = bank(side, z, e);
+    const e = kind < 0.16 ? Math.min(8 + rand() * 1.4, w - 1) : kind < 0.42 ? w + 3 + rand() : w + 8 + rand() * 16, k = (kind < 0.42 ? 0.65 : 0.9) + rand() * 0.6, [x] = bank(side, z, e);
     if (kind < 0.16 && ([RAPID, POOL, REST, TOWER, SIGN].some((o) => Math.hypot(x - o.x, z - o.z) < 13) || z > 36 || z < -44)) continue;
     if (nearCamera(x, z) < 3.4 || nearestOn(LOOP, x, z).d < 3.8 || out.some((t) => Math.hypot(x - t.x, z - t.z) < 3.2)) continue;
     out.push({ x, z, k, pine: kind < 0.42 || rand() < 0.5 });
