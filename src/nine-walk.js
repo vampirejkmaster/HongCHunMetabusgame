@@ -1,4 +1,4 @@
-// 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js. THREE·화면을 쓰지 않는다
+// 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js, saldun-rules.js. THREE·화면을 쓰지 않는다
 export const NINE_REWARD = 20;           // 구역마다 처음 완주했을 때 한 번만
 const WALK_SPEED = 1.8, STOP_R = 5, ITEM_R = 2.6;      // 저절로 걷는 빠르기, 이야기·자연 조각이 나오는 거리
 

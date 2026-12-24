@@ -182,8 +182,8 @@ export function createCharacter(opts = {}) {
   let bowTime = 0;      // 잠깐 인사하는 시간
   let bowHold = false;  // 인사하고 서 있는 중(계속 유지)
   let sitWant = false, sitMode = 'chair';
-  let sitK = 0, bowK = 0;   // 0 = 평소 모습, 1 = 앉은/인사한 모습 (부드럽게 바뀜)
-  const SIT = { chair: { drop: 0.12, leg: -1.25 }, floor: { drop: 0.5, leg: -1.5 }, edge: { drop: 0.54, leg: -0.75 } };   // 의자에 앉기 / 평상 바닥에 앉기 / 물가에 걸터앉아 발 담그기
+  let sitK = 0, bowK = 0, lieK = 0;   // 0 = 평소 모습, 1 = 앉은/인사한 모습 (부드럽게 바뀜)
+  const SIT = { chair: { drop: 0.12, leg: -1.25 }, floor: { drop: 0.5, leg: -1.5 }, edge: { drop: 0.54, leg: -0.75 }, lie: { drop: 0.12, leg: -1.25 } };   // 의자에 앉기 / 평상 바닥에 앉기 / 물가에 걸터앉아 발 담그기 / 걸터앉은 자리에서 뒤로 눕기
   const ease = (k, want, dt, rate) => k + (want - k) * Math.min(1, dt * rate);
 
   function update(dt, speed01) {
@@ -195,10 +195,12 @@ export function createCharacter(opts = {}) {
     sitK = ease(sitK, sitWant ? 1 : 0, dt, 9);
     bowK = ease(bowK, bowHold || bowTime > 0 ? 1 : 0, dt, 8);
 
-    const sp = SIT[sitMode];
-    legs[0].rotation.x = swing * (1 - sitK) + sp.leg * sitK;
-    legs[1].rotation.x = -swing * (1 - sitK) + sp.leg * sitK;
-    body.position.y = Math.abs(Math.sin(walkPhase)) * 0.06 * speed01 - sp.drop * sitK;
+    lieK = ease(lieK, sitWant && sitMode === 'lie' ? 1 : 0, dt, 2.6);
+    const sp = SIT[sitMode], leg = sp.leg * sitK * (1 - lieK);
+    legs[0].rotation.x = swing * (1 - sitK) + leg;
+    legs[1].rotation.x = -swing * (1 - sitK) + leg;
+    body.position.y = Math.abs(Math.sin(walkPhase)) * 0.06 * speed01 - sp.drop * sitK * (1 - lieK) + 0.68 * lieK;
+    body.rotation.x = -Math.PI / 2 * lieK;
     upper.rotation.x = 0.38 * bowK - 0.04 * sitK;
 
     arms[0].rotation.x = -swing * 0.8 * (1 - sitK) - 0.7 * sitK;

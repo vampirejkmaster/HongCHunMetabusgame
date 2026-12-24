@@ -35,6 +35,7 @@ import { createNineZone } from './nine-zone.js';
 import { NINE_REWARD, cleanRecord } from './nine-walk.js';
 import { MIYAKGOL } from './miyakgol.js';
 import { YONGSO } from './yongso.js';
+import { SALDUN } from './saldun.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -122,7 +123,7 @@ document.getElementById('btn-quality').addEventListener('click', () => {
 // 빛 효과: ✨ 버튼에서 하나씩 켜고 끈다. 기기에 저장해요
 let savedLights = null; try { savedLights = localStorage.getItem('hc.lights.v2'); } catch { /* 저장 불가면 기본값 */ }
 const lightPick = readLights(savedLights), lightOn = lightsNow(lightPick, gameHourNow());
-const syncLights = () => Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights));   // 밤·아침·9경에 맞춰 저절로 켜고 끈다
+const syncLights = () => Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights), gazeNow() > 0.6 && { motes: false });   // 밤·아침·9경에 맞춰 저절로 켜고 끈다
 const lights = createLights({ renderer, scene, camera, sun, hemi, on: lightOn });
 const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, lightPick, () => { syncLights(); try { localStorage.setItem('hc.lights.v2', JSON.stringify(lightPick)); } catch {} });
 
@@ -134,7 +135,8 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const groundH = (x, z) => (area === 'yongso' ? YONGSO.ground(x - YONGSO.at.x, z - YONGSO.at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
+const HILLY = { yongso: YONGSO, saldun: SALDUN };      // 땅이 평평하지 않은 9경
+const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
 player.root.position.set(27, heightAt(27, 17), 17);
@@ -242,6 +244,20 @@ function placeCamera(instant) {
   const y = Math.max(camLook.y + Math.sin(camPitch) * camDist, groundH(x, z) + 1.2); // 땅속으로 안 들어가게
   camera.position.set(x, y, z);
   camera.lookAt(camLook);
+  gazeCamera();
+}
+// 9경 평상에 누웠을 때: 사람 뒤에서 보던 화면이 누운 사람의 눈으로 옮겨가 하늘을 본다
+const gazeNow = () => NINE[area]?.zone.gaze?.(NINE[area].walk?.act ?? null) ?? 0;
+const eyeCam = new THREE.PerspectiveCamera();
+function gazeCamera() {
+  const k = gazeNow(), fov = k ? 50 + (NINE[area].zone.eye.fov - 50) * k : 50;
+  if (k) {
+    const { at, eye } = NINE[area].zone, cp = Math.cos(eye.pitch);
+    eyeCam.position.set(at.x + eye.x, eye.y, at.z + eye.z);
+    eyeCam.lookAt(eyeCam.position.x + Math.sin(eye.yaw) * cp, eye.y + Math.sin(eye.pitch), eyeCam.position.z + Math.cos(eye.yaw) * cp);
+    camera.position.lerp(eyeCam.position, k); camera.quaternion.slerp(eyeCam.quaternion, k);
+  }
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 
 // ---------- 입력 ----------
@@ -1016,7 +1032,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO]) { // 홍천 9경: 지금은 두 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN]) { // 홍천 9경: 지금은 세 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1304,7 +1320,7 @@ function leaveBazaar() {
 // ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
   onFinish() {
@@ -1360,7 +1376,8 @@ function walkNine(dt) {
   const p = player.root.position, { zone } = NINE[area];
   if (!riding) NINE[area].update(dt);
   const w = NINE[area].walk, a = w.at, still = riding || w.resting || w.standing || w.finished;
-  if (w.resting !== sitting) { sitting = w.resting; player.sit(sitting, zone.sit ?? 'floor'); }      // 샘 앞이나 너래바위에서는 물가에 앉는다
+  sitting = w.resting; player.sit(sitting, zone.pose?.(w.act) ?? zone.sit ?? 'floor');      // 샘 앞이나 너래바위에서는 물가에, 평상에는 걸터앉았다가 눕는다
+  player.root.visible = gazeNow() < 0.45;                        // 눈 속에서 볼 때는 내 모자가 가리지 않게
   p.set(zone.at.x + a.x, zone.liftAt(a.x, a.z), zone.at.z + a.z);
   facing = w.resting ? Math.atan2(zone.face.x - a.x, zone.face.z - a.z) : a.yaw;
   player.root.rotation.y += Math.atan2(Math.sin(facing - player.root.rotation.y), Math.cos(facing - player.root.rotation.y)) * Math.min(1, dt * 4);
@@ -1372,6 +1389,7 @@ let lookAt = -Infinity, wheelSpin = 0;
 function updateNine(dt) {
   const now9 = playing ? NINE[area] : null, on = !!now9;
   weather.setMood(on ? now9.zone.mood : null);
+  document.body.classList.toggle('nine-sky', gazeNow() > 0.2);      // 하늘을 보는 동안은 글도 숨긴다
   if (!on && document.body.classList.contains('nine-walk')) setFull(false);      // 버스를 타고 가는 동안에는 전체 화면을 그대로 둔다
   document.body.classList.toggle('nine-walk', on);
   for (const z of Object.values(NINE)) if (z !== now9) z.hide();
@@ -1650,7 +1668,7 @@ function frame() {
   homes.setBoxes(farm.state.storage.boxes.length);
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
-  seasonscape.update(dt);
+  seasonscape.update(dt, gazeNow() > 0.6);
   mp.update(dt);
   updateElderGate(dt);
   if (playing) {
@@ -1673,7 +1691,7 @@ function frame() {
   fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
-  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, !NINE[area] && nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
