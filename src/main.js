@@ -1568,7 +1568,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
     sound: { get: () => !muted, set: (on) => setMuted(!on) },
     quality: { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality },
   });
-  titleSong = createTitleMusic('./assets/music/title.mp3');
+  titleSong = createTitleMusic('./assets/music/title.mp3', title.gate);
   function onStart() {
     title.hide();
     if (!ride) return afterIntro();

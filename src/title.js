@@ -106,5 +106,12 @@ export function createTitle({ host, onStart, sound, quality, gameUrl }) {
   host.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.x')) d.close(); }));   // 바깥을 눌러도 닫힌다
   dlg('friends').querySelector('.go').addEventListener('click', copy);
   addEventListener('resize', draw); draw();
-  return { hide() { removeEventListener('resize', draw); alive?.stop(); host.querySelectorAll('dialog[open]').forEach((d) => d.close()); host.classList.add('hidden'); host.replaceChildren(); } };
+  // 브라우저가 음악을 막았을 때: 버튼 대신 '화면을 눌러 주세요'를 먼저 보이고, 누르면 음악과 버튼이 함께 나온다
+  function gate() {
+    if (started || host.querySelector('dialog[open]')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'title-gate'; b.innerHTML = '<span>🎵 화면을 눌러 주세요</span>';
+    b.onclick = () => { b.remove(); host.classList.remove('gated'); };
+    host.classList.add('gated'); host.append(b); b.focus({ preventScroll: true });
+  }
+  return { gate, hide() { removeEventListener('resize', draw); alive?.stop(); host.querySelectorAll('dialog[open]').forEach((d) => d.close()); host.classList.add('hidden'); host.replaceChildren(); } };
 }
