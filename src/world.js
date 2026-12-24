@@ -8,7 +8,7 @@ import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
 import { buildRoadsOverlay, inRiver } from './roads.js';
 
 export const WORLD_SIZE = 140;      // 땅 한 변 길이 (게임 1칸 = 실제 약 10m)
-export const WALK_RADIUS = 42;      // 캐릭터가 걸을 수 있는 반지름
+export const WALK_RADIUS = 50;      // 캐릭터가 걸을 수 있는 반지름. 맨 끝 집의 의자(가운데에서 46.8)까지 들어가야 한다
 
 // 구운 높이 표에서 값을 읽는다 (칸 사이는 부드럽게 이어 붙임)
 function baseHeight(x, z) {
