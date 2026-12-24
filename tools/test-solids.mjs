@@ -11,6 +11,7 @@ const { HC_DOOR } = await import('../src/hc-traffic.js');
 const { MF_SPAWN, MF_EXIT, MF_BOUNDS, FIELD_SLOTS } = await import('../src/myfarm.js');
 const { BZ_SPAWN, BZ_BOUNDS } = await import('../src/bazaar.js');
 const { GM_SPAWN, GM_BOUNDS } = await import('../src/gmarket.js');
+const { WALK_RADIUS } = await import('../src/world.js');
 
 const inside = (b) => (x, z) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
 // 게임과 같은 방식으로 한 걸음씩 걸어 본다. 끝까지 가면 남은 거리
@@ -50,8 +51,9 @@ reach('내 농장', mf, MF_SPAWN, [...FIELD_SLOTS.map((v) => ({ x: v.x, z: v.z +
 // 두촌면: 집 10채가 다 차도 어느 집에서든 시설과 의자까지
 const homes = (me) => LOTS.map((l, i) => ({ key: i === me ? 'me' : `n${i}`, ...l }));
 const shops = [{ x: 27 - 3.6, z: 14 + 2.3 }, { x: 27 - 2.6, z: 23 - 1.1 }, { x: 27 - 5.6, z: 33.2 }, { x: 22 - 4.6, z: 3.2 - 0.3 }];
-const inWorld = (x, z) => Math.hypot(x, z) <= 42;
+const inWorld = (x, z) => Math.hypot(x, z) <= WALK_RADIUS;
 LOTS.forEach((l, i) => {
+  for (const k of ['spawn', 'chair', 'boxes']) assert(inWorld(l.x + HOME_SPOTS[k].x, l.z + HOME_SPOTS[k].z), `집터 ${i} ${k} 이(가) 걸을 수 있는 곳 밖`);
   const s = solidsOf('duchon', { homes: homes(i), boxes: 12 }), start = { x: l.x + HOME_SPOTS.spawn.x, z: l.z + HOME_SPOTS.spawn.z };
   assert(!blocked(s, start.x, start.z), `집터 ${i} 시작 자리`);
   reach(`집터 ${i}`, s, start, shops, inWorld);
