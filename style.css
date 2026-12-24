@@ -191,6 +191,9 @@ html, body {
 .trow .emoji { font-size: 26px; }
 .trow > div:nth-child(2) { flex: 1; }
 .trow b { display: block; font-size: 15px; }
+.menu-row { min-height: 44px; cursor: pointer; }
+.menu-row input { width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
+.menu-row:has(input:checked) { box-shadow: inset 0 0 0 2px var(--green); }
 .trow small { color: var(--ink-soft); font-size: 12px; }
 .btns { display: flex; gap: 6px; }
 .btns button, .srow button, .primary {

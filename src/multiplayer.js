@@ -154,6 +154,8 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     get id() { return id; },
     get name() { return name; },
     get enabled() { return !!server; },
+    // 그 자리에 다른 사람이 앉아 있는가
+    seatTaken(x, z) { return [...remotes.values()].some((r) => r.ch.sitting && Math.hypot(r.tx - x, r.tz - z) < 0.6); },
     get channel() { return ws && ws.readyState === 1 ? myCh : null; },
     // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
     setRoom(r) {
