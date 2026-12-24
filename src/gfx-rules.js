@@ -1,4 +1,5 @@
 // 🎨 그래픽 기준(THREE·DOM 없음): 색 팔레트와 그래픽 품질 단계. 규칙은 문서 "그래픽 디자인 뼈대"를 따른다.
+import { isNightHour } from './game-time.js';
 // 팔레트: 새 모형을 만들 때 가까운 색을 여기서 골라 쓰면 화면이 한 톤으로 모여요(기존 모형의 색은 그대로 둬요).
 export const PALETTE = {
   grass: '#8fae6a', grassDark: '#6f9450', water: '#5fa7bf', waterDeep: '#58a3c9', sand: '#d9c59a',
@@ -24,21 +25,27 @@ export function pickQuality({ mobile = false, cores = 4, dpr = 1 } = {}) {
 export const nextQuality = (q) => QUALITY_ORDER[(QUALITY_ORDER.indexOf(q) + 1) % QUALITY_ORDER.length];
 export const isQuality = (q) => Object.prototype.hasOwnProperty.call(QUALITY, q);
 
-// 빛 효과(src/lights.js). 하나씩 켜고 끈다. light: 낮은 품질의 기기에서도 처음부터 켜 두는 가벼운 것
+// 빛 효과(src/lights.js). on: 늘 켜 두는 기본 효과, auto: 때와 곳에 따라 저절로 켜지고 꺼지는 것. 직접 누르면 그 값이 먼저다
 export const LIGHTS = [
-  { id: 'shadow', icon: '🌳', name: '그림자', note: '햇빛을 가린 자리에 또렷한 그늘', light: true },
-  { id: 'rim', icon: '🌅', name: '가장자리 빛', note: '사람과 나무의 해 쪽 테두리가 반짝' },
-  { id: 'rays', icon: '🌤️', name: '빛줄기', note: '나무 사이로 비쳐 드는 햇살' },
+  { id: 'shadow', icon: '🌳', name: '그림자', note: '햇빛을 가린 자리에 또렷한 그늘', on: true },
+  { id: 'rim', icon: '🌅', name: '가장자리 빛', note: '사람과 나무의 해 쪽 테두리가 반짝', on: true },
+  { id: 'vignette', icon: '🔲', name: '비네트', note: '화면 가장자리를 살짝 어둡게', on: true },
+  { id: 'grade', icon: '🎨', name: '색보정', note: '따뜻하고 진한 색감', on: true },
+  { id: 'motes', icon: '✨', name: '빛 입자', note: '자동: 밤에 반딧불이 켜져요', auto: true },
+  { id: 'rays', icon: '🌤️', name: '빛줄기', note: '자동: 아침 6~8시와 9경에 맞춰 켜져요', auto: true },
+  { id: 'fog', icon: '🌫️', name: '안개', note: '자동: 9경에 맞춰 켜져요', auto: true },
   { id: 'bloom', icon: '💡', name: '번지는 빛', note: '밝은 곳이 은은하게 번짐' },
-  { id: 'fog', icon: '🌫️', name: '안개', note: '땅에 낮게 깔려 흐르는 안개' },
-  { id: 'motes', icon: '✨', name: '빛 입자', note: '햇살에 떠다니는 빛 가루, 밤에는 반딧불', light: true },
-  { id: 'vignette', icon: '🔲', name: '비네트', note: '화면 가장자리를 살짝 어둡게' },
-  { id: 'grade', icon: '🎨', name: '색보정', note: '따뜻하고 진한 색감' },
 ];
-// 저장해 둔 값을 읽는다. 없거나 깨진 항목은 기기 품질에 맞춘 기본값
-export function pickLights(saved, quality) {
+export const RAYS_FROM = 6, RAYS_TO = 8;         // 빛줄기가 켜지는 게임 시각
+// 저장해 둔 값에서 직접 켜고 끈 것만 읽는다. 없거나 깨진 항목은 자동(기본)
+export function readLights(saved) {
   let s = {}; try { s = JSON.parse(saved) ?? {}; } catch { /* 깨진 저장은 기본값으로 */ }
-  return Object.fromEntries(LIGHTS.map((l) => [l.id, typeof s[l.id] === 'boolean' ? s[l.id] : quality !== 'low' || !!l.light]));
+  return Object.fromEntries(LIGHTS.filter((l) => typeof s[l.id] === 'boolean').map((l) => [l.id, s[l.id]]));
+}
+// 지금 켤 것. picked: 직접 고른 값, hour: 게임 시각, nine: 9경에 있으면 그곳의 { fog, rays }(9경은 게임 시각과 상관없이 늘 아침·낮)
+export function lightsNow(picked, hour, nine = null) {
+  const auto = { motes: !nine && isNightHour(hour), rays: nine ? nine.rays : hour >= RAYS_FROM && hour < RAYS_TO, fog: !!nine?.fog };
+  return Object.fromEntries(LIGHTS.map((l) => [l.id, picked[l.id] ?? (l.auto ? auto[l.id] : !!l.on)]));
 }
 
 // ---- 외부 모델(GLB) 자리 배치 규칙 (THREE 없음) ----

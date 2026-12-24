@@ -13,6 +13,7 @@ export const MIYAKGOL = {
   yaw: -Math.PI / 2, pitch: 0.26, face: SPRING, music: './assets/music/miyakgol.mp3',      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
+  lights: { fog: true, rays: true },       // 안개 낀 숲에 아침 햇살이 비쳐 든다 (gfx-rules.js 의 lightsNow)
   act: { label: '🍃 나뭇잎 배 띄우기', toast: '🍃 나뭇잎 배를 띄웠어요. 물길을 따라 함께 내려가요' },
   again: '다시 걸어 주셔서 반가워요. 샘은 오늘도 흐르고 있어요.',
   // 다리 위에서는 널빤지 높이만큼 올라선다

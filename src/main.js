@@ -52,7 +52,7 @@ import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { currentQuality, saveQuality, applyQuality } from './gfx.js';
-import { LIGHTS, QUALITY, nextQuality, pickLights } from './gfx-rules.js';
+import { LIGHTS, QUALITY, nextQuality, readLights, lightsNow } from './gfx-rules.js';
 import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
@@ -120,10 +120,11 @@ document.getElementById('btn-quality').addEventListener('click', () => {
 });
 
 // 빛 효과: ✨ 버튼에서 하나씩 켜고 끈다. 기기에 저장해요
-let savedLights = null; try { savedLights = localStorage.getItem('hc.lights'); } catch { /* 저장 불가면 기본값 */ }
-const lightOn = pickLights(savedLights, quality);
+let savedLights = null; try { savedLights = localStorage.getItem('hc.lights.v2'); } catch { /* 저장 불가면 기본값 */ }
+const lightPick = readLights(savedLights), lightOn = lightsNow(lightPick, gameHourNow());
+const syncLights = () => Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights));   // 밤·아침·9경에 맞춰 저절로 켜고 끈다
 const lights = createLights({ renderer, scene, camera, sun, hemi, on: lightOn });
-const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, () => { try { localStorage.setItem('hc.lights', JSON.stringify(lightOn)); } catch {} });
+const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, lightPick, () => { syncLights(); try { localStorage.setItem('hc.lights.v2', JSON.stringify(lightPick)); } catch {} });
 
 const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
 const world = buildWorld(scene);
@@ -1649,6 +1650,7 @@ function frame() {
   updateAction(dt);
   fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
+  syncLights(); if (sheetName === 'light') lightUI.sync();
   if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, !NINE[area] && nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
