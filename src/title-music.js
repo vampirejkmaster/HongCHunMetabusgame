@@ -9,7 +9,7 @@ export function createTitleMusic(url) {
   function set(on) {
     if (on === want) return;
     want = on; clearInterval(timer);
-    if (on) { el.volume = 1; wake(); return; }
+    if (on) { el.preload = 'auto'; el.volume = 1; wake(); return; }      // 누르기 전에 미리 받아 둔다
     if (document.hidden) { el.pause(); return; }           // 화면을 내리면 곧바로 멈춘다
     const from = performance.now();
     timer = setInterval(() => {
