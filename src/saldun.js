@@ -70,10 +70,10 @@ const SIGNS = [
   { c: [24, -62], k: 1, on: 0.6, stars: [[-22, 8], [-11, -6], [0, 4], [11, -8], [21, 7]], path: [0, 1, 2, 3, 4] },                                           // 카시오페이아
 ];
 
-export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉는 자세 · gaze(act): 하늘로 눈을 돌린 정도 · eye: 누웠을 때의 눈
+export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉는 자세 · shot(walk): 특별한 화면 { k 옮겨 간 정도, eye 눈의 자리와 방향, sky: 하늘만 보는 장면 }
   id: 'saldun', name: '살둔계곡', button: '🌌 홍천 9경 살둔계곡', at: SD, stops: STOPS, items: ITEMS, createWalk, waterAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.13, face: { x: REST.x + Math.sin(FACE) * 9, z: REST.z + Math.cos(FACE) * 9 }, music: './assets/music/saldun.mp3', flow: 1.4,
-  pose: (act) => (lyingAt(act) ? 'lie' : 'chair'), gaze: gazeOf, eye: { ...EYE, yaw: FACE, pitch: TILT, fov: 70 },
+  pose: (act) => (lyingAt(act) ? 'lie' : 'chair'), shot: (w) => ({ k: gazeOf(w?.act ?? null), eye: { ...EYE, yaw: FACE, pitch: TILT, fov: 70 }, sky: true }),
   mood: { sky: '#1b2a49', light: 0.62, hemi: 0.72, sun: '#b9cdf5', fogNear: 50, fogFar: 210, text: '🌌 밤 · 별과 물소리' },
   lights: { fog: false, rays: false, motes: true },      // 별밤의 반딧불 (gfx-rules.js 의 lightsNow)
   act: { label: '🌌 평상에 눕기', toast: '🌌 평상에 누워 밤하늘을 올려다봐요' },
