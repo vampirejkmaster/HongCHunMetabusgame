@@ -4,12 +4,15 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { heightAt } from './world.js';
+import { BITES, EAT_SEC, eatPose } from './character.js';
+import { CHICKEN_AT, CHICKEN_SEAT, CHICKEN_TABLES } from './solids.js';
 
 // 실제 위치 37.8689535, 128.0201353 → 게임 (22, 3.2) (농협 기준 환산, 터미널 서쪽·도로 옆)
-export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', x: 22, z: 3.2, rot: -Math.PI / 2 };
+export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', ...CHICKEN_AT };
 export const MENU = [
   { id: 'fried', name: '치킨', emoji: '🍗', price: 15, desc: '바삭한 후라이드' },
   { id: 'yangnyeom', name: '양념치킨', emoji: '🍖', price: 17, desc: '달콤매콤 양념' },
+  { id: 'beer', name: '홍천 생맥주', emoji: '🍺', price: 5, desc: '거품 가득 시원한 한 잔' },
 ];
 
 const mat = makeMat;
@@ -106,7 +109,7 @@ export function buildChickenShop() {
   // 작은 조명 두 개
   [-4.6, 0.8].forEach((x) => { g.add(box(0.1, 0.9, 0.1, mat('#bbb'), x, 4.6, -1.8)); g.add(box(0.5, 0.12, 0.3, mat('#d8d8d8'), x, 5.1, -1.7)); });
   // 앞마당
-  g.add(box(W + 1, 0.05, 4.2, mat('#aaa79d'), 0, 0.03, D / 2 + 2));
+  g.add(box(W + 1, 0.05, 4.2, mat('#aaa79d'), 0, 0.03, D / 2 + 2), box(W + 1, 0.05, 5.6, mat('#b3ad9f'), 0, 0.03, D / 2 + 6.9));
   // 자전거 + 꽃 + 빨간 플라스틱 의자
   const bike = buildBike(); bike.position.set(3.4, 0, D / 2 + 1.5); bike.rotation.y = 0.25; g.add(bike);
   const fl = buildFlowers(); fl.position.set(5.0, 0, D / 2 + 1.1); g.add(fl);
@@ -116,11 +119,50 @@ export function buildChickenShop() {
   return g;
 }
 
-export function createChicken(scene) {
+// ---- 앞마당 테이블과 먹거리 ----
+const cyl = (r1, r2, h, m, x = 0, y = 0, z = 0, n = 12) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), m); c.position.set(x, y, z); return c; };
+function buildTable() {
+  const g = new THREE.Group(), red = mat('#d8352f'), top = mat('#f4efe2'), leg = mat('#8d8a82');
+  g.add(box(1.1, 0.06, 1.1, top, 0, 0.72, 0), cyl(0.05, 0.05, 0.7, leg, 0, 0.36, 0), cyl(0.3, 0.32, 0.05, leg, 0, 0.05, 0));
+  g.add(box(0.66, 0.07, 0.6, red, 0, 0.47, CHICKEN_SEAT), box(0.66, 0.6, 0.07, red, 0, 0.8, CHICKEN_SEAT - 0.3));        // 앉는 의자
+  for (const x of [-0.27, 0.27]) for (const z of [-0.25, 0.25]) g.add(box(0.06, 0.46, 0.06, red, x, 0.23, CHICKEN_SEAT + z));
+  g.add(cyl(0.25, 0.25, 0.07, red, 0, 0.47, 1), cyl(0.05, 0.16, 0.44, red, 0, 0.23, 1));                                 // 맞은편 둥근 의자
+  return g;
+}
+const SKIN = { fried: '#d9942f', yangnyeom: '#b8361c' };
+// 닭다리: 원점이 쥐는 뼈 끝, 위쪽이 살
+function buildLeg(id) {
+  const g = new THREE.Group(), bone = mat('#f6f1e0'), meat = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mat(SKIN[id]));
+  meat.scale.set(0.9, 1.35, 0.9); meat.position.y = 0.2; meat.name = 'meat';
+  g.add(cyl(0.022, 0.022, 0.2, bone, 0, 0.02, 0, 6), meat);
+  return g;
+}
+function buildPlate(id) {
+  const g = new THREE.Group(); g.add(cyl(0.34, 0.26, 0.05, mat('#ffffff'), 0, 0.025, 0, 16));
+  g.userData.legs = Array.from({ length: BITES }, (_, i) => { const l = buildLeg(id), a = i * Math.PI / 2 + 0.4; l.position.set(Math.cos(a) * 0.12, 0.11, Math.sin(a) * 0.12); l.rotation.set(0, -a, Math.PI / 2 + 0.25); l.scale.setScalar(1.1); g.add(l); return l; });
+  g.add(box(0.12, 0.08, 0.12, mat('#f3f0d8'), 0.02, 0.09, 0));                                                          // 치킨무
+  return g;
+}
+// 생맥주잔: 원점이 손잡이를 쥔 자리, 잔은 그 왼쪽
+function buildMug() {
+  const g = new THREE.Group(), glass = makeMat('#e8f4f8', { transparent: true, opacity: 0.2, roughness: 0.2, depthWrite: false });
+  const beer = cyl(0.105, 0.1, 0.27, mat('#f59a00'), 0, 0.135, 0), foam = cyl(0.115, 0.11, 0.07, mat('#fffdf4'), 0, 0.3, 0);
+  const cup = new THREE.Group(); cup.position.set(-0.17, -0.15, 0); cup.add(beer, foam, cyl(0.13, 0.12, 0.34, glass, 0, 0.17, 0));
+  for (const [w, h, x, y] of [[0.08, 0.035, 0.15, 0.24], [0.08, 0.035, 0.15, 0.08], [0.035, 0.19, 0.18, 0.16]]) cup.add(box(w, h, 0.05, glass, x, y, 0));
+  g.add(cup);
+  // left: 남은 맥주 1~0
+  g.userData.fill = (left) => { beer.scale.y = Math.max(0.03, left); beer.position.y = 0.135 * beer.scale.y; foam.position.y = 0.27 * beer.scale.y + 0.03; foam.scale.y = left > 0.05 ? 1 : 0.3; };
+  return g;
+}
+const drop = (o) => { o?.removeFromParent(); o?.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); };
+
+// 테이블에 앉아 먹기. player: createCharacter 가 돌려준 것
+export function createChicken(scene, player) {
   const p = CHICKEN_SHOP;
   const g = buildChickenShop();
   g.position.set(p.x, heightAt(p.x, p.z) - 0.05, p.z);
   g.rotation.y = p.rot;
+  const sets = CHICKEN_TABLES.map(([x, z]) => { const t = buildTable(); t.position.set(x, 0.05, z); g.add(t); return t; });
   g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
   scene.add(g);
   g.updateMatrixWorld(true);
@@ -131,41 +173,79 @@ export function createChicken(scene) {
   document.getElementById('labels').appendChild(el);
   const pos = new THREE.Vector3(p.x, heightAt(p.x, p.z) + 7, p.z);
   const v = new THREE.Vector3();
+  const tables = sets.map((t) => { const c = t.getWorldPosition(new THREE.Vector3()), s = t.localToWorld(new THREE.Vector3(0, 0, CHICKEN_SEAT)); return { x: c.x, z: c.z, seat: { x: s.x, z: s.z } }; });
+  let at = -1, kind = null, plate = null, mug = null, hand = null, cheer = 0;     // 앉은 테이블, 먹고 있는 것, 테이블 위의 접시·잔, 손에 든 것, '시원하다' 말풍선이 남은 초
+  const bubble = document.createElement('div'); bubble.className = 'speech'; bubble.style.display = 'none';
+  document.getElementById('labels').appendChild(bubble);
+  const put = (o, x, z) => { o.traverse((m) => { if (m.isMesh) m.castShadow = true; }); o.position.set(x, 0.75, z); sets[at].add(o); };
+  // 주문한 것을 내놓고 먹기 시작한다
+  function serve(id) {
+    if (at < 0) return;
+    cheer = 0; kind = id;
+    if (id === 'beer') { drop(mug); mug = hand = buildMug(); player.eat('beer', hand); }
+    else { drop(plate); plate = buildPlate(id); put(plate, 0, -0.12); hand = buildLeg(id); player.eat('chicken', hand); }
+  }
+  function leave() { player.eat(null); for (const o of [plate, mug, hand]) drop(o); plate = mug = hand = kind = null; cheer = 0; at = -1; bubble.style.display = 'none'; }
+  function update(dt, camera) {
+    if (at < 0) return;
+    cheer = Math.max(0, cheer - dt);
+    const t = player.eating;
+    if (kind === 'beer') {
+      if (t >= 0) mug.userData.fill(1 - Math.min(1, Math.max(0, (t - 1) / 1.7)));
+      if (t >= 3) cheer = 3;                                                            // 잔을 내리면서 한마디
+      if (t < 0) { mug.quaternion.identity(); put(mug, 0.5, 0.05); mug.position.y = 0.9; hand = kind = null; }   // 빈 잔은 테이블에
+    } else if (kind) {
+      const n = t < 0 ? BITES : Math.floor(t / (EAT_SEC.chicken / BITES));                 // 한 입마다 접시에서 하나씩 줄어든다
+      plate.userData.legs.forEach((l, i) => { if (i <= n) l.getObjectByName('meat').visible = false; });
+      if (t < 0) { drop(hand); hand = kind = null; } else hand.getObjectByName('meat').scale.y = eatPose('chicken', t).lift > 0.95 ? 1.05 : 1.35;
+    }
+    const text = cheer > 0 ? '으아!~ 정말 시원하다!!' : kind && kind !== 'beer' ? '냠냠! 맛있다!' : '';
+    v.copy(player.root.position); v.y += 2.2; v.project(camera);
+    const show = !!text && v.z < 1;
+    bubble.style.display = show ? '' : 'none';
+    if (show) { if (bubble.textContent !== text) bubble.textContent = text; bubble.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`; }
+  }
   function updateLabels(camera, show) {
     v.copy(pos).project(camera);
     const visible = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && camera.position.distanceTo(pos) < 60;
     el.style.display = visible ? '' : 'none';
     if (visible) el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
   }
-  return { updateLabels, entrance: { x: e.x, z: e.z } };
+  return {
+    updateLabels, update, serve, leave, tables, facing: p.rot, entrance: { x: e.x, z: e.z },
+    // 옆에 있는 테이블 번호, 없으면 -1
+    near(q) { let b = -1, d = 2; tables.forEach((t, i) => { const k = Math.hypot(q.x - t.x, q.z - t.z); if (k < d) { d = k; b = i; } }); return b; },
+    sit(i) { at = i; },
+    get seated() { return at >= 0; },
+    get busy() { return !!kind; },
+  };
 }
 
-// 메뉴 창: 포인트로 사서 바로 먹는 방식(보관함 없음). 먹은 횟수만 기록해요.
-export function createChickenUI(trade, body, toast, onChange, onEat) {
-  const eaten = { fried: 0, yangnyeom: 0 };
+// 주문하기: 포인트를 내고 먹은 횟수를 센다. 고르지 않았거나 모자라면 그대로 두고 까닭을 돌려준다
+export function order(wallet, eaten, id) {
+  const it = MENU.find((m) => m.id === id);
+  if (!it) return { ok: false, msg: '먼저 메뉴를 골라 주세요' };
+  if (!(wallet.points >= it.price)) return { ok: false, msg: `포인트가 모자라요 (${it.price}P 필요)` };
+  wallet.points -= it.price; eaten[id]++;
+  return { ok: true, msg: `${it.emoji} ${it.name} 나왔어요! (-${it.price}P)` };
+}
+
+// 메뉴 창: 하나를 고르고 주문하기를 누르면 테이블에 나온다(보관함 없음). 먹은 횟수만 기록해요.
+export function createChickenUI(trade, body, toast, onOrder) {
+  const eaten = Object.fromEntries(MENU.map((m) => [m.id, 0]));
+  let pick = null;
   function restore(s) { if (s && typeof s === 'object') for (const k of Object.keys(eaten)) eaten[k] = Math.max(0, Math.floor(Number(s[k]) || 0)); }
-  function buy(it) {
-    if (trade.wallet.points < it.price) return `포인트가 모자라요 (${it.price}P 필요)`;
-    trade.wallet.points -= it.price;
-    eaten[it.id]++;
-    onChange();
-    onEat?.(it);
-    return `${it.emoji} ${it.name} 냠냠! 맛있게 먹었어요 (-${it.price}P)`;
+  function draw() {
+    const it = MENU.find((m) => m.id === pick);
+    body.innerHTML = MENU.map((m) => `<label class="trow menu-row"><input type="radio" name="chicken-menu" value="${m.id}"${m.id === pick ? ' checked' : ''}><div><b>${m.emoji} ${m.name}</b><small>${m.price}P · ${m.desc} · 지금까지 ${eaten[m.id]}번</small></div></label>`).join('')
+      + `<button type="button" class="primary"${it ? '' : ' disabled'}>${it ? `주문하기 (${it.price}P)` : '메뉴를 골라 주세요'}</button>`;
   }
-  function render() {
-    body.replaceChildren(...MENU.map((it) => {
-      const row = document.createElement('div'); row.className = 'trow';
-      const info = document.createElement('div'); info.style.flex = '1';
-      const n = document.createElement('b'); n.textContent = `${it.emoji} ${it.name}`;
-      const s = document.createElement('small'); s.textContent = `${it.price}P · ${it.desc} · 지금까지 ${eaten[it.id]}번 먹었어요`;
-      info.append(n, s);
-      const btns = document.createElement('div'); btns.className = 'btns';
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = '먹기';
-      b.onclick = () => { toast(buy(it), 2200); render(); };
-      btns.append(b);
-      row.append(info, btns);
-      return row;
-    }));
-  }
-  return { render, restore, eaten };
+  body.addEventListener('change', (e) => { pick = e.target.value; draw(); body.querySelector('input:checked')?.focus(); });
+  body.addEventListener('click', (e) => {
+    if (!e.target.closest('.primary')) return;
+    const id = pick, r = order(trade.wallet, eaten, id);
+    toast(r.msg, 2000);
+    if (r.ok) onOrder(id);
+  });
+  return { render() { pick = null; draw(); }, restore, eaten };
 }

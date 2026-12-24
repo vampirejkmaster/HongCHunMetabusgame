@@ -4,6 +4,15 @@ import { makeMat } from './gfx.js';
 
 const mat = (color) => makeMat(color, { roughness: 0.8 });
 
+// 먹는 동작: t초에 손이 입까지 올라온 정도 lift(0~1), 잔을 기울인 정도 sip(0~1)
+export const BITES = 4, EAT_SEC = { chicken: 7.2, beer: 4 };
+const ramp = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+export function eatPose(kind, t) {
+  if (kind === 'beer') return { lift: ramp(0.2, 0.9, t) * (1 - ramp(2.9, 3.6, t)), sip: ramp(0.8, 1.2, t) * (1 - ramp(2.5, 2.9, t)) };
+  const one = EAT_SEC.chicken / BITES, p = (t % one) / one;                    // 한 입: 들고, 베어 물고, 내린다
+  return { lift: t >= EAT_SEC.chicken ? 0 : ramp(0, 0.3, p) * (1 - ramp(0.68, 0.98, p)), sip: 0 };
+}
+
 // opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기)
 export function createCharacter(opts = {}) {
   const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null, suit = false, longHair = false } = opts;
@@ -164,6 +173,8 @@ export function createCharacter(opts = {}) {
   arms[1].add(rod);
   tools.rod = rod;
   let tillOn = false, tillPhase = 0;
+  let eatKind = null, eatT = 0, held = null;      // 먹는 중: 'chicken' | 'beer', 지난 시간, 오른손에 든 것
+  const tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
   // ---------- 동작 ----------
   let walkPhase = 0;
@@ -211,9 +222,26 @@ export function createCharacter(opts = {}) {
   }
 
   function wave() { waveTime = 1.6; }
+  // 오른손에 든 것을 입으로 가져간다. 팔이 짧아서 어깨 자리도 앞쪽 안으로 옮긴다
+  function updateEat(dt) {
+    eatT += dt;
+    const { lift: k, sip } = eatPose(eatKind, eatT), arm = arms[1], rest = arm.userData.rest, beer = eatKind === 'beer';
+    const bite = beer ? 0 : Math.sin(eatT * 16) * 0.05 * Math.max(0, k - 0.8) * 5;     // 오물오물
+    arm.position.set(rest.x + (0.22 - rest.x) * k, rest.y + (beer ? 0.1 : 0.06) * k, 0.05 + (beer ? 0.1 : 0.14) * k);
+    arm.rotation.set(-0.95 - 1.35 * k + bite, 0, -0.45 * k);
+    if (held) held.quaternion.copy(arm.quaternion).invert().multiply(tilt.setFromAxisAngle(X, beer ? -1.15 * sip : -0.75 * k));   // 손이 돌아도 잔은 똑바로, 마실 때만 기운다
+    upper.rotation.x = beer ? -0.04 - 0.2 * sip : -0.04 + 0.1 * k + bite;
+    if (eatT >= EAT_SEC[eatKind]) eat(null);
+  }
+  function eat(kind, prop = null) {
+    if (held) arms[1].remove(held);
+    eatKind = kind; eatT = 0; held = kind ? prop : null;
+    if (held) { held.position.set(0, -0.44, 0); arms[1].add(held); }
+  }
   // 밭갈기: 두 팔을 들었다 내리찍고 허리를 함께 굽힌다 (update 뒤에 덮어쓴다)
   function updateTill(dt, speed01) {
     update(dt, speed01);
+    if (eatKind) updateEat(dt);
     if (!tillOn) return;
     tillPhase += dt * 7;
     const k = (Math.sin(tillPhase) + 1) / 2;   // 1 = 치켜듦
@@ -228,6 +256,8 @@ export function createCharacter(opts = {}) {
     setTool(id) { for (const [k, g] of Object.entries(tools)) g.visible = k === id; },
     sit(on, mode = 'chair') { sitWant = !!on; if (SIT[mode]) sitMode = mode; },
     get sitting() { return sitWant; },
+    eat,                                      // eat('chicken' | 'beer', 손에 들 모형), eat(null) 이면 그만 먹는다
+    get eating() { return eatKind ? eatT : -1; },   // 먹기 시작한 뒤 지난 초, 안 먹으면 -1
     bow(sec = 1.6) { bowTime = sec; },        // 잠깐 공손히 인사
     holdBow(on) { bowHold = !!on; },          // 풀 때까지 인사한 자세 유지
   };
