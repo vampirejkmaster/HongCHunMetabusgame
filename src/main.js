@@ -1275,7 +1275,7 @@ const NINE = Object.fromEntries([MIYAKGOL, YONGSO].map((zone) => [zone.id, Objec
     trade.wallet.points += NINE_REWARD; saveNine(zone.id, { done: true }); refreshHud();
     return true;
   },
-}), { zone, sound: createWalkSound(zone.flow) })]));
+}), { zone, sound: createWalkSound(zone.music, zone.flow) })]));
 // 산책하는 동안은 버튼을 모두 숨기고 전체 화면으로 본다. 화면을 누르면 나가기와 소리 버튼이 4초 동안 나온다
 let peekTimer = 0;
 function peekWalk() {
@@ -1297,7 +1297,7 @@ function travelNine(id) {
   playBusRide(faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id); });
 }
 function enterNine(id) {
-  const { zone } = NINE[id], start = zone.stops[0];
+  const { zone, sound } = NINE[id], start = zone.stops[0];
   area = id;
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.visible = true;
@@ -1309,7 +1309,7 @@ function enterNine(id) {
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
-  NINE[id].show(); playing = true; placeCamera(true);
+  NINE[id].show(); playing = true; placeCamera(true); sound.rewind();
   toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 나가기 버튼이 나와요', 5000);
 }
 function leaveNine() {
@@ -1566,10 +1566,10 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   }
 });
 
-// ---------- 소리: 첫 화면 음악과 9경의 물소리. 마을·버스·쉬는 의자에는 아직 음악이 없다 ----------
+// ---------- 소리: 첫 화면 음악과 9경의 산책 음악·물소리. 마을·버스·쉬는 의자에는 아직 음악이 없다 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
-let bgmAt = '';              // 9경에서는 구역마다 물소리
+let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
 function syncBgm() {
   if (playing) { titleSong?.end(); titleSong = null; }
   titleSong?.set(!muted && !document.hidden);
