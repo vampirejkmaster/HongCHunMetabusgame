@@ -1,4 +1,4 @@
-// ✨ 빛 효과 8가지. 하나씩 켜고 끌 수 있다(목록과 기본값은 gfx-rules.js 의 LIGHTS).
+// ✨ 빛 효과 8가지. 하나씩 켜고 끌 수 있다(목록·기본값·자동 규칙은 gfx-rules.js).
 // 그림자·빛 입자는 장면 안에서, 나머지는 다 그린 화면 위에 한 번 더 입힌다. 입힐 것이 없으면 예전처럼 바로 그린다
 import * as THREE from 'three';
 
@@ -149,18 +149,19 @@ export function createLights({ renderer, scene, camera, sun, hemi, on }) {
   return { render };
 }
 
-// 켜고 끄는 목록. list: LIGHTS, onChange: 바꾼 뒤(저장)
-export function createLightUI(body, list, on, onChange) {
+// 켜고 끄는 목록. list: LIGHTS, on: 지금 켜진 것, picked: 직접 고른 값(비면 자동), onChange: 바꾼 뒤(적용·저장)
+export function createLightUI(body, list, on, picked, onChange) {
+  const sync = () => { for (const r of body.querySelectorAll('[data-light]')) { const v = String(on[r.dataset.light]); if (r.getAttribute('aria-checked') !== v) r.setAttribute('aria-checked', v); } };
   function render() {
     body.innerHTML = list.map((l) => `<button type="button" class="light-row" role="switch" data-light="${l.id}" aria-checked="${on[l.id]}"><span><b>${l.icon} ${l.name}</b><small>${l.note}</small></span><i aria-hidden="true"></i></button>`).join('')
-      + '<div class="btns light-all"><button type="button" data-light-all="1">모두 켜기</button><button type="button" data-light-all="">모두 끄기</button></div>';
+      + '<div class="btns light-all"><button type="button" data-light-all="auto">기본(자동)</button><button type="button" data-light-all="1">모두 켜기</button><button type="button" data-light-all="">모두 끄기</button></div>';
   }
   body.addEventListener('click', (e) => {
     const b = e.target.closest('[data-light]'), all = e.target.closest('[data-light-all]');
-    if (b) { on[b.dataset.light] = !on[b.dataset.light]; b.setAttribute('aria-checked', String(on[b.dataset.light])); }
-    else if (all) { for (const l of list) on[l.id] = !!all.dataset.lightAll; for (const r of body.querySelectorAll('[data-light]')) r.setAttribute('aria-checked', String(!!all.dataset.lightAll)); }
+    if (b) picked[b.dataset.light] = !on[b.dataset.light];
+    else if (all) for (const l of list) { if (all.dataset.lightAll === 'auto') delete picked[l.id]; else picked[l.id] = !!all.dataset.lightAll; }
     else return;
-    onChange();
+    onChange(); sync();
   });
-  return { render };
+  return { render, sync };
 }

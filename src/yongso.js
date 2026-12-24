@@ -40,6 +40,7 @@ export const YONGSO = {      // face: 앉아서 바라볼 쪽 · sit: 앉는 자
   id: 'yongso', name: '용소계곡', button: '🏞️ 홍천 9경 용소계곡', at: YS, stops: STOPS, items: ITEMS, createWalk, waterAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.16, face: FEET, sit: 'edge', music: './assets/music/yongso.mp3', flow: 2,
   mood: { sky: '#cfe5ea', light: 1.75, hemi: 1.35, fogNear: 34, fogFar: 112, text: '☀️ 맑은 낮 · 물비늘' },
+  lights: { fog: false, rays: true },      // 맑은 낮, 바위벽 사이로 드는 햇살 (gfx-rules.js 의 lightsNow)
   act: { label: '🦶 물에 발 담그기', toast: '🦶 물이 시원해요. 작은 물고기가 다가와요' },
   again: '다시 걸어 주셔서 반가워요. 계곡물은 오늘도 바위를 돌아 흐릅니다.',
   liftAt: (x, z) => pathY(x, z) + 0.16 * nearBridge(x, z),
