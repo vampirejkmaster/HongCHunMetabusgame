@@ -1,6 +1,5 @@
 // 버스를 타고 이동할 때 5초 동안 보여 주는 "창밖 풍경" 장면. 그림 파일 없이 그 자리에서 그려요.
-// 지금 계절(봄·여름·가을·겨울)과 날씨(맑음·흐림·안개·비·눈)에 맞는 풍경과 편안한 음악이 나오고, "바로 이동" 버튼으로 건너뛸 수 있어요.
-import { playScenery } from './music.js';
+// 지금 계절(봄·여름·가을·겨울)과 날씨(맑음·흐림·안개·비·눈)에 맞는 풍경이 나오고, "바로 이동" 버튼으로 건너뛸 수 있어요.
 
 const DURATION = 5000;
 const INTRO_DURATION = 6500;
@@ -48,7 +47,6 @@ export function playBusRide(fromName, toName, env = {}) {
     const g = cv.getContext('2d');
     const start = performance.now();
     let done = false, raf;
-    const music = playScenery({ season, kind, travel: intro });
 
     const ridge = (t, speed, base, amp, color, seed) => {
       g.fillStyle = color;
@@ -205,7 +203,6 @@ export function playBusRide(fromName, toName, env = {}) {
     }
     function finish() {
       if (done) return; done = true; cancelAnimationFrame(raf);
-      music.stop(0.6);
       wrap.remove(); resolve();
     }
     skip.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
