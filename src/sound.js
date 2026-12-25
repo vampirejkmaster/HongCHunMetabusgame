@@ -77,6 +77,7 @@ export function createSound() {
       if (!on || !b || ctx.state !== 'running') return;
       const t = ctx.currentTime, src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = b; g.gain.value = E.vol; src.connect(g); g.connect(out); src.start(t);
+      if (E.duck === 1) return;                                    // 다른 효과음이 줄여 둔 음악을 되돌리지 않게
       duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(E.duck, t, 0.02); duck.gain.setTargetAtTime(1, t + b.duration * 0.85, 0.25);
     },
   };
