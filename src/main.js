@@ -38,6 +38,7 @@ import { YONGSO } from './yongso.js';
 import { SALDUN } from './saldun.js';
 import { GARYEONG } from './garyeong.js';
 import { SUTASA } from './sutasa.js';
+import { SAMBONG } from './sambong.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -137,7 +138,7 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA };      // 땅이 평평하지 않은 9경
+const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -1035,7 +1036,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA]) { // 홍천 9경: 지금은 다섯 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG]) { // 홍천 9경: 지금은 여섯 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1323,7 +1324,7 @@ function leaveBazaar() {
 // ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
   onFinish() {
@@ -1402,7 +1403,7 @@ function updateNine(dt) {
     const q = player.root.position, w = waterAt(q.x - at.x, q.z - at.z), dx = w.x + at.x - q.x, dz = w.z + at.z - q.z;
     bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)), (now9.zone.shut ?? now9.zone.hush)?.(now9.walk));
   }
-  const act = now9.walk.act ?? 0, { bellAt } = now9.zone; if (rung < bellAt && act >= bellAt) bgm?.bell?.(); rung = act;      // 수타사의 종
+  const act = now9.walk.act ?? 0, { bellAt, chime } = now9.zone; if (rung < bellAt && act >= bellAt) bgm?.bell?.(chime); rung = act;      // 수타사의 종, 삼봉약수의 거품
   const now = performance.now(), ease = (k) => 1 - Math.exp(-dt * k);
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;
   if (wheelSpin) { const d = wheelSpin * ease(7); camYaw += d; wheelSpin = Math.abs(wheelSpin) < 0.003 ? 0 : wheelSpin - d; }
@@ -1672,7 +1673,7 @@ function frame() {
   homes.setBoxes(farm.state.storage.boxes.length);
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
-  seasonscape.update(dt, gazeNow() > 0.6);
+  seasonscape.update(dt, gazeNow() > 0.6 || !!NINE[area]?.zone.autumn);      // 늘 가을인 삼봉약수에는 봄 꽃잎이 날리지 않게
   mp.update(dt);
   updateElderGate(dt);
   if (playing) {

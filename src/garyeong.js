@@ -59,7 +59,7 @@ function fallSheet(x0, top, w, out) {
   }
   geo.computeVertexNormals(); return geo;
 }
-const softDot = (rgb) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${rgb},.8)`); g.addColorStop(0.45, `rgba(${rgb},.3)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+export const softDot = (rgb) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${rgb},.8)`); g.addColorStop(0.45, `rgba(${rgb},.3)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
 
 export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면이 어두워지고 음악이 잦아든다) · shot 의 talk: 이야기 글을 숨기지 않는 장면
   id: 'garyeong', name: '가령폭포', button: '💦 홍천 9경 가령폭포', at: GR, stops: STOPS, items: ITEMS, createWalk, waterAt, ground: groundY,
