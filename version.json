@@ -1,5 +1,5 @@
 {
- "version": "c60d0c1b0b",
+ "version": "e3d783322a",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -27,6 +27,8 @@
   "src/fishing.js",
   "src/game-season.js",
   "src/game-time.js",
+  "src/garyeong-rules.js",
+  "src/garyeong.js",
   "src/gfx-assets.js",
   "src/gfx-rules.js",
   "src/gfx.js",
