@@ -1,5 +1,5 @@
 // 🍃 홍천 9경 산책의 공통 화면: 이야기 글, 도장 카드, 빛나는 고리와 자연 조각. 갈 때 그리고(show) 떠나면 지운다(hide)
-// 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js, saldun.js)
+// 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js, saldun.js, garyeong.js)
 import * as THREE from 'three';
 import { disposeModel } from './gfx.js';
 import { NINE_REWARD } from './nine-walk.js';
@@ -13,7 +13,8 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   const card = document.createElement('div'); card.className = 'nine-card hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', `${name} 산책을 마쳤어요`);
   card.innerHTML = `<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>${name}</b></div><h2>${name} 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>`
     + '<div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
-  document.body.append(panel, card);
+  const lids = document.createElement('div'); lids.className = 'nine-lids hidden'; lids.setAttribute('aria-hidden', 'true');      // 눈꺼풀: zone.shut 이 있는 곳에서 눈을 감고 뜬다
+  document.body.append(panel, lids, card);
   const closeCard = () => card.classList.add('hidden');
   card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); restart(); });
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
@@ -73,7 +74,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
     if (!g) return;
     scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
     g = walk = animate = null; rings = []; gems = [];
-    panel.classList.add('hidden'); closeCard();
+    panel.classList.add('hidden'); lids.classList.add('hidden'); closeCard();
   }
   function restart() { walk = zone.createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
   return {
@@ -90,6 +91,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
       }
       rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = m.userData.y + 0.12 * Math.sin(time * 2 + i); });
+      const shut = zone.shut?.(walk) ?? 0; lids.classList.toggle('hidden', !shut); if (shut) lids.style.setProperty('--shut', shut);
       animate(dt, time, walk);
     },
   };
