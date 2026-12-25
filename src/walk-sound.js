@@ -11,15 +11,27 @@ function drops(ctx, out, from, to, flow) {
   }
 }
 
+// 절의 종: 낮은 '솔'(음악과 어울리는 음)이 천천히 맥놀이를 치며 14초쯤 남는다. [높이, 크기, 남는 초]
+const BELL = [[98, 0.5, 14], [196, 1, 14], [196.7, 0.8, 14], [392, 0.55, 9], [393.1, 0.4, 9], [588, 0.25, 6], [784, 0.16, 4], [1047, 0.12, 2.2], [1610, 0.08, 0.9]], BELL_VOL = 0.035;
+function strike(ctx, out) {
+  const t = ctx.currentTime + 0.02;
+  for (const [f, v, d] of BELL) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * BELL_VOL, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+  }
+}
+
 // flow: 물살. 클수록 물방울이 잦고 굵다
 export function createWalkSound(url, flow = 1) {
-  let ctx = null, el, music, water, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0;
+  let ctx = null, el, music, water, chime, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0;
   function start() {
     clearTimeout(off);
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       el = new Audio(url); el.loop = true;
       music = ctx.createGain(); music.gain.value = 0; ctx.createMediaElementSource(el).connect(music); music.connect(ctx.destination);
+      chime = ctx.createGain(); chime.connect(ctx.destination);
       water = ctx.createGain(); water.gain.value = 0; pan = ctx.createStereoPanner?.() ?? null;
       if (pan) { water.connect(pan); pan.connect(ctx.destination); } else water.connect(ctx.destination);
     }
@@ -34,14 +46,15 @@ export function createWalkSound(url, flow = 1) {
     rewind() { if (el) el.currentTime = 0; },
     play() {
       try {
-        start(); fade(music, MUSIC, 0.8); hush = 0;
+        start(); fade(music, MUSIC, 0.8); fade(chime, 1, 0.05); hush = 0;
         clearInterval(timer); wet = 0;
         timer = setInterval(() => { const t = ctx.currentTime; if (near > 0.01 && wet < t + 1) { wet = Math.max(wet, t + 0.02); drops(ctx, water, wet, t + 1.4, flow); wet = t + 1.4; } }, 300);
       } catch {}
       return {
-        // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽). shut: 눈을 감은 정도(0~1). 음악이 잦아들고 물소리가 두 배로 커진다
+        // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽). shut: 눈을 감거나 종소리를 듣는 정도(0~1). 음악이 잦아들고 물소리가 두 배로 커진다
         setWater(v, p, shut = 0) { near = v; if (!ctx) return; fade(water, v * WATER * (1 + shut), 0.5); if (shut !== hush) { hush = shut; fade(music, MUSIC * (1 - 0.92 * shut), 0.25); } pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
-        stop() { clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
+        bell() { if (ctx) strike(ctx, chime); },
+        stop() { clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(chime, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
       };
     },
   };

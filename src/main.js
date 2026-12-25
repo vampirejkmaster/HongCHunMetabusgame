@@ -37,6 +37,7 @@ import { MIYAKGOL } from './miyakgol.js';
 import { YONGSO } from './yongso.js';
 import { SALDUN } from './saldun.js';
 import { GARYEONG } from './garyeong.js';
+import { SUTASA } from './sutasa.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -136,7 +137,7 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG };      // 땅이 평평하지 않은 9경
+const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -656,7 +657,7 @@ function updatePlayer(dt) {
 
   sunFollow(p);
 }
-function sunFollow(p) { sun.position.set(p.x + 20, p.y + 30, p.z + 12); sun.target.position.copy(p); }
+function sunFollow(p, [x, y, z] = [20, 30, 12]) { sun.position.set(p.x + x, p.y + y, p.z + z); sun.target.position.copy(p); }
 
 // ---------- 재배 창 ----------
 const farmPanel = document.getElementById('farm-panel');
@@ -1034,7 +1035,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG]) { // 홍천 9경: 지금은 네 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA]) { // 홍천 9경: 지금은 다섯 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1322,7 +1323,7 @@ function leaveBazaar() {
 // ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
   onFinish() {
@@ -1378,16 +1379,16 @@ function walkNine(dt) {
   const p = player.root.position, { zone } = NINE[area];
   if (!riding) NINE[area].update(dt);
   const w = NINE[area].walk, a = w.at, still = riding || w.resting || w.standing || w.finished;
-  sitting = w.resting; player.sit(sitting, zone.pose?.(w.act) ?? zone.sit ?? 'floor');      // 샘 앞이나 너래바위에서는 물가에, 평상에는 걸터앉았다가 눕는다
+  const pose = zone.pose?.(w.act) ?? zone.sit ?? 'floor'; sitting = w.resting && pose !== 'stand'; player.sit(sitting, pose);      // 샘 앞이나 너래바위에서는 물가에, 평상에는 걸터앉았다가 눕는다. 종 앞에서는 선다
   player.root.visible = gazeNow() < 0.45;                        // 눈 속에서 볼 때는 내 모자가 가리지 않게
   p.set(zone.at.x + a.x, zone.liftAt(a.x, a.z), zone.at.z + a.z);
   facing = w.resting ? Math.atan2(zone.face.x - a.x, zone.face.z - a.z) : a.yaw;
   player.root.rotation.y += Math.atan2(Math.sin(facing - player.root.rotation.y), Math.cos(facing - player.root.rotation.y)) * Math.min(1, dt * 4);
   player.update(dt, still ? 0 : 0.6);
-  sunFollow(p);
+  sunFollow(p, zone.sunAt);
 }
 // 산책 화면: 길과 볼거리 쪽으로 천천히 돈다. 직접 둘러본 뒤 8초는 그대로 둔다
-let lookAt = -Infinity, wheelSpin = 0;
+let lookAt = -Infinity, wheelSpin = 0, rung = 0;
 function updateNine(dt) {
   const now9 = playing ? NINE[area] : null, on = !!now9;
   weather.setMood(on ? now9.zone.mood : null);
@@ -1399,8 +1400,9 @@ function updateNine(dt) {
   const { at, waterAt } = now9.zone;
   if (bgm?.setWater) {              // 물이 화면 오른쪽에 있으면 오른쪽에서 들린다
     const q = player.root.position, w = waterAt(q.x - at.x, q.z - at.z), dx = w.x + at.x - q.x, dz = w.z + at.z - q.z;
-    bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)), now9.zone.shut?.(now9.walk));
+    bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)), (now9.zone.shut ?? now9.zone.hush)?.(now9.walk));
   }
+  const act = now9.walk.act ?? 0, { bellAt } = now9.zone; if (rung < bellAt && act >= bellAt) bgm?.bell?.(); rung = act;      // 수타사의 종
   const now = performance.now(), ease = (k) => 1 - Math.exp(-dt * k);
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;
   if (wheelSpin) { const d = wheelSpin * ease(7); camYaw += d; wheelSpin = Math.abs(wheelSpin) < 0.003 ? 0 : wheelSpin - d; }
