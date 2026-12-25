@@ -1,4 +1,4 @@
-// 게임 음악(마을·장터·강)과 효과음. 효과음이 날 때는 음악이 잠깐 작아져서 묻히지 않는다
+// 게임 음악(마을·장터·강)과 효과음. 효과음이 날 때는(밭 가는 소리는 빼고) 음악이 잠깐 작아져서 묻히지 않는다
 // 첫 화면 음악은 title-music.js, 9경의 음악·물소리는 walk-sound.js
 // len: 한 바퀴 길이(초). 파일 앞뒤에는 이어지는 부분이 PAD초씩 덧붙어 있어, 가운데만 되풀이하면 빈틈이 없다
 const PAD = 0.2;
@@ -9,7 +9,7 @@ export const SONGS = {
 };
 // duck: 소리가 나는 동안 음악을 몇 배로 줄이나
 export const EFFECTS = {
-  till: { url: './assets/sfx/se_till_soil.wav', vol: 1, duck: 0.4 },
+  till: { url: './assets/sfx/se_till_soil.wav', vol: 0.13, duck: 1 },      // 0.9초마다 되풀이되므로 음악보다 작게, 음악은 줄이지 않는다
   stone: { url: './assets/sfx/se_clear_stone.wav', vol: 1, duck: 0.35 },
   harvest: { url: './assets/sfx/se_harvest_pop.wav', vol: 0.9, duck: 0.35 },
   click: { url: './assets/sfx/se_ui_click.wav', vol: 1, duck: 0.5 },
@@ -77,6 +77,7 @@ export function createSound() {
       if (!on || !b || ctx.state !== 'running') return;
       const t = ctx.currentTime, src = ctx.createBufferSource(), g = ctx.createGain();
       src.buffer = b; g.gain.value = E.vol; src.connect(g); g.connect(out); src.start(t);
+      if (E.duck === 1) return;                                    // 다른 효과음이 줄여 둔 음악을 되돌리지 않게
       duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(E.duck, t, 0.02); duck.gain.setTargetAtTime(1, t + b.duration * 0.85, 0.25);
     },
   };
