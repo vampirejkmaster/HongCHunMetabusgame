@@ -1,5 +1,5 @@
 {
- "version": "bdb9f3eeb2",
+ "version": "481237e402",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -74,6 +74,8 @@
   "src/rooms.js",
   "src/saldun-rules.js",
   "src/saldun.js",
+  "src/sambong-rules.js",
+  "src/sambong.js",
   "src/save.js",
   "src/seasonscape.js",
   "src/seed-ring.js",
