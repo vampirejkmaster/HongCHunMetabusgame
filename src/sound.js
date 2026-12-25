@@ -16,7 +16,7 @@ export const EFFECTS = {
 };
 // 지금 있는 곳에 맞는 음악. chicken: 두촌치킨까지의 거리, now: 지금 나오는 음악(가게 앞을 오갈 때 자꾸 바뀌지 않게 12 안에서 켜고 16 밖에서 끈다)
 export function songFor(area, chicken = Infinity, now = null) {
-  if (area === 'miyakgol' || area === 'yongso' || area === 'saldun' || area === 'garyeong' || area === 'sutasa') return null;      // 9경은 자기 음악이 있다
+  if (area === 'miyakgol' || area === 'yongso' || area === 'saldun' || area === 'garyeong' || area === 'sutasa' || area === 'sambong') return null;      // 9경은 자기 음악이 있다
   if (area === 'bazaar' || area === 'gmarket') return 'market';
   if (area === 'fishing' || area === 'festival') return 'river';
   if (area === 'duchon' && chicken < (now === 'market' ? 16 : 12)) return 'market';
