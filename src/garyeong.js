@@ -6,13 +6,13 @@ import { makeSign } from './signs.js';
 import { GR, TRAIL, STREAM, POOL, FALLS, WATER_Y, HALF, CLIFF, BRIDGE, SIGN, REST, ROCK, VIEW, STOPS, ITEMS, TREES, LOOK_EYE, VIEW_EYE, edgeOf, hillOf, groundY, cliffTop, notch, nearCamera, createWalk, waterAt, shutOf, lookUp, viewShot } from './garyeong-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
 
-const LEAF = { spring: ['#3f7348', '#8fc06a', '#5f9a50'], summer: ['#2f6340', '#5a9a48', '#3f8044'], autumn: ['#4a7048', '#d08a35', '#bd5530'], winter: ['#486555', '#8f8875', '#74826f'] };
-const GRASS = { spring: '#77a058', summer: '#5f8c4a', autumn: '#988650', winter: '#979a84' };
-const ROCKS = ['#83867f', '#74776f', '#8f8b80', '#7b7e77'], MOSS = '#64824c', WET = ['#5d6664', '#545d5d'];
+export const LEAF = { spring: ['#3f7348', '#8fc06a', '#5f9a50'], summer: ['#2f6340', '#5a9a48', '#3f8044'], autumn: ['#4a7048', '#d08a35', '#bd5530'], winter: ['#486555', '#8f8875', '#74826f'] };
+export const GRASS = { spring: '#77a058', summer: '#5f8c4a', autumn: '#988650', winter: '#979a84' };
+export const ROCKS = ['#83867f', '#74776f', '#8f8b80', '#7b7e77'], MOSS = '#64824c', WET = ['#5d6664', '#545d5d'];
 const face = (y) => CLIFF.r + 0.13 * y;                                   // 절벽 면: 위로 갈수록 조금 물러난다
 const mesh = (pos, col) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo; };
 // 점들의 줄을 세모 그물로. paint(점 셋) → 색
-function facets(rows, rand, paint) {
+export function facets(rows, rand, paint) {
   const pos = [], col = [], color = new THREE.Color();
   const tri = (...p) => { color.set(paint(p)).offsetHSL(0, 0, (rand() - 0.5) * 0.045); for (const o of p) { pos.push(o[0], o[1], o[2]); col.push(color.r, color.g, color.b); } };
   for (let j = 1; j < rows.length; j++) for (let i = 1; i < rows[j].length; i++) {
@@ -21,7 +21,7 @@ function facets(rows, rand, paint) {
   }
   return mesh(pos, col);
 }
-const pick = (list, rand) => list[Math.floor(rand() * list.length)], mean = (p, k) => (p[0][k] + p[1][k] + p[2][k]) / 3;
+export const pick = (list, rand) => list[Math.floor(rand() * list.length)], mean = (p, k) => (p[0][k] + p[1][k] + p[2][k]) / 3;
 // 숲 바닥과 둘레의 산: 가운데는 촘촘하고 먼 쪽은 성긴 그물
 function forestFloor(season, rand) {
   const N = 50, at = (i) => { const v = i / N; return 128 * (0.55 * v + 0.45 * v ** 3); }, rows = [], grass = GRASS[season] ?? GRASS.summer;
