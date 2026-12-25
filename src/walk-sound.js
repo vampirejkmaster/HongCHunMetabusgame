@@ -13,7 +13,7 @@ function drops(ctx, out, from, to, flow) {
 
 // flow: 물살. 클수록 물방울이 잦고 굵다
 export function createWalkSound(url, flow = 1) {
-  let ctx = null, el, music, water, pan, timer = 0, off = 0, near = 0, wet = 0;
+  let ctx = null, el, music, water, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0;
   function start() {
     clearTimeout(off);
     if (!ctx) {
@@ -34,13 +34,13 @@ export function createWalkSound(url, flow = 1) {
     rewind() { if (el) el.currentTime = 0; },
     play() {
       try {
-        start(); fade(music, MUSIC, 0.8);
+        start(); fade(music, MUSIC, 0.8); hush = 0;
         clearInterval(timer); wet = 0;
         timer = setInterval(() => { const t = ctx.currentTime; if (near > 0.01 && wet < t + 1) { wet = Math.max(wet, t + 0.02); drops(ctx, water, wet, t + 1.4, flow); wet = t + 1.4; } }, 300);
       } catch {}
       return {
-        // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽)
-        setWater(v, p) { near = v; if (!ctx) return; fade(water, v * WATER, 0.5); pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
+        // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽). shut: 눈을 감은 정도(0~1). 음악이 잦아들고 물소리가 두 배로 커진다
+        setWater(v, p, shut = 0) { near = v; if (!ctx) return; fade(water, v * WATER * (1 + shut), 0.5); if (shut !== hush) { hush = shut; fade(music, MUSIC * (1 - 0.92 * shut), 0.25); } pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
         stop() { clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
       };
     },

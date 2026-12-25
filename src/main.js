@@ -36,6 +36,7 @@ import { NINE_REWARD, cleanRecord } from './nine-walk.js';
 import { MIYAKGOL } from './miyakgol.js';
 import { YONGSO } from './yongso.js';
 import { SALDUN } from './saldun.js';
+import { GARYEONG } from './garyeong.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -135,7 +136,7 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const HILLY = { yongso: YONGSO, saldun: SALDUN };      // 땅이 평평하지 않은 9경
+const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -246,7 +247,7 @@ function placeCamera(instant) {
   camera.lookAt(camLook);
   gazeCamera();
 }
-// 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기)
+// 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기, 가령폭포)
 const shotNow = () => NINE[area]?.zone.shot?.(NINE[area].walk) ?? null;
 const gazeNow = () => { const s = shotNow(); return s?.sky ? s.k : 0; };      // 하늘만 보는 정도. 이때는 사람·반딧불·꽃잎을 숨긴다
 const eyeCam = new THREE.PerspectiveCamera();
@@ -1033,7 +1034,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN]) { // 홍천 9경: 지금은 세 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG]) { // 홍천 9경: 지금은 네 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1321,7 +1322,7 @@ function leaveBazaar() {
 // ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
   onFinish() {
@@ -1390,7 +1391,7 @@ let lookAt = -Infinity, wheelSpin = 0;
 function updateNine(dt) {
   const now9 = playing ? NINE[area] : null, on = !!now9;
   weather.setMood(on ? now9.zone.mood : null);
-  document.body.classList.toggle('nine-sky', shotNow()?.k > 0.2);      // 하늘이나 협곡을 올려다보는 동안은 글도 숨긴다
+  const s9 = shotNow(); document.body.classList.toggle('nine-sky', s9?.k > 0.2 && !s9.talk);      // 하늘이나 협곡을 올려다보는 동안은 글도 숨긴다
   if (!on && document.body.classList.contains('nine-walk')) setFull(false);      // 버스를 타고 가는 동안에는 전체 화면을 그대로 둔다
   document.body.classList.toggle('nine-walk', on);
   for (const z of Object.values(NINE)) if (z !== now9) z.hide();
@@ -1398,7 +1399,7 @@ function updateNine(dt) {
   const { at, waterAt } = now9.zone;
   if (bgm?.setWater) {              // 물이 화면 오른쪽에 있으면 오른쪽에서 들린다
     const q = player.root.position, w = waterAt(q.x - at.x, q.z - at.z), dx = w.x + at.x - q.x, dz = w.z + at.z - q.z;
-    bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)));
+    bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)), now9.zone.shut?.(now9.walk));
   }
   const now = performance.now(), ease = (k) => 1 - Math.exp(-dt * k);
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;

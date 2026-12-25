@@ -603,6 +603,11 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-walk #toast { top: calc(max(10px, env(safe-area-inset-top)) + 52px); bottom: auto; }
 .nine-walk.nine-peek #act-btn, .nine-walk.nine-peek #btn-sound { visibility: visible; }
 .nine-walk.nine-sky :is(.nine-story, #toast, #act-btn, #btn-sound) { visibility: hidden; }
+/* 눈 감고 듣기: 위아래 눈꺼풀이 덮인다 */
+.nine-lids { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
+.nine-lids::before, .nine-lids::after { content: ''; position: absolute; left: -30%; right: -30%; height: 75%; background: #060908; box-shadow: 0 0 60px 40px #060908; }
+.nine-lids::before { bottom: 100%; border-radius: 0 0 50% 50%; transform: translateY(calc(var(--shut) * 100% + (var(--shut) - 1) * 120px)); }
+.nine-lids::after { top: 100%; border-radius: 50% 50% 0 0; transform: translateY(calc(var(--shut) * -100% + (1 - var(--shut)) * 120px)); }
 .nine-walk .nine-story { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px); }
 @media (max-height: 480px) { .nine-stamp { display: none; } }
 @media (prefers-reduced-motion: reduce) { .nine-story.on { animation: none; } }
