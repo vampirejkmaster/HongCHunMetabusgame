@@ -1,4 +1,4 @@
-// 🎨 코드로 그리는 무늬(프로시저럴 텍스처)의 계산: 숲 바닥, 흙길, 나뭇결. THREE·화면을 쓰지 않는다 (시험: node tools/test-texture.mjs)
+// 🎨 코드로 그리는 무늬(프로시저럴 텍스처)의 계산: 숲 바닥, 흙길, 나뭇결, 회벽, 기와. THREE·화면을 쓰지 않는다 (시험: node tools/test-texture.mjs)
 // 돌려주는 값은 { w, h, data(RGBA) }. 색은 바탕색에 곱하는 배율이고, 1.3배까지 담으려고 GAIN 으로 나눠 둔다(재질 색에서 다시 곱한다)
 import { random } from './tree-rules.js';
 
@@ -42,4 +42,16 @@ export function woodTile(w = 256, h = 64) {
     let bend = 0, dark = 0; for (const [x, y] of knots) { const r = Math.hypot((u - x) * 7, (v - y) * 2.2); bend += 0.16 * (v - y) * Math.exp(-r * r * 2); dark = Math.max(dark, 1 - ramp(0.1, 0.3, r)); }
     const y = v - bend, k = (0.78 + 0.16 * a(u, y) + 0.3 * b(u, y) + 0.12 * f(u, y)) * (1 - 0.45 * dark); return [k, k * 0.98, k * 0.94, 1];
   }).out();
+}
+// 회벽: 은은한 얼룩과 흙손 자국, 잔 티
+export function plasterTile(N = 128) {
+  const rand = random(53), a = tileNoise(31, 3, 3), b = tileNoise(32, 9, 14), d = tileNoise(33, 40, 40);
+  const c = canvas(N, N, (u, v) => { const k = 0.84 + 0.14 * a(u, v) + 0.1 * b(u, v) + 0.08 * d(u, v); return [k, k * 0.995, k * 0.98, 1]; });
+  for (let i = 0; i < 70; i++) { const g = 0.74 + rand() * 0.2; speck(c, rand() * N, rand() * N, 0.8 + rand() * 1.4, 0.8 + rand(), rand() * 3, [g, g, g], 0.5); }
+  return c.out();
+}
+// 기와 한 줄: u 는 처마를 따라(한 장에 둥근 기와 둘), v 는 아래(0)에서 위(1). 위쪽은 윗줄에 덮여 어둡다
+export function roofTile(N = 64) {
+  const a = tileNoise(41, 4, 3), d = tileNoise(42, 24, 24);
+  return canvas(N, N, (u, v) => { const q = (u * 2) % 1, round = Math.sin(Math.PI * q) ** 0.6, k = (0.62 + 0.5 * round) * (1.06 - 0.3 * ramp(0.55, 1, v)) * (0.9 + 0.12 * a(u, v) + 0.12 * d(u, v)); return [k, k, k * 1.02, 1]; }).out();
 }

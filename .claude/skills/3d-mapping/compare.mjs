@@ -1,9 +1,11 @@
 // 9경 한 곳을 공개본(origin/main)과 지금 작업본으로 번갈아 띄워 같은 장면을 찍고 속도를 잰다. 저장소 맨 위 폴더에서 실행한다
 // node .claude/skills/3d-mapping/compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]... [--cpu] [--new-only]
+//   구역 id 를 home 으로 적으면 두촌면의 내 집을 찍는다. 이때는 --cam 이 꼭 있어야 하고, 좌표는 집 가운데·집 앞 땅이 기준이다
 //   --cam 보는 자리:바라볼 곳 (구역 안 좌표). 명소에 서 있는 장면과 물가 장면은 저절로 찍는다
+//   --hour 21 게임 시각을 정한다 · --season winter 게임 계절을 정한다(spring, summer, autumn, winter)
 //   --cpu 그래픽카드를 쓰지 않고 천천히 그린다. 속도는 재지 않는다 · --new-only 작업본만 찍는다
 // 결과: <저장 폴더>/<구역>-비교.png (위 줄 공개본, 아래 줄 작업본)
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { spawn, execFileSync } from 'node:child_process';
 
 const [zone, out, ...rest] = process.argv.slice(2), opt = (k) => rest.flatMap((v, i) => (v === k ? [rest[i + 1]] : []));
 if (!zone || !out) { console.error('사용: compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]'); process.exit(1); }
@@ -12,6 +14,9 @@ const cpu = rest.includes('--cpu'), newOnly = rest.includes('--new-only'), slow 
 if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Number.isNaN))) { console.error('--cam 은 "x,y,z:x,y,z" 로 적는다'); process.exit(1); }
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
+const hour = opt('--hour')[0], season = opt('--season')[0];
+const home = zone === 'home', AT = home ? "{...__game.homes.spot('house'),y:__game.player.root.position.y}" : `{...__game.NINE.${zone}.zone.at,y:0}`;
+if (home && !cams.length) { console.error('home 은 --cam 이 필요하다'); process.exit(1); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 
 // 공개본의 코드만 임시 폴더에 꺼내 둔다 (그림·음악은 작업본 것을 같이 쓴다)
@@ -49,19 +54,25 @@ const FPS = 'new Promise((r)=>{let n=0,max=0,last=performance.now();const t=last
 async function run(which) {
   side = which; const b = await open(), pics = [], w = `__game.NINE.${zone}.walk`;
   const load = async () => { await b.cmd('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html?mp=ws://localhost:9&quality=${quality}` }); await wait(800); for (let i = 0; i < 60 && !(await b.ev('!!window.__game')); i++) await wait(400); await wait(600); };
+  if (hour !== undefined || season) {      // 그 게임 시각과 계절이 되도록 화면 안의 시계만 옮긴다 (계절은 1주마다 바뀌고, 1주는 게임 날짜로 딱 떨어진다)
+    const load = (f) => import(pathToFileURL(path.resolve(f)).href), { gameHourNow, GAME_HOUR_MS } = await load('src/game-time.js'), { gameSeason, WEEK_MS, SEASON_ORDER } = await load('src/game-season.js');
+    if (season && !SEASON_ORDER.includes(season)) throw new Error(`없는 계절: ${season}`);
+    let shift = hour === undefined ? 0 : Math.round((hour - gameHourNow()) * GAME_HOUR_MS); while (season && gameSeason(Date.now() + shift) !== season) shift += WEEK_MS;
+    await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{const now=Date.now;Date.now=()=>now()+${shift}}` });
+  }
   await load(); await b.ev("localStorage.setItem('hc.introSeen.v2','1');__game.save.write({residence:{region:'seoseok'},region:'seoseok'});__game.save.write=()=>{};0"); await load();
   await b.ev("document.querySelector('#intro-go')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));0"); await wait(1200);
-  if (!(await b.ev(`!!__game.NINE.${zone}`))) throw new Error(`없는 구역: ${zone}`);
+  if (!home && !(await b.ev(`!!__game.NINE.${zone}`))) throw new Error(`없는 구역: ${zone}`);
   await b.ev("document.querySelectorAll('.overlay').forEach((e)=>e.classList.add('hidden'));0");
-  const enter = await b.ev(`(()=>{const t=performance.now();__game.enterNine('${zone}');return Math.round(performance.now()-t)})()`); await wait(800);
+  const enter = home ? 0 : await b.ev(`(()=>{const t=performance.now();__game.enterNine('${zone}');return Math.round(performance.now()-t)})()`); await wait(800);
   // 걷기를 빨리 감아 명소마다 서 있는 장면 가운데와 물가에서 멈춘다
-  for (let k = 1; k < 9; k++) {
+  for (let k = 1; k < 9 && !home; k++) {
     const at = await b.ev(`(()=>{const w=${w};w.hold(false);for(let i=0;i<9000&&!w.waiting&&!(w.stood?.i>=${k}&&w.stood.t>2.5);i++)w.update(.05);w.hold(true);return w.waiting?'물가':w.stood?w.stood.i:'끝'})()`);
     await wait(1300 * slow); pics.push(await b.shot()); if (typeof at !== 'number') break; k = at;
   }
   await wait(700); const speed = cpu ? [] : [await b.ev(FPS), await b.ev(FPS)];
   for (const [eye, to] of cams) {
-    await b.ev(`(()=>{const V=__game.player.root.position.constructor,{at}=__game.NINE.${zone}.zone;__game.scene.onBeforeRender=(r,s,c)=>{if(!c.isPerspectiveCamera)return;c.position.set(at.x+${eye[0]},${eye[1]},at.z+${eye[2]});c.lookAt(new V(at.x+${to[0]},${to[1]},at.z+${to[2]}));c.updateMatrixWorld()}})()`); await wait(500 * slow); pics.push(await b.shot());
+    await b.ev(`(()=>{const V=__game.player.root.position.constructor,at=${AT};__game.scene.onBeforeRender=(r,s,c)=>{if(!c.isPerspectiveCamera)return;c.position.set(at.x+${eye[0]},at.y+${eye[1]},at.z+${eye[2]});c.lookAt(new V(at.x+${to[0]},at.y+${to[1]},at.z+${to[2]}));c.updateMatrixWorld()}})()`); await wait(500 * slow); pics.push(await b.shot());
   }
   const errors = b.errors.filter((e) => !/WebSocket|ERR_CONNECTION/.test(e)); await close();
   console.log(`${which === 'old' ? '공개본' : '작업본'}: 들어가기 ${enter}ms, 속도 ${speed.map(([f, m]) => `${f}장(최장 ${m}ms)`).join(' / ') || '재지 않음'}, 오류 ${errors.length}`); errors.slice(0, 5).forEach((e) => console.log('  ', e));
