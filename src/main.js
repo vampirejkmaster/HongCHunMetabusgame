@@ -12,6 +12,7 @@ import { isInSeason, yieldOf, LAND_MAX, WATER_MAX, ROT_WATER, SHOP } from './far
 import { GRADES, mulchBroken, PESTS } from './farm-rules.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
+import { houseLook } from './house.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
 import { createWalkSound } from './walk-sound.js';
@@ -1702,7 +1703,7 @@ function frame() {
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
   seasonscape.update(dt, gazeNow() > 0.6 || !!NINE[area]?.zone.ownSeason);      // 계절이 정해진 곳(가을 삼봉약수, 봄 가리산)에는 달력의 꽃잎·낙엽이 날리지 않게
-  homes.setLook(isNightNow(), seasonscape.cover, dt);
+  houseLook(isNightNow(), seasonscape.cover, dt);
   mp.update(dt);
   updateElderGate(dt);
   if (playing) {

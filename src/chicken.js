@@ -2,7 +2,8 @@
 // 사진을 그대로 옮긴 것이 아니라 "파란 간판 · 노란 글씨 · 단층 상가 · 앞의 자전거와 꽃" 분위기만 따왔어요.
 // 전화번호 같은 연락처는 일부러 넣지 않았고, 가격은 임시 값이에요. 실제 가게와 관계없는 비공식 모형입니다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, currentQuality } from './gfx.js';
+import { townModel } from './house.js';
 import { heightAt } from './world.js';
 import { BITES, EAT_SEC, eatPose } from './character.js';
 import { CHICKEN_AT, CHICKEN_SEAT, CHICKEN_TABLES } from './solids.js';
@@ -84,26 +85,24 @@ function buildFlowers() {
 export function buildChickenShop() {
   const g = new THREE.Group();
   const wall = mat('#f1ede2'), roofM = mat('#e4dcc6'), rust = mat('#b98b5e'), blue = mat('#1f3f9e'), glass = mat('#9cc3d8');
-  const W = 11, D = 4.6;
-  g.add(box(W, 3, D, wall, 0, 1.5, 0));
-  g.add(box(W + 0.3, 0.2, D + 0.9, mat('#6f6a60'), 0, 3.1, 0.35));            // 앞으로 나온 처마
-  g.add(box(W, 1.5, 0.3, roofM, 0, 3.95, -D / 2 + 0.2));                       // 뒤쪽 낡은 철판 벽
-  g.add(box(W, 0.1, D, roofM, 0, 3.25, 0));
-  g.add(box(W * 0.2, 0.5, 0.05, rust, -3.6, 4.1, -D / 2 + 0.38));             // 녹슨 얼룩
-  g.add(box(W * 0.12, 0.7, 0.05, rust, 2.4, 3.9, -D / 2 + 0.38));
+  const W = 11, D = 4.6, rich = currentQuality() !== 'low';      // 품질 '낮음'은 상자로 된 간단한 가게
+  if (rich) g.add(townModel('chicken'));
+  else g.add(box(W, 3, D, wall, 0, 1.5, 0),
+    box(W + 0.3, 0.2, D + 0.9, mat('#6f6a60'), 0, 3.1, 0.35),            // 앞으로 나온 처마
+    box(W, 1.5, 0.3, roofM, 0, 3.95, -D / 2 + 0.2),                       // 뒤쪽 낡은 철판 벽
+    box(W, 0.1, D, roofM, 0, 3.25, 0),
+    box(W * 0.2, 0.5, 0.05, rust, -3.6, 4.1, -D / 2 + 0.38),             // 녹슨 얼룩
+    box(W * 0.12, 0.7, 0.05, rust, 2.4, 3.9, -D / 2 + 0.38));
   // 큰 간판
   const bigSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.9), new THREE.MeshBasicMaterial({ map: signTexture(true) }));
   bigSign.position.set(-1.6, 3.7, D / 2 + 0.55);
   g.add(box(7.7, 2, 0.12, blue, -1.6, 3.7, D / 2 + 0.48), bigSign);
   // 가게 앞면: 유리창(파란 시트 붙임), 문 둘, 오른쪽 파란 패널
   const f = D / 2 + 0.05;
-  g.add(box(3.4, 1.9, 0.1, glass, -3.5, 1.6, f));
+  if (!rich) g.add(box(3.4, 1.9, 0.1, glass, -3.5, 1.6, f));
   const winSign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.2), new THREE.MeshBasicMaterial({ map: signTexture(false) }));
   winSign.position.set(-3.5, 1.15, f + 0.07); g.add(winSign);
-  g.add(box(1.2, 2.2, 0.1, mat('#5b4f45'), -1, 1.1, f));
-  g.add(box(1.1, 2.2, 0.1, mat('#b9dfd8'), 0.3, 1.1, f));                      // 유리문
-  g.add(box(0.12, 2.3, 0.14, mat('#a8a08c'), -0.3, 1.15, f + 0.03));
-  g.add(box(3.4, 2.3, 0.1, blue, 3.7, 1.35, f));
+  if (!rich) g.add(box(1.2, 2.2, 0.1, mat('#5b4f45'), -1, 1.1, f), box(1.1, 2.2, 0.1, mat('#b9dfd8'), 0.3, 1.1, f), box(0.12, 2.3, 0.14, mat('#a8a08c'), -0.3, 1.15, f + 0.03), box(3.4, 2.3, 0.1, blue, 3.7, 1.35, f));      // 쇠문, 유리문, 문 사이 기둥, 파란 패널
   const panelSign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.0), new THREE.MeshBasicMaterial({ map: signTexture(false) }));
   panelSign.position.set(3.7, 1.5, f + 0.07); g.add(panelSign);
   // 작은 조명 두 개

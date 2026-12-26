@@ -1,6 +1,7 @@
 // 9경 한 곳을 공개본(origin/main)과 지금 작업본으로 번갈아 띄워 같은 장면을 찍고 속도를 잰다. 저장소 맨 위 폴더에서 실행한다
 // node .claude/skills/3d-mapping/compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]... [--cpu] [--new-only]
 //   구역 id 를 home 으로 적으면 두촌면의 내 집을 찍는다. 이때는 --cam 이 꼭 있어야 하고, 좌표는 집 가운데·집 앞 땅이 기준이다
+//   school, coop, terminal, chicken, office(군청)를 적으면 그 건물을 찍는다. --cam 은 건물 안 좌표(앞이 +z)
 //   --cam 보는 자리:바라볼 곳 (구역 안 좌표). 명소에 서 있는 장면과 물가 장면은 저절로 찍는다
 //   --hour 21 게임 시각을 정한다 · --season winter 게임 계절을 정한다(spring, summer, autumn, winter)
 //   --cpu 그래픽카드를 쓰지 않고 천천히 그린다. 속도는 재지 않는다 · --new-only 작업본만 찍는다
@@ -15,8 +16,9 @@ if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Nu
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
 const hour = opt('--hour')[0], season = opt('--season')[0];
-const home = zone === 'home', AT = home ? "{...__game.homes.spot('house'),y:__game.player.root.position.y}" : `{...__game.NINE.${zone}.zone.at,y:0}`;
-if (home && !cams.length) { console.error('home 은 --cam 이 필요하다'); process.exit(1); }
+const TOWN = { school: [-5, 11.3, 0.15], coop: [27, 14, -Math.PI / 2], terminal: [27, 23, -Math.PI / 2], chicken: [22, 3.2, -Math.PI / 2], office: [400, -6, 0] }, town = TOWN[zone];      // places.js, solids.js, hongcheon.js 의 자리
+const home = zone === 'home' || !!town, AT = town ? `{x:${town[0]},y:__game.player.root.position.y,z:${town[1]}}` : home ? "{...__game.homes.spot('house'),y:__game.player.root.position.y}" : `{...__game.NINE.${zone}.zone.at,y:0}`;
+if (home && !cams.length) { console.error('건물은 --cam 이 필요하다'); process.exit(1); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 
 // 공개본의 코드만 임시 폴더에 꺼내 둔다 (그림·음악은 작업본 것을 같이 쓴다)
@@ -70,8 +72,10 @@ async function run(which) {
     const at = await b.ev(`(()=>{const w=${w};w.hold(false);for(let i=0;i<9000&&!w.waiting&&!(w.stood?.i>=${k}&&w.stood.t>2.5);i++)w.update(.05);w.hold(true);return w.waiting?'물가':w.stood?w.stood.i:'끝'})()`);
     await wait(1300 * slow); pics.push(await b.shot()); if (typeof at !== 'number') break; k = at;
   }
+  if (town) await b.ev(`(()=>{const p=__game.player.root.position;p.x=${town[0] + Math.sin(town[2]) * 11};p.z=${town[1] + Math.cos(town[2]) * 11}})()`);      // 사람을 건물 앞에 세운다
   await wait(700); const speed = cpu ? [] : [await b.ev(FPS), await b.ev(FPS)];
-  for (const [eye, to] of cams) {
+  const turn = ([x, y, z]) => { const [c, s] = town ? [Math.cos(town[2]), Math.sin(town[2])] : [1, 0]; return [x * c + z * s, y, z * c - x * s]; };
+  for (const [eye, to] of cams.map((c) => c.map(turn))) {
     await b.ev(`(()=>{const V=__game.player.root.position.constructor,at=${AT};__game.scene.onBeforeRender=(r,s,c)=>{if(!c.isPerspectiveCamera)return;c.position.set(at.x+${eye[0]},at.y+${eye[1]},at.z+${eye[2]});c.lookAt(new V(at.x+${to[0]},at.y+${to[1]},at.z+${to[2]}));c.updateMatrixWorld()}})()`); await wait(500 * slow); pics.push(await b.shot());
   }
   const errors = b.errors.filter((e) => !/WebSocket|ERR_CONNECTION/.test(e)); await close();
