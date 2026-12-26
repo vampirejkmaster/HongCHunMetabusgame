@@ -1,5 +1,5 @@
 {
- "version": "1639897923",
+ "version": "7bdfbae178",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -62,6 +62,7 @@
   "src/myfarm.js",
   "src/names.js",
   "src/neighbor-farms.js",
+  "src/nine-book.js",
   "src/nine-walk.js",
   "src/nine-zone.js",
   "src/notices.js",
