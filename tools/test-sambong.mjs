@@ -13,9 +13,9 @@ assert.equal(STOPS.length, 5); assert.equal(STOPS.filter((s) => s.geo).length, 1
 assert(PEAKS[0].h > PEAKS[1].h && PEAKS[1].h > PEAKS[2].h && PEAKS[0].x < PEAKS[1].x && PEAKS[1].x < PEAKS[2].x);
 for (let i = 0; i < 3; i++) { assert.equal(peakOf(i, 0), 0); assert(peakOf(i, 3.95) > 0.99, `봉우리 ${i}`); if (i) assert(peakOf(i - 1, 0.5 + i * 0.85) > peakOf(i, 0.5 + i * 0.85) + 0.2, '하나씩'); }
 const eye = viewEye(2); for (const p of PEAKS) for (let k = 0.05; k < 0.7; k += 0.05) { const x = eye.x + (p.x - eye.x) * k, z = eye.z + (p.z - eye.z) * k; assert(groundY(x, z) < eye.y + (p.h * 0.6 - eye.y) * k, `언덕이 봉우리를 가림 ${x.toFixed()},${z.toFixed()}`); }
-assert.equal(viewShot(0), 0); assert(viewShot(2) > 0.99 && viewShot(4) < 0.001);
+assert.equal(viewShot(0), 0); for (const t of [3, 5.5, 8]) assert(viewShot(t) > 0.999 && [0, 1, 2].every((i) => peakOf(i, t) > 0.999), `세 봉우리를 5초 동안 본다 ${t}`); assert(viewShot(8.8) < 0.001);
 // 샘: 8초 동안 들여다보고, 거품이 잦아든 뒤 산이 비친다
-assert.equal(lookOf(null), 0); assert.equal(mirrorOf(null), 0); assert(OUT - IN > 7.9 && lookOf(IN) > 0.999 && lookOf(OUT) > 0.999 && LOOK_EYE.y > SPRING.y + 1);
+assert.equal(lookOf(null), 0); assert.equal(mirrorOf(null), 0); assert(OUT - IN > 9.9 && mirrorOf(9.4) > 0.999 && mirrorOf(14.4) > 0.999 && lookOf(IN) > 0.999 && lookOf(OUT) > 0.999 && LOOK_EYE.y > SPRING.y + 1);
 assert(fizzOf(5) > 0.99 && mirrorOf(5) === 0 && fizzOf(10) < 0.2 && mirrorOf(10) > 0.99);
 
 function stroll(w, tap) {
@@ -38,7 +38,7 @@ console.log(`한 바퀴 ${len.toFixed(0)}, 샘 앞 ${r.sat.toFixed(1)}, 이야�
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 4].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
+[2, 8.8].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
 // 음악은 80초에 활짝 열리고 115~135초에 고요해지며 165초쯤 잦아든다. 한 곡은 170.4초
 assert(lazy.open > 77 && lazy.open < 81, `봉우리 ${lazy.open}`); assert(lazy.look > 116 && lazy.look + OUT - IN < 135, `들여다봄 ${lazy.look}`); assert(w.finished && lazy.t < 168, `한 바퀴 ${lazy.t}초`); assert(SIT > OUT - 1 + 1.8);
 const v = (o) => waterAt(o.x, o.z).v; assert(v({ x: 18.8, z: 26.5 }) > 0.4 && v(VIEW) < 0.1 && v(REST) < v({ x: 18.8, z: 26.5 })); assert(Math.hypot(SPRING.x - REST.x, SPRING.z - REST.z) < 4 && Math.hypot(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]) > 5);

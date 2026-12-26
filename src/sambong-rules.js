@@ -12,18 +12,18 @@ export const edgeOf = (x, z) => nearestOn(STREAM, x, z).d - HALF;      // 물가
 
 // 산책로: 남쪽 입구 → 서쪽의 깊은 숲 → 북쪽 숲이 열리는 자리 → 동쪽 약수터 → 개울 옆 단풍길 → 입구
 export const TRAIL = smooth([
-  [9, 37.5], [1, 41], [-8, 41], [-17, 35.5], [-19, 25], [-26, 17], [-37, 15], [-48, 8.5], [-48.6, -3.5], [-39, -10], [-37, -20], [-31, -30], [-21, -36.5],
-  [-10, -38.5], [0, -36], [8, -28], [15.5, -20], [21.4, -10], [20.5, -1], [15, 6], [9.5, 13], [11.5, 21.5], [18.8, 26.5], [17.5, 34.8],
+  [9, 37.5], [1, 41], [-8, 41], [-17, 35.5], [-19, 25], [-26, 17], [-36, 15], [-43.2, 8.5], [-43.8, -3], [-39, -10], [-37, -20], [-31, -30], [-21, -36.5],
+  [-10, -38.5], [0, -36], [8, -28], [15.5, -20], [21.4, -10], [20.5, -1], [15, 6], [12, 13], [13, 21], [18.8, 26.5], [17.5, 34.8],
 ], true);
 const LOOP = [...TRAIL, TRAIL[0]], on = (x, z) => { const { s } = nearestOn(LOOP, x, z); return { s, ...pointAt(LOOP, s) }; };
 const beside = (p, out) => ({ x: p.x + Math.cos(p.yaw) * out, z: p.z - Math.sin(p.yaw) * out });       // 걷는 쪽의 왼쪽으로 out 만큼
 export const trailD = (x, z) => nearestOn(LOOP, x, z).d;
 
-export const VIEW = on(-15, -37), REST = on(20.6, -11);                       // 숲이 열리는 자리, 약수터 앞
+export const VIEW = on(-7, -38), REST = on(20.6, -11);                       // 숲이 열리는 자리, 약수터 앞
 export const SPRING = { x: 23.6, z: -12.3, r: 1.25, y: 0.24 };                // 돌로 두른 샘. y 는 물 높이
 export const HOLES = [[-0.5, 0.14], [0.08, -0.4], [0.5, 0.22]].map(([x, z]) => ({ x: SPRING.x + x, z: SPRING.z + z }));      // 물이 솟는 구멍 셋
 // 세 봉우리: 왼쪽부터 가칠봉, 응복산, 사삼봉 (실제 높이 1,240·1,156·1,107m 의 차례만 따랐다)
-export const PEAKS = [{ x: -49, z: -146, h: 58, r: 56 }, { x: -13, z: -154, h: 50, r: 56 }, { x: 22, z: -143, h: 43, r: 52 }];
+export const PEAKS = [{ x: -41, z: -146, h: 58, r: 56 }, { x: -5, z: -154, h: 50, r: 56 }, { x: 30, z: -143, h: 43, r: 52 }];
 
 // 둘레의 산. 봉우리가 보이는 북쪽은 낮게 연다
 const NORTH = (x, z) => Math.exp(-((Math.atan2(x - VIEW.x, 20 - z) / 0.62) ** 2));
@@ -43,7 +43,7 @@ const stop = (p, o) => ({ x: p.x, z: p.z, ...o });
 export const STOPS = [
   stop({ x: TRAIL[0][0], z: TRAIL[0][1] }, { text: '여기부터는 물길이 다릅니다. 내면의 물은 내린천이 되어 인제를 지나 소양강으로 갑니다.' }),
   stop(on(-26, 17), { text: '전나무와 이깔나무가 높이 자란 깊은 숲입니다. 걸음을 조금 늦추고, 서늘한 공기를 천천히 들이마셔 보세요.' }),
-  stop(on(-18.5, -37), { text: '안개 너머로 세 봉우리가 보입니다. 가칠봉, 응복산, 사삼봉. 그 가운데 있다고 삼봉약수라 부릅니다.' }),
+  stop(on(-11, -38), { text: '안개 너머로 세 봉우리가 보입니다. 가칠봉, 응복산, 사삼봉. 그 가운데 있다고 삼봉약수라 부릅니다.' }),
   stop(on(18.4, -14.5), { geo: true, text: '땅에 스민 물이 바위 부스러기 층을 지나며 탄산과 철분을 품었습니다. 그래서 톡 쏘고, 샘 둘레의 돌은 붉게 물들었습니다.' }),
   stop(on(16.2, 10), { text: '조선 시대에는 실론약수라 불렀습니다. 이름은 바뀌어도 쉬어 가는 자리는 그대로입니다.' }),
 ];
@@ -52,18 +52,18 @@ export const ITEMS = [
   { name: '탄산 방울', emoji: '💧', ...beside(on(14, -20), -1.2) },
   { name: '붉은 물때 돌', emoji: '🍁', ...beside(on(20.4, -3), 1.2) },
 ];
-// 간판 앞 2초, 숲이 열리는 자리 4초
-const SIGN_AT = 1.5, VIEW_SEC = 4, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: VIEW.s, sec: VIEW_SEC }];
+// 간판 앞 2초, 숲이 열리는 자리 8.8초(3초에 다 드러난 세 봉우리를 5초 동안 본다)
+const SIGN_AT = 1.5, VIEW_SEC = 8.8, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: VIEW.s, sec: VIEW_SEC }];
 // 봉우리 i 가 안개에서 드러난 정도. t: 그 자리에 선 뒤 지난 초
 export const peakOf = (i, t) => ramp(0.1 + i * 0.85, 1.3 + i * 0.85, t);
 export const viewShot = (t) => ramp(0, 0.9, t) * (1 - ramp(VIEW_SEC - 0.8, VIEW_SEC, t));
-export const viewEye = (t) => ({ x: VIEW.x + 1.5, y: 3.4 + 0.25 * t, z: VIEW.z + 6.5, yaw: Math.PI + 0.2 * (1 - ramp(0.6, 2.4, t)), pitch: 0.13, fov: 72 });
+export const viewEye = (t) => ({ x: VIEW.x + 1.5, y: 3.4 + 0.12 * t, z: VIEW.z + 6.5, yaw: Math.PI + 0.2 * (1 - ramp(0.6, 2.4, t)), pitch: 0.13, fov: 72 });
 
 // ---- 약수 한 모금. act 는 1에서 시작하는 초. 음악(sambong.mp3)이 1분 55초~2분 15초에 고요해질 때 물속을 들여다보도록 길이를 맞췄다 ----
-export const SIP = 1.9, GO = 2.9, IN = 4.4, OUT = 12.6, SIT = 14, WAIT = 5, FIZZ = 3.4;      // 물을 뜨는 때, 다가가기 시작, 다 다가간 때, 물러나기 시작, 다시 걷기까지, 버튼을 기다리는 시간, 거품 소리
+export const SIP = 1.9, GO = 2.9, IN = 4.4, OUT = 14.4, SIT = 15.8, WAIT = 5, FIZZ = 3.4;      // 물을 뜨는 때, 다가가기 시작, 다 다가간 때, 물러나기 시작, 다시 걷기까지, 버튼을 기다리는 시간, 거품 소리
 export const lookOf = (t) => (t === null ? 0 : ramp(GO, IN, t) * (1 - ramp(OUT, OUT + 1.8, t)));
 export const fizzOf = (t) => (t === null ? 0.12 : 0.12 + 0.88 * ramp(3, 4.2, t) * (1 - ramp(6.8, 8.8, t)));      // 거품이 오르는 정도
-export const mirrorOf = (t) => (t === null ? 0 : ramp(7, 9.4, t) * (1 - ramp(OUT + 0.6, OUT + 2, t)));      // 잔잔해진 물에 산이 비친 정도
+export const mirrorOf = (t) => (t === null ? 0 : ramp(7, 9.4, t) * (1 - ramp(OUT + 0.6, OUT + 2, t)));      // 잔잔해진 물에 산이 비친 정도. 온전히 비친 모습을 5초 동안 본다
 const NORTHWARD = Math.PI;
 export const LOOK_EYE = { x: SPRING.x, y: 2.5, z: SPRING.z + 1.15, yaw: NORTHWARD, pitch: -1.08, fov: 50 };
 
