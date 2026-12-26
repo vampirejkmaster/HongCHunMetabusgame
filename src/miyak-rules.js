@@ -3,7 +3,7 @@
 import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
 
 export const MK = { x: 3400, z: 0 };
-const WAIT = 12, SIT = 5;                // 샘 앞에 앉아 배 띄우기를 기다리는 시간(지나면 저절로 띄운다), 띄운 뒤 더 앉아 있는 시간
+const WAIT = 5, SIT = 5;                // 샘 앞에 앉아 배 띄우기를 기다리는 시간(지나면 저절로 띄운다), 띄운 뒤 더 앉아 있는 시간
 
 export const TRAIL = smooth([[5, 38], [-14, 35], [-32, 25], [-43, 3], [-36, -21], [-19, -34], [2, -38], [24, -30], [38, -8], [34, 14], [21, 30]], true);
 const LOOP = [...TRAIL, TRAIL[0]];
@@ -27,7 +27,7 @@ export const STOPS = [
   { x: 38, z: -8, look: FALLS, text: '띄운 나뭇잎이 저만치 앞서갑니다. 오늘 걱정도 하나쯤 물에 맡겨 두고 걸어 보세요.' },
 ];
 // 걷다가 잠깐 멈춰 서서 보는 자리(산책로 길이 s, 초): 다리 앞에서 간판, 촛대바위 앞
-const SIGN_AT = 6, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: nearestOn(LOOP, -24, -31).s, sec: 3 }];
+const SIGN_AT = 6, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: nearestOn(LOOP, -24, -31).s, sec: 5 }];
 // 화면이 바라볼 방향: 간판·볼거리 앞에서는 그쪽, 배를 띄운 뒤에는 나란히 흘러가는 배 쪽, 그 밖에는 산책로가 뻗은 쪽
 function viewYaw(s, boat, resting) {
   const { x, z, yaw } = pointAt(LOOP, s), to = (o) => Math.atan2(o.x - x, o.z - z);

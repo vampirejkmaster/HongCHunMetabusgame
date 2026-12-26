@@ -22,7 +22,7 @@ assert.equal(STOPS.length, 5); assert.equal(STOPS.filter((s) => s.geo).length, 1
 assert.equal(shutOf(null), 0); assert.equal(shutOf(1), 0); let dark = 0, look = 0, up = -1;
 for (let t = 1; t < 20; t += 0.05) { const k = shutOf(t), o = lookUp(t); if (k > 0.999) dark += 0.05; if (t < 10 && o.k > 0 && o.k < 1) assert(k > 0.999); if (k < 0.5 && o.k > 0.999) look += 0.05; assert(o.pitch >= up); up = o.pitch; }
 assert(dark > 5.9 && dark < 6.3, `깜깜한 시간 ${dark}`); assert(look > 8 && look < 9.5, `올려다보는 시간 ${look}`); assert(up > 0.9);
-assert.equal(viewShot(0), 0); assert(viewShot(2) > 0.999 && viewShot(4) < 0.001);
+assert.equal(viewShot(0), 0); for (const t of [1.2, 3.7, 6.2]) assert(viewShot(t) > 0.999, '폭포를 5초 동안 본다'); assert(viewShot(7.4) < 0.001);
 
 function stroll(w, tap) {
   const log = [], stands = []; let t = 0, was = false, prev = w.at, open = 0, sat = 0;
@@ -44,11 +44,11 @@ console.log(`한 바퀴 ${len.toFixed(0)}, 앉음 ${r.sat.toFixed(0)}, 이야기
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 4].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
+[2, 7.4].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
 // 버튼을 누르지 않으면 음악이 터지는 130초에 눈을 뜨고, 음악 한 곡(171.6초)과 거의 함께 끝난다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 console.log(`눈 뜨는 때 ${lazy.open.toFixed(1)}초(바로 누르면 ${r.open.toFixed(1)}), 완주 ${r.t.toFixed(0)}~${lazy.t.toFixed(0)}초`);
-assert(Math.abs(lazy.open - 130) < 1, `눈 뜨는 때 ${lazy.open}`); assert(w.finished && lazy.t < 172, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
+assert(Math.abs(lazy.open - 130) < 1, `눈 뜨는 때 ${lazy.open}`); assert(w.finished && lazy.t < 171.6, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
 // 물소리: 이야기를 따라갈수록 커지고 돌아오며 작아진다
 const v = STOPS.map((s) => waterAt(s.x, s.z).v); assert(v[0] < 0.25 && v[1] > 0.12 && v[2] > v[1] && v[3] > 0.7 && v[4] < v[3], `물소리 ${v}`); assert(waterAt(REST.x, REST.z).v > 0.95);
 assert(Math.hypot(VIEW.x - FALLS.x, VIEW.z - FALLS.z) < 26);

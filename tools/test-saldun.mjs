@@ -41,7 +41,7 @@ let w = createWalk(); const r = stroll(w, true), stories = r.log.filter((e) => e
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 3].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2); assert(r.sky > 8 && r.sky < 9.5, `하늘 ${r.sky}`);
+[2, 5].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2); assert(r.sky > 8 && r.sky < 9.5, `하늘 ${r.sky}`);
 // 버튼을 누르지 않아도 저절로 눕고, 음악 한 곡(175초) 안에 끝난다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 assert(w.finished && lazy.sky > 8 && lazy.t - r.t < 5.2 && lazy.t < 175, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));

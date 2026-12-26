@@ -50,8 +50,8 @@ export const ITEMS = [
   { name: '별 하나', emoji: '⭐', ...beside(on(-9, -31), 1.2) },
   { name: '철쭉 꽃잎', emoji: '🌸', ...beside(on(13, 0), 1.2) },
 ];
-// 간판 앞 2초, 두 물이 만나는 곳 3초
-const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: POINT.s, sec: 3 }];
+// 간판 앞 2초, 두 물이 만나는 곳 5초
+const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: POINT.s, sec: 5 }];
 
 // ---- 평상에 누워 하늘 보기: 누운 뒤 t초 ----
 export const SKY_FROM = 3, SKY_TO = 11.6, SIT = 14.2, WAIT = 5;      // 하늘만 보이는 때(약 8.6초), 다시 일어나 걷기까지, 버튼을 기다리는 시간
