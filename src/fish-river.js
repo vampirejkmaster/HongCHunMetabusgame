@@ -54,9 +54,11 @@ export function createFishRiver(scene) {
   }
 
   // detail: 그래픽 품질에 맞춘 세밀함. 0 이면 간단한 그림
+  let drawn = '';
   function show(id, detail = waterAmount()) {
-    clearContent();
-    reach = REACH[id] ? id : 'mid'; R = REACH[reach];
+    const next = REACH[id] ? id : 'mid', key = `${next} ${detail > 0}`; if (key === drawn) return;      // 같은 구간을 다시 찾으면 그려 둔 것을 그대로 쓴다
+    clearContent(); drawn = key;
+    reach = next; R = REACH[reach];
     const g = new THREE.Group(); content = g; root.add(g);
     const at = layout(reach);
     if (detail) buildFine(g, at); else buildPlain(g, at);
