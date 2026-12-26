@@ -44,7 +44,7 @@ function cliffWall(rand) {
   return facets(rows, rand, (p) => (mean(p, 4) > 12 ? MOSS : mean(p, 3) < 0.17 ? pick(WET, rand) : mean(p, 4) % 3 < 0.7 && rand() < 0.55 || rand() < 0.07 ? MOSS : pick(ROCKS, rand)));
 }
 // 떨어지는 물줄기 무늬 (위아래로 이어진다)
-function streakTexture(rand, n, base) {
+export function streakTexture(rand, n, base) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'), side = (px) => Math.sin(Math.PI * px / 128) ** 0.6;
   for (let px = 0; px < 128; px += 2) { x.fillStyle = `rgba(214,234,240,${base * side(px + 1)})`; x.fillRect(px, 0, 2, 256); }
   for (let i = 0; i < n; i++) { const px = 6 + rand() * 114, y = rand() * 256, h = 40 + rand() * 110, w = 1 + rand() * 4; x.fillStyle = `rgba(${rand() < 0.25 ? '150,190,204' : '255,255,255'},${(0.25 + rand() * 0.5) * side(px)})`; for (const k of [0, -256]) x.fillRect(px, y + k, w, h); }
