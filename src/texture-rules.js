@@ -55,3 +55,11 @@ export function roofTile(N = 64) {
   const a = tileNoise(41, 4, 3), d = tileNoise(42, 24, 24);
   return canvas(N, N, (u, v) => { const q = (u * 2) % 1, round = Math.sin(Math.PI * q) ** 0.6, k = (0.62 + 0.5 * round) * (1.06 - 0.3 * ramp(0.55, 1, v)) * (0.9 + 0.12 * a(u, v) + 0.12 * d(u, v)); return [k, k, k * 1.02, 1]; }).out();
 }
+// 보도블록: 가로 4장, 세로 8줄을 반 장씩 어긋나게. 장마다 밝기가 다르고 틈은 어둡다
+export function paveTile(N = 256) {
+  const rand = random(97), tone = Array.from({ length: 32 }, () => 0.86 + rand() * 0.24), a = tileNoise(51, 5, 5), d = tileNoise(52, 60, 60);
+  return canvas(N, N, (u, v) => {
+    const row = Math.floor(v * 8), x = u * 4 + (row % 2) * 0.5, i = Math.floor(x) % 4, fx = x - Math.floor(x), fy = v * 8 - row, gap = Math.min(ramp(0.01, 0.06, Math.min(fx, 1 - fx)), ramp(0.02, 0.11, Math.min(fy, 1 - fy)));
+    const k = (tone[row * 4 + i] + 0.1 * (a(u, v) - 0.5) + 0.1 * (d(u, v) - 0.5)) * (0.6 + 0.4 * gap); return [k, k * 0.99, k * 0.97, 1];
+  }).out();
+}

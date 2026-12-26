@@ -39,6 +39,7 @@
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
 | 홍천 9경 탐험 수첩 | `src/nine-book.js` |
 | 홍천 9경 공통 규칙·보상 / 구역별 이야기·산책로 | `src/nine-walk.js` / `src/miyak-rules.js`, `src/yongso-rules.js`, `src/saldun-rules.js`, `src/garyeong-rules.js`, `src/sutasa-rules.js`, `src/sambong-rules.js`, `src/garisan-rules.js`, `src/geumhak-rules.js`, `src/palbong-rules.js` |
+| 장터 꾸미기(땅·천막·농산물 더미·둘레 나무) | `src/market-dress-rules.js` / `src/market-dress.js` |
 | 강 낚시터의 강 모양·돌·나무 자리 / 그림 | `src/fish-river-rules.js` / `src/fish-river.js` |
 | 9경의 흐르는 물·물방울(지금은 가령폭포와 강 낚시터) | `src/water-rules.js`, `src/water.js` |
 | 9경의 절벽·바위 결(지금은 가령폭포와 강 낚시터) | `src/rock-rules.js`, `src/rock.js` |

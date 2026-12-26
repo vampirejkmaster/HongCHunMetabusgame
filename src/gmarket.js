@@ -9,6 +9,7 @@ import { poolStalls } from './stall-pool.js';
 import { buildPriceBoard } from './price-board.js';
 import { createVisitors } from './market-visitors.js';
 import { PLAZA } from './solids.js';
+import { createDress, awningMesh, heaps, paved, tiledEave } from './market-dress.js';
 
 export const GMARKET = { x: 2400, z: 0 };
 export const GM_BOUNDS = { minX: GMARKET.x - 17, maxX: GMARKET.x + 17, minZ: -22, maxZ: 38.5 };
@@ -27,12 +28,13 @@ export function createGMarket(scene, createCharacter) {
   const root = new THREE.Group(); root.position.set(GMARKET.x, 0, GMARKET.z);
   const labelsEl = document.getElementById('labels'), tags = [];
   const tag = (text, pos, cls = 'tag sign') => { const el = document.createElement('div'); el.className = cls; el.textContent = text; el.style.display = 'none'; labelsEl.appendChild(el); const t = { el, pos, always: false, text }; tags.push(t); return t; };
-  const flat = (w, d, color, y, z = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color, { roughness: 1, metalness: 0 })); m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; root.add(m); return m; };
+  const flat = (w, d, color, y, z = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color, { roughness: 1, metalness: 0 })); m.rotation.x = -Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = m.userData.plain = true; root.add(m); return m; };
   const ground = flat(140, 140, '#8f9296', 0, 8);             // 바깥 아스팔트
   flat(11.4, 36, '#b9b4a8', 0.02, -4.5);                     // 시장 골목 바닥(보도블록)
   flat(34, 22, '#cfc7b4', 0.02, 25);                         // 입구 앞 공터
 
   // 줄지은 가게 (천장 없이 벽·셔터·간판·차양) + 가게에 맞는 진열 상품
+  const shades = [];
   for (const side of [-1, 1]) {
     SHOPS[side].forEach((name, i) => {
       const z = SHOP_Z(i), g = new THREE.Group();
@@ -40,6 +42,7 @@ export function createGMarket(scene, createCharacter) {
       g.add(box(0.1, 2.6, 3.4, mat(SHUTTER[(i + (side > 0 ? 3 : 0)) % SHUTTER.length]), -side * 0.35, 1.5, 0));
       g.add(box(0.2, 0.7, 3.6, mat('#f4efe2'), -side * 0.4, 3.3, 0));
       g.add(box(1.0, 0.5, 3.3, mat('#d9534f'), -side * 0.75, 3.0, 0).rotateZ(-side * 0.35));   // 차양
+      g.children.at(-1).userData.plain = true; shades.push([side, z, SHUTTER[(i + (side > 0 ? 3 : 0)) % SHUTTER.length]]);
       g.position.set(side * 8.2, 0, z); root.add(g);
       const d = shopProps(name); d.position.set(side * 6.9, 0, z); d.rotation.y = -side * Math.PI / 2; d.scale.setScalar(1.15); root.add(d);
       tag(name, new THREE.Vector3(side * 7.4, 3.9, z)).always = true;
@@ -68,7 +71,7 @@ export function createGMarket(scene, createCharacter) {
     st.add(box(3.2, 0.8, 1.3, mat('#9a7448'), 0, 0.4, 0), box(3.3, 0.06, 1.4, mat('#4f9a6a'), 0, 0.83, 0));
     const goods = new THREE.Group(); st.add(goods);
     for (const sx of [-1.5, 1.5]) st.add(box(0.08, 2.3, 0.08, mat('#6e5232'), sx, 1.15, -0.6));
-    st.add(box(3.6, 0.08, 1.9, mat(SHUTTER[i % SHUTTER.length]), 0, 2.3, -0.1));
+    const top = box(3.6, 0.08, 1.9, mat(SHUTTER[i % SHUTTER.length]), 0, 2.3, -0.1); top.userData.plain = true; st.add(top);
     st.position.set(lx, 0, lz); st.visible = false; root.add(st);
     const ch = createCharacter({ shirt: SHIRTS[i % SHIRTS.length], hat: i % 2 === 0, hair: '#3a332c' });
     ch.root.position.set(lx, 0, lz - 1.0); ch.root.visible = false; root.add(ch.root); vendors.push(ch);
@@ -85,6 +88,13 @@ export function createGMarket(scene, createCharacter) {
 
   scene.add(root);
   root.traverse((m) => { if (m.isMesh && m !== ground) m.castShadow = true; });
+  // 품질 '보통'·'높음'의 모습: 보도블록, 줄무늬 차양, 가게 지붕의 기와 처마, 좌판 천막
+  const plain = []; root.traverse((m) => { if (m.userData.plain) plain.push(m); });
+  const covers = [], dress = createDress(root, 'gmarket', plain, (g) => {
+    g.add(paved('#c4bdae', 11.4, 36, -4.5), paved('#d2c6ae', 34, 22, 25));
+    for (const [side, z, color] of shades) { const a = awningMesh({ w: 3.7, back: [2.95, 0], front: [2.55, 1.35], stripes: 9 }, color); a.position.set(side * 7.9, 0, z); a.rotation.y = -side * Math.PI / 2; g.add(a); }
+    for (const side of [-1, 1]) for (const [turn, deep] of [[-side, 1.1], [side, 0.8]]) { const e = tiledEave(35.4, deep, 0.5), h = new THREE.Group(); e.position.set(0, 4.45, deep / 2); h.add(e); h.position.set(side * 8.2, 0, -4); h.rotation.y = turn * Math.PI / 2; g.add(h); }
+  });
   let clock = 0;
   function update(dt, near) {
     clock += dt;
@@ -112,9 +122,11 @@ export function createGMarket(scene, createCharacter) {
       ls.slice(0, 5).forEach((l, j) => {
         const x = -1.2 + j * 0.62, h = 0.06 + Math.min(l.qty, 30) * 0.012;
         const crate = box(0.54, 0.22, 0.5, mat('#6e5232'), x, 0.95, 0.1), g = goodsMesh(l, ITEMS[l.id], CROP_COLOR, h);
+        if (dress.on && g.isMesh) { g.geometry.dispose(); g.material.dispose(); s.goods.add(crate, heaps([{ id: l.id, n: Math.min(l.qty, 30) / 2, x, y: 1.08, z: 0.1 }], CROP_COLOR)); return; }
         g.position.set(x, 1.06 + (g.isMesh ? h / 2 : 0.05), 0.1); g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
         s.goods.add(crate, g);
       });
+      dress.paint(s.goods);
       s.tag.text = !who ? '' : `${mine ? '⭐ 내 좌판' : `🛒 ${who}`} · ${ls.map((l) => `${ITEMS[l.id]?.emoji ?? '📦'}${l.qty}`).join(' ')}${more > 0 ? ` (외 ${more}명)` : ''}`;
     });
   }
@@ -130,5 +142,11 @@ export function createGMarket(scene, createCharacter) {
       if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(p.x * 0.5 + 0.5) * window.innerWidth}px, ${(-p.y * 0.5 + 0.5) * window.innerHeight}px)`;
     }
   }
-  return { setStalls, updateLabels, update, ground, get stalls() { return sellers.map((s) => s.st.visible); }, board: { group: board.group, x: GMARKET.x + board.front.x, z: GMARKET.z + board.front.z }, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
+  function enter() {
+    const was = dress.on; dress.enter(); if (was === dress.on) return;
+    if (dress.on && !covers.length) sellers.forEach((s, i) => { const a = awningMesh({ w: 3.7, back: [2.42, -1.05], front: [2.14, 0.9] }, SHUTTER[i % SHUTTER.length]); a.castShadow = a.receiveShadow = true; s.st.add(a); covers.push(a); });
+    for (const a of covers) a.visible = dress.on;
+    for (const s of sellers) s.sig = '';      // 품질이 바뀌었으면 좌판 물건도 다시 놓는다
+  }
+  return { enter, setStalls, updateLabels, update, ground, get stalls() { return sellers.map((s) => s.st.visible); }, board: { group: board.group, x: GMARKET.x + board.front.x, z: GMARKET.z + board.front.z }, office: { x: GMARKET.x + ox, z: GMARKET.z + oz + 1.6 } };
 }
