@@ -1,5 +1,5 @@
 {
- "version": "aa95576d55",
+ "version": "17edbced72",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -22,6 +22,7 @@
   "src/fish-card.js",
   "src/fish-data.js",
   "src/fish-gear.js",
+  "src/fish-river-rules.js",
   "src/fish-river.js",
   "src/fish-ui.js",
   "src/fishing-rules.js",
