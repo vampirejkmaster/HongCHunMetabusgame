@@ -33,6 +33,7 @@ import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createNineZone } from './nine-zone.js';
+import { createNineBook } from './nine-book.js';
 import { NINE_REWARD, cleanRecord } from './nine-walk.js';
 import { MIYAKGOL } from './miyakgol.js';
 import { YONGSO } from './yongso.js';
@@ -1046,10 +1047,6 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG]) { // 홍천 9경: 아홉 곳
-  const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
-  b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
-}
 
 function enterRegion(r) {
   if (r.myeon) curFace = r.id;
@@ -1333,9 +1330,12 @@ function leaveBazaar() {
 
 // ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
-const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
+const saveNine = (id, patch) => { save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points }); nineBook.refresh(); };   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 let heldAt = 0;
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE_ZONES = [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG];
+const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id) => travelNine(id) });
+grid.appendChild(nineBook.button);
+const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onHold(on) { const s = NINE[zone.id].sound; if (on) heldAt = s.at; else s.back(heldAt); },      // 바라보는 동안에도 음악은 흐르고, 다시 걸으면 멈췄던 자리로 돌아간다
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),

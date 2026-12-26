@@ -35,6 +35,7 @@
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
+| 홍천 9경 탐험 수첩 | `src/nine-book.js` |
 | 홍천 9경 공통 규칙·보상 / 구역별 이야기·산책로 | `src/nine-walk.js` / `src/miyak-rules.js`, `src/yongso-rules.js`, `src/saldun-rules.js`, `src/garyeong-rules.js`, `src/sutasa-rules.js`, `src/sambong-rules.js`, `src/garisan-rules.js`, `src/geumhak-rules.js`, `src/palbong-rules.js` |
 
 ## 시험

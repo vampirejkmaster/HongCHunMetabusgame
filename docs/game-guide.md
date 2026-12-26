@@ -99,7 +99,8 @@
 - 노점 먹거리: 어묵 3P(90초 걷기 +25%), 호떡 4P(150초 걷기 +25%), 찐옥수수 4P(다음 물 주기 2번), 메밀전병 5P(60초 걷기 +25% + 물 주기 2번).
 
 ## 6. 홍천 9경 탐험 (미약골, 용소계곡, 살둔계곡, 가령폭포, 수타사, 삼봉약수, 가리산, 금학산, 팔봉산)
-지역 화면의 `🍃 홍천 9경 미약골`, `🏞️ 홍천 9경 용소계곡`, `🌌 홍천 9경 살둔계곡`, `💦 홍천 9경 가령폭포`, `🔔 홍천 9경 수타사`, `🍁 홍천 9경 삼봉약수`, `🌸 홍천 9경 가리산`, `🌅 홍천 9경 금학산`, `🌄 홍천 9경 팔봉산`에서 버스로 간다(무료, 혼자 걷는 곳). 공통 규칙은 `src/nine-walk.js`, 공통 화면은 `src/nine-zone.js`, 구역별 값과 땅은 `src/miyak-rules.js`·`src/miyakgol.js`, `src/yongso-rules.js`·`src/yongso.js`, `src/saldun-rules.js`·`src/saldun.js`, `src/garyeong-rules.js`·`src/garyeong.js`, `src/sutasa-rules.js`·`src/sutasa.js`, `src/sambong-rules.js`·`src/sambong.js`, `src/garisan-rules.js`·`src/garisan.js`, `src/geumhak-rules.js`·`src/geumhak.js`, `src/palbong-rules.js`·`src/palbong.js`.
+지역 화면의 `📖 홍천 9경 수첩 3/9`(숫자는 도장 수)를 열고, 가고 싶은 곳을 눌러 `떠나기`를 누르면 버스로 간다(무료, 혼자 걷는 곳). 공통 규칙은 `src/nine-walk.js`, 공통 화면은 `src/nine-zone.js`, 구역별 값과 땅은 `src/miyak-rules.js`·`src/miyakgol.js`, `src/yongso-rules.js`·`src/yongso.js`, `src/saldun-rules.js`·`src/saldun.js`, `src/garyeong-rules.js`·`src/garyeong.js`, `src/sutasa-rules.js`·`src/sutasa.js`, `src/sambong-rules.js`·`src/sambong.js`, `src/garisan-rules.js`·`src/garisan.js`, `src/geumhak-rules.js`·`src/geumhak.js`, `src/palbong-rules.js`·`src/palbong.js`.
+- 수첩(`src/nine-book.js`): 도장 9칸과 자연 조각 27칸. 처음부터 아홉 곳 모두 떠날 수 있고, 완주한 곳은 이야기 글을 다시 읽는다. 자연 조각 27개를 모두 모으면 표지가 금빛이 된다(보기만 달라짐). 기록은 그 기기의 브라우저에만 남는다.
 
 아홉 곳 모두:
 - 캐릭터가 산책로 한 바퀴를 저절로 천천히 걷는다(약 2분 30초~2분 55초). 직접 걷지 않으며 조이스틱은 숨긴다. 빛나는 고리 5곳(가리산·금학산·팔봉산은 이야기 6개)을 지날 때 그곳의 이야기가 저절로 나오고 약 14초 뒤 사라진다. 시간 제한·실패는 없다.
