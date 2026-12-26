@@ -117,8 +117,9 @@ export function buildWorld(scene) {
     pines.push({ kind: Math.floor(rand() * leafMats.length), x, y: heightAt(x, z) - 0.1, z, s, r: rand() * Math.PI });
   }
   function addRoundTree(x, z, s) {
+    const kind = Math.floor(rand() * 3); if (Math.abs(x + 5) < 5.5 && Math.abs(z - 11.3) < 3) return;      // 학교 건물 속에 심기는 한 그루는 뺀다
     solid(x, z, 0.22 * s);
-    rounds.push({ kind: Math.floor(rand() * 3), x, y: heightAt(x, z) - 0.05, z, s, r: 0 });
+    rounds.push({ kind, x, y: heightAt(x, z) - 0.05, z, s, r: 0 });
   }
   // 산자락에 소나무 숲: 경사지에만 심고, 마을·밭·하천 근처는 비움
   const inLot = (x, z) => LOTS.some((l) => Math.abs(x - l.x) < LOT_HALF.w + 2 && Math.abs(z - l.z) < LOT_HALF.d + 2);
