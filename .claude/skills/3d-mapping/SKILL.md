@@ -1,11 +1,11 @@
 ---
 name: 3d-mapping
-description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바위·땅 표면을 바꿀 때. 플로우맵(flow map), 파티클(particle system), 디스플레이스먼트(displacement mapping), 노멀맵(normal map), 텍스처·3D 매핑 요청이나 "가령폭포처럼 바꿔줘" 같은 말이 나올 때.
+description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바위·땅 표면이나 나무를 바꿀 때. 플로우맵(flow map), 파티클(particle system), 디스플레이스먼트(displacement mapping), 노멀맵(normal map), 프랙탈 나무(fractal tree), 텍스처·3D 매핑 요청이나 "가령폭포처럼 바꿔줘" 같은 말이 나올 때.
 ---
 
 # 3D 매핑
 
-맵의 물과 바위를 가령폭포(`src/garyeong.js`)와 같은 방식으로 입힌다. 휴대폰에서 부드러운 것이 먼저이고, 큼직하게 각진 그림체를 지킨다.
+맵의 물·바위·나무를 가령폭포(`src/garyeong.js`)와 같은 방식으로 입힌다. 휴대폰에서 부드러운 것이 먼저이고, 큼직하게 각진 그림체를 지킨다.
 
 `CLAUDE.md`의 규칙이 먼저다. 사용자가 "개발 진행"이라고 하기 전에는 계획만 말한다. 한 번에 한 곳만 바꾸고 확인받는다. 가지 만들기·시험·커밋·리뷰·보고는 `codex-check` 스킬을 따른다.
 
@@ -18,10 +18,11 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 | 큰 절벽 | 디스플레이스먼트 + 노멀맵 | `src/rock.js`의 `carved(geo, n, push, tile)`, 결은 `src/rock-rules.js`의 `cliffGrain` |
 | 가까이 보이는 큰 바위 몇 개 | 디스플레이스먼트 + 노멀맵 | `boulder(3)`~`boulder(4)` |
 | 자갈돌·숲 바위 수백 개 | 노멀맵만 | `boulder(1)` + `rockNormal()` |
+| 나무 | 프랙탈 가지 + 노멀맵 껍질 | `src/tree.js`의 `fractalTree('pine' 또는 'round', 씨앗, 3 또는 2)`. 씨앗은 `SEEDS`에 있는 것만 쓰고, 길에서 가까우면 3, 멀면 2 |
 | 멀리 내려다보이는 물, 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 금학산 강, 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
 
 - 새 라이브러리·그림·지도 자료를 넣지 않는다. 흐름과 결은 이미 있는 물길·바위 자리로 계산한다.
-- 이미 적용된 곳은 `grep -l "from './water.js'\|from './rock.js'" src/*.js`로 확인한다.
+- 이미 적용된 곳은 `grep -l "from './water.js'\|from './rock.js'\|from './tree.js'" src/*.js`로 확인한다.
 
 ## 만드는 순서
 
@@ -29,7 +30,7 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 2. **품질 나누기**: `const amount = waterAmount()`. 0(`낮음`)이면 지금 있던 코드를 그대로 쓰고, 0.6(`보통`)·1(`높음`)이면 새것을 그린다. 물방울 수와 나누는 수(`보통` 3, `높음` 4~5)도 여기에 맞춘다.
 3. **물**: `rocks`에는 물에 잠긴 바위와 징검돌을 모두 넣는다. 돌려받은 것의 `mesh`를 `g`에 더하고, 매 장면 `update(time)`을 부른다.
 4. **바위**: 구역마다 `push(x, y, z) → [dx, dy, dz, 밝기]`를 `*-rules.js`에 둔다(THREE 없이 시험할 수 있게). 자리로만 정해지는 값이어야 면이 벌어지지 않는다.
-5. **시험**: `tools/test-water.mjs`, `tools/test-rock.mjs`에 그 구역을 더한다. 물이 물길 밖으로 번지지 않는지, 바위가 물줄기 앞이나 길로 튀어나오지 않는지 본다.
+5. **시험**: `tools/test-water.mjs`, `tools/test-rock.mjs`, `tools/test-tree.mjs`에 그 구역을 더한다. 물이 물길 밖으로 번지지 않는지, 바위가 물줄기 앞이나 길로 튀어나오지 않는지 본다.
 6. **눈과 속도로 비교**: 아래 도구로 확인한다.
 7. **문서**: `docs/game-guide.md`의 그래픽 품질 줄과 `CLAUDE.md`의 코드 찾기 표에 그 구역을 더한다.
 
@@ -54,6 +55,7 @@ node .claude/skills/3d-mapping/compare.mjs garyeong "<임시 폴더>" --cam "4,3
 | 그래픽이 꺼짐(crash) | 화면을 너무 크게 했거나 크롬을 여러 개 띄웠다. 한 번에 하나만 돌린다 |
 | 바위가 물줄기를 뚫음 | 물줄기 뒤에서는 `push`가 파이기만 하게 한다(`garyeong-rules.js`의 `cliffPush`) |
 | 휴대폰에서 새 모습이 안 보임 | 휴대폰은 `낮음`으로 시작하는 경우가 많다. 설정에서 `보통`으로 바꾸도록 알린다 |
+| 나무가 한쪽으로 쏠리거나 화면을 가림 | 씨앗마다 폭이 다르다. 규칙을 바꾸면 시험이 통과하는 씨앗을 다시 고른다 |
 | 무늬가 너무 사실적임 | 큰 각은 살리고 결만 얹는다. 나무·땅과 따로 놀면 세기를 줄인다 |
 
 실제 휴대폰 속도와 움직임은 사용자가 봐야 한다. 확인하지 못했다고 꼭 말한다.
