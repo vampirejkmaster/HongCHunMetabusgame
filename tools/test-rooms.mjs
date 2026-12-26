@@ -9,5 +9,5 @@ for (const a of ['bazaar', 'gmarket', 'gunchung']) assert.equal(roomFor(a, 'nam'
 for (const a of ['fishing', 'festival']) assert.equal(roomFor(a, 'nam'), a);
 assert.equal(roomFor('myfarm', 'nam'), null);
 assert.equal(roomFor('chulleong', 'duchon'), null);
-assert.equal(roomFor('miyakgol', 'nam'), null); assert.equal(roomFor('yongso'), null); assert.equal(roomFor('saldun'), null); assert.equal(roomFor('garyeong'), null); assert.equal(roomFor('sutasa'), null); assert.equal(roomFor('sambong'), null); assert.equal(roomFor('garisan'), null); assert.equal(roomFor('geumhak'), null);
+assert.equal(roomFor('miyakgol', 'nam'), null); assert.equal(roomFor('yongso'), null); assert.equal(roomFor('saldun'), null); assert.equal(roomFor('garyeong'), null); assert.equal(roomFor('sutasa'), null); assert.equal(roomFor('sambong'), null); assert.equal(roomFor('garisan'), null); assert.equal(roomFor('geumhak'), null); assert.equal(roomFor('palbong'), null);
 console.log('rooms OK');

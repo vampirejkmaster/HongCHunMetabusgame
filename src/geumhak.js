@@ -21,9 +21,9 @@ function valley(rand) {
   return facets(rows, rand, (p) => { const [u, v] = toDisc(mean(p, 0), mean(p, 2)), lobe = lobeOf(u, v); return bankOf(u, v) < 0.2 ? pick(['#dcc394', '#d3b888'], rand) : lobe === 'village' ? pick(FIELDS, rand) : lobe ? pick(WOOD, rand) : pick(EDGE, rand); });
 }
 // 멀리 겹겹이 선 산줄기 한 겹
-function rangeGeo({ d, y, amp, colors }, rand, turn) {
+export function rangeGeo({ d, y, amp, colors, low = FLOOR_Y - 2 }, rand, turn) {
   const crest = [], foot = [], N = 110;
-  for (let i = 0; i <= N; i++) { const az = i / N * 6.2832, n = Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3); crest.push([Math.sin(az) * d, y + amp * n, -10 - Math.cos(az) * d]); foot.push([Math.sin(az) * (d - 12), FLOOR_Y - 2, -10 - Math.cos(az) * (d - 12)]); }
+  for (let i = 0; i <= N; i++) { const az = i / N * 6.2832, n = Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3); crest.push([Math.sin(az) * d, y + amp * n, -10 - Math.cos(az) * d]); foot.push([Math.sin(az) * (d - 12), low, -10 - Math.cos(az) * (d - 12)]); }
   return facets([crest, foot], rand, () => pick(colors, rand));
 }
 const RANGES = [
@@ -33,9 +33,10 @@ const RANGES = [
   { d: 256, y: 6, amp: 5, colors: ['#cb9d8f', '#d0a294'] },
 ];
 // 노을 하늘: 위는 푸른 보라, 아래로 갈수록 살구빛과 금빛
-function skyGeo() {
-  const geo = new THREE.SphereGeometry(278, 32, 24), p = geo.attributes.position, col = [], c = new THREE.Color(), BANDS = [[-1, '#f3b27c'], [0, '#ffcf8c'], [0.07, '#ffc083'], [0.18, '#f29f82'], [0.36, '#c58a9c'], [0.62, '#8583b0'], [1, '#6474a6']];
-  for (let i = 0; i < p.count; i++) { const h = p.getY(i) / 278, k = Math.max(1, BANDS.findIndex(([v]) => v >= h - 1e-6)), [a, ca] = BANDS[k - 1], [b, cb] = BANDS[k]; c.set(ca).lerp(new THREE.Color(cb), Math.min(1, Math.max(0, (h - a) / (b - a)))); col.push(c.r, c.g, c.b); }
+const DUSK_SKY = [[-1, '#f3b27c'], [0, '#ffcf8c'], [0.07, '#ffc083'], [0.18, '#f29f82'], [0.36, '#c58a9c'], [0.62, '#8583b0'], [1, '#6474a6']];
+export function skyGeo(BANDS = DUSK_SKY, twin = false) {      // twin: 지평선 아래도 위와 같은 빛깔(물에 비친 하늘)
+  const geo = new THREE.SphereGeometry(278, 32, 24), p = geo.attributes.position, col = [], c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const h = twin ? Math.abs(p.getY(i) / 278) : p.getY(i) / 278, k = Math.max(1, BANDS.findIndex(([v]) => v >= h - 1e-6)), [a, ca] = BANDS[k - 1], [b, cb] = BANDS[k]; c.set(ca).lerp(new THREE.Color(cb), Math.min(1, Math.max(0, (h - a) / (b - a)))); col.push(c.r, c.g, c.b); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return geo;
 }
 
