@@ -53,7 +53,7 @@ assert(w.finished && w.act > 80); assert(lazy.rest > 9 && lazy.rest < 11 && lazy
   const still = () => { const a = JSON.stringify([v.at, v.act, v.stood, v.waiting]); v.hold(true); for (let i = 0; i < 600; i++) assert.equal(v.update(0.05).length, 0); assert.equal(JSON.stringify([v.at, v.act, v.stood, v.waiting]), a, '멈춘 동안 그대로'); };
   assert(!canGaze(v, null)); go(() => v.stood?.i === 0); assert(!canGaze(v, shot()), '간판 앞에서는 버튼이 없다');
   go(() => v.stood?.i === 1); assert(!canGaze(v, shot()), '화면이 옮겨 가는 동안은 없다'); go(() => v.stood.t > 2); assert(canGaze(v, shot())); assert(!canGaze(v, shot(), 0.5), '눈을 감은 동안은 없다');
-  still(); assert(canGaze(v, shot()), '멈춘 동안 버튼이 남아 있다'); v.hold(false); go(() => !v.standing); assert(!canGaze(v, shot()));
+  still(); assert(canGaze(v, { k: 0.5 }, 0.5), '멈춘 동안 버튼이 늘 남아 있다'); v.hold(false); go(() => !v.standing); assert(!canGaze(v, shot()));
   go(() => v.waiting); assert(canGaze(v, null)); still(); v.launch(); assert(!v.held && v.act !== null, '할 일을 누르면 멈춤이 풀린다'); go(() => v.finished); assert(!canGaze(v, null));
 }
 // 물소리는 샘 앞에서 가장 크고 숲길에서는 없다

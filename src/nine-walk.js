@@ -38,8 +38,8 @@ export function cleanRecord(d) {
   return { done: d?.done === true, items: [0, 1, 2].filter((i) => Array.isArray(d?.items) && d.items.includes(i)) };
 }
 
-// 바라보기 버튼이 나오는 때: 명소 앞에 섰거나(입구 간판은 빼고) 물가에 앉았을 때. 특별한 화면(shot)은 다 옮겨 간 뒤에만, 눈을 감은 동안(shut)은 빼고
-export const canGaze = (w, shot, shut = 0) => !w.finished && !shut && (w.waiting || ((w.stood?.i > 0 || w.resting) && (!shot || shot.k > 0.999)));
+// 바라보기 버튼이 나오는 때: 명소 앞에 섰거나(입구 간판은 빼고) 물가에 앉았을 때. 특별한 화면(shot)은 다 옮겨 간 뒤에만, 눈을 감은 동안(shut)은 빼고. 멈춘 동안에는 늘 나와서 다시 걸을 수 있다
+export const canGaze = (w, shot, shut = 0) => w.held || !w.finished && !shut && (w.waiting || ((w.stood?.i > 0 || w.resting) && (!shot || shot.k > 0.999)));
 
 // 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
 // Z: { loop 길, stops, items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
