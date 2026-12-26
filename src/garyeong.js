@@ -5,6 +5,8 @@ import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { waterAmount, flowWater, fallDrops } from './water.js';
 import { carved, boulder, rockNormal } from './rock.js';
+import { fractalTree } from './tree.js';
+import { SEEDS } from './tree-rules.js';
 import { GR, TRAIL, STREAM, POOL, FALLS, WATER_Y, HALF, CLIFF, BRIDGE, SIGN, REST, ROCK, VIEW, STOPS, ITEMS, TREES, LOOK_EYE, VIEW_EYE, edgeOf, hillOf, groundY, cliffTop, cliffPush, notch, nearCamera, createWalk, waterAt, shutOf, lookUp, viewShot } from './garyeong-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
 
@@ -131,9 +133,15 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     for (const x of [-1.3, 1.3]) { plank(0.1, 0.1, L, x, 0.85, 0); for (const k of [-0.48, -0.16, 0.16, 0.48]) plank(0.14, 1.8, 0.14, x, 0, k * L); }
     // 나무: 줄기가 길고 잎은 머리 위에 있어 숲 지붕 아래를 걷는다
     const trees = TREES.map((t) => ({ ...t, y: groundY(t.x, t.z) - 0.3 })), pines = trees.filter((t) => t.pine), rounds = trees.filter((t) => !t.pine);
-    many(new THREE.CylinderGeometry(0.62, 1, 1, 6), makeMat('#654b36'), trees.map((t) => ({ x: t.x, y: t.y + 3 * t.k, z: t.z, s: [0.3 * t.k, 6 * t.k, 0.3 * t.k], r: t.x })));
-    many(new THREE.ConeGeometry(1, 1, 7), makeMat(leaf[0]), pines.flatMap((t) => [[2.3, 3.2, 5], [1.8, 2.9, 6.9], [1.15, 2.6, 8.7]].map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x + y }))));
-    [1, 2].forEach((k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(leaf[k]), rounds.filter((_, i) => i % 2 === k - 1).flatMap((t) => [[0, 6.6, 0, 2.3], [1.2, 5.6, 0.5, 1.5], [-0.9, 5.8, -0.9, 1.6]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.85 * t.k, r * t.k], r: t.z })))));
+    if (amount) {      // 가지가 되풀이해 갈라지는 프랙탈 나무 (tree.js). 길에서 가까운 나무는 촘촘하게, 먼 나무는 성기게
+      const bark = makeMat('#6b503a', grain), green = leaf.map((c) => makeMat(c, { vertexColors: true, side: THREE.DoubleSide })), near = (t) => nearestOn(loop, t.x, t.z).d < (amount < 1 ? 9 : 14);
+      const plant = (list, kind, tone) => [3, 2].forEach((levels) => { const some = list.filter((t) => near(t) === (levels > 2)); SEEDS[kind].forEach((seed, i, all) => { const own = some.filter((_, n) => n % all.length === i).map((t) => ({ x: t.x, y: t.y, z: t.z, s: [t.k, t.k, t.k], r: t.x * 3 })), m = fractalTree(kind, seed, levels); if (own.length) { many(m.wood, bark, own); many(m.leaf, green[tone(i)], own); } }); });
+      plant(pines, 'pine', () => 0); plant(rounds, 'round', (i) => 1 + i % 2);
+    } else {
+      many(new THREE.CylinderGeometry(0.62, 1, 1, 6), makeMat('#654b36'), trees.map((t) => ({ x: t.x, y: t.y + 3 * t.k, z: t.z, s: [0.3 * t.k, 6 * t.k, 0.3 * t.k], r: t.x })));
+      many(new THREE.ConeGeometry(1, 1, 7), makeMat(leaf[0]), pines.flatMap((t) => [[2.3, 3.2, 5], [1.8, 2.9, 6.9], [1.15, 2.6, 8.7]].map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x + y }))));
+      [1, 2].forEach((k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(leaf[k]), rounds.filter((_, i) => i % 2 === k - 1).flatMap((t) => [[0, 6.6, 0, 2.3], [1.2, 5.6, 0.5, 1.5], [-0.9, 5.8, -0.9, 1.6]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.85 * t.k, r * t.k], r: t.z })))));
+    }
     // 절벽 턱의 작은 소나무
     const perch = []; for (let i = 0; i < 26; i++) { const a = (rand() - 0.5) * 2.9, y = 6 + rand() * 26; if (Math.abs(a) > 0.32 && y < cliffTop(a) - 1) perch.push({ x: CLIFF.x + Math.sin(a) * (face(y) - 0.3), y, z: CLIFF.z - Math.cos(a) * (face(y) - 0.3), k: 0.5 + rand() * 0.4 }); }
     many(new THREE.ConeGeometry(1, 1, 6), makeMat(leaf[0]), perch.flatMap((t) => [[1.2, 1.7, 0.9], [0.8, 1.5, 1.9]].map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x }))));
