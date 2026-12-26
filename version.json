@@ -1,5 +1,5 @@
 {
- "version": "d817474038",
+ "version": "7c4643fe4f",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -79,6 +79,8 @@
   "src/rest.js",
   "src/roads-data.js",
   "src/roads.js",
+  "src/rock-rules.js",
+  "src/rock.js",
   "src/rooms.js",
   "src/saldun-rules.js",
   "src/saldun.js",
