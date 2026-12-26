@@ -45,7 +45,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
     body.replaceChildren(tabs, ...(tab === 'seed' ? [tip] : []), ...list.map((it) => {
       const row = document.createElement('div'); row.className = 'trow';
       const info = document.createElement('div'); info.style.flex = '1';
-      const n = document.createElement('b'); n.textContent = `${it.emoji} ${it.name}${it.crop && isInSeason(it.crop, season) ? ' ⭐제철' : ''}`;
+      const n = document.createElement('b'); n.textContent = `${it.cat === 'tool' ? '' : it.emoji + ' '}${it.name}${it.crop && isInSeason(it.crop, season) ? ' ⭐제철' : ''}`;
       const s = document.createElement('small');
       s.textContent = `${it.price}P` + (it.sprinkler ? '' : ` · 가진 것 ${owned(it)}개`) + detail(it);
       info.append(n, s);
@@ -53,6 +53,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
       const b = document.createElement('button'); b.type = 'button'; b.textContent = '사기'; b.dataset.buy = it.id;
       b.onclick = () => { toast(buy(it), 1800); render(); };
       btns.append(b);
+      if (it.cat === 'tool') { const pic = document.createElement('span'); pic.className = 'shop-pic'; pic.innerHTML = it.tool ? `<img src="assets/images/tool-${it.id}.webp" alt="" width="60" height="60">` : it.emoji; row.append(pic); }
       row.append(info, btns);
       return row;
     }));
