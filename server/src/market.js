@@ -24,6 +24,7 @@ export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이�
 };
 export const GENERAL_SLOW = 2;                        // 일반 시장은 팔리는 데 5일장보다 2배 오래 걸려요
 export const MAX_COMPLAINTS = 20, COMPLAINT_LEN = 200;
+export const MSG_MAX = 100 + COMPLAINT_LEN * 6;      // 서버가 받는 메시지 길이. 민원 글자는 JSON 에서 한 글자가 최대 여섯 글자가 된다
 const RID_KEEP_MS = 3 * 24 * 3600 * 1000;
 
 // 시험용: 로컬 서버를 --var MARKET_ALWAYS_OPEN:1 로 띄우면 장이 늘 열려 있다 (배포 서버에는 이 변수가 없다)

@@ -88,7 +88,7 @@ export const GARISAN = {      // ownSeason: 달력의 계절과 상관없이 늘
     into(well, new THREE.BoxGeometry(0.9, 2.2, 0.5), dark, 0, 1.1, -1.05);
     for (const [x, y, z, k] of [[-0.55, 1.75, -0.32, 0.3], [0.6, 2, -0.35, 0.26], [-0.9, 0.35, 0.35, 0.34], [0.95, 0.3, 0.3, 0.36], [-0.2, 2.75, -0.35, 0.34]]) into(well, new THREE.IcosahedronGeometry(1, 0), makeMat('#7f9f4f'), x, y, z, [k * 1.4, k * 0.6, k]);
     const drip = streakTexture(rand, 40, 0.8); drip.repeat.set(1, 1.2);
-    const thin = into(well, new THREE.PlaneGeometry(0.2, 1.1, 1, 6), new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0.98, 0); thin.castShadow = false; { const p = thin.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const f = 0.5 - p.getY(i) / 1.1; p.setZ(i, -0.62 + 0.62 * Math.sqrt(f)); } }
+    const thin = into(well, new THREE.PlaneGeometry(0.2, 1.1, 1, 6), new THREE.MeshBasicMaterial({ map: drip, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0.98, 0); thin.castShadow = false; { const p = thin.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const f = 0.5 - p.getY(i) / 1.1; p.setZ(i, -0.62 + 0.62 * Math.sqrt(Math.max(0, f))); } }
     into(well, dodeca(), makeMat('#7e7a72'), 0, 1.5, -0.72, [0.3, 0.1, 0.3]);
     for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832; into(well, dodeca(), rock, Math.sin(a) * 0.72, 0.24, 0.12 + Math.cos(a) * 0.56, [0.23, 0.22, 0.2], a); }
     const bowl = into(well, new THREE.CircleGeometry(0.68, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8fc9cf', roughness: 0.08 }), 0, 0.3, 0.12, [1, 1, 0.8]); bowl.castShadow = false;
