@@ -1,5 +1,5 @@
 {
- "version": "abf21d306d",
+ "version": "a72dde3a5c",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -99,6 +99,8 @@
   "src/sutasa-rules.js",
   "src/sutasa.js",
   "src/terrain-data.js",
+  "src/texture-rules.js",
+  "src/texture.js",
   "src/tickets.js",
   "src/title-alive.js",
   "src/title-music.js",
