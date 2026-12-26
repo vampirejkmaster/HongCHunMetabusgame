@@ -21,14 +21,14 @@ function rippleTexture(rand) {
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
-// 흐르는 물 면. flow: water-rules.js 의 makeFlow 값(이미 만든 그물이 있으면 대신 grid), speed: 물길 한가운데의 빠르기(m/초) → { mesh, update(time) }
-export function flowWater({ flow, grid = flowGrid(flow), y, speed = 1.1, shallow = '#6fb3ac', deep = '#3b837f', rand }) {
+// 흐르는 물 면. flow: water-rules.js 의 makeFlow 값(이미 만든 그물이 있으면 대신 grid. grid.y 가 있으면 자리마다 높이가 다르다), fade: 물가를 투명하게 녹인다, speed: 물길 한가운데의 빠르기(m/초) → { mesh, update(time) }
+export function flowWater({ flow, grid = flowGrid(flow), y, speed = 1.1, shallow = '#6fb3ac', deep = '#3b837f', rand, fade = false }) {
   const n = grid.pos.length / 2, geo = new THREE.BufferGeometry(), time = { value: 0 };
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => [grid.pos[i * 2], 0, grid.pos[i * 2 + 1]]).flat(), 3));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => [grid.pos[i * 2], grid.y?.[i] ?? 0, grid.pos[i * 2 + 1]]).flat(), 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 1, 0]).flat(), 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(grid.pos.map((v) => v / TILE), 2));
   geo.setAttribute('flow', new THREE.Float32BufferAttribute(grid.flow, 4)); geo.setIndex(grid.index);
-  const mat = new THREE.MeshStandardMaterial({ map: rippleTexture(rand), roughness: 0.2 });
+  const mat = new THREE.MeshStandardMaterial({ map: rippleTexture(rand), roughness: 0.2, ...(fade && { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }) });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { time, push: { value: speed * TURN / TILE }, shallow: { value: new THREE.Color(shallow) }, deepC: { value: new THREE.Color(deep) } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 flow; varying vec4 vFlow;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvFlow = flow;');
@@ -37,10 +37,11 @@ export function flowWater({ flow, grid = flowGrid(flow), y, speed = 1.1, shallow
       .replace('#include <map_fragment>', `float ph = time / ${TURN.toFixed(1)} + texture2D(map, vMapUv * .31).r, pa = fract(ph), pb = fract(ph + .5);
 rip = mix(texture2D(map, vMapUv - vFlow.xy * pa * push), texture2D(map, vMapUv + .43 - vFlow.xy * pb * push), abs(1. - 2. * pa));
 float rush = .3 * smoothstep(.55, 1.5, length(vFlow.xy)) + vFlow.z, white = smoothstep(1. - rush, 1.18 - rush, rip.g) * smoothstep(.02, .2, rush);
-diffuseColor.rgb = mix(mix(shallow, deepC, vFlow.w) * (.74 + .52 * rip.r), vec3(.93, .97, .97), white * .85);`)
+diffuseColor.rgb = mix(mix(shallow, deepC, vFlow.w) * (.74 + .52 * rip.r), vec3(.93, .97, .97), white * .85);${fade ? ' diffuseColor.a *= smoothstep(.02, .3, vFlow.w);' : ''}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec2 tilt = (rip.ba - .5) * (.5 + .5 * min(1., length(vFlow.xy))); normal = normalize((viewMatrix * vec4(-tilt.x, 1., -tilt.y, 0.)).xyz);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .9, white);');
   };
+  if (fade) mat.customProgramCacheKey = () => 'flow-fade';
   const mesh = new THREE.Mesh(geo, mat); mesh.position.y = y; mesh.receiveShadow = true;
   return { mesh, update(t) { time.value = t; } };
 }
