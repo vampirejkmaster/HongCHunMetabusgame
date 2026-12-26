@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
+import { waterAmount, flowWater, fallDrops } from './water.js';
 import { GR, TRAIL, STREAM, POOL, FALLS, WATER_Y, HALF, CLIFF, BRIDGE, SIGN, REST, ROCK, VIEW, STOPS, ITEMS, TREES, LOOK_EYE, VIEW_EYE, edgeOf, hillOf, groundY, cliffTop, notch, nearCamera, createWalk, waterAt, shutOf, lookUp, viewShot } from './garyeong-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
 
@@ -83,9 +84,9 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     const path = makeMat('#bfa67c'); let run = [];
     const lay = () => { if (run.length > 1) ribbon(run, 1.05, 0.06, path); run = []; };
     for (const p of loop) { if (edgeOf(...p) > 1.3) run.push(p); else lay(); } lay();
-    // 개울과 소
-    const flow = flowTexture(rand, '#6fb3ac'); ribbon(STREAM, HALF + 0.9, WATER_Y, new THREE.MeshStandardMaterial({ map: flow, roughness: 0.18 }));
-    add(new THREE.CircleGeometry(POOL.r + 1.2, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4b9690', roughness: 0.12 }), POOL.x, WATER_Y + 0.02, POOL.z, false);
+    // 개울과 소. 그래픽 품질이 '낮음'이면 간단한 물, 아니면 아래(바위 다음)에서 흐르는 물과 물방울을 그린다 (water.js)
+    const amount = waterAmount(), flow = flowTexture(rand, '#6fb3ac'); if (!amount) ribbon(STREAM, HALF + 0.9, WATER_Y, new THREE.MeshStandardMaterial({ map: flow, roughness: 0.18 }));
+    if (!amount) add(new THREE.CircleGeometry(POOL.r + 1.2, 36).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4b9690', roughness: 0.12 }), POOL.x, WATER_Y + 0.02, POOL.z, false);
     // 폭포: 넓은 물줄기, 그 앞을 빠르게 떨어지는 굵은 물살, 곁으로 흘러내리는 가는 물
     const slow = streakTexture(rand, 60, 0.75), quick = streakTexture(rand, 34, 0), top = CLIFF.h - 0.6, sheet = (map, x, w, out, y = top) => { const m = add(fallSheet(x, y, w, out), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0, 0, false); m.renderOrder = 1 + out; return m; };
     slow.repeat.set(1, 2); quick.repeat.set(1, 1.3);
@@ -93,9 +94,9 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     // 꼭대기에서 물이 넘어오는 자리와 떨어지는 자리의 물거품
     add(new THREE.BoxGeometry(3, 0.25, 7), new THREE.MeshStandardMaterial({ color: '#cfe6ea', roughness: 0.3 }), 0, top + 0.05, CLIFF.z - face(top) - 2.3, false);
     for (const s of [-1, 1]) add(dodeca(), rock, s * 2.5, top + 0.4, CLIFF.z - face(top) - 0.3).scale.set(1.4, 1.3, 1.8);
-    const foam = Array.from({ length: 5 }, () => { const m = add(new THREE.RingGeometry(0.75, 1, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }), FALLS.x, WATER_Y + 0.06, FALLS.z + 1.2, false); return m; });
+    const foam = Array.from({ length: amount ? 0 : 5 }, () => { const m = add(new THREE.RingGeometry(0.75, 1, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }), FALLS.x, WATER_Y + 0.06, FALLS.z + 1.2, false); return m; });
     // 물안개: 폭포 밑에서 피어올라 흩어진다
-    const mistMap = softDot('240,250,250'), mist = Array.from({ length: 12 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistMap, transparent: true, depthWrite: false })); m.userData = { t: i / 12, x: (rand() - 0.5) * 7, r: 0.8 + rand() * 0.6 }; m.renderOrder = 4; g.add(m); return m; });
+    const mistMap = softDot('240,250,250'), mist = Array.from({ length: amount ? 0 : 12 }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistMap, transparent: true, depthWrite: false })); m.userData = { t: i / 12, x: (rand() - 0.5) * 7, r: 0.8 + rand() * 0.6 }; m.renderOrder = 4; g.add(m); return m; });
     // 무지개: 소 위에 걸린 옅은 반원
     const bow = new THREE.RingGeometry(5.6, 6.9, 48, 7, 0.12, Math.PI - 0.24), bp = bow.attributes.position, tint = new THREE.Color(), bc = [];
     for (let i = 0; i < bp.count; i++) { const k = (Math.hypot(bp.getX(i), bp.getY(i)) - 5.6) / 1.3, a = Math.atan2(bp.getY(i), bp.getX(i)); tint.setHSL(0.76 * (1 - k), 0.85, 0.6); bc.push(tint.r, tint.g, tint.b, Math.sin(Math.PI * k) * Math.min(1, Math.sin(a) * 1.8)); }
@@ -113,6 +114,14 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     const steps = []; let gap = 0;
     loop.forEach((p, i) => { if (!i || p[1] > -15) return; gap += Math.hypot(p[0] - loop[i - 1][0], p[1] - loop[i - 1][1]); if (edgeOf(...p) < 1.2 && gap > 0.95) { gap = 0; steps.push({ x: p[0], y: -0.76, z: p[1], s: [0.6, 1.6, 0.54], r: rand() * 3 }); } });
     many(new THREE.CylinderGeometry(1, 1.15, 1, 8), pale, steps);
+    // 바위와 징검돌을 돌아 흐르는 물, 폭포에서 떨어지고 튀는 물방울
+    const live = [];
+    if (amount) {
+      const rocks = [...stones, ...big, ...steps].filter((o) => edgeOf(o.x, o.z) < 0.4).map((o) => ({ x: o.x, z: o.z, r: Math.max(o.s[0], o.s[2]) * 0.9 })), tip = [0, top, CLIFF.z - face(top) + 0.95], foot = [0, WATER_Y, CLIFF.z - face(WATER_Y) + 0.95];
+      live.push(flowWater({ flow: { line: STREAM, half: HALF, pool: POOL, fall: { x: 0, z: foot[2] + 1.1 }, rocks }, y: WATER_Y + 0.02, rand }));
+      live.push(fallDrops({ top: tip, foot, wide: [2.6, 1.4], bulge: 1.1, drops: 420, splash: 340, mist: 14, amount, rand }));
+      for (const o of live) g.add(o.mesh);
+    }
     // 나무다리
     const br = new THREE.Group(); br.position.set(BRIDGE.x, 0, BRIDGE.z); br.rotation.y = BRIDGE.yaw; g.add(br);
     const plank = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; br.add(m); }, L = BRIDGE.len, n = Math.round(L / 0.68);
@@ -139,6 +148,7 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     add(new THREE.CylinderGeometry(0.12, 0.14, 2.9, 6), wood, SIGN.x - Math.sin(turn) * 0.16, 1.3, SIGN.z - Math.cos(turn) * 0.16);
     return (dt, time, walk) => {
       flow.offset.y -= dt * 0.24; slow.offset.y += dt * 0.75; quick.offset.y += dt * 1.15;
+      for (const o of live) o.update(time);
       foam.forEach((m, i) => { const k = (time * 0.32 + i / 5) % 1; m.scale.setScalar(1.6 + k * 4.6); m.material.opacity = 0.55 * (1 - k); });
       mist.forEach((m) => { const d = m.userData, k = (d.t + time * 0.07) % 1; m.position.set(FALLS.x + d.x * (0.6 + k * 0.9), WATER_Y + 0.8 + k * 5.5, FALLS.z + 1.6 + k * 3.2); m.scale.setScalar(d.r * (3 + k * 5)); m.material.opacity = 0.5 * Math.sin(Math.PI * k); });
       // 무지개는 폭포를 바라보는 동안에만 옅게 떠오른다

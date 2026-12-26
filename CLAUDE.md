@@ -37,6 +37,7 @@
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
 | 홍천 9경 탐험 수첩 | `src/nine-book.js` |
 | 홍천 9경 공통 규칙·보상 / 구역별 이야기·산책로 | `src/nine-walk.js` / `src/miyak-rules.js`, `src/yongso-rules.js`, `src/saldun-rules.js`, `src/garyeong-rules.js`, `src/sutasa-rules.js`, `src/sambong-rules.js`, `src/garisan-rules.js`, `src/geumhak-rules.js`, `src/palbong-rules.js` |
+| 9경의 흐르는 물·물방울(지금은 가령폭포) | `src/water-rules.js`, `src/water.js` |
 
 ## 시험
 화면 없이 `node tools/test-<이름>.mjs`. 서버 시험은 `server/test/`.
