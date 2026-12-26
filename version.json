@@ -1,5 +1,5 @@
 {
- "version": "ecbabf44a8",
+ "version": "6272b3aa84",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -31,6 +31,8 @@
   "src/garisan.js",
   "src/garyeong-rules.js",
   "src/garyeong.js",
+  "src/geumhak-rules.js",
+  "src/geumhak.js",
   "src/gfx-assets.js",
   "src/gfx-rules.js",
   "src/gfx.js",
