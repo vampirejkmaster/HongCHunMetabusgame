@@ -30,4 +30,8 @@ for (const g of [man, woman]) {
 }
 assert.equal(EMOTES.length, 4);
 for (const e of EMOTES) assert.ok(existsSync(new URL(`../assets/images/emote-${e.id}.webp`, import.meta.url)), `단추 그림 ${e.id}`);
+// 삽·쇠스랑·괭이: 모형 파일과 상점 그림이 모두 있다
+const tools = gltf('tools.glb'), { SHOP } = await import('../src/farm-rules.js');
+assert.deepEqual(names(tools, 'nodes'), SHOP.filter((it) => it.tool).map((it) => it.id).sort(), '상점의 도구마다 모형이 있다');
+for (const n of tools.nodes) assert.ok(!n.translation && !n.rotation && !n.scale && existsSync(new URL(`../assets/images/tool-${n.name}.webp`, import.meta.url)), `도구 ${n.name}`);
 console.log(`농부 시험 통과: 동작 ${man.animations.length}개, 뼈 ${bones(man).length}개`);

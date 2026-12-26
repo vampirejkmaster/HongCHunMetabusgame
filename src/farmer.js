@@ -33,6 +33,12 @@ export function cloneRig(src) {
   return out;
 }
 
+// 삽·쇠스랑·괭이: 블렌더로 만든 모형(저장소 밖 '모델링/도구' 폴더). 못 불러오면 아래의 간단한 모양을 그대로 쓴다
+let farmTools;
+const loadTools = () => farmTools ??= loadGltf('assets/models/tools.glb').then((g) => {
+  g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.shared = true; } });
+  return g.scene;
+}).catch((e) => { farmTools = null; throw e; });
 // 손에 드는 것: y = 자루가 뻗는 쪽, z = 손가락 쪽 (모형 크기 기준)
 const paint = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
 let toolMats;
@@ -64,6 +70,10 @@ export function createFarmer(who = 'man') {
     clips = new Map(g.animations.map((c) => [c.name, c])); mixer = new THREE.AnimationMixer(model);
     model.traverse((o) => { if (o.name.startsWith('Face')) faces[o.name.slice(4)] = o; if (o.name === 'Waders') waders = o; });
     grip = model.getObjectByName('gripR'); kit = buildTools(); for (const t of Object.values(kit.tools)) grip.add(t);
+    loadTools().then((src) => {
+      if (gone) return;
+      for (const id of ['hoe', 'fork', 'shovel']) { const t = kit.tools[id]; t.children.forEach((o) => o.geometry.dispose()); t.clear(); t.add(src.getObjectByName(id).clone()); }
+    }).catch(() => { /* 간단한 모양으로 계속한다 */ });
     if (held) hang(held);
     paintShirt(); showFace(); showTool(); waders.visible = wade;
     oldBody.visible = false; root.add(model); update(0, 0);
@@ -89,7 +99,7 @@ export function createFarmer(who = 'man') {
     if (now === mixer.clipAction(clips.get(name))) now = null;
     play(name, { once: true, rate }).time = from; showTool();
   }
-  const base = (speed) => eatKind === 'beer' ? 'DrinkBeer' : eatKind ? 'EatChicken' : sitting ? (tool === 'rod' ? 'IceFish' : SIT[mode]) : hold ? 'BowHold' : tilling ? (tool === 'hoe' ? 'Till' : 'Dig') : speed > 0.08 ? 'Walk' : tool === 'rod' ? (stage ? 'Reel' : 'RodIdle') : 'Idle';
+  const base = (speed) => eatKind === 'beer' ? 'DrinkBeer' : eatKind ? 'EatChicken' : sitting ? (tool === 'rod' ? 'IceFish' : SIT[mode]) : hold ? 'BowHold' : tilling ? (tool === 'hoe' || tool === 'fork' ? 'Till' : 'Dig') : speed > 0.08 ? 'Walk' : tool === 'rod' ? (stage ? 'Reel' : 'RodIdle') : 'Idle';
 
   function update(dt, speed) {
     if (eatKind && (eatT += dt) >= EAT_SEC[eatKind]) eat(null);
@@ -137,7 +147,7 @@ export function createFarmer(who = 'man') {
       gone = true; mixer?.stopAllAction(); if (model) root.remove(model);
       root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       model?.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); if (o.material.userData.mine) o.material.dispose(); } });
-      if (kit) for (const t of Object.values(kit.tools)) t.traverse((o) => o.geometry?.dispose());
+      if (kit) for (const t of Object.values(kit.tools)) t.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); });
     },
   };
 }
