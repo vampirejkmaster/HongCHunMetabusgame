@@ -38,15 +38,20 @@ export function cleanRecord(d) {
   return { done: d?.done === true, items: [0, 1, 2].filter((i) => Array.isArray(d?.items) && d.items.includes(i)) };
 }
 
+// 바라보기 버튼이 나오는 때: 명소 앞에 섰거나(입구 간판은 빼고) 물가에 앉았을 때. 특별한 화면(shot)은 다 옮겨 간 뒤에만, 눈을 감은 동안(shut)은 빼고
+export const canGaze = (w, shot, shut = 0) => !w.finished && !shut && (w.waiting || ((w.stood?.i > 0 || w.resting) && (!shot || shot.k > 0.999)));
+
 // 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
 // Z: { loop 길, stops, items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
 //      after(act, dt, x, z) 미션을 한 뒤 흘러가는 값, view(s, act, resting) 화면이 바라볼 방향 }
 export function makeWalk(Z, items = []) {
   const len = lengthOf(Z.loop), read = new Set(), have = new Set(items);
-  let s = 0, wait = 0, sit = Z.sit, stops = 0, stand = 0, act = null, finished = false;
-  const launch = () => { if (act === null) act = 1; };
+  let s = 0, wait = 0, sit = Z.sit, stops = 0, stand = 0, act = null, finished = false, held = false;
+  const launch = () => { held = false; if (act === null) act = 1; };
   return {
     read, have, launch,
+    // 가만히 바라보기: 켜 두면 걷기와 장면이 그 자리에 멈춘다
+    get held() { return held; }, hold(on) { held = on; },
     get at() { return pointAt(Z.loop, s); }, get act() { return act; }, get finished() { return finished; },
     get waiting() { return s >= Z.restAt && act === null; },               // 물가에 앉아 미션 버튼을 기다리는 중
     get resting() { return s >= Z.restAt && (act === null || sit > 0); },
@@ -54,7 +59,7 @@ export function makeWalk(Z, items = []) {
     get stood() { return stand > 0 ? { i: stops - 1, t: Z.pauses[stops - 1].sec - stand } : null; },      // 몇 번째 자리에 몇 초째 서 있나
     get view() { return Z.view(s, act, this.resting); },
     update(dt) {
-      const out = []; if (finished) return out;
+      const out = []; if (finished || held) return out;
       if (this.waiting) { if ((wait += dt) >= Z.wait) launch(); }
       else if (this.resting) sit -= dt;
       else if (stand > 0) stand -= dt;

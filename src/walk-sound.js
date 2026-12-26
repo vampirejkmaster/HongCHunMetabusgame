@@ -36,7 +36,7 @@ function fizz(ctx, out) {
 
 // flow: 물살. 클수록 물방울이 잦고 굵다
 export function createWalkSound(url, flow = 1) {
-  let ctx = null, el, music, water, chime, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0;
+  let ctx = null, el, music, water, chime, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0, on = false, skip = 0, goal = null;
   function start() {
     clearTimeout(off);
     if (!ctx) {
@@ -56,9 +56,16 @@ export function createWalkSound(url, flow = 1) {
     prime() { try { start(); } catch {} },
     // 처음부터 다시 (새 산책을 시작할 때)
     rewind() { if (el) el.currentTime = 0; },
+    // 음악이 흐른 자리(초)와, 그 자리로 부드럽게 돌아가기. 바라보기로 멈췄던 만큼 되돌려 장면과 음악을 다시 맞춘다
+    get at() { return goal ?? el?.currentTime ?? 0; },
+    back(t) {
+      if (!el) return; clearTimeout(skip);
+      if (!on) { el.currentTime = t; return; }
+      fade(music, 0, 0.15); goal = t; skip = setTimeout(() => { el.currentTime = t + 0.6; goal = null; fade(music, MUSIC * (1 - 0.92 * hush), 0.4); }, 600);
+    },
     play() {
       try {
-        start(); fade(music, MUSIC, 0.8); fade(chime, 1, 0.05); hush = 0;
+        start(); on = true; fade(music, MUSIC, 0.8); fade(chime, 1, 0.05); hush = 0;
         clearInterval(timer); wet = 0;
         timer = setInterval(() => { const t = ctx.currentTime; if (near > 0.01 && wet < t + 1) { wet = Math.max(wet, t + 0.02); drops(ctx, water, wet, t + 1.4, flow); wet = t + 1.4; } }, 300);
       } catch {}
@@ -66,7 +73,7 @@ export function createWalkSound(url, flow = 1) {
         // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽). shut: 눈을 감거나 종소리를 듣는 정도(0~1). 음악이 잦아들고 물소리가 두 배로 커진다
         setWater(v, p, shut = 0) { near = v; if (!ctx) return; fade(water, v * WATER * (1 + shut), 0.5); if (shut !== hush) { hush = shut; fade(music, MUSIC * (1 - 0.92 * shut), 0.25); } pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
         bell(kind) { if (ctx) (kind === 'fizz' ? fizz : strike)(ctx, chime); },
-        stop() { clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(chime, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
+        stop() { on = false; clearTimeout(skip); if (goal !== null) { el.currentTime = goal; goal = null; } clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(chime, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
       };
     },
   };

@@ -599,7 +599,13 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-box > small { font-size: 11.5px; color: var(--ink-soft); }
 /* 산책하는 동안: 버튼과 이름표를 숨기고 이야기 글만. 화면을 누르면(nine-peek) 나가기와 소리 버튼이 잠깐 나온다 */
 .nine-walk #hud, .nine-walk #labels, .nine-walk #act-btn { visibility: hidden; }
-.nine-walk #act-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 142px); }
+.nine-walk #act-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 200px); }
+/* 명소 앞에서만 나오는 바라보기 버튼. 멈춰 두면 풍경을 가리지 않게 옅어진다 */
+.nine-gaze { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 142px); z-index: 4; min-height: 44px; padding: 8px 20px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px; background: rgba(24, 40, 34, .62); color: #fff; font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; animation: nine-in .5s ease .4s both; }
+.nine-gaze.on { animation: nine-in .5s ease .4s both, nine-dim 1s ease 3s forwards; }
+.nine-gaze.on:is(:hover, :focus-visible), .nine-peek .nine-gaze.on { animation: nine-in .5s ease .4s both; }
+.nine-gaze:focus-visible { outline: 3px solid #9cbf5a; outline-offset: 3px; }
+@keyframes nine-dim { to { opacity: .45; } }
 .nine-walk #toast { top: calc(max(10px, env(safe-area-inset-top)) + 52px); bottom: auto; }
 .nine-walk.nine-peek #act-btn, .nine-walk.nine-peek #btn-sound { visibility: visible; }
 .nine-walk.nine-sky :is(.nine-story, #toast, #act-btn, #btn-sound) { visibility: hidden; }
@@ -609,5 +615,5 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-lids::before { bottom: 100%; border-radius: 0 0 50% 50%; transform: translateY(calc(var(--shut) * 100% + (var(--shut) - 1) * 120px)); }
 .nine-lids::after { top: 100%; border-radius: 50% 50% 0 0; transform: translateY(calc(var(--shut) * -100% + (1 - var(--shut)) * 120px)); }
 .nine-walk .nine-story { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px); }
-@media (max-height: 480px) { .nine-stamp { display: none; } }
+@media (max-height: 480px) { .nine-stamp { display: none; } .nine-gaze { left: auto; right: max(16px, env(safe-area-inset-right)); transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nine-story.on { animation: none; } }

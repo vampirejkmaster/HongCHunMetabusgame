@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
-import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt } from './miyak-rules.js';
+import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt, viewShot, VIEW_EYE } from './miyak-rules.js';
 import { nearestOn, pointAt } from './nine-walk.js';
 
 const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#5f9448', '#4d8050'], autumn: ['#5b7a45', '#d08a34', '#c05a35'], winter: ['#55705c', '#98917c', '#7d8a78'] };
@@ -11,6 +11,8 @@ const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#
 export const MIYAKGOL = {
   id: 'miyakgol', name: '미약골', button: '🍃 홍천 9경 미약골', at: MK, stops: STOPS, items: ITEMS, createWalk, waterAt,
   yaw: -Math.PI / 2, pitch: 0.26, face: SPRING, music: './assets/music/miyakgol.mp3',      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
+  // 촛대바위를 밑동에서 꼭대기까지 올려다보기
+  shot(w) { if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
   lights: { fog: true, rays: true },       // 안개 낀 숲에 아침 햇살이 비쳐 든다 (gfx-rules.js 의 lightsNow)
