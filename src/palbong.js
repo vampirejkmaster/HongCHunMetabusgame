@@ -38,8 +38,8 @@ let step = 0, lit = new Set(), rang = [];      // 하늘빛 단계, 불이 켜�
 const wake = (i) => { if (lit.has(i)) return false; lit.add(i); rang.push(NOTES[i]); return true; };
 // 여덟 봉우리가 좌우로 다 들어오게 화면 너비에 맞춘다. 가로로 눕힌 화면에서는 아래 이야기 글을 피해 조금 내려다본다
 function fit(eye) {
-  if (!eye.row) return eye; const aspect = innerWidth / innerHeight, d = Math.hypot(eye.x, eye.z + 60), fov = 2 * Math.atan(33 / d / aspect) * 180 / Math.PI;
-  return { ...eye, fov: Math.min(84, Math.max(eye.least ?? 48, fov)), pitch: eye.pitch - (aspect > 1 ? 0.07 : 0) };
+  const aspect = innerWidth / innerHeight; if (!eye.row) return eye; if (aspect > 1 && eye.wide) return { ...eye, ...eye.wide }; const d = Math.hypot(eye.x, eye.z + 60), fov = 2 * Math.atan(33 / d / aspect) * 180 / Math.PI;
+  return { ...eye, fov: Math.min(84, Math.max(48, fov)), pitch: eye.pitch - (aspect > 1 ? 0.07 : 0) };
 }
 
 export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 true · notes(): 이번에 울릴 음

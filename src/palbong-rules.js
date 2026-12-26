@@ -55,9 +55,9 @@ export const SHORE_SEC = 8.2, CAVE_SEC = 11.8, VIEW_SEC = 8.6, MIRROR_SEC = 9.2;
 export const OUTSIDE = 5;                            // 굴을 빠져나와 하늘이 열리는 때. 음악이 처음 커지는 42초에 맞춘다
 const PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: SHORE.s, sec: SHORE_SEC }, { s: CAVE.s, sec: CAVE_SEC }, { s: VIEW.s, sec: VIEW_SEC }, { s: MIRROR.s, sec: MIRROR_SEC }];
 const inOut = (t, sec, a, b) => ramp(0, a, t) * (1 - ramp(sec - b, sec, t)), toward = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), MID = { x: 0, z: -60 };
-// row: 여덟 봉우리가 다 들어와야 하는 화면. 화면 너비에 맞춰 넓게 잡는다 (palbong.js). least: 가로로 눕힌 화면에서도 이만큼은 넓게
+// row: 여덟 봉우리가 다 들어와야 하는 화면. 화면 너비에 맞춰 넓게 잡는다 (palbong.js). wide: 가로로 눕힌 화면에서 쓰는 값(글이 물에 비친 모습을 가리지 않게)
 const face = (x, y, z, pitch) => ({ x, y, z, yaw: toward({ x, z }, MID), pitch, fov: 72, row: true });
-export const SHORE_EYE = face(-12, 3.4, 11, 0.1), REST_EYE = face(4.4, 3.6, 16.8, 0.1), MIRROR_EYE = { ...face(-3, 1.25, 7.2, 0.03), least: 62 }, VIEW_EYE = { x: VIEW.x + 3, y: groundY(VIEW.x, VIEW.z) + 21, z: VIEW.z + 2, yaw: toward(VIEW, { x: -42, z: -30 }), pitch: -0.4, fov: 72 };
+export const SHORE_EYE = face(-12, 3.4, 11, 0.1), REST_EYE = face(4.4, 3.6, 16.8, 0.1), MIRROR_EYE = { ...face(-3, 1.25, 7.2, 0.03), wide: { fov: 70, pitch: -0.15 } }, VIEW_EYE = { x: VIEW.x + 3, y: groundY(VIEW.x, VIEW.z) + 21, z: VIEW.z + 2, yaw: toward(VIEW, { x: -42, z: -30 }), pitch: -0.4, fov: 72 };
 export function caveEye(t) {      // 어두운 굴속을 더듬어 나가 하늘을 올려다본다
   const k = ramp(1.4, OUTSIDE, t), z = -13.1 - 7.5 * k; return { x: TUNNEL.x, y: liftAt(TUNNEL.x, z) + 1.5, z, yaw: Math.PI - 0.42 * ramp(3.2, OUTSIDE + 0.4, t), pitch: 0.02 + 0.3 * ramp(3.2, OUTSIDE + 0.4, t), fov: 62 + 10 * k };
 }
