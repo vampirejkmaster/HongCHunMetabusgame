@@ -44,7 +44,7 @@ export function riverNet(rivers, heightAt, lift = 0.07) {
     const i = k % N, j = Math.floor(k / N), x = xy(i), z = xy(j), n = id.size; id.set(k, n); pos.push(x, z); y.push(high(k) + lift);
     let d = dir.get(k); if (!d) { d = [0, 0]; for (const [a, b] of AROUND) { const o = dir.get(at(i + a, j + b)); if (o) d = [d[0] + o[0], d[1] + o[1]]; } const l = Math.hypot(...d) || 1; d = [d[0] / l, d[1] / l]; }
     const s = mask[k] ? shore[k] : 0, v = 0.4 + 0.6 * Math.min(1, s / 1.5), drop = (heightAt(x - d[0], z - d[1]) - heightAt(x + d[0], z + d[1])) / 2;      // 가파르게 떨어지는 여울에는 흰 거품
-    flow.push(d[0] * v, d[1] * v, Math.min(0.75, Math.max(0, drop * 1.6 - 0.12)), Math.min(1, s / 1.6)); return n;
+    flow.push(d[0] * v, d[1] * v, Math.min(0.34, Math.max(0, drop * 0.7 - 0.08)), Math.min(1, s / 1.6)); return n;
   };
   const cells = new Set(); for (const k of inside) { const i = k % N, j = Math.floor(k / N); for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (i + a >= 0 && j + b >= 0 && i + a < N - 1 && j + b < N - 1) cells.add((j + b) * N + i + a); }
   for (const k of cells) { const [a, b, c, d] = [k, k + N, k + 1, k + N + 1].map(point); index.push(a, b, c, b, d, c); }

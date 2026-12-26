@@ -146,7 +146,8 @@ export function buildWorld(scene) {
     const r = 0.3 + rand() * 0.6; solid(x, z, r);
     rocks.push({ x, y: heightAt(x, z), z, s: [r, r, r], r: rand() * 6 }); rand(); rand();
   }
-  const put = (geo, m, list) => { if (list.length) scene.add(instanced(geo, m, list)); };
+  // 숲은 가로세로 네 토막으로 나눠, 화면이나 그림자 범위에 없는 토막은 그리지 않게 한다
+  const put = (geo, m, list) => { const block = new Map(); for (const o of list) { const k = list.length < 60 ? 0 : Math.floor((o.x + 70) / 35.1) * 4 + Math.floor((o.z + 70) / 35.1); if (!block.has(k)) block.set(k, []); block.get(k).push(o); } for (const own of block.values()) scene.add(instanced(geo, m, own)); };
   const part = (list, y, w = 1) => list.map((o) => ({ ...o, y: o.y + y * o.s, s: [o.s * w, o.s, o.s * w] }));
   if (rich) {
     // 가지가 갈라지는 나무. 잎은 계절마다 바뀌는 색(leafMats)을 함께 쓴다
