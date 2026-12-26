@@ -56,12 +56,16 @@ const FPS = 'new Promise((r)=>{let n=0,max=0,last=performance.now();const t=last
 
 async function run(which) {
   side = which; const b = await open(), pics = [], w = `__game.NINE.${zone}.walk`;
-  const load = async () => { await b.cmd('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html?mp=ws://localhost:9&quality=${quality}${sky ? `&weather=${sky}` : ''}` }); await wait(800); for (let i = 0; i < 60 && !(await b.ev('!!window.__game')); i++) await wait(400); await wait(600); };
+  const load = async () => { await b.cmd('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html?mp=ws://localhost:9&quality=${quality}` }); await wait(800); for (let i = 0; i < 60 && !(await b.ev('!!window.__game')); i++) await wait(400); await wait(600); };
   if (hour !== undefined || season) {      // 그 게임 시각과 계절이 되도록 화면 안의 시계만 옮긴다 (계절은 1주마다 바뀌고, 1주는 게임 날짜로 딱 떨어진다)
     const load = (f) => import(pathToFileURL(path.resolve(f)).href), { gameHourNow, GAME_HOUR_MS } = await load('src/game-time.js'), { gameSeason, WEEK_MS, SEASON_ORDER } = await load('src/game-season.js');
     if (season && !SEASON_ORDER.includes(season)) throw new Error(`없는 계절: ${season}`);
     let shift = hour === undefined ? 0 : Math.round((hour - gameHourNow()) * GAME_HOUR_MS); while (season && gameSeason(Date.now() + shift) !== season) shift += WEEK_MS;
     await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{const now=Date.now;Date.now=()=>now()+${shift}}` });
+  }
+  if (sky) {      // 날씨 서비스의 답을 정한 날씨로 바꿔치기한다
+    const code = { clear: 0, cloud: 3, fog: 45, rain: 61, snow: 73 }[sky]; if (code === undefined) throw new Error(`없는 날씨: ${sky}`);
+    await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=window.fetch;window.fetch=(u,o)=>String(u).includes('open-meteo')?Promise.resolve(new Response('{"current":{"temperature_2m":8,"weather_code":${code},"is_day":1}}')):real(u,o)}` });
   }
   await load(); await b.ev("localStorage.setItem('hc.introSeen.v2','1');__game.save.write({residence:{region:'seoseok'},region:'seoseok'});__game.save.write=()=>{};0"); await load();
   await b.ev("document.querySelector('#intro-go')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));0"); await wait(1200);
