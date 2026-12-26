@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { REGIONS } from './regions.js';
 import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
 import { createCharacter } from './character.js';
+import { createFarmer, EMOTES } from './farmer.js';
 import { createMinimap } from './minimap.js';
 import { createPlaces } from './places.js';
 import { buildingName } from './place-names.js';
@@ -143,7 +144,7 @@ let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
 const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK, palbong: PALBONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
-const player = createCharacter();
+const player = createFarmer();
 scene.add(player.root);
 player.root.position.set(27, heightAt(27, 17), 17);
 
@@ -838,34 +839,37 @@ function currentAction() {
   if (i >= 0) {
     const ph = farm.phase(i);
     if (ph === 'wild') return ['⛏️ 밭 갈기', () => startTill(i)];
-    if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); }];
+    if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); else player.act('Plant', { rate: 1.3 }); }];
     if (ph === 'composted') {
       const hit = mulchBroken(farm.state.plots[i], Date.now() / 1000);   // 동물이 망가뜨린 멀칭은 비닐 1장으로 고친다
-      return [hit ? '🔧 멀칭 고치기' : '⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); else if (hit) toast('🔧 멀칭을 새로 고쳤어요', 1600); }];
+      return [hit ? '🔧 멀칭 고치기' : '⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); else { player.act('Plant', { rate: 1.3 }); if (hit) toast('🔧 멀칭을 새로 고쳤어요', 1600); } }];
     }
     if (ph === 'mulched') {
       const id = seedChoice();
       if (!id) return ['🌱 씨앗이 없어요 · 농협으로', () => needShop('씨앗이')];
       const c = CROPS[id];
       return [`🌱 ${c.emoji}${c.name} 심기${isInSeason(id, weather.season) ? '' : ' (비제철)'}`, () => {
-        if (!farm.plant(i, id, weather.season)) needShop('씨앗이');
-        else if (!isInSeason(id, weather.season)) toast(`🍂 제철이 아니라 ${yieldOf(id, true)}개만 거둬요 (제철이면 ${yieldOf(id, false)}개)`, 2600);
+        if (!farm.plant(i, id, weather.season)) { needShop('씨앗이'); return; }
+        player.act('Plant', { rate: 1.3 });
+        if (!isInSeason(id, weather.season)) toast(`🍂 제철이 아니라 ${yieldOf(id, true)}개만 거둬요 (제철이면 ${yieldOf(id, false)}개)`, 2600);
       }];
     }
     if ((ph === 'planting' || ph === 'growing' || ph === 'ripe') && farm.weedy(i)) return ['🌿 잡초뽑기', () => startWeed(i)];   // 잡초가 났으면 먼저 뽑는다
     if (ph === 'planting' || ph === 'growing') return [`💧 물 주기 (${farm.state.plots[i].crop.water}/${WATER_MAX})`, () => {
       if (farm.water(i)) {
+        player.act('Water', { rate: 1.6 });
         const bonus = snacks.useWaterSave() && farm.water(i);   // 찐옥수수·메밀전병 혜택: 한 번 눌러도 두 번 줘요
         toast((bonus ? '🌽 간식 힘! 물이 두 번 줘졌어요<br>' : '') + waterToast(farm.state.plots[i].crop.water), 1800);
       } else toast('물은 더 줄 수 없어요', 1200);
     }];
     if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
+      if (box) player.act('Harvest', { rate: 1.3 });
       if (box && !box.rotten) sound.play('harvest');
       if (box && tutorial.on) { questHarvested = true; saveAll(); save.write({ quest: 'done' }); }
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
       else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
-      if (box?.landUp === LAND_MAX) { farm.celebrate(i); player.wave(); }
+      if (box?.landUp === LAND_MAX) { farm.celebrate(i); player.emote(1); }
     }];
     return null;
   }
@@ -1189,9 +1193,9 @@ const fishing = createFishing({
   scene, gear, toast,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
-  onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); },
+  onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); player.fish('cast'); },
   onSnap: () => saveAllSoon(),
-  onCatch: (r) => showCatch(r),
+  onCatch: (r) => { player.fish('catch'); showCatch(r); },
   getNight: () => (nightNow() ? 1 : 0),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
@@ -1514,11 +1518,26 @@ function checkSpots() {
   });
 }
 
+// ---------- 인사: 기본·행복·놀람·슬픔 가운데 고른다 ----------
+const emoteMenu = document.getElementById('emote-menu');
+emoteMenu.append(...EMOTES.map((e, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img src="assets/images/emote-${e.id}.webp" alt="" width="56" height="56">${e.name}`;
+  b.addEventListener('click', () => {
+    emoteMenu.classList.add('hidden');
+    if (busy) { toast('⏳ 밭을 다 갈고 나서 인사해요', 1400); return; }
+    const p = player.root.position;
+    if (!sitting) { cancelTarget(); facing = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); }   // 표정이 보이게 화면 쪽으로 돌아선다
+    player.emote(i); mp.wave(i); toast(e.say);
+  });
+  return b;
+}));
+addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#emote-menu, [data-action="wave"]')) emoteMenu.classList.add('hidden'); }, true);
+
 // ---------- 아래 메뉴 ----------
 document.querySelectorAll('.bottom-menu button').forEach((b) => {
   b.addEventListener('click', () => {
     switch (b.dataset.action) {
-      case 'wave': player.wave(); mp.wave(); toast('👋 안녕하세요!'); break;
+      case 'wave': emoteMenu.classList.toggle('hidden'); break;
       case 'camera':
         viewIndex = (viewIndex + 1) % CAMERA_VIEWS.length;
         camDist = CAMERA_VIEWS[viewIndex].dist;
@@ -1702,7 +1721,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
