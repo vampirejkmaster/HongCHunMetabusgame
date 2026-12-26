@@ -22,9 +22,9 @@ function makeKit() {
   if (kit) return kit;
   const grain = { normalMap: rockNormal(), vertexColors: true }, leafy = (c) => makeMat(c, { vertexColors: true, side: THREE.DoubleSide }), tree = (kind, seeds) => seeds.map((n) => fractalTree(kind, n, 2));
   return kit = {
-    soil: textured(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), groundTile()),
-    shore: textured(makeMat('#c2ae82', { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), pathTile()),
-    rock: makeMat('#9a978c', grain), bark: makeMat('#6b503a', grain), pine: leafy('#3f6b45'), round: leafy('#6f9a45'), wood: textured(makeMat('#d9c59a'), woodTile()), plank: textured(makeMat('#9a7448'), woodTile()),
+    soil: textured(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), groundTile),
+    shore: textured(makeMat('#c2ae82', { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), pathTile),
+    rock: makeMat('#9a978c', grain), bark: makeMat('#6b503a', grain), pine: leafy('#3f6b45'), round: leafy('#6f9a45'), wood: textured(makeMat('#d9c59a'), woodTile), plank: textured(makeMat('#9a7448'), woodTile),
     pines: tree('pine', SEEDS.pine), rounds: tree('round', SEEDS.round.slice(0, 2)),
   };
 }
