@@ -142,7 +142,7 @@ export function buildWorld(scene) {
   const rockMat = mat('#9a9589');
   for (let i = 0; i < 25; i++) {
     let x = (rand() - 0.5) * 80; const z = (rand() - 0.5) * 80;
-    if (Math.hypot(x + 5, z - 11.3) < 5) x += 7;      // 학교(-5, 11.3) 문 앞과 건물 속에 놓이는 바위는 학교 옆으로 옮긴다
+    if (Math.hypot(x + 5, z - 11.3) < 5) x += 9.5;      // 학교(-5, 11.3) 문 앞과 건물 속에 놓이는 바위는 학교 옆으로 옮긴다
     if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18 || inLot(x, z)) continue;
     const r = 0.3 + rand() * 0.6; solid(x, z, r);
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
