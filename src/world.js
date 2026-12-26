@@ -2,10 +2,18 @@
 // 땅의 "높낮이"만 실제 자료(국토지리정보원 공개 DEM, 90m 간격)를 쓴다.
 // 나무·냇물·밭·건물 위치는 아직 임시 배치다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, instanced, currentQuality } from './gfx.js';
 import { TERRAIN } from './terrain-data.js';
 import { LOTS, LOT_HALF, HOMELAND } from './lots.js';
-import { buildRoadsOverlay, inRiver } from './roads.js';
+import { buildRoadsOverlay, inRiver, inRoad } from './roads.js';
+import { RIVERS } from './roads-data.js';
+import { riverNet, riverside } from './village-river-rules.js';
+import { flowWater } from './water.js';
+import { boulder, rockNormal } from './rock.js';
+import { fractalTree } from './tree.js';
+import { SEEDS } from './tree-rules.js';
+import { textured, tileTexture, groundUv } from './texture.js';
+import { GAIN, groundTile, plasterTile } from './texture-rules.js';
 
 export const WORLD_SIZE = 140;      // 땅 한 변 길이 (게임 1칸 = 실제 약 10m)
 export const WALK_RADIUS = 50;      // 캐릭터가 걸을 수 있는 반지름. 맨 끝 집의 의자(가운데에서 46.8)까지 들어가야 한다
@@ -56,7 +64,7 @@ const mat = (color) => makeMat(color, { roughness: 0.95 });
 
 export function buildWorld(scene) {
   const rand = seeded(42);
-  const groundMeshes = [];
+  const groundMeshes = [], rich = currentQuality() !== 'low';      // 품질 '낮음'은 간단한 그림. 건물처럼 게임을 켤 때 정해진다
 
   // ---------- 땅 ----------
   const seg = 70;
@@ -77,14 +85,29 @@ export function buildWorld(scene) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !rich, roughness: 1 }));
+  if (rich) {
+    groundUv(geo, 5); textured(ground.material, groundTile);
+    // 눈이 쌓여 하얘진 땅에서는 풀 무늬를 덮는다
+    ground.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `diffuseColor.rgb *= mix(texture2D(map, vMapUv).rgb, vec3(${(1 / GAIN).toFixed(3)}), .8 * smoothstep(.4, .75, vColor.b));`); };
+  }
   ground.receiveShadow = true;
   ground.name = 'ground';
   scene.add(ground);
   groundMeshes.push(ground);
 
   // ---------- 실제 도로·하천 (얇은 판) ----------
-  buildRoadsOverlay(scene, heightAt);
+  const roads = buildRoadsOverlay(scene, heightAt); let water = null;
+  if (rich) {
+    // 길에 흙 알갱이 무늬를 곱하고, 냇물 위에 흐르는 물을 얹는다
+    const grit = { value: tileTexture(plasterTile) };
+    roads.material.onBeforeCompile = (sh) => { sh.uniforms.grit = grit; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grit;').replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb *= texture2D(grit, vMapUv * 60.).rgb * texture2D(grit, vMapUv * 17.).rgb * ${(GAIN * GAIN * 1.08).toFixed(3)};`); };
+    const net = riverNet(RIVERS, heightAt); water = flowWater({ grid: net, y: 0, speed: 0.75, shallow: '#86bcc6', deep: '#4b8ea8', rand: seeded(77), fade: true }); roads.renderOrder = -2; water.mesh.renderOrder = -1;      // 눈·비·꽃잎보다 먼저 그려야 물에 가려지지 않는다
+    scene.add(water.mesh);
+    const side = riverside(net, seeded(91), (x, z) => !inRiver(x, z) && !inRoad(x, z));
+    scene.add(instanced(boulder(1), makeMat('#a09c90', { normalMap: rockNormal(), vertexColors: true }), side.pebbles.map((o) => ({ x: o.x, y: heightAt(o.x, o.z) + o.k * 0.25, z: o.z, s: [o.k * 1.3, o.k * 0.75, o.k], r: o.r })), false));
+    scene.add(instanced(new THREE.ConeGeometry(0.03, 1, 3), mat('#93a552'), side.tufts.flatMap((o) => [0, 1, 2, 3].map((n) => { const x = o.x + 0.1 * Math.sin(o.r + n * 1.6), z = o.z + 0.1 * Math.cos(o.r + n * 1.6), h = o.k * (1 - n * 0.12); return { x, y: heightAt(x, z) + h * 0.45, z, s: [1, h, 1], r: o.r + n }; })), false));
+  }
 
   // ---------- 나무 ----------
   const trunkMat = mat('#6b4a2e');
@@ -92,34 +115,16 @@ export function buildWorld(scene) {
   const roundLeafMats = [mat('#6f9a45'), mat('#6f9a45'), mat('#6f9a45')];   // 계절마다 색을 바꿀 수 있게 세 벌 (단풍은 색이 서로 다르게)
   const nature = [];                // 부딪히는 나무 밑동·바위 { x, z, r } (걸을 수 있는 곳 것만)
   const solid = (x, z, r) => { if (Math.hypot(x, z) < WALK_RADIUS + 2) nature.push({ x, z, r }); };
+  // 나무와 바위는 자리만 모았다가 같은 모양끼리 한 번에 그린다. rand 를 부르는 차례가 바뀌면 모두의 나무 자리가 달라진다
+  const pines = [], rounds = [], rocks = [];
   function addPine(x, z, s) {
     solid(x, z, 0.25 * s);
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 1.4 * s, 6), trunkMat);
-    trunk.position.y = 0.7 * s;
-    g.add(trunk);
-    const lm = leafMats[Math.floor(rand() * leafMats.length)];
-    for (let k = 0; k < 3; k++) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry((1.4 - k * 0.32) * s, 1.6 * s, 7), lm);
-      cone.position.y = (1.6 + k * 0.85) * s;
-      g.add(cone);
-    }
-    g.traverse((m) => { m.castShadow = true; });
-    g.position.set(x, heightAt(x, z) - 0.1, z);
-    g.rotation.y = rand() * Math.PI;
-    scene.add(g);
+    pines.push({ kind: Math.floor(rand() * leafMats.length), x, y: heightAt(x, z) - 0.1, z, s, r: rand() * Math.PI });
   }
   function addRoundTree(x, z, s) {
+    const kind = Math.floor(rand() * 3); if (Math.abs(x + 5) < 5.5 && Math.abs(z - 11.3) < 3) return;      // 학교 건물 속에 심기는 한 그루는 뺀다
     solid(x, z, 0.22 * s);
-    const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s, 0.22 * s, 1.2 * s, 6), trunkMat);
-    trunk.position.y = 0.6 * s;
-    const top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 * s, 0), roundLeafMats[Math.floor(rand() * 3)]);
-    top.position.y = 1.7 * s;
-    g.add(trunk, top);
-    g.traverse((m) => { m.castShadow = true; });
-    g.position.set(x, heightAt(x, z) - 0.05, z);
-    scene.add(g);
+    rounds.push({ kind, x, y: heightAt(x, z) - 0.05, z, s, r: 0 });
   }
   // 산자락에 소나무 숲: 경사지에만 심고, 마을·밭·하천 근처는 비움
   const inLot = (x, z) => LOTS.some((l) => Math.abs(x - l.x) < LOT_HALF.w + 2 && Math.abs(z - l.z) < LOT_HALF.d + 2);
@@ -145,22 +150,35 @@ export function buildWorld(scene) {
     if (Math.hypot(x + 5, z - 11.3) < 5) x += 9.5;      // 학교(-5, 11.3) 문 앞과 건물 속에 놓이는 바위는 학교 옆으로 옮긴다
     if (Math.hypot(x, z) < 8 || Math.hypot(x - 28, z - 8) < 18 || inLot(x, z)) continue;
     const r = 0.3 + rand() * 0.6; solid(x, z, r);
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
-    rock.position.set(x, heightAt(x, z), z);
-    rock.rotation.set(rand(), rand(), rand());
-    rock.castShadow = rock.receiveShadow = true;
-    scene.add(rock);
+    rocks.push({ x, y: heightAt(x, z), z, s: [r, r, r], r: rand() * 6 }); rand(); rand();
+  }
+  // 숲은 가로세로 네 토막으로 나눠, 화면이나 그림자 범위에 없는 토막은 그리지 않게 한다
+  const put = (geo, m, list) => { const block = new Map(); for (const o of list) { const k = list.length < 60 ? 0 : Math.floor((o.x + 70) / 35.1) * 4 + Math.floor((o.z + 70) / 35.1); if (!block.has(k)) block.set(k, []); block.get(k).push(o); } for (const own of block.values()) scene.add(instanced(geo, m, own)); };
+  const part = (list, y, w = 1) => list.map((o) => ({ ...o, y: o.y + y * o.s, s: [o.s * w, o.s, o.s * w] }));
+  if (rich) {
+    // 가지가 갈라지는 나무. 잎은 계절마다 바뀌는 색(leafMats)을 함께 쓴다
+    const bark = makeMat('#6b503a', { normalMap: rockNormal(), vertexColors: true }), leafy = (m) => { const f = makeMat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }); f.color = m.color; return f; };
+    const plant = (type, list, mats, wide, high, sink) => { const fine = mats.map(leafy); SEEDS[type].slice(0, 2).forEach((seed, n) => { const m = fractalTree(type, seed, 2), own = list.filter((_, i) => i % 2 === n).map((o) => ({ ...o, y: o.y - sink * o.s, s: [o.s * wide, o.s * high, o.s * wide], r: o.r + o.x })); put(m.wood, bark, own); fine.forEach((f, k) => put(m.leaf, f, own.filter((o) => o.kind === k))); }); };
+    plant('pine', pines, leafMats, 0.85, 0.62, 1.4); plant('round', rounds, roundLeafMats, 0.6, 0.55, 0.6);
+    put(boulder(3), makeMat('#9a9589', { normalMap: rockNormal(), vertexColors: true }), rocks);
+  } else {
+    put(new THREE.CylinderGeometry(0.18, 0.25, 1.4, 6), trunkMat, part(pines, 0.7));
+    leafMats.forEach((m, k) => { const own = pines.filter((o) => o.kind === k); put(new THREE.ConeGeometry(1, 1.6, 7), m, [0, 1, 2].flatMap((n) => part(own, 1.6 + n * 0.85, 1.4 - n * 0.32))); });
+    put(new THREE.CylinderGeometry(0.15, 0.22, 1.2, 6), trunkMat, part(rounds, 0.6));
+    roundLeafMats.forEach((m, k) => put(new THREE.IcosahedronGeometry(0.95, 0), m, part(rounds.filter((o) => o.kind === k), 1.7)));
+    put(new THREE.DodecahedronGeometry(1, 0), rockMat, rocks);
   }
 
   // ---------- 집터: 집과 밭이 놓일 빈 터 (누가 어디에 사는지는 main.js·서버가 정한다) ----------
-  const lotMat = mat('#b7a676');
+  const lotMat = mat('#b7a676'); if (rich) textured(lotMat, groundTile);
   for (const lot of LOTS) {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(LOT_HALF.w * 2 - 0.4, 0.04, LOT_HALF.d * 2 - 0.4), lotMat);
+    if (rich) groundUv(pad.geometry, 5);
     pad.position.set(lot.x, heightAt(lot.x, lot.z) + 0.01, lot.z);
     pad.receiveShadow = true;
     scene.add(pad);
     groundMeshes.push(pad);
   }
 
-  return { groundMeshes, ground, nature, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => inRiver(x, z) };
+  return { update(t) { water?.update(t); }, groundMeshes, ground, nature, pineLeafMats: leafMats, roundLeafMats, isWater: (x, z) => inRiver(x, z) };
 }

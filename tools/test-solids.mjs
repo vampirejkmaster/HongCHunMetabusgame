@@ -63,7 +63,9 @@ LOTS.forEach((l, i) => {
 });
 // 학교 문 앞에는 바위나 나무가 없다 (실제로 심은 자리로 본다)
 const pen = new Proxy(() => pen, { get: () => pen, set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+globalThis.location = { search: '?quality=low' };
 const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
+assert(!nature.some((n) => Math.abs(n.x + 5) < 5 && Math.abs(n.z - 11.3) < 1.7), '학교 건물 속에 나무나 바위가 없다');
 assert(nature.length > 20);
 for (const o of nature) { const c = Math.cos(0.15), s = Math.sin(0.15), dx = o.x + 5, dz = o.z - 11.3, side = dx * c - dz * s, front = dx * s + dz * c; assert(Math.abs(side) > 5 || front < 1.7 - o.r || front > 8, `학교 문 앞을 막음 (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`); }
 // 나무에 똑바로 걸어가도 비켜 지나간다
