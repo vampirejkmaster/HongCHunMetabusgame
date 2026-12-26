@@ -13,8 +13,9 @@ if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변�
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
 
 // 공개본의 코드만 임시 폴더에 꺼내 둔다 (그림·음악은 작업본 것을 같이 쓴다)
-const base = path.resolve(out, 'origin-main');
-function unpack() { fs.rmSync(base, { recursive: true, force: true }); fs.mkdirSync(base); execFileSync('git', ['archive', '-o', path.join(base, 'a.tar'), 'origin/main', 'index.html', 'style.css', 'src', 'vendor']); execFileSync('tar', ['-xf', 'a.tar'], { cwd: base }); }
+// 폴더는 늘 새로 만들고, 끝나면 이번에 만든 것만 지운다
+let base = null;
+function unpack() { base = fs.mkdtempSync(path.join(path.resolve(out), 'origin-main-')); execFileSync('git', ['archive', '-o', path.join(base, 'a.tar'), 'origin/main', 'index.html', 'style.css', 'src', 'vendor']); execFileSync('tar', ['-xf', 'a.tar'], { cwd: base }); }
 let side = 'new', chrome = null, prof = null;
 const server = http.createServer((q, r) => {
   let f = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', body;
@@ -65,6 +66,8 @@ async function run(which) {
   return { pics, fps: Math.max(...speed.map((s) => s[0])) };
 }
 
+async function finish(code) { await close(); if (base) fs.rmSync(base, { recursive: true, force: true }); server.close(); process.exit(code); }
+setTimeout(() => { console.error('중단: 3분이 지나도 끝나지 않았다 (화면이 멈췄거나 PC가 바쁘다)'); finish(1); }, 180000);
 let code = 0;
 try {
   fs.mkdirSync(out, { recursive: true }); unpack(); const file = path.join(out, `${zone}-비교.png`); fs.rmSync(file, { force: true });      // 옛 사진을 새 사진으로 착각하지 않게
@@ -73,6 +76,6 @@ try {
   await b.cmd('Page.setDocumentContent', { frameId: tree.frameTree.frame.id, html: `<body style="margin:0;background:#222;font-size:0">${[a, z].map((o) => `<div style="height:554px;white-space:nowrap">${o.pics.map((p) => `<img width=300 height=554 src="data:image/png;base64,${p}">`).join('')}</div>`).join('')}` });
   await wait(900); fs.writeFileSync(file, Buffer.from(await b.shot(), 'base64')); await close(); console.log('사진:', file);
   if (a.fps < 50) console.log('⚠️ 공개본도 느리다. PC가 바쁜 상태라 이 속도로는 판단할 수 없다. 다시 잰다');
-  else if (z.fps < a.fps * 0.85) { console.log('⚠️ 작업본이 공개본보다 느리다'); code = 2; }
-} catch (e) { console.error('중단:', e.message); code = 1; await close(); }
-fs.rmSync(base, { recursive: true, force: true }); server.close(); process.exit(code);
+  else if (z.fps < a.fps * 0.85) { console.log('⚠️ 작업본이 공개본보다 느리다. 재는 사이 PC가 바빴을 수 있으니 한 번 더 재고, 또 느리면 가볍게 한다'); code = 2; }
+} catch (e) { console.error('중단:', e.message); code = 1; }
+await finish(code);
