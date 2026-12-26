@@ -33,18 +33,20 @@ export const LIGHTS = [
   { id: 'grade', icon: '🎨', name: '색보정', note: '따뜻하고 진한 색감', on: true },
   { id: 'motes', icon: '✨', name: '빛 입자', note: '자동: 밤에 반딧불이 켜져요', auto: true },
   { id: 'rays', icon: '🌤️', name: '빛줄기', note: '자동: 아침 6~8시와 9경에 맞춰 켜져요', auto: true },
-  { id: 'fog', icon: '🌫️', name: '안개', note: '자동: 9경에 맞춰 켜져요', auto: true },
+  { id: 'fog', icon: '🌫️', name: '안개', note: '자동: 안개 낀 날과 9경에 맞춰 켜져요', auto: true },
   { id: 'bloom', icon: '💡', name: '번지는 빛', note: '밝은 곳이 은은하게 번짐' },
 ];
 export const RAYS_FROM = 6, RAYS_TO = 8;         // 빛줄기가 켜지는 게임 시각
+// 높이 안개. y: 안개가 고이는 바닥의 높이, thin: 위로 갈수록 옅어지는 정도(1m마다), power: 바닥에서의 짙기. 9경은 구역 파일의 mist 가 먼저다
+export const MIST = { y: 0, thin: 0.2, power: 0.05 };
 // 저장해 둔 값에서 직접 켜고 끈 것만 읽는다. 없거나 깨진 항목은 자동(기본)
 export function readLights(saved) {
   let s = {}; try { s = JSON.parse(saved) ?? {}; } catch { /* 깨진 저장은 기본값으로 */ }
   return Object.fromEntries(LIGHTS.filter((l) => typeof s[l.id] === 'boolean').map((l) => [l.id, s[l.id]]));
 }
-// 지금 켤 것. picked: 직접 고른 값, hour: 게임 시각, nine: 9경에 있으면 그곳의 { fog, rays, motes }(9경은 게임 시각과 상관없이 곳마다 늘 같은 때)
-export function lightsNow(picked, hour, nine = null) {
-  const auto = { motes: nine ? !!nine.motes : isNightHour(hour), rays: nine ? nine.rays : hour >= RAYS_FROM && hour < RAYS_TO, fog: !!nine?.fog };
+// 지금 켤 것. picked: 직접 고른 값, hour: 게임 시각, nine: 9경에 있으면 그곳의 { fog, rays, motes }(9경은 게임 시각과 상관없이 곳마다 늘 같은 때), foggy: 안개 낀 날의 바깥인가
+export function lightsNow(picked, hour, nine = null, foggy = false) {
+  const auto = { motes: nine ? !!nine.motes : isNightHour(hour), rays: nine ? nine.rays : hour >= RAYS_FROM && hour < RAYS_TO, fog: nine ? !!nine.fog : foggy };
   return Object.fromEntries(LIGHTS.map((l) => [l.id, picked[l.id] ?? (l.auto ? auto[l.id] : !!l.on)]));
 }
 

@@ -26,6 +26,7 @@ const KIND_TEXT = { clear: ['☀️', '맑음'], cloud: ['⛅', '흐림'], fog: 
 export function createWeather({ scene, camera, hemi, sun, onText }) {
   const season = gameSeason(Date.now());
   let mood = null;   // 그곳만의 정해진 하늘·안개(미약골의 이른 아침). 있으면 날씨·밤낮보다 먼저다
+  let misty = false;  // 높이 안개(lights.js)가 켜져 있으면 안개 낀 날에도 먼 산꼭대기가 드러나게 전체 안개를 옅게 한다
   let kind = 'clear', isDay = true, temp = null, live = false, clockStr = '';   // isDay·시계는 게임 시간, 기온·날씨는 실제 홍천
 
   const S = SEASONS[season];
@@ -60,7 +61,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     if (kind === 'cloud') { sky.lerp(grey, 0.35); light *= 0.7; hemiI = 1.2; }
     if (kind === 'rain') { sky.lerp(grey, 0.6); light *= 0.45; hemiI = 1.05; fogNear = 35; fogFar = 105; }
     if (kind === 'snow') { sky.lerp(white, 0.55); light *= 0.6; hemiI = 1.25; fogNear = 40; fogFar = 115; }
-    if (kind === 'fog') { sky.lerp(white, 0.4).lerp(grey, 0.2); light *= 0.5; fogNear = 15; fogFar = 70; }
+    if (kind === 'fog') { sky.lerp(white, 0.4).lerp(grey, 0.2); light *= misty ? 0.7 : 0.5; fogNear = misty ? 40 : 15; fogFar = misty ? 170 : 70; }
     if (!isDay) { sky.lerp(night, 0.6); light *= 0.35; hemiI *= 0.7; }
     if (mood) { sky.set(mood.sky); light = mood.light; hemiI = mood.hemi; fogNear = mood.fogNear; fogFar = mood.fogFar; }
     scene.background = sky;
@@ -117,6 +118,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     if (str === clockStr && day === isDay) return;
     clockStr = str; isDay = day; applyLook();
   }
+  function setMist(on) { if (misty !== on) { misty = on; applyLook(); } }
   function setMood(m) { if (mood !== m) { mood = m; applyLook(); } }
-  return { update, setGameHour, setMood, get kind() { return kind; }, season };
+  return { update, setGameHour, setMist, setMood, get kind() { return kind; }, season };
 }
