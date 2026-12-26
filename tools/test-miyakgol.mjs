@@ -1,7 +1,7 @@
 // 미약골 산책: 저절로 한 바퀴를 걸어 완주되는지, 배를 안 눌러도 이어지는지, 길을 막는 나무가 없는지. node tools/test-miyakgol.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, createWalk, waterAt, SIGN } from '../src/miyak-rules.js';
-import { nearestOn, lengthOf, cleanRecord, pointAt } from '../src/nine-walk.js';
+import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, createWalk, waterAt, SIGN, VIEW_SEC, VIEW_EYE, viewShot } from '../src/miyak-rules.js';
+import { nearestOn, lengthOf, cleanRecord, pointAt, canGaze } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], LOOP = lengthOf(loop);
 assert(LOOP > 220 && LOOP < 270, `한 바퀴 ${LOOP}`); assert(TREES.length > 120, `나무 ${TREES.length}`);
@@ -31,7 +31,7 @@ assert(w.act > 80, '배도 다리까지 내려온다'); assert.equal(w.update(1)
 // 배를 누르지 않아도 저절로 띄우고 완주한다. 이미 모은 조각은 다시 안 나온다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 assert(w.finished && w.act > 80); assert(lazy.rest > 9 && lazy.rest < 11 && lazy.t < 173.9); assert(!lazy.log.some((e) => e.type === 'item'));
-// 간판 앞 2초, 촛대바위 앞 5초를 서 있고 그쪽을 본다. 배를 띄운 뒤에는 끝까지 배가 화면 가운데 가까이 있다
+// 간판 앞 2초, 촛대바위 앞 VIEW_SEC 초를 서 있고 그쪽을 본다. 배를 띄운 뒤에는 끝까지 배가 화면 가운데 가까이 있다
 {
   const v = createWalk(), stands = [], off = (o, a) => { const d = Math.atan2(o.x - a.x, o.z - a.z) - v.view; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
   for (let was = false; !v.finished; was = v.standing) {
@@ -39,7 +39,22 @@ assert(w.finished && w.act > 80); assert(lazy.rest > 9 && lazy.rest < 11 && lazy
     if (v.standing) { if (!was) stands.push(0); stands[stands.length - 1] += 0.05; assert(off([SIGN, CANDLE][stands.length - 1], v.at) < 0.01, '멈춘 곳에서 볼거리를 본다'); }
     if (v.act !== null && !v.resting) assert(off(pointAt(STREAM, v.act), v.at) < 0.2, '배가 화면 안에');
   }
-  assert.equal(stands.length, 2); assert(Math.abs(stands[0] - 2) < 0.11 && Math.abs(stands[1] - 5) < 0.11, `멈춘 시간 ${stands}`);
+  assert.equal(stands.length, 2); assert(Math.abs(stands[0] - 2) < 0.11 && Math.abs(stands[1] - VIEW_SEC) < 0.11, `멈춘 시간 ${stands}`);
+}
+// 촛대바위: 밑동부터 꼭대기(8.8)까지 화면에 다 든 채로 5초 넘게 머문다
+{
+  const d = Math.hypot(CANDLE.x - VIEW_EYE.x, CANDLE.z - VIEW_EYE.z), half = VIEW_EYE.fov * Math.PI / 360, top = Math.atan2(8.8 - VIEW_EYE.y, d), foot = Math.atan2(-VIEW_EYE.y, d); let full = 0;
+  for (let t = 0; t <= VIEW_SEC; t += 0.05) { const { k, pitch } = viewShot(t); if (k > 0.999 && pitch + half > top + 0.05 && pitch - half < foot && pitch > 0.199) full += 0.05; }
+  assert(full >= 5, `바위가 다 보이는 시간 ${full}`); assert(viewShot(VIEW_SEC).k < 0.001); for (const t of TREES) assert(Math.hypot(t.x - VIEW_EYE.x, t.z - VIEW_EYE.z) > 3, '나무가 화면을 막음');
+}
+// 가만히 바라보기: 멈춘 동안은 자리·장면·기다리는 시간이 그대로이고, 다시 누르면 이어서 걷는다. 완주까지의 길이는 멈춘 만큼만 늘어난다
+{
+  const v = createWalk(), shot = () => (v.stood?.i === 1 ? viewShot(v.stood.t) : null), go = (ok) => { for (let i = 0; i < 9000 && !ok(); i++) v.update(0.05); assert(ok()); };
+  const still = () => { const a = JSON.stringify([v.at, v.act, v.stood, v.waiting]); v.hold(true); for (let i = 0; i < 600; i++) assert.equal(v.update(0.05).length, 0); assert.equal(JSON.stringify([v.at, v.act, v.stood, v.waiting]), a, '멈춘 동안 그대로'); };
+  assert(!canGaze(v, null)); go(() => v.stood?.i === 0); assert(!canGaze(v, shot()), '간판 앞에서는 버튼이 없다');
+  go(() => v.stood?.i === 1); assert(!canGaze(v, shot()), '화면이 옮겨 가는 동안은 없다'); go(() => v.stood.t > 2); assert(canGaze(v, shot())); assert(!canGaze(v, shot(), 0.5), '눈을 감은 동안은 없다');
+  still(); assert(canGaze(v, { k: 0.5 }, 0.5), '멈춘 동안 버튼이 늘 남아 있다'); v.hold(false); go(() => !v.standing); assert(!canGaze(v, shot()));
+  go(() => v.waiting); assert(canGaze(v, null)); still(); v.launch(); assert(!v.held && v.act !== null, '할 일을 누르면 멈춤이 풀린다'); go(() => v.finished); assert(!canGaze(v, null));
 }
 // 물소리는 샘 앞에서 가장 크고 숲길에서는 없다
 assert.equal(waterAt(2, -38).v, 1); assert.equal(waterAt(-43, 3).v, 0); assert.equal(waterAt(-24, -31).v, 0); assert(waterAt(38, -8).v > 0.15 && waterAt(38, -8).v < 0.4);

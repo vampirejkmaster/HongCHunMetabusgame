@@ -27,7 +27,13 @@ export const STOPS = [
   { x: 38, z: -8, look: FALLS, text: '띄운 나뭇잎이 저만치 앞서갑니다. 오늘 걱정도 하나쯤 물에 맡겨 두고 걸어 보세요.' },
 ];
 // 걷다가 잠깐 멈춰 서서 보는 자리(산책로 길이 s, 초): 다리 앞에서 간판, 촛대바위 앞
-const SIGN_AT = 6, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: nearestOn(LOOP, -24, -31).s, sec: 5 }];
+const CANDLE_AT = nearestOn(LOOP, -24, -31).s, SIGN_AT = 6;
+export const VIEW_SEC = 9.8;             // 밑동에서 꼭대기까지 올려다보고, 바위가 다 보이는 채로 5초 머문다
+const PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: CANDLE_AT, sec: VIEW_SEC }];
+const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 촛대바위 앞에 선 t초: 화면이 바위 앞으로 옮겨 가(k 0→1) 천천히 고개를 든다(pitch)
+export const viewShot = (t) => ({ k: ramp(0, 1.2, t) * (1 - ramp(VIEW_SEC - 1.2, VIEW_SEC, t)), pitch: -0.12 + 0.32 * ramp(1, 3.5, t) });
+export const VIEW_EYE = (() => { const p = pointAt(LOOP, CANDLE_AT), yaw = Math.atan2(CANDLE.x - p.x, CANDLE.z - p.z); return { x: CANDLE.x - Math.sin(yaw) * 12, y: 1.3, z: CANDLE.z - Math.cos(yaw) * 12, yaw, fov: 70 }; })();
 // 화면이 바라볼 방향: 간판·볼거리 앞에서는 그쪽, 배를 띄운 뒤에는 나란히 흘러가는 배 쪽, 그 밖에는 산책로가 뻗은 쪽
 function viewYaw(s, boat, resting) {
   const { x, z, yaw } = pointAt(LOOP, s), to = (o) => Math.atan2(o.x - x, o.z - z);
