@@ -21,9 +21,9 @@ function rippleTexture(rand) {
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 
-// 흐르는 물 면. flow: water-rules.js 의 makeFlow 값, speed: 물길 한가운데의 빠르기(m/초) → { mesh, update(time) }
-export function flowWater({ flow, y, speed = 1.1, shallow = '#6fb3ac', deep = '#3b837f', rand }) {
-  const grid = flowGrid(flow), n = grid.pos.length / 2, geo = new THREE.BufferGeometry(), time = { value: 0 };
+// 흐르는 물 면. flow: water-rules.js 의 makeFlow 값(이미 만든 그물이 있으면 대신 grid), speed: 물길 한가운데의 빠르기(m/초) → { mesh, update(time) }
+export function flowWater({ flow, grid = flowGrid(flow), y, speed = 1.1, shallow = '#6fb3ac', deep = '#3b837f', rand }) {
+  const n = grid.pos.length / 2, geo = new THREE.BufferGeometry(), time = { value: 0 };
   geo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => [grid.pos[i * 2], 0, grid.pos[i * 2 + 1]]).flat(), 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 1, 0]).flat(), 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(grid.pos.map((v) => v / TILE), 2));

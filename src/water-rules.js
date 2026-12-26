@@ -3,11 +3,12 @@ import { nearestOn, pointAt } from './nine-walk.js';
 
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// line: 물길 가운데 선, half: 물길 반폭, pool: { x, z, r } 소, fall: { x, z } 폭포가 떨어지는 자리, rocks: [{ x, z, r }] 물에 잠긴 바위
+// line: 물길 가운데 선, half: 물길 반폭(숫자 또는 x 마다 다른 값을 주는 함수), shelf: 물가에서 가장 깊은 곳까지의 거리, pool: { x, z, r } 소, fall: { x, z } 폭포가 떨어지는 자리, rocks: [{ x, z, r }] 물에 잠긴 바위
 // → at(x, z) = { vx, vz, foam 0~1, deep 0~1 }. 빠르기 1 이 물길 한가운데의 물살
-export function makeFlow({ line, half, pool = null, fall = null, rocks = [] }) {
+export function makeFlow({ line, half, pool = null, fall = null, rocks = [], shelf = pool ? 3.5 : 1.6 }) {
+  const halfAt = typeof half === 'function' ? half : () => half;
   return (x, z) => {
-    const { d, s } = nearestOn(line, x, z), { yaw } = pointAt(line, s), k = Math.max(0.12, 1 - 0.85 * (d / half) ** 2);
+    const { d, s } = nearestOn(line, x, z), half = halfAt(x), { yaw } = pointAt(line, s), k = Math.max(0.12, 1 - 0.85 * (d / half) ** 2);
     let vx = Math.sin(yaw) * k, vz = Math.cos(yaw) * k, edge = d - half, foam = 0;
     if (pool) {
       const e = Math.hypot(x - pool.x, z - pool.z) - pool.r, inside = 1 - ramp(-2, 1.5, e);
@@ -26,7 +27,7 @@ export function makeFlow({ line, half, pool = null, fall = null, rocks = [] }) {
       vx -= q * (2 * n * dx / r - vx); vz -= q * (2 * n * dz / r - vz);
     }
     const over = Math.max(1, Math.hypot(vx, vz) / 1.7);
-    return { vx: vx / over, vz: vz / over, foam, deep: ramp(0.1, pool ? 3.5 : 1.6, -edge), edge };
+    return { vx: vx / over, vz: vz / over, foam, deep: ramp(0.1, shelf, -edge), edge };
   };
 }
 

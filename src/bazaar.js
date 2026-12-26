@@ -2,7 +2,7 @@
 // 좌판 5곳에는 지금 장터에 올라온 물건(내 것 포함)이 실제로 놓여 보이고, 먹거리 노점 4곳에서는 포인트로 간식을 사 먹어요.
 // 이 파일은 그림과 자리만 맡고, 장 시간·물건 목록·값은 market.js / snacks.js 가 정해요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, disposeModel } from './gfx.js';
 import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 import { buildPriceBoard } from './price-board.js';
@@ -189,7 +189,7 @@ export function createBazaar(scene, createCharacter) {
       const ls = r ? listings.filter((l) => (r.mine ? l.mine : !l.mine && l.seller === r.seller)) : [];
       const sig = JSON.stringify([who, mine, ls.map((l) => [l.id, l.grade, l.qty, l.price])]);
       if (sig === s.sig) return; s.sig = sig;
-      s.goods.clear();
+      disposeModel(s.goods); s.goods.clear();      // 1초마다 물건을 견줘 바뀌면 새로 놓으므로, 옛 물건의 메모리를 돌려준다
       ls.slice(0, 5).forEach((l, j) => {
         const x = -1.4 + j * 0.7;
         s.goods.add(box(0.6, 0.28, 0.5, WOOD_D, x, 1.0, 0.2));

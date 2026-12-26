@@ -13,13 +13,18 @@ export function smooth(pts, closed, div = 12) {
   return out;
 }
 // 선 위에서 (x, z)에 가장 가까운 자리: { d: 거리, s: 처음부터 잰 길이 }
-export function nearestOn(line, x, z) {      // 장면을 지을 때 수만 번 부른다: 느린 Math.hypot 대신 제곱 거리로 견준다
-  let near = Infinity, at = 0, s = 0;
-  for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.sqrt(dx * dx + dz * dz) || 1e-6;
-    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (len * len))), ex = x - ax - dx * t, ez = z - az - dz * t, d = ex * ex + ez * ez;
-    if (d < near) { near = d; at = s + len * t; }
-    s += len;
+const pieces = new WeakMap();      // 길마다 토막의 [시작 x, z, 방향 x, z, 길이, 앞까지의 거리]. 길은 만든 뒤에 바뀌지 않는다
+function piecesOf(line) {
+  let out = pieces.get(line); if (out?.length === (line.length - 1) * 6) return out;
+  out = new Float64Array((line.length - 1) * 6); let s = 0;
+  for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.sqrt(dx * dx + dz * dz) || 1e-6; out.set([ax, az, dx, dz, len, s], (i - 1) * 6); s += len; }
+  pieces.set(line, out); return out;
+}
+export function nearestOn(line, x, z) {      // 장면을 지을 때 수십만 번 부른다: 토막 길이는 한 번만 재고 제곱 거리로 견준다
+  const p = piecesOf(line); let near = Infinity, at = 0;
+  for (let i = 0; i < p.length; i += 6) {
+    const px = x - p[i], pz = z - p[i + 1], dx = p[i + 2], dz = p[i + 3], len = p[i + 4], t = Math.min(1, Math.max(0, (px * dx + pz * dz) / (len * len))), ex = px - dx * t, ez = pz - dz * t, d = ex * ex + ez * ez;
+    if (d < near) { near = d; at = p[i + 5] + len * t; }
   }
   return { d: Math.sqrt(near), s: at };
 }

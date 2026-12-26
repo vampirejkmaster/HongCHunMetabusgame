@@ -18,7 +18,9 @@ export function boulder(n) {
   }, 1.4);
 }
 // 돌의 잔 결 (이어 붙여도 티가 안 난다)
+let normal = null;      // 한 번만 만들어 함께 쓴다
 export function rockNormal() {
+  if (normal) return normal;
   const N = 256, H = new Float32Array(N * N), data = new Uint8Array(N * N * 4);
   // 원통 두 개를 도는 대신, 가장자리에서 반대쪽 무늬로 서서히 넘어가게 해 이음매를 없앤다
   const grain = (u, v) => { const line = Math.abs(noise(u * 5, v * 9, 3) - 0.5); return 0.5 * noise(u * 7, v * 12, 1) + 0.3 * noise(u * 19, v * 27, 2) + 0.12 * noise(u * 45, v * 45, 5) - 0.35 * Math.max(0, 1 - line / 0.05); };
@@ -27,5 +29,5 @@ export function rockNormal() {
     const h = (i, j) => H[((y + j + N) % N) * N + (x + i + N) % N], dx = (h(-1, 0) - h(1, 0)) * 6, dy = (h(0, -1) - h(0, 1)) * 6, k = 127.5 / Math.hypot(dx, dy, 1);
     data.set([127.5 + dx * k, 127.5 + dy * k, 127.5 + k, 255], (y * N + x) * 4);
   }
-  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return normal = t;
 }

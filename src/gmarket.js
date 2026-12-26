@@ -2,7 +2,7 @@
 // 골목 양쪽 가게(수산물·과일·정육…)에는 가게에 맞는 상품이 진열돼 있고, 남쪽 입구 앞 공터에는 거래소가 있어요.
 // 거래소에서 물건을 내놓으면 공터에 그 사람의 좌판이 생겨요. 5일장 마당(bazaar.js)과 같은 거래 장부·창을 써요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, disposeModel } from './gfx.js';
 import { ITEMS } from './items.js';
 import { shopProps, goodsMesh } from './market-props.js';
 import { poolStalls } from './stall-pool.js';
@@ -107,7 +107,7 @@ export function createGMarket(scene, createCharacter) {
     sellers.forEach((s, i) => {
       const sl = slots[i], who = sl?.who, mine = !!sl?.mine, ls = sl ? sl.ls : [], more = i === SELLERS - 1 ? rest : 0;
       const sig = JSON.stringify([who, ls.map((l) => [l.id, l.grade, l.qty, l.price]), more]);
-      if (sig === s.sig) return; s.sig = sig; s.goods.clear();
+      if (sig === s.sig) return; s.sig = sig; disposeModel(s.goods); s.goods.clear();
       s.st.visible = s.vendor.root.visible = !!who;
       ls.slice(0, 5).forEach((l, j) => {
         const x = -1.2 + j * 0.62, h = 0.06 + Math.min(l.qty, 30) * 0.012;
