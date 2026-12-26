@@ -86,7 +86,11 @@ export function buildWorld(scene) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !rich, roughness: 1 }));
-  if (rich) { groundUv(geo, 5); textured(ground.material, groundTile); }
+  if (rich) {
+    groundUv(geo, 5); textured(ground.material, groundTile);
+    // 눈이 쌓여 하얘진 땅에서는 풀 무늬를 덮는다
+    ground.material.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `diffuseColor.rgb *= mix(texture2D(map, vMapUv).rgb, vec3(${(1 / GAIN).toFixed(3)}), .8 * smoothstep(.4, .75, vColor.b));`); };
+  }
   ground.receiveShadow = true;
   ground.name = 'ground';
   scene.add(ground);
