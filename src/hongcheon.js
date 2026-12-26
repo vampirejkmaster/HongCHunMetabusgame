@@ -1,7 +1,8 @@
 // 홍천읍 군청 앞 장면. 두촌면 땅과 멀리(x=400) 떨어진 별도 마당에 지어 둔다.
 // 건물 모양은 군청 사진을 참고해 낮은 폴리곤으로 새로 만들었다(사진 파일은 쓰지 않음). 지붕 위 흰 벽에만 홍천군 로고 그림(assets/images/hongcheon-gun-logo.png)을 붙였다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, currentQuality } from './gfx.js';
+import { townModel } from './house.js';
 import { createHcTraffic } from './hc-traffic.js';
 
 export const HC = { cx: 400, cz: 0 };
@@ -19,23 +20,25 @@ const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
 function buildOffice() {
   const g = new THREE.Group();
   const white = mat('#f2f0ea'), glass = mat('#7f9fb3'), dark = mat('#4a5560'), stone = mat('#b9b5aa');
-  // 1~2층 유리벽 + 층 사이 흰 띠 (사진처럼 가로로 긴 건물)
-  g.add(box(30, 2.8, 8, glass, 0, 1.4, 0));
-  g.add(box(31, 0.5, 8.6, white, 0, 2.9, 0));
-  g.add(box(30, 2.8, 8, glass, 0, 4.4, 0));
-  g.add(box(31, 0.7, 8.8, white, 0, 6.15, 0));
-  // 지붕 위 가운데 작은 층과 둥근 장식
-  g.add(box(10, 1.6, 5, white, 0, 7.3, 0));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#7fb3a8'));
+  if (currentQuality() !== 'low') g.add(townModel('office'));      // 규칙으로 지은 건물(town-rules.js). 품질 '낮음'은 아래의 상자로 된 간단한 건물
+  else {
+    // 1~2층 유리벽 + 층 사이 흰 띠 (사진처럼 가로로 긴 건물)
+    g.add(box(30, 2.8, 8, glass, 0, 1.4, 0));
+    g.add(box(31, 0.5, 8.6, white, 0, 2.9, 0));
+    g.add(box(30, 2.8, 8, glass, 0, 4.4, 0));
+    g.add(box(31, 0.7, 8.8, white, 0, 6.15, 0));
+    g.add(box(10, 1.6, 5, white, 0, 7.3, 0));      // 지붕 위 가운데 작은 층
+    // 창틀 세로선
+    for (let i = -14; i <= 14; i += 2) g.add(box(0.12, 5.6, 0.1, dark, i, 2.9, 4.03));
+    // 가운데 현관: 튀어나온 지붕과 기둥, 계단
+    g.add(box(6, 0.4, 3, white, 0, 3.4, 5.4));
+    [-2.6, 2.6].forEach((x) => g.add(box(0.4, 3.2, 0.4, white, x, 1.6, 6.5)));
+    g.add(box(3.4, 2.4, 0.1, dark, 0, 1.2, 4.06));
+    for (let i = 0; i < 4; i++) g.add(box(7, 0.2, 1.1, stone, 0, 0.1 + i * 0.2, 7.4 - i * 0.7));
+  }
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat('#7fb3a8'));      // 지붕 위 둥근 장식
   dome.position.set(0, 8.1, 0);
   g.add(dome);
-  // 창틀 세로선
-  for (let i = -14; i <= 14; i += 2) g.add(box(0.12, 5.6, 0.1, dark, i, 2.9, 4.03));
-  // 가운데 현관: 튀어나온 지붕과 기둥, 계단
-  g.add(box(6, 0.4, 3, white, 0, 3.4, 5.4));
-  [-2.6, 2.6].forEach((x) => g.add(box(0.4, 3.2, 0.4, white, x, 1.6, 6.5)));
-  g.add(box(3.4, 2.4, 0.1, dark, 0, 1.2, 4.06));
-  for (let i = 0; i < 4; i++) g.add(box(7, 0.2, 1.1, stone, 0, 0.1 + i * 0.2, 7.4 - i * 0.7));
   // 지붕 위 안테나
   g.add(box(0.12, 4, 0.12, mat('#cfcfcf'), -9, 8.5, 0));
   return g;

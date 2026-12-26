@@ -4,7 +4,8 @@
 //   두촌초등학교 37.8682252, 128.0170532 → (-5, 11.3)   두촌버스터미널 37.869291, 128.021048 → (30, -0.5)
 // 모형이 실제보다 커서 건물끼리 겹치지 않도록 방향만 고쳤다 (터미널은 농협 앞마당을 피해 북쪽을 본다).
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, currentQuality } from './gfx.js';
+import { townModel } from './house.js';
 import { heightAt } from './world.js';
 import { buildingName } from './place-names.js';
 
@@ -15,7 +16,7 @@ export const PLACES = [
   { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 27, z: 23, rot: -Math.PI / 2 },
 ];
 
-const mat = (c) => makeMat(c);
+const mat = (c) => makeMat(c), rich = () => currentQuality() !== 'low';      // 품질 '낮음'은 상자로 된 간단한 건물, 그 위는 규칙으로 지은 건물(town-rules.js)
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
   const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   b.position.set(x, y, z);
@@ -30,11 +31,14 @@ function windowsRow(g, n, w, y, z, m) {
 function buildSchool() {
   const g = new THREE.Group();
   const wall = mat('#f1ead8'), roof = mat('#c8664a'), glass = mat('#a9cbe0');
-  g.add(box(10, 4.4, 3.4, wall, 0, 2.2, 0));
-  g.add(box(10.4, 0.35, 3.8, roof, 0, 4.55, 0));
-  windowsRow(g, 6, 10, 1.4, 1.72, glass);
-  windowsRow(g, 6, 10, 3.2, 1.72, glass);
-  g.add(box(1.4, 1.8, 0.1, mat('#7a5534'), 0, 0.9, 1.73));
+  if (rich()) g.add(townModel('school'));
+  else {
+    g.add(box(10, 4.4, 3.4, wall, 0, 2.2, 0));
+    g.add(box(10.4, 0.35, 3.8, roof, 0, 4.55, 0));
+    windowsRow(g, 6, 10, 1.4, 1.72, glass);
+    windowsRow(g, 6, 10, 3.2, 1.72, glass);
+    g.add(box(1.4, 1.8, 0.1, mat('#7a5534'), 0, 0.9, 1.73));
+  }
   // 운동장(흙) + 골대
   g.add(box(10, 0.06, 7, mat('#cdb78f'), 0, 0.03, 6));
   const white = mat('#ffffff');
@@ -53,11 +57,14 @@ function buildSchool() {
 function buildCoop() {
   const g = new THREE.Group();
   const wall = mat('#e9e4d6'), roof = mat('#5d7d6a'), glass = mat('#a9cbe0');
-  g.add(box(7, 3, 4, wall, 0, 1.5, 0));
-  g.add(box(7.6, 0.3, 5.2, roof, 0, 3.15, 0.4));
-  g.add(box(4.5, 1.6, 0.08, glass, -0.6, 1.1, 2.02));
-  g.add(box(1.2, 2, 0.08, mat('#8aa8b8'), 2.3, 1, 2.02));
-  g.add(box(4.4, 0.7, 0.1, mat('#f7f3ea'), 0, 2.55, 2.06));   // 간판 자리(글자는 화면 이름표로)
+  if (rich()) g.add(townModel('coop'));
+  else {
+    g.add(box(7, 3, 4, wall, 0, 1.5, 0));
+    g.add(box(7.6, 0.3, 5.2, roof, 0, 3.15, 0.4));
+    g.add(box(4.5, 1.6, 0.08, glass, -0.6, 1.1, 2.02));
+    g.add(box(1.2, 2, 0.08, mat('#8aa8b8'), 2.3, 1, 2.02));
+    g.add(box(4.4, 0.7, 0.1, mat('#f7f3ea'), 0, 2.55, 2.06));   // 간판 자리(글자는 화면 이름표로)
+  }
   g.add(box(7, 0.05, 3, mat('#9d9a90'), 0, 0.03, 3.6));         // 앞마당
   const sack = mat('#d9cfae');
   [[-3, 2.6], [-2.4, 2.6], [-2.7, 3.2]].forEach(([x, z], i) => g.add(box(0.55, 0.3, 0.8, sack, x, 0.18 + (i === 2 ? 0.3 : 0), z)));
@@ -68,16 +75,19 @@ function buildCoop() {
 function buildTerminal() {
   const g = new THREE.Group();
   const wall = mat('#efe2c4'), roof = mat('#6f6a7a');
-  g.add(box(4, 2.6, 3, wall, -2, 1.3, 0));
-  g.add(box(4.4, 0.25, 3.4, roof, -2, 2.72, 0));
-  g.add(box(1.6, 1.1, 0.08, mat('#a9cbe0'), -2.4, 1.4, 1.52));
-  g.add(box(1.1, 1.9, 0.08, mat('#8a6440'), -1.1, 0.95, 1.52));              // 출입문
-  g.add(box(1.5, 0.45, 0.1, mat('#d9a441'), -2.4, 2.2, 1.56));                // 매표소 표지판 자리(글자는 화면 이름표)
-  // 승강장 지붕
-  const post = mat('#8d8d8d');
-  [[1, 1.4], [4.5, 1.4]].forEach(([x, z]) => g.add(box(0.15, 2.4, 0.15, post, x, 1.2, z)));
-  g.add(box(4.2, 0.12, 2.2, roof, 2.75, 2.45, 0.6));
-  g.add(box(3, 0.4, 0.5, mat('#8a6440'), 2.75, 0.25, -0.1)); // 대기 의자
+  if (rich()) { const t = townModel('terminal'); t.position.x = -2; g.add(t); }
+  else {
+    g.add(box(4, 2.6, 3, wall, -2, 1.3, 0));
+    g.add(box(4.4, 0.25, 3.4, roof, -2, 2.72, 0));
+    g.add(box(1.6, 1.1, 0.08, mat('#a9cbe0'), -2.4, 1.4, 1.52));
+    g.add(box(1.1, 1.9, 0.08, mat('#8a6440'), -1.1, 0.95, 1.52));              // 출입문
+    g.add(box(1.5, 0.45, 0.1, mat('#d9a441'), -2.4, 2.2, 1.56));                // 매표소 표지판 자리(글자는 화면 이름표)
+    // 승강장 지붕
+    const post = mat('#8d8d8d');
+    [[1, 1.4], [4.5, 1.4]].forEach(([x, z]) => g.add(box(0.15, 2.4, 0.15, post, x, 1.2, z)));
+    g.add(box(4.2, 0.12, 2.2, roof, 2.75, 2.45, 0.6));
+    g.add(box(3, 0.4, 0.5, mat('#8a6440'), 2.75, 0.25, -0.1)); // 대기 의자
+  }
   // 버스
   const bus = new THREE.Group();
   bus.add(box(5.6, 2, 2.1, mat('#3f8f6b'), 0, 1.2, 0));

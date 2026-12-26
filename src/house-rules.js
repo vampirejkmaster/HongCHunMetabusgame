@@ -12,29 +12,30 @@ export const MY_HOUSE = {
   ],
   chimney: { x: -0.95, z: -0.6, w: 0.34, top: 3.2 },
 };
-const SIZE = { wall: 1.6, stone: 1, wood: 1.2, door: 1, glass: 1, frame: 1, roof: 1, ridge: 1 }, GRAIN = { wood: 1, door: 1, frame: 1 };      // 무늬 한 장의 크기(m), 결이 긴 쪽을 따라가는 재료
+const SIZE = { wall: 1.6, wood: 1.2 }, GRAIN = { wood: 1, door: 1, frame: 1 };      // 무늬 한 장의 크기(m, 없으면 1), 결이 긴 쪽을 따라가는 재료
 // 벽면마다 (벽을 따라, 높이, 벽 밖으로) → 자리
-const SIDES = { front: (a, y, o) => [a, y, o], back: (a, y, o) => [-a, y, -o], right: (a, y, o) => [o, y, -a], left: (a, y, o) => [-o, y, a] };
+export const SIDES = { front: (a, y, o) => [a, y, o], back: (a, y, o) => [-a, y, -o], right: (a, y, o) => [o, y, -a], left: (a, y, o) => [-o, y, a] };
 
 // 미리 칠해 두는 그늘(밝기 0~1): 처마 바로 밑이 가장 어둡고 땅에 닿는 곳도 조금 어둡다. 지붕 위는 그대로
 export const shadeAt = (h, y) => (y >= h ? 1 : (1 - 0.5 * Math.exp((y - h) / 0.2)) * (1 - 0.28 * Math.exp(-Math.max(0, y) / 0.12)));
 
-export function houseFaces(spec) {
+// 면을 모으는 도구. h: 처마 높이(그늘의 기준). 다른 건물(town-rules.js)도 함께 쓴다
+export function maker(h) {
   const out = {}, len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   function face(m, p, uv) {
-    if (!uv) { const u = Math.max(len(p[0], p[1]), len(p[3], p[2])) / SIZE[m], v = Math.max(len(p[0], p[3]), len(p[1], p[2])) / SIZE[m]; uv = GRAIN[m] && v > u ? [[0, 0], [0, u], [v, u], [v, 0]] : [[0, 0], [u, 0], [u, v], [0, v]]; }
+    if (!uv) { const size = SIZE[m] ?? 1, u = Math.max(len(p[0], p[1]), len(p[3], p[2])) / size, v = Math.max(len(p[0], p[3]), len(p[1], p[2])) / size; uv = GRAIN[m] && v > u ? [[0, 0], [0, u], [v, u], [v, 0]] : [[0, 0], [u, 0], [u, v], [0, v]]; }
     // 서 있는 긴 면은 그늘이 부드럽게 번지도록 높이에 따라 나눈다
-    const y0 = p[0][1], y1 = p[3][1], cut = m === 'roof' || m === 'ridge' || p[1][1] !== y0 || p[2][1] !== y1 || y1 > spec.h ? undefined : [0.3, spec.h - 0.6, spec.h - 0.25].find((y) => y > y0 + 0.02 && y < y1 - 0.02);
+    const y0 = p[0][1], y1 = p[3][1], cut = m === 'roof' || m === 'ridge' || p[1][1] !== y0 || p[2][1] !== y1 || y1 > h ? undefined : [0.3, h - 0.6, h - 0.25].find((y) => y > y0 + 0.02 && y < y1 - 0.02);
     if (cut) {
       const t = (cut - y0) / (y1 - y0), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * t), L = mix(p[0], p[3]), R = mix(p[1], p[2]), l = mix(uv[0], uv[3]), r = mix(uv[1], uv[2]);
       face(m, [p[0], p[1], R, L], [uv[0], uv[1], r, l]); face(m, [L, R, p[2], p[3]], [l, r, uv[2], uv[3]]); return;
     }
-    (out[m] ??= []).push({ p, uv, c: p.map((q) => (m === 'roof' || m === 'ridge' ? 1 : shadeAt(spec.h, q[1]))) });
+    (out[m] ??= []).push({ p, uv, c: p.map((q) => (m === 'roof' || m === 'ridge' ? 1 : shadeAt(h, q[1]))) });
   }
-  // 가운데가 (a, y, o) 인 상자. at: 자리를 돌려주는 함수(벽면). 가로 w, 높이 h, 두께 t
-  function block(m, at, a, y, o, w, h, t) {
-    const [l, r, b, c, n, f] = [a - w / 2, a + w / 2, y - h / 2, y + h / 2, o - t / 2, o + t / 2];
-    face(m, [at(l, b, f), at(r, b, f), at(r, c, f), at(l, c, f)]); face(m, [at(r, b, n), at(l, b, n), at(l, c, n), at(r, c, n)]);
+  // 가운데가 (a, y, o) 인 상자. at: 자리를 돌려주는 함수(벽면). 가로 w, 높이 tall, 두께 t. back: 벽에 붙어 안 보이는 뒷면은 뺀다
+  function block(m, at, a, y, o, w, tall, t, back = true) {
+    const [l, r, b, c, n, f] = [a - w / 2, a + w / 2, y - tall / 2, y + tall / 2, o - t / 2, o + t / 2];
+    face(m, [at(l, b, f), at(r, b, f), at(r, c, f), at(l, c, f)]); if (back) face(m, [at(r, b, n), at(l, b, n), at(l, c, n), at(r, c, n)]);
     face(m, [at(r, b, f), at(r, b, n), at(r, c, n), at(r, c, f)]); face(m, [at(l, b, n), at(l, b, f), at(l, c, f), at(l, c, n)]);
     face(m, [at(l, c, f), at(r, c, f), at(r, c, n), at(l, c, n)]); face(m, [at(l, b, n), at(r, b, n), at(r, b, f), at(l, b, f)]);
   }
@@ -44,7 +45,11 @@ export function houseFaces(spec) {
     const [al, ar, bl, br, Al, Ar, Bl, Br] = [at(a, -1, 0), at(a, 1, 0), at(b, -1, 0), at(b, 1, 0), at(a, -1, bh), at(a, 1, bh), at(b, -1, bh), at(b, 1, bh)];
     face(m, [Al, Ar, Br, Bl]); face(m, [ar, br, Br, Ar]); face(m, [bl, al, Al, Bl]); face(m, [br, bl, Bl, Br]);
   }
-  const { w, d, h, base, band, roof, open, chimney } = spec, mid = SIDES.front, outOf = (s) => (s === 'front' || s === 'back' ? d : w) / 2, wide = (s) => (s === 'front' || s === 'back' ? w : d);
+  return { out, face, block, beam };
+}
+
+export function houseFaces(spec) {
+  const { w, d, h, base, band, roof, open, chimney } = spec, { out, face, block, beam } = maker(h), mid = SIDES.front, outOf = (s) => (s === 'front' || s === 'back' ? d : w) / 2, wide = (s) => (s === 'front' || s === 'back' ? w : d);
   // 몸체: 기단, 벽, 아랫벽 띠, 네 모서리 기둥, 처마 밑 도리
   block('stone', mid, 0, base / 2, 0, w + 0.16, base, d + 0.16); block('wall', mid, 0, (h + base) / 2, 0, w, h - base, d); block('stone', mid, 0, base + band / 2, 0, w + 0.05, band, d + 0.05);
   for (const x of [-1, 1]) for (const z of [-1, 1]) block('wood', mid, x * (w / 2 - 0.05), (h + base) / 2, z * (d / 2 - 0.05), 0.16, h - base, 0.16);
