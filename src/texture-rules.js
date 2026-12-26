@@ -1,0 +1,45 @@
+// 🎨 코드로 그리는 무늬(프로시저럴 텍스처)의 계산: 숲 바닥, 흙길, 나뭇결. THREE·화면을 쓰지 않는다 (시험: node tools/test-texture.mjs)
+// 돌려주는 값은 { w, h, data(RGBA) }. 색은 바탕색에 곱하는 배율이고, 1.3배까지 담으려고 GAIN 으로 나눠 둔다(재질 색에서 다시 곱한다)
+import { random } from './tree-rules.js';
+
+export const GAIN = 1.3;
+const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 가로 fx 칸, 세로 fy 칸마다 되풀이되어 이어 붙여도 티가 안 나는 부드러운 무작위 값 0~1
+export function tileNoise(seed, fx, fy) {
+  const rand = random(seed), g = Array.from({ length: fx * fy }, rand), s = (t) => t * t * (3 - 2 * t);
+  return (u, v) => { const x = (u - Math.floor(u)) * fx, y = (v - Math.floor(v)) * fy, i = Math.floor(x), j = Math.floor(y), a = s(x - i), b = s(y - j), at = (p, q) => g[(q % fy) * fx + p % fx]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; };
+}
+const srgb = (x) => { const v = Math.min(1, Math.max(0, x / GAIN)); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); };
+function canvas(w, h, paint) {
+  const px = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set(paint((x + 0.5) / w, (y + 0.5) / h), (y * w + x) * 4);
+  return {
+    // 점 하나를 c 배율 쪽으로 k 만큼 물들인다. 가장자리를 넘으면 반대쪽에 찍는다
+    dot(x, y, c, k) { const i = (((Math.round(y) % h) + h) % h * w + ((Math.round(x) % w) + w) % w) * 4; for (let q = 0; q < 3; q++) px[i + q] += (c[q] - px[i + q]) * k; },
+    out() { const data = new Uint8Array(w * h * 4); for (let i = 0; i < data.length; i += 4) { for (let q = 0; q < 3; q++) data[i + q] = srgb(px[i + q]); data[i + 3] = Math.round(255 * px[i + 3]); } return { w, h, data }; },
+  };
+}
+function speck(c, x, y, rx, ry, turn, color, k) { const R = Math.ceil(Math.max(rx, ry)), cs = Math.cos(turn), sn = Math.sin(turn); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = ((i * cs + j * sn) / rx) ** 2 + ((j * cs - i * sn) / ry) ** 2; if (d <= 1) c.dot(x + i, y + j, color.map((q) => q * (1.08 - 0.2 * d)), k); } }
+
+// 숲 바닥: 얼룩진 흙과 풀잎, 드문드문 떨어진 낙엽
+export function groundTile(N = 256) {
+  const rand = random(71), a = tileNoise(3, 5, 5), b = tileNoise(4, 14, 14), d = tileNoise(5, 48, 48);
+  const c = canvas(N, N, (u, v) => { const k = 0.8 + 0.18 * a(u, v) + 0.16 * b(u, v) + 0.12 * d(u, v); return [k * 1.01, k, k * 0.95, 1]; });
+  for (let i = 0; i < N * 9; i++) { const x = rand() * N, y = rand() * N, t = rand() * 6.283, l = 3 + rand() * 6, light = rand() < 0.55; for (let s = 0; s < l; s++) c.dot(x + Math.cos(t) * s, y + Math.sin(t) * s, light ? [1.12, 1.24, 0.95] : [0.66, 0.76, 0.62], 0.5 * (1 - s / l * 0.6)); }
+  for (let i = 0; i < N / 5; i++) speck(c, rand() * N, rand() * N, 2 + rand() * 2, 1.2 + rand(), rand() * 3, [[1.3, 0.92, 0.6], [1.15, 0.74, 0.5], [1.3, 1.08, 0.62]][Math.floor(rand() * 3)], 0.72);
+  return c.out();
+}
+// 흙길: u 는 길의 폭(0~1), v 는 길이. 가운데는 밟혀 밝고, 양 가장자리는 들쭉날쭉 풀밭으로 사라진다(투명도)
+export function pathTile(w = 128, h = 256) {
+  const rand = random(37), a = tileNoise(8, 3, 9), b = tileNoise(9, 16, 48), e = tileNoise(10, 7, 26);
+  const c = canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = 0.76 + 0.2 * a(u, v) + 0.18 * b(u, v) + 0.12 * ramp(0.25, 0.8, side); return [k, k * 0.985, k * 0.95, ramp(0.06, 0.34, side + (e(u, v) - 0.5) * 0.3)]; });
+  for (let i = 0; i < 130; i++) { const g = 0.72 + rand() * 0.5; speck(c, rand() * w, rand() * h, 0.9 + rand() * 2, 0.9 + rand() * 1.3, rand() * 3, [g, g * 1.02, g * 1.08], 0.75); }
+  return c.out();
+}
+// 나뭇결: u 쪽으로 긴 결과 옹이
+export function woodTile(w = 256, h = 64) {
+  const knots = [[0.22, 0.35], [0.7, 0.7]], a = tileNoise(21, 4, 6), b = tileNoise(22, 5, 30), f = tileNoise(23, 10, 60);
+  return canvas(w, h, (u, v) => {
+    let bend = 0, dark = 0; for (const [x, y] of knots) { const r = Math.hypot((u - x) * 7, (v - y) * 2.2); bend += 0.16 * (v - y) * Math.exp(-r * r * 2); dark = Math.max(dark, 1 - ramp(0.1, 0.3, r)); }
+    const y = v - bend, k = (0.78 + 0.16 * a(u, y) + 0.3 * b(u, y) + 0.12 * f(u, y)) * (1 - 0.45 * dark); return [k, k * 0.98, k * 0.94, 1];
+  }).out();
+}

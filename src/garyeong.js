@@ -7,7 +7,9 @@ import { waterAmount, flowWater, fallDrops } from './water.js';
 import { carved, boulder, rockNormal } from './rock.js';
 import { fractalTree } from './tree.js';
 import { SEEDS } from './tree-rules.js';
-import { GR, TRAIL, STREAM, POOL, FALLS, WATER_Y, HALF, CLIFF, BRIDGE, SIGN, REST, ROCK, VIEW, STOPS, ITEMS, TREES, LOOK_EYE, VIEW_EYE, edgeOf, hillOf, groundY, cliffTop, cliffPush, notch, nearCamera, createWalk, waterAt, shutOf, lookUp, viewShot } from './garyeong-rules.js';
+import { textured, groundUv, repaint } from './texture.js';
+import { groundTile, pathTile, woodTile } from './texture-rules.js';
+import { GR, TRAIL, STREAM, POOL, FALLS, WATER_Y, HALF, CLIFF, BRIDGE, SIGN, REST, ROCK, VIEW, STOPS, ITEMS, TREES, LOOK_EYE, VIEW_EYE, edgeOf, hillOf, groundY, cliffTop, cliffPush, cliffStain, soilAt, notch, nearCamera, createWalk, waterAt, shutOf, lookUp, viewShot } from './garyeong-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
 
 export const LEAF = { spring: ['#3f7348', '#8fc06a', '#5f9a50'], summer: ['#2f6340', '#5a9a48', '#3f8044'], autumn: ['#4a7048', '#d08a35', '#bd5530'], winter: ['#486555', '#8f8875', '#74826f'] };
@@ -80,12 +82,19 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
   liftAt: (x, z) => 0.16 * Math.min(1, Math.max(0, (BRIDGE.len / 2 + 0.3 - Math.hypot(x - BRIDGE.x, z - BRIDGE.z)) / 0.5)),
   build({ g, season, rand, add, many, ribbon, flowTexture }) {
     const amount = waterAmount(), grain = amount ? { normalMap: rockNormal(), vertexColors: true } : {}, stone = (n = 1) => (amount ? boulder(n) : dodeca());      // 그래픽 품질이 '낮음'이면 amount 0: 물과 바위를 간단하게
-    const leaf = LEAF[season] ?? LEAF.summer, rock = makeMat('#878a83', grain), dark = makeMat('#6b706a', grain), mossRock = makeMat('#6a8a50', grain), moss = makeMat('#6a8a50'), wood = makeMat('#8a6240'), pale = makeMat('#aeab9e'), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
+    const leaf = LEAF[season] ?? LEAF.summer, rock = makeMat('#878a83', grain), dark = makeMat('#6b706a', grain), mossRock = makeMat('#6a8a50', grain), moss = makeMat('#6a8a50'), wood = makeMat('#8a6240'), pale = makeMat('#aeab9e', grain), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
     const loop = [...TRAIL, TRAIL[0]], dodeca = () => new THREE.DodecahedronGeometry(1, 0), open = (x, z) => nearestOn(loop, x, z).d > 1.8 && nearCamera(x, z) > 2 && Math.hypot(x - ROCK.x, z - ROCK.z) > 2.4;
-    add(forestFloor(season, rand), painted(), 0, 0, 0);
-    const wall = painted(); wall.side = THREE.DoubleSide; wall.emissive.set('#23261f'); if (amount) wall.normalMap = grain.normalMap; add(amount ? carved(cliffWall(rand), amount < 1 ? 3 : 5, cliffPush, 3.2) : cliffWall(rand), wall, 0, 0, 0);
+    const land = forestFloor(season, rand), soil = painted(), path = makeMat('#bfa67c');
+    if (amount) {      // 코드로 그린 무늬 (texture.js): 풀결과 낙엽이 섞인 바닥, 잔돌 섞인 흙길, 나뭇결
+      const grass = new THREE.Color(GRASS[season] ?? GRASS.summer), dirt = new THREE.Color('#86744f'), mix = new THREE.Color();
+      repaint(land, (c, x, y, z) => { const e = edgeOf(x, z); if (e > 0.4 && hillOf(x, z) < 30) c.lerp(mix.copy(grass).lerp(dirt, soilAt(x, z)), 0.72 * Math.min(1, (e - 0.4) / 2)); });
+      groundUv(land, 3.6); textured(soil, groundTile()); textured(path, pathTile()); textured(wood, woodTile()); path.transparent = true; path.depthWrite = false;
+    }
+    add(land, soil, 0, 0, 0);
+    const wall = painted(); wall.side = THREE.DoubleSide; wall.emissive.set('#23261f'); if (amount) wall.normalMap = grain.normalMap; const wetTint = new THREE.Color('#4c5a5c'), mossTint = new THREE.Color('#55713f');
+    add(amount ? repaint(carved(cliffWall(rand), amount < 1 ? 3 : 5, cliffPush, 3.2), (c, x, y, z) => { const s = cliffStain(x, y, z); c.lerp(mossTint, 0.6 * s.moss).lerp(wetTint, 0.7 * s.wet); }) : cliffWall(rand), wall, 0, 0, 0);
     // 산책로: 물을 건너는 자리에서는 끊는다
-    const path = makeMat('#bfa67c'); let run = [];
+    let run = [];
     const lay = () => { if (run.length > 1) ribbon(run, 1.05, 0.06, path); run = []; };
     for (const p of loop) { if (edgeOf(...p) > 1.3) run.push(p); else lay(); } lay();
     // 개울과 소. 그래픽 품질이 '낮음'이면 간단한 물, 아니면 아래(바위 다음)에서 흐르는 물과 물방울을 그린다 (water.js)
@@ -114,10 +123,11 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     for (let i = 0; i < 150; i++) { const a = rand() * 6.283, r = 50 * Math.sqrt(rand()), x = Math.sin(a) * r - 18, z = Math.cos(a) * r + 4, k = 0.4 + rand() * 0.9; if (edgeOf(x, z) > 2 && open(x, z) && nearCamera(x, z) > 1.5 + k && nearestOn(loop, x, z).d > 1.4 + k) put(mossy, x, z, k); }
     many(stone(), rock, stones); many(stone(amount < 1 ? 3 : 4), dark, big); many(stone(), mossRock, mossy);
     // 앉는 바위와 징검다리
-    const seat = add(new THREE.CylinderGeometry(1, 1.12, 0.62, 9), pale, ROCK.x, ROCK.h - 0.31, ROCK.z); seat.scale.set(1.5, 1, 0.95); seat.rotation.y = 0.1;
+    const plain = () => [0, 0, 0, 1], soaked = (x, y) => [0, 0, 0, 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 0.1) / 0.25))];      // 징검돌은 물에 닿는 아래쪽이 젖어 진하다
+    const seat = add(amount ? carved(new THREE.CylinderGeometry(1, 1.12, 0.62, 9), 1, plain, 1.4) : new THREE.CylinderGeometry(1, 1.12, 0.62, 9), pale, ROCK.x, ROCK.h - 0.31, ROCK.z); seat.scale.set(1.5, 1, 0.95); seat.rotation.y = 0.1;
     const steps = []; let gap = 0;
     loop.forEach((p, i) => { if (!i || p[1] > -15) return; gap += Math.hypot(p[0] - loop[i - 1][0], p[1] - loop[i - 1][1]); if (edgeOf(...p) < 1.2 && gap > 0.95) { gap = 0; steps.push({ x: p[0], y: -0.76, z: p[1], s: [0.6, 1.6, 0.54], r: rand() * 3 }); } });
-    many(new THREE.CylinderGeometry(1, 1.15, 1, 8), pale, steps);
+    many(amount ? carved(new THREE.CylinderGeometry(1, 1.15, 1, 8), 4, soaked, 1.4) : new THREE.CylinderGeometry(1, 1.15, 1, 8), pale, steps);
     // 바위와 징검돌을 돌아 흐르는 물, 폭포에서 떨어지고 튀는 물방울
     const live = [];
     if (amount) {
