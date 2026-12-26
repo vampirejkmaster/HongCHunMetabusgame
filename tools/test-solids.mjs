@@ -61,6 +61,11 @@ LOTS.forEach((l, i) => {
   const chair = { x: l.x + HOME_SPOTS.chair.x, z: l.z + HOME_SPOTS.chair.z + 0.05 };                 // 의자에서 일어나 나올 수 있다
   reach(`집터 ${i} 의자에서`, s, chair, [start], inWorld);
 });
+// 학교 문 앞에는 바위나 나무가 없다 (실제로 심은 자리로 본다)
+const pen = new Proxy(() => pen, { get: () => pen, set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
+assert(nature.length > 20);
+for (const o of nature) { const c = Math.cos(0.15), s = Math.sin(0.15), dx = o.x + 5, dz = o.z - 11.3, side = dx * c - dz * s, front = dx * s + dz * c; assert(Math.abs(side) > 5 || front < 1.7 - o.r || front > 8, `학교 문 앞을 막음 (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`); }
 // 나무에 똑바로 걸어가도 비켜 지나간다
 const tree = [{ x: 0, z: 0, r: 0.3 }];
 assert(walk(tree, { x: 0, z: 5 }, { x: 0, z: -5 }, inWorld) < 0.3); assert(walk(tree, { x: 5, z: 0.1 }, { x: -5, z: 0.1 }, inWorld) < 0.3);
