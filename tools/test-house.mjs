@@ -9,7 +9,7 @@ assert(pts.flat().every(Number.isFinite) && faces.every((f) => f.uv.flat().every
 const far = (k, list = pts) => Math.max(...list.map((p) => Math.abs(p[k]))), low = pts.filter((p) => p[1] < 1.8);
 assert(far(0) <= 1.95 && far(2) <= 1.7, `처마 끝 ${far(0)} ${far(2)}`); assert(Math.max(...pts.map((p) => p[1])) <= 3.35, '높이는 전과 같다'); assert(Math.min(...pts.map((p) => p[1])) >= 0, '땅에 묻히지 않는다');
 // 사람 키 아래에서 막히는 자리 밖으로 나온 것은 몸 두께보다 작다(디딤돌은 밟고 지나가는 높이)
-const { house } = HOME_SPOTS, solid = solidsOf('duchon', { homes: [{ key: 'me', x: 0, z: 0 }] })[0]; assert(Math.abs(solid.x - house.x) < 1e-9 && solid.hw >= 1.6 && solid.hd >= 1.3);
+const { house } = HOME_SPOTS, solid = solidsOf('duchon', { homes: [{ key: 'me', x: 0, z: 0 }] }).find((o) => Math.abs(o.x - house.x) < 1e-9 && Math.abs(o.z - house.z) < 1e-9); assert(solid && solid.hw >= 1.6 && solid.hd >= 1.3);
 assert(far(0, low) - 1.6 < 0.2 && far(2, low.filter((p) => p[1] > 0.11)) - 1.3 < 0.2, '벽에서 튀어나온 것이 얇다');
 // 문과 창문은 전에 있던 자리 (앞벽 z = 1.3)
 const box = (m, x) => all[m].flatMap((f) => f.p).filter((p) => p[2] > 1.29 && Math.sign(p[0]) === Math.sign(x)); const door = box('door', 1), glass = box('glass', -1), mid = (l) => (Math.min(...l.map((p) => p[0])) + Math.max(...l.map((p) => p[0]))) / 2;
