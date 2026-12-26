@@ -13,15 +13,15 @@ export function smooth(pts, closed, div = 12) {
   return out;
 }
 // 선 위에서 (x, z)에 가장 가까운 자리: { d: 거리, s: 처음부터 잰 길이 }
-export function nearestOn(line, x, z) {
-  let best = { d: Infinity, s: 0 }, s = 0;
+export function nearestOn(line, x, z) {      // 장면을 지을 때 수만 번 부른다: 느린 Math.hypot 대신 제곱 거리로 견준다
+  let near = Infinity, at = 0, s = 0;
   for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.hypot(dx, dz) || 1e-6;
-    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (len * len))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
-    if (d < best.d) best = { d, s: s + len * t };
+    const [ax, az] = line[i - 1], dx = line[i][0] - ax, dz = line[i][1] - az, len = Math.sqrt(dx * dx + dz * dz) || 1e-6;
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (len * len))), ex = x - ax - dx * t, ez = z - az - dz * t, d = ex * ex + ez * ez;
+    if (d < near) { near = d; at = s + len * t; }
     s += len;
   }
-  return best;
+  return { d: Math.sqrt(near), s: at };
 }
 // 처음부터 s 만큼 간 자리 { x, z, yaw }
 export function pointAt(line, s) {
