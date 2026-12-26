@@ -40,6 +40,7 @@ import { GARYEONG } from './garyeong.js';
 import { SUTASA } from './sutasa.js';
 import { SAMBONG } from './sambong.js';
 import { GARISAN } from './garisan.js';
+import { GEUMHAK } from './geumhak.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -139,7 +140,7 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN };      // 땅이 평평하지 않은 9경
+const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -343,6 +344,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (gesture.moved) {
       camYaw -= dx * 0.006;
       camPitch = clamp(camPitch + dy * 0.005, 0.12, 1.4);
+      NINE[area]?.zone.onDrag?.(NINE[area].walk, Math.hypot(dx, dy) / Math.min(innerWidth, innerHeight));      // 금학산: 강줄기 따라 그리기
     }
   } else if (pointers.size === 2) {
     const d = pinchDistance();
@@ -1037,7 +1039,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN]) { // 홍천 9경: 지금은 일곱 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK]) { // 홍천 9경: 지금은 여덟 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1326,7 +1328,7 @@ function leaveBazaar() {
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 let heldAt = 0;
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onHold(on) { const s = NINE[zone.id].sound; if (on) heldAt = s.at; else s.back(heldAt); },      // 바라보는 동안에도 음악은 흐르고, 다시 걸으면 멈췄던 자리로 돌아간다
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),

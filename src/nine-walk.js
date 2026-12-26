@@ -1,4 +1,4 @@
-// 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js, saldun-rules.js, garyeong-rules.js, sutasa-rules.js, sambong-rules.js, garisan-rules.js. THREE·화면을 쓰지 않는다
+// 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js, saldun-rules.js, garyeong-rules.js, sutasa-rules.js, sambong-rules.js, garisan-rules.js, geumhak-rules.js. THREE·화면을 쓰지 않는다
 export const NINE_REWARD = 20;           // 구역마다 처음 완주했을 때 한 번만
 const WALK_SPEED = 1.8, STOP_R = 5, ITEM_R = 2.6;      // 저절로 걷는 빠르기, 이야기·자연 조각이 나오는 거리
 
@@ -42,7 +42,7 @@ export function cleanRecord(d) {
 export const canGaze = (w, shot, shut = 0) => w.held || !w.finished && !shut && (w.waiting || ((w.stood?.i > 0 || w.resting) && (!shot || shot.k > 0.999)));
 
 // 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
-// Z: { loop 길, stops, items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
+// Z: { loop 길, stops(after 가 있으면 미션을 한 뒤 그만큼 지나야 나온다), items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
 //      after(act, dt, x, z) 미션을 한 뒤 흘러가는 값, view(s, act, resting) 화면이 바라볼 방향 }
 export function makeWalk(Z, items = []) {
   const len = lengthOf(Z.loop), read = new Set(), have = new Set(items);
@@ -68,7 +68,7 @@ export function makeWalk(Z, items = []) {
         if (s >= Z.pauses[stops]?.s) { s = Z.pauses[stops].s; stand = Z.pauses[stops++].sec; }
       }
       const { x, z } = pointAt(Z.loop, s), near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
-      Z.stops.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R)) { read.add(i); out.push({ type: 'story', i }); } });
+      Z.stops.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R) && (act ?? 0) >= (o.after ?? 0)) { read.add(i); out.push({ type: 'story', i }); } });
       Z.items.forEach((o, i) => { if (!have.has(i) && near(o, ITEM_R)) { have.add(i); out.push({ type: 'item', i }); } });
       if (act !== null) act = Z.after(act, dt, x, z);
       if (s >= len) { finished = true; out.push({ type: 'finish' }); }
