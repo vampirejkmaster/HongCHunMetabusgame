@@ -1260,7 +1260,7 @@ function travelBazaar() {
   playBusRide(faceName(), '홍천 5일장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterBazaar(); });
 }
 function enterBazaar() {
-  area = 'bazaar'; market.setVenue('fair');
+  bazaar.enter(); area = 'bazaar'; market.setVenue('fair');
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.position.set(BZ_SPAWN.x, 0, BZ_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
@@ -1281,7 +1281,7 @@ function travelGMarket() {
   playBusRide(faceName(), '홍천 시장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterGMarket(); });
 }
 function enterGMarket() {
-  area = 'gmarket'; market.setVenue('general');
+  gmarket.enter(); area = 'gmarket'; market.setVenue('general');
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.position.set(GM_SPAWN.x, 0, GM_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;

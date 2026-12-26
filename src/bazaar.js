@@ -7,6 +7,7 @@ import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 import { buildPriceBoard } from './price-board.js';
 import { createVisitors } from './market-visitors.js';
+import { createDress, awningMesh, heaps } from './market-dress.js';
 
 export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
 export const BZ_BOUNDS = { minX: BAZAAR.x - 21, maxX: BAZAAR.x + 21, minZ: -10, maxZ: 36.5 };
@@ -17,6 +18,7 @@ const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96'
 export const SELLER_STALLS = 10;                      // 좌판 대여 한 회차 최대 인원(STALL_MAX)과 같아야 해요. 5칸씩 두 줄
 const ROW_Z = 3.9, STEP = 4.3;
 const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8' };
+const AWN = { w: 3.75, back: [2.74, -0.95], front: [2.27, 1.28] };      // 늘어진 천막의 뒤·앞 [높이, 깊이]
 const AWNING = ['#d9534f', '#3f7fbf', '#e0a83a', '#4f9a6a', '#9a6bd9'];
 
 const mat = makeMat;
@@ -25,14 +27,14 @@ const WOOD = mat('#9a7448'), WOOD_D = mat('#6e5232'), CLOTH = mat('#f4efe2'), PO
 
 // 천막 좌판 하나 (바라보는 쪽이 +z)
 function buildStall(color, backCloth = true) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.userData.awning = color;
   g.add(box(3.4, 0.8, 1.3, WOOD, 0, 0.4, 0.2));
   g.add(box(3.5, 0.06, 1.4, CLOTH, 0, 0.83, 0.2));
   for (const sx of [-1.8, 1.8]) { g.add(box(0.1, 2.7, 0.1, WOOD_D, sx, 1.35, -0.75)); g.add(box(0.1, 2.2, 0.1, WOOD_D, sx, 1.1, 1.05)); }
   const strip = [mat(color), mat('#f7f3ea')];
   for (let i = 0; i < 7; i++) {
     const s = box(0.52, 0.07, 2.2, strip[i % 2], -1.56 + i * 0.52, 2.5, 0.15);
-    s.rotation.x = 0.22; g.add(s);
+    s.rotation.x = 0.22; s.userData.plain = true; g.add(s);
   }
   if (backCloth) g.add(box(3.7, 1.5, 0.06, mat(color, { roughness: 1 }), 0, 1.65, -0.78));   // 물건 좌판은 뒤가 트여 있어 어느 쪽에서 봐도 물건이 보여요
   return g;
@@ -72,7 +74,7 @@ function buildOffice() {
 }
 
 function addGround(root) {
-  const flat = (w, d, color, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; root.add(m); return m; };
+  const flat = (w, d, color, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(color)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = m.userData.plain = true; root.add(m); return m; };
   const outer = flat(160, 140, '#a9b57a', 0);
   flat(36, 26, '#cdb88f', 0.02).position.z = 2;
   flat(44, 26, '#d6c9a6', 0.02).position.z = 24;               // 입구 앞 공터
@@ -131,10 +133,11 @@ export function createBazaar(scene, createCharacter) {
   sellers.forEach((s) => { s.vendor.root.visible = false; });   // 신청자가 생기기 전엔 빈 좌판
 
   // 장터 구색: 뒷줄 천막(채소 바구니)
+  const produce = [];
   for (let i = 0; i < 5; i++) {
     const st = buildStall(AWNING[(i + 1) % AWNING.length]); place(st, -10 + i * 5.4, -8, 0);
     const colors = Object.values(CROP_COLOR);
-    for (let j = 0; j < 4; j++) st.add(box(0.6, 0.35, 0.6, mat(colors[(i + j) % colors.length]), -1.2 + j * 0.8, 1.03, 0.2));
+    for (let j = 0; j < 4; j++) { const b = box(0.6, 0.35, 0.6, mat(colors[(i + j) % colors.length]), -1.2 + j * 0.8, 1.03, 0.2); b.userData.plain = true; st.add(b); produce.push({ id: Object.keys(CROP_COLOR)[(i + j) % colors.length], n: 14, x: -10 + i * 5.4 - 1.2 + j * 0.8, y: 1.13, z: -7.8 }); }
     root.add(st);
   }
   // 오가는 손님
@@ -158,6 +161,13 @@ export function createBazaar(scene, createCharacter) {
 
   scene.add(root);
   root.traverse((m) => { if (m.isMesh && m !== ground) m.castShadow = true; });
+  // 품질 '보통'·'높음'의 모습: 늘어진 천막, 나무 상자에 쌓인 채소
+  const plain = [], stalls = []; root.traverse((m) => { if (m.userData.plain) plain.push(m); if (m.userData.awning) stalls.push(m); });
+  const dress = createDress(root, 'bazaar', plain, (g) => {
+    for (const st of stalls) { const a = awningMesh(AWN, st.userData.awning); a.position.copy(st.position); a.rotation.copy(st.rotation); g.add(a); }
+    for (const o of produce) g.add(box(0.62, 0.22, 0.6, WOOD_D, o.x, 0.97, o.z));
+    g.add(heaps(produce, CROP_COLOR));
+  });
   let open = false, clock = 0;
 
   function setOpen(v, closedText = '') {
@@ -193,8 +203,10 @@ export function createBazaar(scene, createCharacter) {
       ls.slice(0, 5).forEach((l, j) => {
         const x = -1.4 + j * 0.7;
         s.goods.add(box(0.6, 0.28, 0.5, WOOD_D, x, 1.0, 0.2));
-        s.goods.add(box(0.54, 0.06 + Math.min(l.qty, 30) * 0.012, 0.44, mat(CROP_COLOR[l.id] || '#c9b27c'), x, 1.14 + Math.min(l.qty, 30) * 0.006, 0.2));
+        if (dress.on) s.goods.add(heaps([{ id: l.id, n: Math.min(l.qty, 30) / 2, x, y: 1.17, z: 0.2 }], CROP_COLOR));
+        else s.goods.add(box(0.54, 0.06 + Math.min(l.qty, 30) * 0.012, 0.44, mat(CROP_COLOR[l.id] || '#c9b27c'), x, 1.14 + Math.min(l.qty, 30) * 0.006, 0.2));
       });
+      dress.paint(s.goods);
       s.tag.text = !who ? `🪧 ${i + 1}번 빈 좌판`
         : `${mine ? '⭐ 내 좌판' : `🧺 ${who}`} ${i + 1}번${ls.length ? ' · ' + ls.map((l) => `${ITEMS[l.id]?.emoji ?? '📦'}${l.qty}`).join(' ') : ''}`;
       s.vendor.root.visible = !!who;
@@ -216,6 +228,7 @@ export function createBazaar(scene, createCharacter) {
     }
   }
   return {
+    enter() { const was = dress.on; dress.enter(); if (was !== dress.on) for (const s of sellers) s.sig = ''; },      // 품질이 바뀌었으면 좌판 물건도 다시 놓는다
     setOpen, setStalls, updateLabels, update, ground,
     get open() { return open; },
     office: officeFront,
