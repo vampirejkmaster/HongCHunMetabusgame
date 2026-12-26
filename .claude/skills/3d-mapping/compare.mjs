@@ -6,7 +6,7 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 
 const [zone, out, ...rest] = process.argv.slice(2), opt = (k) => rest.flatMap((v, i) => (v === k ? [rest[i + 1]] : []));
 if (!zone || !out) { console.error('사용: compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]'); process.exit(1); }
-const quality = opt('--quality')[0] ?? 'high', cams = opt('--cam').map((c) => c.split(':').map((p) => p.split(',').map(Number))), W = 412, H = 760, PORT = 8124, DEBUG = 9711;
+const quality = opt('--quality')[0] ?? 'high', cams = opt('--cam').map((c) => c.split(':').map((p) => p.split(',').map(Number))), W = 412, H = 760;
 if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Number.isNaN))) { console.error('--cam 은 "x,y,z:x,y,z" 로 적는다'); process.exit(1); }
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
@@ -20,12 +20,14 @@ const server = http.createServer((q, r) => {
   let f = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', body;
   try { body = fs.readFileSync(path.join(side === 'old' && /\.(js|css|html)$/.test(f) ? base : process.cwd(), f)); } catch { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'Cache-Control': 'max-age=600' }); r.end(body);
-}).listen(PORT, '127.0.0.1');
+});
+// 빈 번호를 그때그때 받아 쓴다. 남아 있는 다른 크롬이나 서버에 잘못 붙지 않게
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); const PORT = server.address().port;
 
 async function open() {
   prof = path.resolve(out, `profile-${Date.now()}`);
-  chrome = spawn(chromePath, ['--headless=new', '--hide-scrollbars', '--mute-audio', `--remote-debugging-port=${DEBUG}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
-  let tab; for (let i = 0; i < 60 && !tab; i++) { await wait(250); try { tab = (await (await fetch(`http://127.0.0.1:${DEBUG}/json`)).json()).find((t) => t.type === 'page'); } catch { /* 아직 켜지는 중 */ } }
+  chrome = spawn(chromePath, ['--headless=new', '--hide-scrollbars', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
+  let tab; for (let i = 0; i < 60 && !tab; i++) { await wait(250); try { const debug = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tab = (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page'); } catch { /* 아직 켜지는 중 */ } }
   if (!tab) throw new Error('크롬이 켜지지 않았다');
   const ws = new WebSocket(tab.webSocketDebuggerUrl), calls = new Map(), errors = []; let n = 0; await new Promise((r) => { ws.onopen = r; });
   ws.onmessage = (e) => { const d = JSON.parse(e.data); if (d.id) calls.get(d.id)(d.result ?? {}); else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description?.slice(0, 300)); else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 600)); };
