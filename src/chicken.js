@@ -93,10 +93,11 @@ export function buildChickenShop() {
     box(W, 0.1, D, roofM, 0, 3.25, 0),
     box(W * 0.2, 0.5, 0.05, rust, -3.6, 4.1, -D / 2 + 0.38),             // 녹슨 얼룩
     box(W * 0.12, 0.7, 0.05, rust, 2.4, 3.9, -D / 2 + 0.38));
-  // 큰 간판
+  // 큰 간판. 새 가게에서는 처마가 간판을 가로지르지 않게 처마 앞에 단다
+  const signZ = D / 2 + (rich ? 0.86 : 0.48);
   const bigSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.9), new THREE.MeshBasicMaterial({ map: signTexture(true) }));
-  bigSign.position.set(-1.6, 3.7, D / 2 + 0.55);
-  g.add(box(7.7, 2, 0.12, blue, -1.6, 3.7, D / 2 + 0.48), bigSign);
+  bigSign.position.set(-1.6, 3.7, signZ + 0.07);
+  g.add(box(7.7, 2, 0.12, blue, -1.6, 3.7, signZ), bigSign);
   // 가게 앞면: 유리창(파란 시트 붙임), 문 둘, 오른쪽 파란 패널
   const f = D / 2 + 0.05;
   if (!rich) g.add(box(3.4, 1.9, 0.1, glass, -3.5, 1.6, f));

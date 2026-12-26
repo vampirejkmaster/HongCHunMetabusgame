@@ -39,7 +39,7 @@ function coop() {
   const w = 7, d = 4, h = 3, o = d / 2, M = maker(h); body(M, w, d, h, 0.3);
   for (const x of [-1, 1]) for (const s of ['front', 'back']) M.block('trim', SIDES[s], x * (w / 2 - 0.13), (h + 0.16) / 2, o + 0.03, 0.26, h - 0.16, 0.1, false);
   opening(M, 'front', o, { x: -0.6, y: 0.35, w: 4.5, h: 1.55, cols: 4, bar: 1.18, lit: true }); opening(M, 'front', o, { x: 2.3, y: 0.16, w: 1.2, h: 1.84, lit: true, door: true });
-  box(M, 'sash', 0, 2.55, o + 0.05, 4.56, 0.82, 0.08); box(M, 'sign', 0, 2.55, o + 0.1, 4.4, 0.68, 0.04); box(M, 'glass', 0, h - 0.03, 2.7, 5.6, 0.05, 0.12);
+  box(M, 'cap', 0, 2.55, o + 0.05, 4.6, 0.86, 0.1); box(M, 'sign', 0, 2.55, o + 0.11, 4.4, 0.68, 0.04); box(M, 'glass', 0, h - 0.03, 2.7, 5.6, 0.05, 0.12);
   for (const side of ['left', 'right']) for (const x of [-0.95, 0.95]) opening(M, side, w / 2, { x, y: 1.15, w: 1.1, h: 0.85 }); for (const x of [-2.1, 0, 2.1]) opening(M, 'back', o, { x, y: 1.3, w: 1.1, h: 0.7 });
   box(M, 'stone', 2.3, 0.06, o + 0.25, 1.5, 0.12, 0.5); flatRoof(M, 0, h, 0.4, w + 0.6, 5.2, 0.14, 0.42); return M.out;
 }
@@ -64,7 +64,7 @@ function chicken() {
   opening(M, 'front', o, { x: -3.5, y: 0.65, w: 3.4, h: 1.9, cols: 3, lit: true }); opening(M, 'front', o, { x: 0.3, y: 0.16, w: 1.1, h: 2.04, cols: 1, lit: true, door: true });
   box(M, 'door', -1, 1.18, o + 0.04, 1.2, 2.04, 0.08); for (const x of [-1.62, -0.35]) box(M, 'sash', x, 1.22, o + 0.05, 0.08, 2.12, 0.1); box(M, 'dark', -0.6, 1.1, o + 0.1, 0.05, 0.2, 0.05);
   box(M, 'blue', 3.7, 1.35, o + 0.04, 3.4, 2.3, 0.1); for (const y of [0.18, 2.52]) box(M, 'sash', 3.7, y, o + 0.05, 3.5, 0.06, 0.12);
-  for (let i = 0; i < 9; i++) box(M, 'glass', -4.8 + i * 1.2, 2.93, 2.95, 0.1, 0.12, 0.1);      // 처마의 전구
+  for (let i = 0; i < 9; i++) box(M, 'glass', -5 + i * 0.85, 2.64, 3.12, 0.12, 0.12, 0.12);      // 큰 간판 밑의 전구
   for (const side of ['left', 'right']) for (const x of [-1.1, 1.1]) opening(M, side, w / 2, { x, y: 1.2, w: 1, h: 0.8 }); for (const x of [-3.8, 0, 3.8]) opening(M, 'back', o, { x, y: 1.4, w: 1, h: 0.7 });
   box(M, 'dark', w / 2 + 0.1, 2.6, -1.9, 0.16, 3.2, 0.16); box(M, 'dark', w / 2 + 0.1, 4.25, -1.9, 0.3, 0.1, 0.3); return M.out;      // 주방 연통
 }
@@ -81,11 +81,12 @@ function office() {
     }
     if (long) for (let i = 0; i <= n; i += 4) M.block('trim', at, Math.max(-14.75, Math.min(14.75, i * cell - W / 2)), 2.9, o + 0.1, 0.5, 5.8, 0.24, false);      // 흰 기둥
   }
-  for (const e of [-1, 1]) { box(M, 'trim', e * 15.4, 6.62, 0, 0.2, 0.26, 8.8); box(M, 'trim', 0, 6.62, e * 4.3, 30.6, 0.26, 0.2); } box(M, 'deck', 0, 6.52, 0, 30.6, 0.04, 8.4);
+  for (const e of [-1, 1]) box(M, 'trim', e * 15.4, 6.62, 0, 0.2, 0.26, 8.8); box(M, 'trim', 0, 6.62, -4.3, 30.6, 0.26, 0.2);      // 앞쪽 턱은 로고를 가려 두지 않는다
+  box(M, 'deck', 0, 6.52, 0, 30.6, 0.04, 8.4);
   box(M, 'trim', 0, 7.3, 0, 10, 1.6, 5); box(M, 'cap', 0, 8.1, 0, 10.4, 0.14, 5.4);
   // 현관: 지붕, 두 기둥, 유리문, 계단
   box(M, 'trim', 0, 3.4, 5.4, 6, 0.4, 3); box(M, 'cap', 0, 3.63, 5.4, 6.2, 0.08, 3.2); box(M, 'glass', 0, 3.18, 5.6, 2.6, 0.05, 0.3);
-  for (const x of [-2.6, 2.6]) { box(M, 'trim', x, 1.6, 6.5, 0.4, 3.2, 0.4); box(M, 'stone', x, 0.95, 6.5, 0.54, 0.3, 0.54); }
+  for (const x of [-2.6, 2.6]) { box(M, 'trim', x, 1.6, 6.5, 0.4, 3.2, 0.4); box(M, 'stone', x, 0.6, 6.5, 0.54, 0.4, 0.54); }
   box(M, 'dark', 0, 1.55, 4.1, 3.7, 1.75, 0.08); for (const x of [-0.85, 0.85]) opening(M, 'front', 4.14, { x, y: 0.7, w: 1.6, h: 1.6, lit: true, door: true });
   for (let i = 0; i < 4; i++) box(M, 'stone', 0, 0.1 + i * 0.2, 7.4 - i * 0.7, 7, 0.2, 1.1);
   return M.out;

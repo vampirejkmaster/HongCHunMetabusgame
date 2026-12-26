@@ -5,11 +5,11 @@ import { TOWN } from './town-rules.js';
 import { tileTexture } from './texture.js';
 import { GAIN, woodTile, plasterTile, roofTile } from './texture-rules.js';
 
-// 눈: 위를 보는 면에만 쌓인다. snow.value 0~1 이 늘면 군데군데에서 시작해 고르게 덮인다
-function snowy(mat, snow) {
+// 눈: 위를 보는 면에만 쌓인다. snow.value 0~1 이 늘면 군데군데에서 시작해 고르게 덮인다. grain: 무늬의 잘기(넓은 옥상은 크고 성기게)
+function snowy(mat, snow, grain) {
   mat.onBeforeCompile = (s) => {
-    s.uniforms.snow = snow;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    s.uniforms.snow = snow; s.uniforms.grain = { value: grain };      // 글자로 끼워 넣으면 다른 재료와 섞인다(같은 프로그램을 나눠 쓴다)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float grain;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position * grain;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float snow;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       float patchy = .5 + .25 * (sin(vAt.x * 5. + sin(vAt.z * 4.)) + sin(vAt.z * 6. + vAt.x * 2.)), upward = smoothstep(.3, .6, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .93, .97), upward * smoothstep(0., .35, snow * 1.35 - patchy));`);
@@ -26,7 +26,7 @@ const TILE = { wall: plasterTile, stone: plasterTile, brick: plasterTile, wood: 
 export function houseMats(colors) {
   const mats = Object.fromEntries(Object.entries(colors).map(([k, c]) => {
     const m = makeMat(c, { vertexColors: true }), tile = TILE[k]; if (tile) { if (!maps.has(tile)) maps.set(tile, tileTexture(tile())); m.map = maps.get(tile); m.color.multiplyScalar(GAIN); }
-    return [k, DRY.includes(k) ? m : snowy(m, cover)];
+    return [k, DRY.includes(k) ? m : snowy(m, cover, k === 'deck' ? 0.3 : 1)];
   }));
   mats.glass.emissive.set('#ffc266'); mats.glass.emissiveIntensity = light ?? 0; glasses.push(mats.glass);
   return mats;

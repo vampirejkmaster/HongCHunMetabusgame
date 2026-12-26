@@ -16,7 +16,7 @@ for (const [id, { at: [area, x, z], door, wall, top }] of Object.entries(WANT)) 
   assert(Math.min(...pts.map((p) => p[1])) >= -1e-9 && Math.max(...pts.map((p) => p[1])) <= top, `${id}: 높이`); assert(faces.length * 2 < 2600, `${id}: 세모 ${faces.length * 2}`);
   // 벽은 막히는 자리와 같은 크기
   const solid = solidsOf(area, { homes: [] }).find((o) => Math.hypot(o.x - x, o.z - z) < 0.01 && !o.r); assert(solid, `${id}: 막히는 자리`);
-  const body = (all.wall ?? all.dark).flatMap((f) => f.p), wide = (k) => Math.max(...body.map((p) => Math.abs(p[k]))); assert(Math.abs(wide(0) - solid.hw) < 0.12 && Math.abs(wide(2) - solid.hd) < 0.2, `${id}: 벽 ${wide(0)} ${wide(2)}`);
+  const body = (all.wall ?? all.pane).flatMap((f) => f.p), wide = (k) => Math.max(...body.map((p) => Math.abs(p[k]))); assert(Math.abs(wide(0) - solid.hw) < 0.12 && Math.abs(wide(2) - solid.hd) < 0.2, `${id}: 벽 ${wide(0)} ${wide(2)}`);
   // 유리가 있는 문: 앞벽에서 그 자리를 지나는 유리가 문 높이까지 온다 (터미널은 나무문)
   const hit = (all[id === 'terminal' ? 'door' : 'glass']).filter((f) => { const xs = f.p.map((p) => p[0]), ys = f.p.map((p) => p[1]); return f.p.every((p) => p[2] > wall && p[2] < wall + 0.3) && Math.min(...xs) <= door[0] + 0.1 && Math.max(...xs) >= door[0] - 0.1 && Math.min(...ys) < 0.8; });
   assert(hit.some((f) => Math.abs(Math.max(...f.p.map((p) => p[1])) - door[1]) < 0.02), `${id}: 문 자리`);
