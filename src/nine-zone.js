@@ -1,5 +1,5 @@
 // 🍃 홍천 9경 산책의 공통 화면: 이야기 글, 도장 카드, 빛나는 고리와 자연 조각. 갈 때 그리고(show) 떠나면 지운다(hide)
-// 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js, saldun.js, garyeong.js, sutasa.js, sambong.js)
+// 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js, saldun.js, garyeong.js, sutasa.js, sambong.js, garisan.js)
 import * as THREE from 'three';
 import { disposeModel } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
