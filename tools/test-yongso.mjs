@@ -4,10 +4,10 @@ import { TRAIL, STOPS, ITEMS, TREES, TOWER, RAPID, POOL, REST, SIGN, edgeOf, wal
 import { nearestOn, lengthOf } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], len = lengthOf(loop);
-assert(len > 220 && len < 275, `한 바퀴 ${len}`); assert(TREES.length > 150, `나무 ${TREES.length}`);
+assert(len > 210 && len < 275, `한 바퀴 ${len}`); assert(TREES.length > 150, `나무 ${TREES.length}`);
 for (const t of [...TREES, TOWER]) assert(nearestOn(loop, t.x, t.z).d > (t.r ?? 0) + 2, `길을 막음 ${t.x},${t.z}`);
 loop.forEach(([x, z], i) => {
-  const e = edgeOf(x, z), cross = z > 45 || z < -47;
+  const e = edgeOf(x, z), cross = z > 38 || z < -47;
   assert(e < wallOf(z) - 2, `벽 속 ${x},${z}`);
   if (!cross) assert(e > -0.3, `길이 물에 잠김 ${x.toFixed(1)},${z.toFixed(1)} ${e.toFixed(2)}`);
   if (!cross && e > 1.7) assert(Math.abs(groundY(x, z) - pathY(x, z)) < 0.01, '발이 땅에 닿는다');
@@ -33,11 +33,11 @@ let w = createWalk(); const r = stroll(w, true), stories = r.log.filter((e) => e
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 2, LOOK_SEC, 3, 3].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 5);
+[2, 5, LOOK_SEC, 5, 5].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 5);
 assert(r.rest > 8 && r.rest < 10);
-// 버튼을 누르지 않아도 저절로 발을 담그고, 음악 한 곡(174초) 안에 끝난다
+// 버튼을 누르지 않아도 저절로 발을 담그고, 음악 한 곡(164.4초) 안에 끝난다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
-assert(w.finished && lazy.t < 174, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
+assert(w.finished && lazy.t < 164, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
 // 협곡: 벽이 좁고 높으며, 5초 동안 물가에서 하늘까지 올려다보고 제자리로 돌아온다
 assert(wallOf(GORGE_Z) < 6.5 && wallOf(30) > 10); { const x = riverX(GORGE_Z) + 2.7 + wallOf(GORGE_Z) + 3; assert(groundY(x, GORGE_Z) > 17); } assert(gorgeOf(REST.z) < 0.45);
 assert.equal(lookUp(0).k, 0); assert(lookUp(LOOK_SEC).k < 0.001); let full = 0, up = -1; for (let t = 0; t <= LOOK_SEC; t += 0.05) { const o = lookUp(t); if (o.k > 0.999) full += 0.05; assert(o.pitch >= up); up = o.pitch; }

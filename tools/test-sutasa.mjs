@@ -21,7 +21,7 @@ assert.equal(crossings, 2); assert.equal(STOPS.length, 5); assert.equal(STOPS.fi
 assert.equal(riseOf(null), 0); assert.equal(hushOf(null), 0); assert.equal(ringOf(1), 0); assert(hushOf(STRIKE) > 0.99 && hushOf(8) > 0.99 && hushOf(UP) === 0);
 assert(DOWN - UP > 7.9 && riseOf(UP) > 0.999 && riseOf(DOWN) > 0.999); assert(ringOf(UP) > 50, '빛이 숲까지 번진다');
 for (let t = RISE; t < DOWN + 1.8; t += 0.2) { const e = riseEye(t); assert(e.y > groundY(e.x, e.z) + 10); }
-assert.equal(swingShot(0), 0); assert(swingShot(1.5) > 0.99 && swingShot(3) < 0.001 && SWING_EYE.y > 3);
+assert.equal(swingShot(0), 0); for (const t of [1, 3.5, 6]) assert(swingShot(t) > 0.999, '소를 5초 동안 본다'); assert(swingShot(7) < 0.001 && SWING_EYE.y > 3);
 
 function stroll(w, tap) {
   const log = [], stands = []; let t = 0, was = false, prev = w.at, up = 0, hit = 0, sat = 0;
@@ -43,7 +43,7 @@ console.log(`한 바퀴 ${len.toFixed(0)}, 종 앞 ${r.sat.toFixed(1)}, 이야�
 assert.deepEqual(stories.map((e) => e.i), [0, 1, 2, 3, 4], '이야기 다섯이 차례로');
 for (let i = 1; i < 5; i++) assert(stories[i].t - stories[i - 1].t > 14.5, `앞 글이 사라진 뒤 다음 글 ${i}`);
 assert.equal(r.log.filter((e) => e.type === 'item').length, ITEMS.length); assert.equal(r.log.at(-1).type, 'finish');
-[2, 3].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
+[2, 7].forEach((sec, i) => assert(Math.abs(r.stands[i] - sec) < 0.11, `멈춘 시간 ${r.stands}`)); assert.equal(r.stands.length, 2);
 // 음악은 117~129.9초에 침묵하고 130초에 펼쳐진다. 한 곡은 174.8초
 assert(lazy.hit > 117.5 && lazy.hit < 121, `종 ${lazy.hit}`); assert(Math.abs(lazy.up - 131) < 1.2, `떠오름 ${lazy.up}`); assert(w.finished && lazy.t < 175, `한 바퀴 ${lazy.t}초`);
 const v = (o) => waterAt(o.x, o.z).v; assert(v(SWING) > 0.6 && v(REST) < 0.12); assert(Math.hypot(BELL.x - REST.x, BELL.z - REST.z) < 7 && Math.hypot(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]) > 5);

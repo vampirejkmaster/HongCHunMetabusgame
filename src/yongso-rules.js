@@ -3,7 +3,7 @@
 import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
 
 export const YS = { x: 3800, z: 0 };
-const WAIT = 12, SIT = 9;                // 너래바위에서 발 담그기를 기다리는 시간(지나면 저절로 담근다), 담근 뒤 더 앉아 있는 시간
+const WAIT = 5, SIT = 9;                // 너래바위에서 발 담그기를 기다리는 시간(지나면 저절로 담근다), 담근 뒤 더 앉아 있는 시간
 const bell = (v) => Math.exp(-v * v), ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---- 골짜기 모양: z 마다 물길 가운데 x, 물 반폭, 물가 길의 높이 ----
@@ -13,7 +13,7 @@ export const baseOf = (z) => 1.8 * ramp(12, 0, z) + 3 * ramp(-63, -65, z);      
 export const WATER_DROP = 0.7;           // 물은 길보다 이만큼 낮다
 // 협곡: 여울 바로 위에서 바위벽이 양쪽에서 좁아지고 두 배로 높아진다
 export const GORGE_Z = -4, gorgeOf = (z) => bell((z - GORGE_Z) / 8);
-export const wallOf = (z) => 10.5 + 6 * bell((z - 50) / 11) - 4.4 * gorgeOf(z);                                 // 물가에서 바위벽까지. 입구는 조금 넓다
+export const wallOf = (z) => 10.5 + 6 * bell((z - 43) / 11) - 4.4 * gorgeOf(z);                                 // 물가에서 바위벽까지. 입구는 조금 넓다
 export const edgeOf = (x, z) => Math.abs(x - riverX(z)) - halfOf(z);                         // 물가에서 떨어진 거리(물속은 음수)
 const REST_Z = -12;
 // 너래바위 둘레는 물 가까이까지 낮아진다
@@ -31,12 +31,12 @@ const onRiver = (z) => ({ x: riverX(z), z });
 
 // 산책로: 동쪽 입구 → 다리 → 서쪽 물가를 거슬러 오르기 → 징검다리 → 동쪽 물가로 내려오기
 export const TRAIL = smooth([
-  bank(E, 50, 5), [riverX(50), 50], bank(W, 49, 2.6), ...[40, 31, 22, 13, 4, -5, -14, -23, -32, -41].map((z) => bank(W, z)), bank(W, -50, 2.4),
-  [riverX(-53), -53], bank(E, -50, 2.4), ...[-41, -32, -22].map((z) => bank(E, z)), bank(E, REST_Z, 0), ...[-2, 8, 17, 26, 35].map((z) => bank(E, z)), bank(E, 43, 4),
+  bank(E, 43, 5), [riverX(43), 43], bank(W, 42, 2.6), ...[33, 24, 14, 5, -5, -14, -23, -32, -41].map((z) => bank(W, z)), bank(W, -50, 2.4),
+  [riverX(-53), -53], bank(E, -50, 2.4), ...[-41, -32, -22].map((z) => bank(E, z)), bank(E, REST_Z, 0), ...[-2, 8, 17, 26].map((z) => bank(E, z)), bank(E, 35, 4),
 ], true);
 const LOOP = [...TRAIL, TRAIL[0]], sOf = (p) => nearestOn(LOOP, ...p).s;
-export const BRIDGE = { ...onRiver(50), yaw: pointAt(LOOP, nearestOn(LOOP, riverX(50), 50).s).yaw, len: 2 * (halfOf(50) + 1.6) };
-export const SIGN = { x: bank(W, 40, 6.5)[0], z: 40 };
+export const BRIDGE = { ...onRiver(43), yaw: pointAt(LOOP, nearestOn(LOOP, riverX(43), 43).s).yaw, len: 2 * (halfOf(43) + 1.6) };
+export const SIGN = { x: bank(W, 33, 6.5)[0], z: 33 };
 export const RAPID = onRiver(2), POOL = onRiver(-30), FALLS = onRiver(-64), REST = { x: bank(E, REST_Z, 0)[0], z: REST_Z }, FEET = { x: REST.x - 0.6, z: REST_Z };
 export const TOWER = { x: bank(E, 26, 7.6)[0], z: 26, r: 1.3 };
 
@@ -53,10 +53,10 @@ const at = (side, z, e) => { const [x] = bank(side, z, e); return { x, z }; };
 export const ITEMS = [
   { name: '동그란 조약돌', emoji: '⚪', ...at(W, 26, 2.2) },
   { name: '갈대 이삭', emoji: '🌾', ...at(W, -43, 2.2) },
-  { name: '호랑이 발자국', emoji: '🐾', ...at(E, 36, 5) },
+  { name: '호랑이 발자국', emoji: '🐾', ...at(E, 33, 5) },
 ];
-// 간판 앞 2초, 여울 2초, 협곡 8초(올려다보기), 소 3초, 석탑 3초
-const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: sOf(bank(W, 8)), sec: 2 }, { s: sOf(bank(W, GORGE_Z)), sec: 8 }, { s: sOf(bank(W, -30)), sec: 3 }, { s: sOf(bank(E, 26)), sec: 3 }];
+// 간판 앞 2초, 여울 5초, 협곡 8초(올려다보기), 소 5초, 석탑 5초
+const SIGN_AT = 1.5, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: sOf(bank(W, 8)), sec: 5 }, { s: sOf(bank(W, GORGE_Z)), sec: 8 }, { s: sOf(bank(W, -30)), sec: 5 }, { s: sOf(bank(E, 26)), sec: 5 }];
 // 화면이 바라볼 방향: 간판·볼거리 앞에서는 그쪽, 다리에서는 상류, 징검다리에서는 폭포, 그 밖에는 앞쪽 물길을 비스듬히
 function viewYaw(s, act, resting) {
   const { x, z, yaw } = pointAt(LOOP, s), to = (o) => Math.atan2(o.x - x, o.z - z), north = Math.cos(yaw);
@@ -66,7 +66,7 @@ function viewYaw(s, act, resting) {
   const o = STOPS.find((p) => p.look && Math.hypot(x - p.x, z - p.z) < 7);
   if (o) { const a = to(o.look); return calm(a + 0.22 * Math.sign(Math.sin(yaw - a))); }      // 볼거리가 사람 뒤에 숨지 않게 조금 비켜 본다
   if (z < -46) return to(FALLS);
-  return calm(to(onRiver(z + 16 * (z > 45 ? -1 : Math.sign(north)))));
+  return calm(to(onRiver(z + 16 * (z > 38 ? -1 : Math.sign(north)))));
 }
 // 협곡 올려다보기: 멈춰 선 뒤 t초. 화면이 물 위로 내려가(k 0→1) 5초 동안 벽 아래에서 하늘까지 천천히 고개를 들고 돌아온다
 export const LOOK_AT = 2, LOOK_SEC = 8, LOOK_EYE = { x: riverX(GORGE_Z + 6), y: baseOf(GORGE_Z + 6) - WATER_DROP + 0.55, z: GORGE_Z + 6 };
@@ -88,7 +88,7 @@ export const TREES = (() => {
   for (let n = 0; n < 6000 && out.length < 210; n++) {
     const z = (rand() - 0.5) * 190, side = rand() < 0.5 ? W : E, kind = rand(), w = wallOf(z);
     const e = kind < 0.16 ? Math.min(8 + rand() * 1.4, w - 1) : kind < 0.42 ? w + 3 + rand() : w + 8 + rand() * 16, k = (kind < 0.42 ? 0.65 : 0.9) + rand() * 0.6, [x] = bank(side, z, e);
-    if (kind < 0.16 && ([RAPID, POOL, REST, TOWER, SIGN].some((o) => Math.hypot(x - o.x, z - o.z) < 13) || z > 36 || z < -44)) continue;
+    if (kind < 0.16 && ([RAPID, POOL, REST, TOWER, SIGN].some((o) => Math.hypot(x - o.x, z - o.z) < 13) || z > 29 || z < -44)) continue;
     if (nearCamera(x, z) < 3.4 || nearestOn(LOOP, x, z).d < 3.8 || out.some((t) => Math.hypot(x - t.x, z - t.z) < 3.2)) continue;
     out.push({ x, z, k, pine: kind < 0.42 || rand() < 0.5 });
   }

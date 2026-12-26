@@ -30,8 +30,8 @@ assert(r.t > 120 && r.t < 200, `한 바퀴 ${r.t}초`); assert(r.rest > 4 && r.r
 assert(w.act > 80, '배도 다리까지 내려온다'); assert.equal(w.update(1).length, 0, '끝난 뒤에는 멈춘다');
 // 배를 누르지 않아도 저절로 띄우고 완주한다. 이미 모은 조각은 다시 안 나온다
 w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
-assert(w.finished && w.act > 80); assert(lazy.rest > 15 && lazy.rest < 19); assert(!lazy.log.some((e) => e.type === 'item'));
-// 간판 앞 2초, 촛대바위 앞 3초를 서 있고 그쪽을 본다. 배를 띄운 뒤에는 끝까지 배가 화면 가운데 가까이 있다
+assert(w.finished && w.act > 80); assert(lazy.rest > 9 && lazy.rest < 11 && lazy.t < 173.9); assert(!lazy.log.some((e) => e.type === 'item'));
+// 간판 앞 2초, 촛대바위 앞 5초를 서 있고 그쪽을 본다. 배를 띄운 뒤에는 끝까지 배가 화면 가운데 가까이 있다
 {
   const v = createWalk(), stands = [], off = (o, a) => { const d = Math.atan2(o.x - a.x, o.z - a.z) - v.view; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
   for (let was = false; !v.finished; was = v.standing) {
@@ -39,7 +39,7 @@ assert(w.finished && w.act > 80); assert(lazy.rest > 15 && lazy.rest < 19); asse
     if (v.standing) { if (!was) stands.push(0); stands[stands.length - 1] += 0.05; assert(off([SIGN, CANDLE][stands.length - 1], v.at) < 0.01, '멈춘 곳에서 볼거리를 본다'); }
     if (v.act !== null && !v.resting) assert(off(pointAt(STREAM, v.act), v.at) < 0.2, '배가 화면 안에');
   }
-  assert.equal(stands.length, 2); assert(Math.abs(stands[0] - 2) < 0.11 && Math.abs(stands[1] - 3) < 0.11, `멈춘 시간 ${stands}`);
+  assert.equal(stands.length, 2); assert(Math.abs(stands[0] - 2) < 0.11 && Math.abs(stands[1] - 5) < 0.11, `멈춘 시간 ${stands}`);
 }
 // 물소리는 샘 앞에서 가장 크고 숲길에서는 없다
 assert.equal(waterAt(2, -38).v, 1); assert.equal(waterAt(-43, 3).v, 0); assert.equal(waterAt(-24, -31).v, 0); assert(waterAt(38, -8).v > 0.15 && waterAt(38, -8).v < 0.4);
