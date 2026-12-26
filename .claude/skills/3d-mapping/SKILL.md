@@ -13,13 +13,13 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 
 | 대상 | 방법 | 도구 |
 |---|---|---|
-| 흐르는 개울·강·소 | 플로우맵 | `src/water.js`의 `flowWater({ flow: { line, half, pool, fall, rocks }, y, speed, shallow, deep, rand })` |
+| 흐르는 개울·강·소 | 플로우맵 | `src/water.js`의 `flowWater({ flow: { line, half, pool, fall, rocks }, y, speed, shallow, deep, rand })`. 물가 선에 꼭 맞춰야 하면 `flow` 대신 `grid`(예: `fish-river-rules.js`의 `riverGrid`) |
 | 떨어지고 튀는 물, 물안개 | 파티클 | `src/water.js`의 `fallDrops({ top, foot, wide, bulge, drops, splash, mist, amount, rand })` |
 | 큰 절벽 | 디스플레이스먼트 + 노멀맵 | `src/rock.js`의 `carved(geo, n, push, tile)`, 결은 `src/rock-rules.js`의 `cliffGrain` |
 | 가까이 보이는 큰 바위 몇 개 | 디스플레이스먼트 + 노멀맵 | `boulder(3)`~`boulder(4)` |
 | 자갈돌·숲 바위 수백 개 | 노멀맵만 | `boulder(1)` + `rockNormal()` |
 | 나무 | 프랙탈 가지 + 노멀맵 껍질 | `src/tree.js`의 `fractalTree('pine' 또는 'round', 씨앗, 3 또는 2)`. 씨앗은 `SEEDS`에 있는 것만 쓰고, 길에서 가까우면 3, 멀면 2 |
-| 땅·흙길·나무판의 무늬 | 코드로 그린 무늬 | `src/texture.js`의 `textured(재질, 무늬)`. 무늬는 `src/texture-rules.js`의 `groundTile`·`pathTile`·`woodTile`, 땅은 `groundUv(geo, 5)`로 자리를 잡는다 |
+| 땅·흙길·나무판의 무늬 | 코드로 그린 무늬 | `src/texture.js`의 `textured(재질, 무늬)`. 무늬는 부르지 않고 이름만 넘긴다(`groundTile()`이 아니라 `groundTile`. 그림을 한 번만 만들어 함께 쓴다): `src/texture-rules.js`의 `groundTile`·`pathTile`·`woodTile`, 땅은 `groundUv(geo, 5)`로 자리를 잡는다 |
 | 큰 얼룩(흙·이끼·젖은 자국) | 꼭짓점 색 | `repaint(geo, paint)`. 자리 계산은 `*-rules.js`에 둔다(`soilAt`, `cliffStain`) |
 | 게임 건물 | 규칙으로 짓기(프로시저럴 모델링) | 기와집은 `src/house-rules.js`의 `houseFaces(설계)`, 평평한 지붕의 건물은 `src/town-rules.js`의 `TOWN`에 설계와 색을 적고 `src/house.js`의 `townModel(id)`. 겉 크기는 `src/solids.js`에 맞추고 `tools/test-house.mjs`·`tools/test-town.mjs`로 확인한다. 밤 불빛과 쌓인 눈은 저절로 붙는다(`houseLook`). 품질 `낮음`에는 상자로 된 옛 모습을 남긴다. 사진은 `compare.mjs home`(또는 `school`·`coop`·`terminal`·`chicken`·`office`)이고 `--hour 21`, `--season winter`로 밤과 겨울을 찍는다 |
 | 멀리 내려다보이는 물, 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 금학산 강, 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
@@ -47,7 +47,7 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 node .claude/skills/3d-mapping/compare.mjs garyeong "<임시 폴더>" --cam "4,3,-20:-12,9,-34"
 ```
 
-`<구역>-비교.png`의 위 줄이 공개본, 아래 줄이 작업본이다. 사용자에게도 이 사진을 보낸다. 그래픽카드가 약하거나 PC가 꺼진 적이 있으면 `--cpu`를 붙인다(느리고 속도는 재지 못한다). 작업본만 볼 때는 `--new-only`. 코드는 찍기 전에 커밋해 둔다. 끝낼 때는 `--quality mid`로도 한 번 돌리고, `--quality low`에서 전과 같은지 본다.
+`<구역>-비교.png`의 위 줄이 공개본, 아래 줄이 작업본이다. 사용자에게도 이 사진을 보낸다. 그래픽카드가 약하거나 PC가 꺼진 적이 있으면 `--cpu`를 붙인다(느리고 속도는 재지 못한다). 낚시터와 장터는 `river-down`·`river-mid`·`river-up`·`bazaar`·`gmarket`. 작업본만 볼 때는 `--new-only`. 코드는 찍기 전에 커밋해 둔다. 끝낼 때는 `--quality mid`로도 한 번 돌리고, `--quality low`에서 전과 같은지 본다.
 
 ## 자주 틀리는 것
 
