@@ -1,12 +1,14 @@
 // 9경 한 곳을 공개본(origin/main)과 지금 작업본으로 번갈아 띄워 같은 장면을 찍고 속도를 잰다. 저장소 맨 위 폴더에서 실행한다
-// node .claude/skills/3d-mapping/compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]...
+// node .claude/skills/3d-mapping/compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]... [--cpu] [--new-only]
 //   --cam 보는 자리:바라볼 곳 (구역 안 좌표). 명소에 서 있는 장면과 물가 장면은 저절로 찍는다
+//   --cpu 그래픽카드를 쓰지 않고 천천히 그린다. 속도는 재지 않는다 · --new-only 작업본만 찍는다
 // 결과: <저장 폴더>/<구역>-비교.png (위 줄 공개본, 아래 줄 작업본)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, execFileSync } from 'node:child_process';
 
 const [zone, out, ...rest] = process.argv.slice(2), opt = (k) => rest.flatMap((v, i) => (v === k ? [rest[i + 1]] : []));
 if (!zone || !out) { console.error('사용: compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]'); process.exit(1); }
 const quality = opt('--quality')[0] ?? 'high', cams = opt('--cam').map((c) => c.split(':').map((p) => p.split(',').map(Number))), W = 412, H = 760;
+const cpu = rest.includes('--cpu'), newOnly = rest.includes('--new-only'), slow = cpu ? 2.5 : 1;      // CPU 로 그리면 한 장이 오래 걸려 더 기다린다
 if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Number.isNaN))) { console.error('--cam 은 "x,y,z:x,y,z" 로 적는다'); process.exit(1); }
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
@@ -27,7 +29,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r)); const PORT = server.
 
 async function open() {
   prof = path.resolve(out, `profile-${Date.now()}`);
-  chrome = spawn(chromePath, ['--headless=new', '--hide-scrollbars', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
+  chrome = spawn(chromePath, ['--headless=new', '--hide-scrollbars', '--mute-audio', ...(cpu ? ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []), '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   let tab; for (let i = 0; i < 60 && !tab; i++) { await wait(250); try { const debug = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tab = (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find((t) => t.type === 'page'); } catch { /* 아직 켜지는 중 */ } }
   if (!tab) throw new Error('크롬이 켜지지 않았다');
   const ws = new WebSocket(tab.webSocketDebuggerUrl), calls = new Map(), errors = []; let n = 0; await new Promise((r) => { ws.onopen = r; });
@@ -55,14 +57,14 @@ async function run(which) {
   // 걷기를 빨리 감아 명소마다 서 있는 장면 가운데와 물가에서 멈춘다
   for (let k = 1; k < 9; k++) {
     const at = await b.ev(`(()=>{const w=${w};w.hold(false);for(let i=0;i<9000&&!w.waiting&&!(w.stood?.i>=${k}&&w.stood.t>2.5);i++)w.update(.05);w.hold(true);return w.waiting?'물가':w.stood?w.stood.i:'끝'})()`);
-    await wait(1300); pics.push(await b.shot()); if (typeof at !== 'number') break; k = at;
+    await wait(1300 * slow); pics.push(await b.shot()); if (typeof at !== 'number') break; k = at;
   }
-  await wait(700); const speed = [await b.ev(FPS), await b.ev(FPS)];
+  await wait(700); const speed = cpu ? [] : [await b.ev(FPS), await b.ev(FPS)];
   for (const [eye, to] of cams) {
-    await b.ev(`(()=>{const V=__game.player.root.position.constructor,{at}=__game.NINE.${zone}.zone;__game.scene.onBeforeRender=(r,s,c)=>{if(!c.isPerspectiveCamera)return;c.position.set(at.x+${eye[0]},${eye[1]},at.z+${eye[2]});c.lookAt(new V(at.x+${to[0]},${to[1]},at.z+${to[2]}));c.updateMatrixWorld()}})()`); await wait(500); pics.push(await b.shot());
+    await b.ev(`(()=>{const V=__game.player.root.position.constructor,{at}=__game.NINE.${zone}.zone;__game.scene.onBeforeRender=(r,s,c)=>{if(!c.isPerspectiveCamera)return;c.position.set(at.x+${eye[0]},${eye[1]},at.z+${eye[2]});c.lookAt(new V(at.x+${to[0]},${to[1]},at.z+${to[2]}));c.updateMatrixWorld()}})()`); await wait(500 * slow); pics.push(await b.shot());
   }
   const errors = b.errors.filter((e) => !/WebSocket|ERR_CONNECTION/.test(e)); await close();
-  console.log(`${which === 'old' ? '공개본' : '작업본'}: 들어가기 ${enter}ms, 속도 ${speed.map(([f, m]) => `${f}장(최장 ${m}ms)`).join(' / ')}, 오류 ${errors.length}`); errors.slice(0, 5).forEach((e) => console.log('  ', e));
+  console.log(`${which === 'old' ? '공개본' : '작업본'}: 들어가기 ${enter}ms, 속도 ${speed.map(([f, m]) => `${f}장(최장 ${m}ms)`).join(' / ') || '재지 않음'}, 오류 ${errors.length}`); errors.slice(0, 5).forEach((e) => console.log('  ', e));
   return { pics, fps: Math.max(...speed.map((s) => s[0])) };
 }
 
@@ -71,11 +73,12 @@ setTimeout(() => { console.error('중단: 3분이 지나도 끝나지 않았다 
 let code = 0;
 try {
   fs.mkdirSync(out, { recursive: true }); unpack(); const file = path.join(out, `${zone}-비교.png`); fs.rmSync(file, { force: true });      // 옛 사진을 새 사진으로 착각하지 않게
-  const a = await run('old'), z = await run('new'), n = Math.max(a.pics.length, z.pics.length), b = await open();
-  await b.size(n * 300, 1108); const tree = await b.cmd('Page.getFrameTree');
-  await b.cmd('Page.setDocumentContent', { frameId: tree.frameTree.frame.id, html: `<body style="margin:0;background:#222;font-size:0">${[a, z].map((o) => `<div style="height:554px;white-space:nowrap">${o.pics.map((p) => `<img width=300 height=554 src="data:image/png;base64,${p}">`).join('')}</div>`).join('')}` });
+  const a = newOnly ? { pics: [], fps: 0 } : await run('old'), z = await run('new'), n = Math.max(a.pics.length, z.pics.length), b = await open();
+  await b.size(n * 300, newOnly ? 554 : 1108); const tree = await b.cmd('Page.getFrameTree');
+  await b.cmd('Page.setDocumentContent', { frameId: tree.frameTree.frame.id, html: `<body style="margin:0;background:#222;font-size:0">${(newOnly ? [z] : [a, z]).map((o) => `<div style="height:554px;white-space:nowrap">${o.pics.map((p) => `<img width=300 height=554 src="data:image/png;base64,${p}">`).join('')}</div>`).join('')}` });
   await wait(900); fs.writeFileSync(file, Buffer.from(await b.shot(), 'base64')); await close(); console.log('사진:', file);
-  if (a.fps < 50) console.log('⚠️ 공개본도 느리다. PC가 바쁜 상태라 이 속도로는 판단할 수 없다. 다시 잰다');
+  if (cpu || newOnly) console.log('속도는 비교하지 않았다');
+  else if (a.fps < 50) console.log('⚠️ 공개본도 느리다. PC가 바쁜 상태라 이 속도로는 판단할 수 없다. 다시 잰다');
   else if (z.fps < a.fps * 0.85) { console.log('⚠️ 작업본이 공개본보다 느리다. 재는 사이 PC가 바빴을 수 있으니 한 번 더 재고, 또 느리면 가볍게 한다'); code = 2; }
 } catch (e) { console.error('중단:', e.message); code = 1; }
 await finish(code);
