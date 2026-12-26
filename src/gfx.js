@@ -11,6 +11,13 @@ export function enableShadows(root, { cast = true, receive = false } = {}) {
   return root;
 }
 
+// 같은 모형 여러 개를 한 번에 그린다: list 는 { x, y, z, s: [가로, 높이, 세로], r: 돌린 각도 }
+export function instanced(geo, mat, list, shadow = true) {
+  const im = new THREE.InstancedMesh(geo, mat, list.length), o3 = new THREE.Object3D();
+  list.forEach((o, i) => { o3.position.set(o.x, o.y, o.z); o3.rotation.y = o.r ?? 0; o3.scale.set(...o.s); o3.updateMatrix(); im.setMatrixAt(i, o3.matrix); });
+  im.castShadow = shadow; im.receiveShadow = true; return im;
+}
+
 // ---- 그래픽 품질 ----
 const KEY = 'hc.quality';
 export function currentQuality() {

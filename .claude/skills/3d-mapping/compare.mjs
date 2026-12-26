@@ -2,6 +2,7 @@
 // node .claude/skills/3d-mapping/compare.mjs <구역 id> <저장 폴더> [--quality high] [--cam "x,y,z:x,y,z"]... [--cpu] [--new-only]
 //   구역 id 를 home 으로 적으면 두촌면의 내 집을 찍는다. 이때는 --cam 이 꼭 있어야 하고, 좌표는 집 가운데·집 앞 땅이 기준이다
 //   school, coop, terminal, chicken, office(군청)를 적으면 그 건물을 찍는다. --cam 은 건물 안 좌표(앞이 +z)
+//   river-down, river-mid, river-up(강 낚시터), bazaar(5일장), gmarket(홍천 시장)은 그곳에 들어가서 찍는다. --cam 은 마당 안 좌표
 //   --cam 보는 자리:바라볼 곳 (구역 안 좌표). 명소에 서 있는 장면과 물가 장면은 저절로 찍는다
 //   --hour 21 게임 시각을 정한다 · --season winter 게임 계절을 정한다(spring, summer, autumn, winter)
 //   --weather fog 날씨를 정한다(clear, cloud, fog, rain, snow). 9경은 날씨가 늘 같아 바뀌지 않는다
@@ -17,7 +18,7 @@ if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Nu
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
 const hour = opt('--hour')[0], season = opt('--season')[0], sky = opt('--weather')[0];
-const TOWN = { school: [-5, 11.3, 0.15], coop: [27, 14, -Math.PI / 2], terminal: [27, 23, -Math.PI / 2], chicken: [22, 3.2, -Math.PI / 2], office: [400, -6, 0] }, town = TOWN[zone];      // places.js, solids.js, hongcheon.js 의 자리
+const TOWN = { school: [-5, 11.3, 0.15], coop: [27, 14, -Math.PI / 2], terminal: [27, 23, -Math.PI / 2], chicken: [22, 3.2, -Math.PI / 2], office: [400, -6, 0] }, YARD = { 'river-down': [1200, "enterFishArea('down')"], 'river-mid': [1200, "enterFishArea('mid')"], 'river-up': [1200, "enterFishArea('up')"], bazaar: [2000, 'enterBazaar()'], gmarket: [2400, 'enterGMarket()'] }, yard = YARD[zone], town = yard ? [yard[0], 0, 0] : TOWN[zone];      // places.js, solids.js, hongcheon.js 의 자리
 const home = zone === 'home' || !!town, AT = town ? `{x:${town[0]},y:__game.player.root.position.y,z:${town[1]}}` : home ? "{...__game.homes.spot('house'),y:__game.player.root.position.y}" : `{...__game.NINE.${zone}.zone.at,y:0}`;
 if (home && !cams.length) { console.error('건물은 --cam 이 필요하다'); process.exit(1); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg' };
@@ -71,13 +72,13 @@ async function run(which) {
   await b.ev("document.querySelector('#intro-go')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));0"); await wait(1200);
   if (!home && !(await b.ev(`!!__game.NINE.${zone}`))) throw new Error(`없는 구역: ${zone}`);
   await b.ev("document.querySelectorAll('.overlay').forEach((e)=>e.classList.add('hidden'));0");
-  const enter = home ? 0 : await b.ev(`(()=>{const t=performance.now();__game.enterNine('${zone}');return Math.round(performance.now()-t)})()`); await wait(800);
+  const enter = home && !yard ? 0 : await b.ev(`(()=>{const t=performance.now();__game.${yard ? yard[1] : `enterNine('${zone}')`};return Math.round(performance.now()-t)})()`); await wait(800);
   // 걷기를 빨리 감아 명소마다 서 있는 장면 가운데와 물가에서 멈춘다
   for (let k = 1; k < 9 && !home; k++) {
     const at = await b.ev(`(()=>{const w=${w};w.hold(false);for(let i=0;i<9000&&!w.waiting&&!(w.stood?.i>=${k}&&w.stood.t>2.5);i++)w.update(.05);w.hold(true);return w.waiting?'물가':w.stood?w.stood.i:'끝'})()`);
     await wait(1300 * slow); pics.push(await b.shot()); if (typeof at !== 'number') break; k = at;
   }
-  if (town) await b.ev(`(()=>{const p=__game.player.root.position;p.x=${town[0] + Math.sin(town[2]) * 11};p.z=${town[1] + Math.cos(town[2]) * 11}})()`);      // 사람을 건물 앞에 세운다
+  if (town && !yard) await b.ev(`(()=>{const p=__game.player.root.position;p.x=${town[0] + Math.sin(town[2]) * 11};p.z=${town[1] + Math.cos(town[2]) * 11}})()`);      // 사람을 건물 앞에 세운다
   await wait(700); const speed = cpu ? [] : [await b.ev(FPS), await b.ev(FPS)];
   const turn = ([x, y, z]) => { const [c, s] = town ? [Math.cos(town[2]), Math.sin(town[2])] : [1, 0]; return [x * c + z * s, y, z * c - x * s]; };
   for (const [eye, to] of cams.map((c) => c.map(turn))) {

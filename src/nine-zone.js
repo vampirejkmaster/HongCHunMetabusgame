@@ -1,7 +1,7 @@
 // 🍃 홍천 9경 산책의 공통 화면: 이야기 글, 도장 카드, 빛나는 고리와 자연 조각. 갈 때 그리고(show) 떠나면 지운다(hide)
 // 구역마다 다른 땅과 볼거리는 zone.build 가 그린다 (miyakgol.js, yongso.js, saldun.js, garyeong.js, sutasa.js, sambong.js, garisan.js, geumhak.js, palbong.js)
 import * as THREE from 'three';
-import { disposeModel } from './gfx.js';
+import { disposeModel, instanced } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
 
 // zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
@@ -22,15 +22,9 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
 
   let g = null, walk = null, animate = null, rings = [], gems = [], time = 0, held = false;
-  const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
 
   const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
-  // 같은 모형 여러 개를 한 번에: list 는 { x, y, z, s: [가로, 높이, 세로], r: 돌린 각도 }
-  function many(geo, mat, list, shadow = true) {
-    const im = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((o, i) => im.setMatrixAt(i, m4.compose(v.set(o.x, o.y, o.z), q.setFromAxisAngle(up, o.r ?? 0), new THREE.Vector3(...o.s))));
-    im.castShadow = shadow; im.receiveShadow = true; g.add(im);
-  }
+  const many = (geo, mat, list, shadow) => { g.add(instanced(geo, mat, list, shadow)); };
   // 선을 따라 깐 띠 (길·물). half, y 는 숫자 또는 점 [x, z] 마다 다른 값을 주는 함수
   function ribbon(line, half, y, mat) {
     const pos = [], uv = [], idx = [], hw = typeof half === 'function' ? half : () => half, hy = typeof y === 'function' ? y : () => y; let s = 0;
