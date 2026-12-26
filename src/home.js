@@ -1,6 +1,8 @@
 // 집 한 채: 집, 명패, 쉬는 의자, 선풍기, (내 집이면) 수확 박스. 내 집과 접속 중인 이웃 집을 같이 다룬다.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, currentQuality } from './gfx.js';
+import { houseModel, houseMats } from './house.js';
+import { MY_HOUSE } from './house-rules.js';
 import { heightAt } from './world.js';
 import { LOTS, HOME_SPOTS } from './lots.js';
 
@@ -16,6 +18,7 @@ const box = (w, h, d, m, x = 0, y = 0, z = 0) => {
   return b;
 };
 const MAX_BOXES_SHOWN = 12;
+let HM = null;      // 규칙으로 지은 집의 재질. 처음 지을 때 한 번만 만든다
 
 // 선풍기는 여름에만 쓴다. 다른 계절에는 천으로 싸 둔 모습
 function buildFan(summer) {
@@ -33,16 +36,21 @@ function buildFan(summer) {
   return g;
 }
 
+// 집 몸체. 그래픽 품질 '낮음'은 상자와 고깔로 된 간단한 집
+function buildBody() {
+  if (currentQuality() !== 'low') return houseModel(MY_HOUSE, HM ??= houseMats({ wall: '#efe6d2', stone: '#a39d90', wood: '#8a6240', door: '#7a5534', glass: '#a9cbe0', frame: '#6e5232', roof: '#5a7f9e', ridge: '#48687f' }));
+  const g = new THREE.Group(), roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.4, 4), M.roof);
+  roof.position.y = 2.6; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.85);
+  g.add(box(3.2, 1.9, 2.6, M.wall, 0, 0.95, 0), roof, box(0.7, 1.3, 0.1, M.door, 0.6, 0.65, 1.31), box(0.7, 0.6, 0.1, M.glass, -0.7, 1.1, 1.31));
+  return g;
+}
+
 function buildHouse(season) {
   const g = new THREE.Group();
   const at = (obj, spot) => { obj.position.set(spot.x, 0, spot.z); g.add(obj); };
 
-  const house = new THREE.Group();
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.4, 4), M.roof);
-  roof.position.y = 2.6; roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.85);
-  house.add(box(3.2, 1.9, 2.6, M.wall, 0, 0.95, 0), roof,
-    box(0.7, 1.3, 0.1, M.door, 0.6, 0.65, 1.31), box(0.7, 0.6, 0.1, M.glass, -0.7, 1.1, 1.31),
-    box(0.12, 1.2, 0.12, M.wood, 1.5, 0.6, 1.9), box(0.8, 0.35, 0.08, M.wood, 1.5, 1.2, 1.9));   // 입구 명패 기둥
+  const house = buildBody();
+  house.add(box(0.12, 1.2, 0.12, M.wood, 1.5, 0.6, 1.9), box(0.8, 0.35, 0.08, M.wood, 1.5, 1.2, 1.9));   // 입구 명패 기둥
   at(house, HOME_SPOTS.house);
 
   const chair = new THREE.Group();   // 쉬는 의자
