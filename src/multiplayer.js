@@ -82,7 +82,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       if (typeof d.name === 'string' && d.name !== name) { name = d.name; store('hc.name', name); }
       if (Number.isInteger(d.ch)) { myCh = d.ch; store(`hc.ch.${room}`, String(d.ch)); }
       onLot?.(d.lot);
-      (Array.isArray(d.players) ? d.players : []).slice(0, 8).forEach(addRemote);
+      (Array.isArray(d.players) ? d.players : []).slice(0, 9).forEach(addRemote);      // 채널 정원 10명에서 나를 뺀 수
       setStatus('online');
     } else if (d.t === 'join') addRemote(d.p);
     else if (d.t === 'pos') {

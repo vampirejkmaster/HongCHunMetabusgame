@@ -1,5 +1,7 @@
 // node tools/test-market.mjs : 5일장 규칙(서버 장부·시간표)과 클라이언트 정산 시험
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { CHANNEL_MAX } from '../server/src/channels.js';
 import * as MK from '../server/src/market.js';
 import * as MR from '../src/market-rules.js';
 import { CROPS } from '../src/farm-rules.js';
@@ -281,4 +283,18 @@ console.log('market OK');
   m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true });
   assert.match(notes.at(-1), /접수/);
   Date.now = realNow;
+}
+{ // 서버가 '잠시 뒤에'라고 돌려보내면 같은 번호로 다시 보낸다. 가장 긴 민원도 서버가 받는 길이 안에 든다
+  const sent = [], farm = newFarm(), wallet = { points: 100 };
+  const m = createMarket({ farm: { state: farm, warehouse: () => warehouse(farm) }, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => 'market', notify() {}, onChange() {} });
+  const worst = '\ud800'.repeat(MK.COMPLAINT_LEN); assert.equal(m.complain(worst).ok, true);
+  const rid = m.pending[0].rid; assert(JSON.stringify(sent[0]).length <= MK.MSG_MAX, '가장 긴 민원');
+  m.onMessage({ t: 'mk-res', rid, ok: false, retry: true });
+  await new Promise((r) => setTimeout(r, 400));
+  assert.deepEqual(sent.map((x) => x.rid), [rid, rid], '한 번 다시 보낸다'); assert.equal(m.pending.length, 1);
+  m.onMessage({ t: 'mk-res', rid, ok: true }); assert.equal(m.pending.length, 0);
+}
+{ // 새로 들어온 사람도 같은 채널의 이웃을 모두 본다
+  const src = fs.readFileSync(new URL('../src/multiplayer.js', import.meta.url), 'utf8');
+  assert.equal(Number(src.match(/d\.players : \[\]\)\.slice\(0, (\d+)\)/)[1]), CHANNEL_MAX - 1);
 }

@@ -115,7 +115,7 @@ export class Room extends DurableObject {
   }
 
   webSocketMessage(ws, message) {
-    if (typeof message !== 'string' || message.length > 200) return;
+    if (typeof message !== 'string' || message.length > MK.MSG_MAX) return;
     let d; try { d = JSON.parse(message); } catch { return; }
     const a = ws.deserializeAttachment(); if (!a || a.gone) return;
     const now = Date.now();

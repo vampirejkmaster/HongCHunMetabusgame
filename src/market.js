@@ -133,9 +133,9 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
     } else if (d.t === 'mk-mail') applyMail(d.mail);
     else if (d.t === 'mk-changed') refresh();
     else if (d.t === 'mk-res') {
-      if (d.retry) return;                       // 서버가 너무 빠르다고 돌려보냄: pending 그대로 두고 다음 접속·새로고침 때 다시 보낸다
       const i = pending.findIndex((o) => o.rid === d.rid);
       if (i < 0) return;
+      if (d.retry) { post(wire(pending[i])); return; }      // 서버가 너무 빠르다고 돌려보냄: 간격을 두고 다시 보낸다
       const op = pending.splice(i, 1)[0];
       settle(op, d);
       onChange(); refresh();
