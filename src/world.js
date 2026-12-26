@@ -102,7 +102,8 @@ export function buildWorld(scene) {
     // 길에 흙 알갱이 무늬를 곱하고, 냇물 위에 흐르는 물을 얹는다
     const grit = { value: tileTexture(plasterTile) };
     roads.material.onBeforeCompile = (sh) => { sh.uniforms.grit = grit; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D grit;').replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb *= texture2D(grit, vMapUv * 60.).rgb * texture2D(grit, vMapUv * 17.).rgb * ${(GAIN * GAIN * 1.08).toFixed(3)};`); };
-    const net = riverNet(RIVERS, heightAt); water = flowWater({ grid: net, y: 0, speed: 0.75, shallow: '#86bcc6', deep: '#4b8ea8', rand: seeded(77), fade: true }); water.mesh.renderOrder = 1; scene.add(water.mesh);
+    const net = riverNet(RIVERS, heightAt); water = flowWater({ grid: net, y: 0, speed: 0.75, shallow: '#86bcc6', deep: '#4b8ea8', rand: seeded(77), fade: true }); roads.renderOrder = -2; water.mesh.renderOrder = -1;      // 눈·비·꽃잎보다 먼저 그려야 물에 가려지지 않는다
+    scene.add(water.mesh);
     const side = riverside(net, seeded(91), (x, z) => !inRiver(x, z) && !inRoad(x, z));
     scene.add(instanced(boulder(1), makeMat('#a09c90', { normalMap: rockNormal(), vertexColors: true }), side.pebbles.map((o) => ({ x: o.x, y: heightAt(o.x, o.z) + o.k * 0.25, z: o.z, s: [o.k * 1.3, o.k * 0.75, o.k], r: o.r })), false));
     scene.add(instanced(new THREE.ConeGeometry(0.03, 1, 3), mat('#93a552'), side.tufts.flatMap((o) => [0, 1, 2, 3].map((n) => { const x = o.x + 0.1 * Math.sin(o.r + n * 1.6), z = o.z + 0.1 * Math.cos(o.r + n * 1.6), h = o.k * (1 - n * 0.12); return { x, y: heightAt(x, z) + h * 0.45, z, s: [1, h, 1], r: o.r + n }; })), false));
