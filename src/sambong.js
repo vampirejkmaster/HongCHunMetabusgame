@@ -46,7 +46,8 @@ export const SAMBONG = {      // chime: bellAt 에 울리는 소리의 종류 (w
     return { k: lookOf(w?.act ?? null), eye: LOOK_EYE };
   },
   mood: { sky: '#e3e6df', light: 1.75, hemi: 1.15, sun: '#ffe0b0', fogNear: 30, fogFar: 150, text: '🍁 가을 아침 · 걷히는 안개' }, sunAt: [22, 24, 20],
-  lights: { fog: false, rays: true },      // 나무 사이로 드는 아침 햇살 (gfx-rules.js 의 lightsNow)
+  mist: { y: -1, thin: 0.3, power: 0.04 },      // 계곡 바닥에 남은 안개 (lights.js)
+  lights: { fog: true, rays: true },      // 나무 사이로 드는 아침 햇살 (gfx-rules.js 의 lightsNow)
   act: { label: '💧 약수 한 모금', toast: '💧 톡 쏘는 약수예요. 샘 속을 가만히 들여다보세요' },
   again: '다시 찾아 주셔서 반가워요. 샘은 오늘도 쉬지 않고 솟고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {

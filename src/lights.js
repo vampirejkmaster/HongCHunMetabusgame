@@ -1,6 +1,7 @@
 // ✨ 빛 효과 8가지. 하나씩 켜고 끌 수 있다(목록·기본값·자동 규칙은 gfx-rules.js).
 // 그림자·빛 입자는 장면 안에서, 나머지는 다 그린 화면 위에 한 번 더 입힌다. 입힐 것이 없으면 예전처럼 바로 그린다
 import * as THREE from 'three';
+import { MIST } from './gfx-rules.js';
 
 const VERT = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const SPACE = `
@@ -36,7 +37,7 @@ const BLUR = `uniform sampler2D tMap; uniform vec2 dir; varying vec2 v;
 void main(){ vec4 s = texture2D(tMap, v) * .227; s += (texture2D(tMap, v + dir * 1.385) + texture2D(tMap, v - dir * 1.385)) * .3162; s += (texture2D(tMap, v + dir * 3.231) + texture2D(tMap, v - dir * 3.231)) * .0703; gl_FragColor = s; }`;
 // 3) 원래 화면에 합친다
 const MIX = `${SPACE}
-uniform sampler2D tColor, tGlow; uniform vec3 fogColor, sunColor; uniform vec2 px, sunScreen; uniform float time, baseY, near, unit, glow, rim, mist, vignette, grade, aspect;
+uniform sampler2D tColor, tGlow; uniform vec3 fogColor, sunColor; uniform vec2 px, sunScreen; uniform float time, baseY, thin, near, unit, glow, rim, mist, vignette, grade, aspect;
 void main(){
   vec3 c = clamp(texture2D(tColor, v).rgb, 0., 1.);
   if (rim + mist > 0.) {
@@ -46,10 +47,12 @@ void main(){
         float side = -viewPos(v + sunScreen * px * clamp(unit / z, 1.5, 7.)).z;
         c += rim * smoothstep(.02, .06, (side - z) / z - .3 / z) * smoothstep(48., 20., z) * sunColor * (c * .9 + .14);
       }
-      if (mist > 0.) {     // 땅에 깔리는 안개: 낮을수록, 멀수록 짙고 천천히 흐른다
-        vec3 w = (camWorld * vec4(p, 1.)).xyz;
-        float low = exp(-max(0., w.y - baseY) * .32), flow = .55 + .45 * noise(w.xz * .09 + time * vec2(.05, .03)) + .25 * noise(w.xz * .23 - time * .06);
-        c = mix(c, fogColor, clamp(low * flow * (1. - exp(-max(0., z - near) * .035)) * mist, 0., .8));
+      if (mist > 0.) {     // 높이 안개: 낮은 곳에 짙게 고이고 위로 갈수록 옅다. 눈에서 그 자리까지 지나온 안개를 모두 더한다
+        vec3 to = (camWorld * vec4(p, 1.)).xyz - camPos; float far = length(to), from = min(near, far), up = to.y / far * thin; vec3 w = camPos + to;
+        float wave = noise(w.xz * .07 + time * vec2(.05, .03)) + .5 * noise(w.xz * .19 - time * .06) + .7 * noise((camPos + to * .6).xz * .11 + time * .04) - 1.1;      // 천천히 흐르는 안개 뭉치
+        float h = max(-1.5, (camPos.y - baseY) * thin - wave * .7), a = exp(-clamp(h + up * from, -1.5, 30.)), b = exp(-clamp(h + up * far, -1.5, 30.));
+        float sum = abs(up) < .001 ? a * (far - from) : (a - b) / up;
+        c = mix(c, fogColor, min(.88, 1. - exp(-max(0., sum) * mist)));
       }
     }
   }
@@ -93,7 +96,7 @@ export function createLights({ renderer, scene, camera, sun, hemi, on }) {
   const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
   const glowMat = pass(GLOW, { ...shared, ...u({ tShadow: null, shadowMat: sun.shadow.matrix, bloom: 0, rays: 0 }) });
   const blurMat = pass(BLUR, u({ tMap: null, dir: new THREE.Vector2() }));
-  const mixMat = pass(MIX, { ...shared, ...u({ tGlow: null, fogColor: scene.fog.color, sunScreen: new THREE.Vector2(), baseY: 0, near: 7, unit: 1, glow: 0, rim: 0, mist: 0, vignette: 0, grade: 0, aspect: 1 }) });
+  const mixMat = pass(MIX, { ...shared, ...u({ tGlow: null, fogColor: scene.fog.color, sunScreen: new THREE.Vector2(), baseY: 0, thin: 0.2, near: 7, unit: 1, glow: 0, rim: 0, mist: 0, vignette: 0, grade: 0, aspect: 1 }) });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mixMat); quad.frustumCulled = false;
   const flat = new THREE.Scene(), eye = new THREE.Camera(); flat.add(quad);
   const none = new THREE.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
@@ -111,8 +114,8 @@ export function createLights({ renderer, scene, camera, sun, hemi, on }) {
   function drop() { if (!full) return; full.depthTexture.dispose(); full.dispose(); small.forEach((t) => t.dispose()); full = small = null; }
   function draw(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(flat, eye); }
 
-  // at: 캐릭터 자리(안개·입자의 기준), night: 밤인가
-  function render(dt, at, night) {
+  // at: 캐릭터 자리(입자의 기준), night: 밤인가, mist: 그곳의 높이 안개 (gfx-rules.js 의 MIST)
+  function render(dt, at, night, mist = MIST) {
     time = (time + dt) % 3600;
     // 빛줄기도 그림자 지도를 쓴다. 그림자를 껐으면 지도만 만들고 땅에는 드리우지 않는다
     sun.castShadow = on.shadow || on.rays; sun.shadow.intensity = on.shadow ? 1 : 0;
@@ -142,8 +145,8 @@ export function createLights({ renderer, scene, camera, sun, hemi, on }) {
       m.tGlow.value = small[0].texture;
     }
     dir.copy(S.sunDir.value).transformDirection(camera.matrixWorldInverse); m.sunScreen.value.set(dir.x, dir.y).normalize();
-    m.baseY.value = at.y; m.near.value = Math.max(7, away * 0.85); m.unit.value = size.y * 0.035; m.aspect.value = size.x / size.y;
-    m.glow.value = 0.55; m.rim.value = on.rim ? 0.25 + 0.75 * day : 0; m.mist.value = on.fog ? 0.6 : 0; m.vignette.value = on.vignette ? 0.42 : 0; m.grade.value = on.grade ? 1 : 0;
+    m.baseY.value = mist.y; m.thin.value = mist.thin; m.near.value = Math.max(7, away * 0.85); m.unit.value = size.y * 0.035; m.aspect.value = size.x / size.y;
+    m.glow.value = 0.55; m.rim.value = on.rim ? 0.25 + 0.75 * day : 0; m.mist.value = on.fog ? mist.power : 0; m.vignette.value = on.vignette ? 0.42 : 0; m.grade.value = on.grade ? 1 : 0;
     draw(mixMat, null);
   }
   return { render };

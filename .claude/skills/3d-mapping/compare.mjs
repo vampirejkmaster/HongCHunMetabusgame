@@ -4,6 +4,7 @@
 //   school, coop, terminal, chicken, office(군청)를 적으면 그 건물을 찍는다. --cam 은 건물 안 좌표(앞이 +z)
 //   --cam 보는 자리:바라볼 곳 (구역 안 좌표). 명소에 서 있는 장면과 물가 장면은 저절로 찍는다
 //   --hour 21 게임 시각을 정한다 · --season winter 게임 계절을 정한다(spring, summer, autumn, winter)
+//   --weather fog 날씨를 정한다(clear, cloud, fog, rain, snow). 9경은 날씨가 늘 같아 바뀌지 않는다
 //   --cpu 그래픽카드를 쓰지 않고 천천히 그린다. 속도는 재지 않는다 · --new-only 작업본만 찍는다
 // 결과: <저장 폴더>/<구역>-비교.png (위 줄 공개본, 아래 줄 작업본)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { spawn, execFileSync } from 'node:child_process';
@@ -15,7 +16,7 @@ const cpu = rest.includes('--cpu'), newOnly = rest.includes('--new-only'), slow 
 if (cams.some((c) => c.length !== 2 || c.flat().length !== 6 || c.flat().some(Number.isNaN))) { console.error('--cam 은 "x,y,z:x,y,z" 로 적는다'); process.exit(1); }
 const chromePath = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/opt/pw-browsers/chromium'].find((p) => p && fs.existsSync(p));
 if (!chromePath) { console.error('크롬을 찾지 못했다. CHROME 환경 변수에 경로를 적는다'); process.exit(1); }
-const hour = opt('--hour')[0], season = opt('--season')[0];
+const hour = opt('--hour')[0], season = opt('--season')[0], sky = opt('--weather')[0];
 const TOWN = { school: [-5, 11.3, 0.15], coop: [27, 14, -Math.PI / 2], terminal: [27, 23, -Math.PI / 2], chicken: [22, 3.2, -Math.PI / 2], office: [400, -6, 0] }, town = TOWN[zone];      // places.js, solids.js, hongcheon.js 의 자리
 const home = zone === 'home' || !!town, AT = town ? `{x:${town[0]},y:__game.player.root.position.y,z:${town[1]}}` : home ? "{...__game.homes.spot('house'),y:__game.player.root.position.y}" : `{...__game.NINE.${zone}.zone.at,y:0}`;
 if (home && !cams.length) { console.error('건물은 --cam 이 필요하다'); process.exit(1); }
@@ -61,6 +62,10 @@ async function run(which) {
     if (season && !SEASON_ORDER.includes(season)) throw new Error(`없는 계절: ${season}`);
     let shift = hour === undefined ? 0 : Math.round((hour - gameHourNow()) * GAME_HOUR_MS); while (season && gameSeason(Date.now() + shift) !== season) shift += WEEK_MS;
     await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{const now=Date.now;Date.now=()=>now()+${shift}}` });
+  }
+  if (sky) {      // 날씨 서비스의 답을 정한 날씨로 바꿔치기한다
+    const code = { clear: 0, cloud: 3, fog: 45, rain: 61, snow: 73 }[sky]; if (code === undefined) throw new Error(`없는 날씨: ${sky}`);
+    await b.cmd('Page.addScriptToEvaluateOnNewDocument', { source: `{const real=window.fetch;window.fetch=(u,o)=>String(u).includes('open-meteo')?Promise.resolve(new Response('{"current":{"temperature_2m":8,"weather_code":${code},"is_day":1}}')):real(u,o)}` });
   }
   await load(); await b.ev("localStorage.setItem('hc.introSeen.v2','1');__game.save.write({residence:{region:'seoseok'},region:'seoseok'});__game.save.write=()=>{};0"); await load();
   await b.ev("document.querySelector('#intro-go')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));0"); await wait(1200);

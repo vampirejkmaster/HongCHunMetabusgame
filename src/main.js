@@ -132,7 +132,7 @@ document.getElementById('btn-quality').addEventListener('click', () => {
 // 빛 효과: ✨ 버튼에서 하나씩 켜고 끈다. 기기에 저장해요
 let savedLights = null; try { savedLights = localStorage.getItem('hc.lights.v2'); } catch { /* 저장 불가면 기본값 */ }
 const lightPick = readLights(savedLights), lightOn = lightsNow(lightPick, gameHourNow());
-const syncLights = () => Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights), gazeNow() > 0.6 && { motes: false });   // 밤·아침·9경에 맞춰 저절로 켜고 끈다
+const syncLights = () => { Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights, weather.kind === 'fog' && area !== 'gunchung' && area !== 'chulleong'), gazeNow() > 0.6 && { motes: false }); weather.setMist(lightOn.fog); };   // 밤·아침·날씨·9경에 맞춰 저절로 켜고 끈다. 군청 안과 철정리에는 안개를 깔지 않는다
 const lights = createLights({ renderer, scene, camera, sun, hemi, on: lightOn });
 const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, lightPick, () => { syncLights(); try { localStorage.setItem('hc.lights.v2', JSON.stringify(lightPick)); } catch {} });
 
@@ -1726,7 +1726,7 @@ function frame() {
   fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
-  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow()); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');

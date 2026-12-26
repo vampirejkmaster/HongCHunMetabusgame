@@ -15,6 +15,7 @@ export const MIYAKGOL = {
   shot(w) { if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
+  mist: { y: 0, thin: 0.38, power: 0.07 },      // 낮게 깔린 높이 안개 (lights.js)
   lights: { fog: true, rays: true },       // 안개 낀 숲에 아침 햇살이 비쳐 든다 (gfx-rules.js 의 lightsNow)
   act: { label: '🍃 나뭇잎 배 띄우기', toast: '🍃 나뭇잎 배를 띄웠어요. 물길을 따라 함께 내려가요' },
   again: '다시 걸어 주셔서 반가워요. 샘은 오늘도 흐르고 있어요.',
