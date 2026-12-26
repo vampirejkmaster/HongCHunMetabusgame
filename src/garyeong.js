@@ -76,7 +76,7 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     const { k, pitch } = lookUp(w?.act ?? null); return { k, eye: { ...LOOK_EYE, yaw: Math.atan2(FALLS.x - LOOK_EYE.x, FALLS.z - LOOK_EYE.z), pitch, fov: 76 } };
   },
   mood: { sky: '#cfe4da', light: 1.6, hemi: 1.25, fogNear: 24, fogFar: 92, text: '🌤️ 한낮 · 숲과 물안개' },
-  mist: { y: -0.5, thin: 0.3, power: 0.045 },      // 개울과 소 위에 고인 물안개 (lights.js)
+  mist: { y: -0.5, thin: 0.5, power: 0.022 },      // 개울과 소 위에 고인 물안개 (lights.js)
   lights: { fog: true, rays: true },      // 나뭇잎 사이로 드는 빛줄기 (gfx-rules.js 의 lightsNow)
   act: { label: '👂 눈 감고 듣기', toast: '👂 눈을 감고 물소리에 귀를 기울여요' },
   again: '다시 걸어 주셔서 반가워요. 폭포는 오늘도 숲 뒤에서 기다렸습니다.',
