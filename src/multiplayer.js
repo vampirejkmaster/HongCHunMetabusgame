@@ -2,7 +2,7 @@
 // 서버(server/)가 없거나 막혀 있어도 게임은 혼자 놀기로 그대로 동작한다.
 // 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 위치·방향뿐. 이메일·전화번호는 받지 않는다.
 import * as THREE from 'three';
-import { createCharacter } from './character.js';
+import { createFarmer } from './farmer.js';
 import { cleanName, autoName, NAME_MAX } from './names.js';
 import { getUserId } from './save.js';
 
@@ -44,16 +44,11 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
   const setStatus = (s) => { status = s; onStatus && onStatus({ status, count: remotes.size + 1, name, channel: status === 'online' ? myCh : null }); };
 
   function recolor(ch, pid) {
-    const h = hash(pid);
-    ch.root.traverse((o) => {
-      if (!o.isMesh || !o.material || !o.material.color) return;
-      const hex = o.material.color.getHexString();
-      if (hex === 'd9774a') { o.material = o.material.clone(); o.material.color.set(SHIRTS[h % SHIRTS.length]); }
-    });
+    ch.setShirt(SHIRTS[hash(pid) % SHIRTS.length]);
   }
   function addRemote(p) {
     if (!p || typeof p.id !== 'string' || remotes.has(p.id)) return;
-    const ch = createCharacter(); recolor(ch, p.id);
+    const ch = createFarmer(); recolor(ch, p.id);
     const tag = document.createElement('div'); tag.className = 'tag player-tag'; tag.style.display = 'none';
     tag.textContent = cleanName(p.name) || '이웃';
     labels.appendChild(tag);
@@ -73,7 +68,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     const r = remotes.get(pid); if (!r) return;
     if (!r.foreign) onHomeGone?.(pid);
     scene.remove(r.ch.root); r.tag.remove();
-    r.ch.root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });   // 캐릭터마다 따로 만든 것이라 함께 지운다
+    r.ch.dispose();
     remotes.delete(pid);
     setStatus('online');
   }
@@ -97,7 +92,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       const r = remotes.get(d.id);
       if (r && !r.foreign && typeof d.s === 'string') onFarm?.(d.id, r.lot, d.s);
     } else if (d.t === 'leave') dropRemote(d.id);
-    else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.wave(); }
+    else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.emote(Number.isInteger(d.e) ? d.e : 0); }
     else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; if (!r.foreign) onHome?.(d.id, r.lot, r.tag.textContent); } }
     else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
     else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
@@ -178,7 +173,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     // 장터 장부를 쓸 수 있는 연결이 열려 있으면 'market' (장터 방이거나 장부 전용 연결)
     get marketOn() { const w = room === 'market' ? ws : lws; return w && w.readyState === 1 ? 'market' : null; },
     get room() { return ws && ws.readyState === 1 ? room : null; },
-    wave() { if (ws && ws.readyState === 1) ws.send('{"t":"hi"}'); },
+    wave(e = 0) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'hi', e })); },   // e: 표정 번호(farmer.js 의 EMOTES)
     // 이름 바꾸기: 규칙에 안 맞으면 false
     rename(raw) {
       const n = cleanName(raw);

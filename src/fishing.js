@@ -236,6 +236,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, onCatch, 
       const on = place?.kind === 'ice' && (state === 'wait' || state === 'bite' || state === 'fight');
       return { on, state, depth, approach: cast && cast.biteAt ? Math.min(1, cast.t / cast.biteAt) : 0, fishId: roll?.id ?? null, cm: roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, s: fight ? fight.s : 0 };
     },
+    // 캐릭터가 할 동작: 당기는 중 'fight', 루어를 감는 중 'reel'
+    get pull() { return state === 'fight' ? 'fight' : state === 'wait' && reeling && place?.kind !== 'ice' ? 'reel' : null; },
     get busy() { return state === 'fight' || state === 'bite'; },
   };
 }

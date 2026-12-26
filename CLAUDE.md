@@ -30,6 +30,7 @@
 | 게임 시간 / 계절 | `src/game-time.js`, `src/game-season.js` |
 | 장터·좌판 | `src/market-rules.js` (서버 `server/src/market.js`와 같은 값 유지) |
 | 낚시 | `src/fish-data.js`, `src/fishing-rules.js`, `src/fish-gear.js` |
+| 농부(나·이웃) 모형과 동작, 인사 표정 | `src/farmer.js`, `assets/models/farmer*.glb` |
 | 시설·먹거리·표 | `src/estate-rules.js`, `src/snacks.js`, `src/chicken.js`, `src/tickets.js` |
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |

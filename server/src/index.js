@@ -142,7 +142,7 @@ export class Room extends DurableObject {
     } else if (d.t === 'hi') {
       if (now - a.lastHi < 1000) return;
       a.lastHi = now; ws.serializeAttachment(a);
-      this.broadcast(ws, { t: 'hi', id: a.pid });
+      this.broadcast(ws, { t: 'hi', id: a.pid, e: [1, 2, 3].includes(d.e) ? d.e : 0 });   // e: 표정 번호 0~3
     } else if (d.t === 'name') {
       const n = cleanName(d.name);
       if (!n) { ws.send(JSON.stringify({ t: 'badname' })); return; }
