@@ -29,6 +29,12 @@ export function houseFaces(spec) {
     face(m, [at(r, b, f), at(r, b, n), at(r, c, n), at(r, c, f)]); face(m, [at(l, b, n), at(l, b, f), at(l, c, f), at(l, c, n)]);
     face(m, [at(l, c, f), at(r, c, f), at(r, c, n), at(l, c, n)]); face(m, [at(l, b, n), at(r, b, n), at(r, b, f), at(l, b, f)]);
   }
+  // a 에서 b 로 비스듬히 놓인 막대. 폭 bw, 높이 bh (a, b 는 밑면 가운데)
+  function beam(m, a, b, bw, bh) {
+    const dx = b[0] - a[0], dz = b[2] - a[2], k = bw / 2 / Math.hypot(dx, dz), at = (p, s, up) => [p[0] - dz * k * s, p[1] + up, p[2] + dx * k * s];
+    const [al, ar, bl, br, Al, Ar, Bl, Br] = [at(a, -1, 0), at(a, 1, 0), at(b, -1, 0), at(b, 1, 0), at(a, -1, bh), at(a, 1, bh), at(b, -1, bh), at(b, 1, bh)];
+    face(m, [Al, Ar, Br, Bl]); face(m, [ar, br, Br, Ar]); face(m, [bl, al, Al, Bl]); face(m, [br, bl, Bl, Br]);
+  }
   const { w, d, h, base, band, roof, open, chimney } = spec, mid = SIDES.front, outOf = (s) => (s === 'front' || s === 'back' ? d : w) / 2, wide = (s) => (s === 'front' || s === 'back' ? w : d);
   // 몸체: 기단, 벽, 아랫벽 띠, 네 모서리 기둥, 처마 밑 도리
   block('stone', mid, 0, base / 2, 0, w + 0.16, base, d + 0.16); block('wall', mid, 0, (h + base) / 2, 0, w, h - base, d); block('stone', mid, 0, base + band / 2, 0, w + 0.05, band, d + 0.05);
@@ -61,8 +67,8 @@ export function houseFaces(spec) {
   }
   face('wood', [[-X, h - 0.02, -Z], [X, h - 0.02, -Z], [X, h - 0.02, Z], [-X, h - 0.02, Z]]);      // 처마 밑면
   block('ridge', mid, 0, top(0) + 0.04, 0, rx * 2 + 0.24, 0.14, 0.16);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < roof.rows; i++) {      // 네 귀의 마루: 기와 줄을 따라 놓은 짧은 토막
-    const t = (i + 0.55) / roof.rows, [x, z] = half(t); block('ridge', mid, sx * x, top(t) + 0.05, sz * z, (X - rx) / roof.rows + 0.05, 0.12, Z / roof.rows + 0.05);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 3; i++) {      // 네 귀를 따라 내려오는 마루
+    const end = (t) => { const [x, z] = half(t); return [sx * x, top(t) - 0.02, sz * z]; }; beam('ridge', end(i / 3), end((i + 1) / 3), 0.15, 0.13);
   }
   if (chimney) { const { x, z, w: cw, top: ct } = chimney; block('stone', mid, x, (h + ct - 0.1) / 2, z, cw, ct - 0.1 - h, cw); block('stone', mid, x, ct - 0.05, z, cw + 0.1, 0.1, cw + 0.1); }
   return out;
