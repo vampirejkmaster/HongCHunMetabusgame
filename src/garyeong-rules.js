@@ -1,7 +1,7 @@
 // 💦 홍천 9경 · 가령폭포: 숲에 숨은 폭포의 땅 모양·산책로·이야기·조각 자리. THREE·화면을 쓰지 않는다 (시험: node tools/test-garyeong.mjs)
 // 숲과 길은 게임을 위해 지어낸 것이고 실제 탐방로가 아니다. 좌표는 GR 을 가운데로 한 값, 폭포는 북쪽(-z)에 있고 개울이 남쪽으로 흐른다
 import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
-import { cliffGrain } from './rock-rules.js';
+import { cliffGrain, noise } from './rock-rules.js';
 
 export const GR = { x: 4600, z: 0 };
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -28,6 +28,13 @@ export function cliffPush(x, y, z) {
   const dx = x - CLIFF.x, dz = z - CLIFF.z, r = Math.hypot(dx, dz) || 1, h = cliffGrain(x, y, z), out = h > 0 && dz < 0 ? h * ramp(4.6, 6.6, Math.abs(dx)) : h, k = -0.95 * out * ramp(0.3, 3, y) / r;
   return [dx * k, 0, dz * k, Math.min(1.2, 1 + 0.42 * h)];
 }
+// 절벽의 얼룩 0~1. wet: 폭포 곁에서 세로로 흘러내린 젖은 자국, moss: 움푹한 곳에 번진 이끼
+export function cliffStain(x, y, z) {
+  const near = 1 - ramp(3, 10, Math.abs(x)), run = noise(x * 1.1 + 5, y * 0.06, z * 1.1), wet = z < CLIFF.z ? Math.min(1, near * ramp(0.3, 0.62, run + 0.25 * near)) : 0;
+  return { wet, moss: ramp(0.56, 0.72, noise(x * 0.3 + 3, y * 0.24, z * 0.3) * 0.8 + 0.2 * noise(x * 1.6, y * 1.6, z * 1.6)) * (1 - 0.6 * wet) };
+}
+// 숲 바닥의 흙 0~1: 군데군데 드러난 흙. 길가는 밟혀서 더 많다
+export const soilAt = (x, z) => Math.min(1, ramp(0.55, 0.75, 0.7 * noise(x * 0.16 + 40, 2, z * 0.16) + 0.3 * noise(x * 0.7, 6, z * 0.7)) + 0.55 * (1 - ramp(1, 2.6, nearestOn(LOOP, x, z).d)));
 export const notch = (x, z) => ramp(2.6, 7.5, nearestOn(LOOP, x, z).d);          // 길이 지나는 바위 틈
 const KNOLLS = [[-15, -8, 8, 6], [-38, -11, 7, 4], [-33, 27, 8, 4.5], [-15, 20, 6, 2], [18, 4, 9, 6], [-62, 8, 12, 8]];
 export function hillOf(x, z) {
