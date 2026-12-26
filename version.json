@@ -1,5 +1,5 @@
 {
- "version": "17edbced72",
+ "version": "f76ecb5dff",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -52,6 +52,8 @@
   "src/lights.js",
   "src/lots.js",
   "src/main.js",
+  "src/market-dress-rules.js",
+  "src/market-dress.js",
   "src/market-props.js",
   "src/market-rules.js",
   "src/market-ui.js",
