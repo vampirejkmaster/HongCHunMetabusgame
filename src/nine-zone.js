@@ -68,7 +68,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   }
   function hide() {
     if (!g) return;
-    scene.remove(g); g.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); disposeModel(g);
+    scene.remove(g); disposeModel(g);
     g = walk = animate = null; rings = []; gems = [];
     for (const el of [panel, lids, gaze]) el.classList.add('hidden'); closeCard();
   }

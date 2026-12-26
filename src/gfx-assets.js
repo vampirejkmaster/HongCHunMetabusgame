@@ -14,6 +14,7 @@ export const ASSETS = {
 
 // 불러오는 중 상태: 'loading' → 'ready' | 'fallback'
 export const assetState = { loading: 0, ready: 0, fallback: 0 };
+const missing = new Set();      // 파일이 없던 것은 게임을 다시 열 때까지 또 찾지 않는다
 
 // parent 에 자리 잡고 모형을 놓는다. 대체 모형을 곧바로 놓고, GLB가 오면 바꿔 끼워요(메모리는 dispose 로 정리).
 export function placeAsset(parent, id, placement, groundH = () => 0) {
@@ -27,11 +28,12 @@ export function placeAsset(parent, id, placement, groundH = () => 0) {
   const fb = def.fallback();
   holder.add(fb);
   parent.add(holder);
+  if (missing.has(id)) { holder.userData.assetState = 'fallback'; return holder; }
   assetState.loading++;
   loadModel(assetUrl(def.file), null).then((m) => {
     assetState.loading--;
     if (m && m.children.length) { holder.remove(fb); disposeModel(fb); holder.add(m); holder.userData.assetState = 'ready'; assetState.ready++; }
-    else { holder.userData.assetState = 'fallback'; assetState.fallback++; }
+    else { missing.add(id); holder.userData.assetState = 'fallback'; assetState.fallback++; }
   });
   return holder;
 }

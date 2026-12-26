@@ -66,8 +66,9 @@ export async function loadGltf(url) {
 // 메모리 해제: 모형 안의 모양·재질·그림을 모두 정리 (불러온 모델의 원본 캐시는 복제본과 모양을 나눠 쓰므로 복제본만 치울 땐 shared 를 켜요)
 export function disposeModel(root, { shared = false } = {}) {
   root.traverse((m) => {
-    if (!m.isMesh) return;
-    if (!shared) m.geometry?.dispose();
+    if (!m.material) return;      // 모형뿐 아니라 안개·불빛(Sprite), 별(Points), 선도 치운다
+    if (m.isInstancedMesh) m.dispose();
+    if (!shared && !m.isSprite) m.geometry?.dispose();      // Sprite 의 모양은 THREE 가 하나를 같이 쓴다
     for (const x of Array.isArray(m.material) ? m.material : [m.material]) { if (!x) continue; if (!shared) { for (const k of Object.keys(x)) if (x[k]?.isTexture) x[k].dispose(); x.dispose(); } }
   });
 }

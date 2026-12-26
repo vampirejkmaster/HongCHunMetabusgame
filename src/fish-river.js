@@ -43,8 +43,9 @@ export function createFishRiver(scene) {
   function clearContent() {
     if (!content) return;
     root.remove(content);
-    const own = live ? live.mesh.material : content.children.find((c) => c.userData.water).material; own.map.dispose(); own.dispose(); live = waterTex = null;
-    content.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.userData.shared) o.geometry.dispose(); });
+    // 세 구간이 함께 쓰는 재질과 나무 모형(kit)만 남기고 모두 치운다
+    const keep = new Set(Object.values(kit ?? {})); live = waterTex = null;
+    content.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (!o.material) return; if (!o.userData.shared) o.geometry.dispose(); if (!keep.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); } });
     tags.forEach((t) => t.el.remove()); tags = [];
     content = null;
   }
