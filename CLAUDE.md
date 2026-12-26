@@ -34,7 +34,7 @@
 | 농부(나·이웃) 모형과 동작, 인사 표정 | `src/farmer.js`, `assets/models/farmer*.glb`, `assets/models/tools.glb`(삽·쇠스랑·괭이) |
 | 시설·먹거리·표 | `src/estate-rules.js`, `src/snacks.js`, `src/chicken.js`, `src/tickets.js` |
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
-| 규칙으로 짓는 건물(지금은 집) | `src/house-rules.js`(설계), `src/house.js`, 쓰는 곳 `src/home.js` |
+| 규칙으로 짓는 건물 | 설계 `src/house-rules.js`(집)·`src/town-rules.js`(학교·농협·터미널·치킨집·군청), 모형 `src/house.js`, 쓰는 곳 `src/home.js`·`places.js`·`chicken.js`·`hongcheon.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
 | 홍천 9경 탐험 수첩 | `src/nine-book.js` |

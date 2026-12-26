@@ -26,7 +26,7 @@ const TILE = { wall: plasterTile, stone: plasterTile, brick: plasterTile, wood: 
 export function houseMats(colors) {
   const mats = Object.fromEntries(Object.entries(colors).map(([k, c]) => {
     const m = makeMat(c, { vertexColors: true }), tile = TILE[k]; if (tile) { if (!maps.has(tile)) maps.set(tile, tileTexture(tile())); m.map = maps.get(tile); m.color.multiplyScalar(GAIN); }
-    return [k, DRY.includes(k) ? m : snowy(m, cover, k === 'deck' ? 0.3 : 1)];
+    return [k, DRY.includes(k) ? m : snowy(m, cover, ['roof', 'ridge', 'stone', 'frame'].includes(k) ? 1 : 0.3)];
   }));
   mats.glass.emissive.set('#ffc266'); mats.glass.emissiveIntensity = light ?? 0; glasses.push(mats.glass);
   return mats;
