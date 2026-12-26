@@ -1,5 +1,5 @@
 // 🏠 규칙으로 짓는 건물(프로시저럴 모델링)의 설계: 폭·깊이·높이·지붕·문과 창문을 적으면 네모 면의 목록을 돌려준다. THREE 를 쓰지 않는다 (시험: node tools/test-house.mjs)
-// 면 하나 = { p: [네 꼭짓점], uv: [네 무늬 자리] }. 꼭짓점은 바깥에서 볼 때 왼쪽 아래부터 시계 반대 방향
+// 면 하나 = { p: [네 꼭짓점], uv: [네 무늬 자리], c: [네 밝기] }. 꼭짓점은 바깥에서 볼 때 왼쪽 아래부터 시계 반대 방향
 // 재료 이름: wall 벽, stone 기단·굴뚝, wood 기둥·처마, door 문, glass 유리, frame 창틀, roof 기와, ridge 용마루
 
 // 내 집. 겉 크기와 문·창문 자리는 막히는 자리(solids.js)와 이름표(home.js)에 맞춰져 있어 바꾸지 않는다
@@ -16,11 +16,20 @@ const SIZE = { wall: 1.6, stone: 1, wood: 1.2, door: 1, glass: 1, frame: 1, roof
 // 벽면마다 (벽을 따라, 높이, 벽 밖으로) → 자리
 const SIDES = { front: (a, y, o) => [a, y, o], back: (a, y, o) => [-a, y, -o], right: (a, y, o) => [o, y, -a], left: (a, y, o) => [-o, y, a] };
 
+// 미리 칠해 두는 그늘(밝기 0~1): 처마 바로 밑이 가장 어둡고 땅에 닿는 곳도 조금 어둡다. 지붕 위는 그대로
+export const shadeAt = (h, y) => (y >= h ? 1 : (1 - 0.5 * Math.exp((y - h) / 0.2)) * (1 - 0.28 * Math.exp(-Math.max(0, y) / 0.12)));
+
 export function houseFaces(spec) {
   const out = {}, len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   function face(m, p, uv) {
     if (!uv) { const u = Math.max(len(p[0], p[1]), len(p[3], p[2])) / SIZE[m], v = Math.max(len(p[0], p[3]), len(p[1], p[2])) / SIZE[m]; uv = GRAIN[m] && v > u ? [[0, 0], [0, u], [v, u], [v, 0]] : [[0, 0], [u, 0], [u, v], [0, v]]; }
-    (out[m] ??= []).push({ p, uv });
+    // 서 있는 긴 면은 그늘이 부드럽게 번지도록 높이에 따라 나눈다
+    const y0 = p[0][1], y1 = p[3][1], cut = m === 'roof' || m === 'ridge' || p[1][1] !== y0 || p[2][1] !== y1 || y1 > spec.h ? undefined : [0.3, spec.h - 0.6, spec.h - 0.25].find((y) => y > y0 + 0.02 && y < y1 - 0.02);
+    if (cut) {
+      const t = (cut - y0) / (y1 - y0), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * t), L = mix(p[0], p[3]), R = mix(p[1], p[2]), l = mix(uv[0], uv[3]), r = mix(uv[1], uv[2]);
+      face(m, [p[0], p[1], R, L], [uv[0], uv[1], r, l]); face(m, [L, R, p[2], p[3]], [l, r, uv[2], uv[3]]); return;
+    }
+    (out[m] ??= []).push({ p, uv, c: p.map((q) => (m === 'roof' || m === 'ridge' ? 1 : shadeAt(spec.h, q[1]))) });
   }
   // 가운데가 (a, y, o) 인 상자. at: 자리를 돌려주는 함수(벽면). 가로 w, 높이 h, 두께 t
   function block(m, at, a, y, o, w, h, t) {

@@ -1,7 +1,7 @@
 // 집 한 채: 집, 명패, 쉬는 의자, 선풍기, (내 집이면) 수확 박스. 내 집과 접속 중인 이웃 집을 같이 다룬다.
 import * as THREE from 'three';
 import { makeMat, currentQuality } from './gfx.js';
-import { houseModel, houseMats } from './house.js';
+import { houseModel, houseMats, houseLook } from './house.js';
 import { MY_HOUSE } from './house-rules.js';
 import { heightAt } from './world.js';
 import { LOTS, HOME_SPOTS } from './lots.js';
@@ -94,6 +94,13 @@ export function createHomes(scene, season) {
     h.mine = key === 'me';                     // 이름표는 우리 집만 띄워요
   }
 
+  // 밤이면 창문에 불이 켜지고(약 2초에 걸쳐), 땅에 눈이 쌓인 만큼 지붕에도 쌓인다. 간단한 집('낮음')에는 없다
+  let light = null;
+  function setLook(night, snow, dt) {
+    if (!HM) return;
+    light = light === null ? +night : Math.min(1, Math.max(0, light + (night ? dt : -dt) / 2)); houseLook(HM, light, snow);
+  }
+
   // 내 집 안 자리(의자·박스 등)의 월드 좌표
   function spot(name) {
     const h = homes.get('me'); if (!h) return null;
@@ -134,7 +141,7 @@ export function createHomes(scene, season) {
   }
 
   return {
-    set, remove, spot, setBoxes, updateLabels,
+    set, remove, spot, setBoxes, setLook, updateLabels,
     list: () => [...homes].map(([key, h]) => ({ key, x: LOTS[h.slot].x, z: LOTS[h.slot].z })),
   };
 }

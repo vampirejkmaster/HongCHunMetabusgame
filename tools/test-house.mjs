@@ -1,6 +1,6 @@
 // 규칙으로 짓는 집: 겉 크기와 문·창문 자리가 그대로인지, 면이 모두 바깥을 보는지. node tools/test-house.mjs
 import assert from 'node:assert/strict';
-import { MY_HOUSE, houseFaces } from '../src/house-rules.js';
+import { MY_HOUSE, houseFaces, shadeAt } from '../src/house-rules.js';
 import { solidsOf } from '../src/solids.js';
 import { HOME_SPOTS } from '../src/lots.js';
 
@@ -16,4 +16,7 @@ const box = (m, x) => all[m].flatMap((f) => f.p).filter((p) => p[2] > 1.29 && Ma
 assert(Math.abs(mid(door) - 0.6) < 0.01 && Math.abs(mid(glass) + 0.7) < 0.01 && Math.abs(Math.max(...door.map((p) => p[1])) - 1.3) < 0.01);
 // 지붕 면은 위나 바깥을 본다
 for (const { p } of all.roof) { const u = p[1].map((v, i) => v - p[0][i]), v = p[3].map((q, i) => q - p[0][i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; assert(n[1] > -1e-9 && n[0] * p[0][0] + n[2] * p[0][2] + n[1] > 0, '지붕이 뒤집히지 않는다'); }
+// 그늘: 처마 밑이 가장 어둡고, 벽 가운데는 거의 그대로, 지붕은 칠하지 않는다
+const H = MY_HOUSE.h; assert(shadeAt(H, H - 0.01) < 0.55 && shadeAt(H, 1) > 0.97 && shadeAt(H, 0) < 0.75 && shadeAt(H, H) === 1);
+assert(faces.every((f) => f.c.length === 4 && f.c.every((v) => v > 0.3 && v <= 1)) && all.roof.every((f) => f.c.every((v) => v === 1))); assert(new Set(all.wall.flatMap((f) => f.p.map((p) => p[1].toFixed(2)))).size >= 5, '벽을 나눠 그늘이 번진다');
 assert(tri < 2500, `세모 ${tri}`); console.log(`집 시험 통과: 재료 ${Object.keys(all).length}, 세모 ${tri}, 높이 ${Math.max(...pts.map((p) => p[1])).toFixed(2)}`);
