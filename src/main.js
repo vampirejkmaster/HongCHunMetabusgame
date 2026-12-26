@@ -41,6 +41,7 @@ import { SUTASA } from './sutasa.js';
 import { SAMBONG } from './sambong.js';
 import { GARISAN } from './garisan.js';
 import { GEUMHAK } from './geumhak.js';
+import { PALBONG } from './palbong.js';
 import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
@@ -140,7 +141,7 @@ const seasonscape = createSeasonscape({ scene, camera, world, hc, weather });
 // 지금 있는 곳: 'duchon'(두촌면) 또는 'hongcheon'(홍천읍 군청 앞). 땅 높이와 갈 수 있는 범위가 다르다.
 let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
-const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK };      // 땅이 평평하지 않은 9경
+const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK, palbong: PALBONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const player = createCharacter();
 scene.add(player.root);
@@ -382,8 +383,10 @@ function setTarget(x, z) {
   marker.visible = true;
 }
 
+const screenAt = (x, y, z) => { const { at } = NINE[area].zone, v = new THREE.Vector3(at.x + x, y, at.z + z).project(camera); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; };      // 9경 안의 자리 → 화면의 자리
 function handleTap(cx, cy) {
   if (!playing || busy || weedI >= 0) return;
+  if (NINE[area]?.zone.onTap?.(NINE[area].walk, screenAt, cx, cy)) return;      // 팔봉산: 봉우리 깨우기
   if (NINE[area]) { peekWalk(); return; }                       // 9경 산책은 저절로 걷는다
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
@@ -1039,7 +1042,7 @@ function refreshRegionButtons() {
   regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
 }
 refreshRegionButtons();
-for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK]) { // 홍천 9경: 지금은 여덟 곳
+for (const z of [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG]) { // 홍천 9경: 아홉 곳
   const b = document.createElement('button'); b.type = 'button'; b.dataset.nine = z.id; b.className = 'region-btn open nine-btn'; b.textContent = z.button;
   b.addEventListener('click', () => travelNine(z.id)); grid.appendChild(b);
 }
@@ -1328,7 +1331,7 @@ function leaveBazaar() {
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points });   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 let heldAt = 0;
-const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK].map((zone) => [zone.id, Object.assign(createNineZone({
+const NINE = Object.fromEntries([MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG].map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
   onHold(on) { const s = NINE[zone.id].sound; if (on) heldAt = s.at; else s.back(heldAt); },      // 바라보는 동안에도 음악은 흐르고, 다시 걸으면 멈췄던 자리로 돌아간다
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
@@ -1409,6 +1412,7 @@ function updateNine(dt) {
     bgm.setWater(w.v, 0.7 * (dz * Math.sin(camYaw) - dx * Math.cos(camYaw)) / Math.max(4, Math.hypot(dx, dz)), (now9.zone.shut ?? now9.zone.hush)?.(now9.walk));
   }
   const act = now9.walk.act ?? 0, { bellAt, chime } = now9.zone; if (rung < bellAt && act >= bellAt) bgm?.bell?.(chime); rung = act;      // 수타사의 종, 삼봉약수의 거품
+  for (const f of now9.zone.notes?.() ?? []) bgm?.note?.(f);      // 팔봉산 봉우리의 음
   const now = performance.now(), ease = (k) => 1 - Math.exp(-dt * k);
   if (wheelSpin || (pointers.size && (gesture?.moved || gesture?.pinched))) lookAt = now;
   if (wheelSpin) { const d = wheelSpin * ease(7); camYaw += d; wheelSpin = Math.abs(wheelSpin) < 0.003 ? 0 : wheelSpin - d; }

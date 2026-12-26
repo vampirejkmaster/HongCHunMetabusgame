@@ -16,7 +16,7 @@ function ground(rand) {
   return facets(rows, rand, (p) => { const e = mean(p, 3), y = mean(p, 1); return e < 0.2 ? '#5b7f78' : e < 1.3 ? '#a49f8c' : y < -3 ? (rand() < 0.07 ? '#c792a8' : pick(WOODS, rand)) : y > 10.4 && rand() < 0.45 ? pick(ROCKS, rand) : pick(FLOOR, rand); });
 }
 // 바위 봉우리: 세로로 갈라진 바위기둥. 꼭대기는 좁고 이끼가 조금
-function cragGeo({ r, top }, base, rand, turn) {
+export function cragGeo({ r, top }, base, rand, turn) {
   const rows = [], H = top - base;
   for (let j = 0; j <= 13; j++) rows.push(Array.from({ length: 27 }, (_, i) => {
     const a = (i % 26) / 26 * 6.2832, t = Math.min(1, j / 12), rib = 1 + 0.1 * Math.sin(a * 4 + turn) + 0.07 * Math.sin(a * 9 + turn * 3), shelf = j % 4 === 0 ? 0.09 : 0, d = j === 13 ? 0.01 : r * (1.18 - 0.42 * t ** 1.6) * rib * (1 + shelf) + Math.sin((i % 26) * 7.7 + j * 5.1 + turn) * 0.16;

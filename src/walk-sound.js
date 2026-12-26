@@ -34,6 +34,17 @@ function fizz(ctx, out) {
   }
 }
 
+// 봉우리를 깨우는 음: 실로폰처럼 맑게 울리고 4초쯤 남는다
+const NOTE_VOL = 0.05;
+function ding(ctx, out, f) {
+  const t = ctx.currentTime + 0.02;
+  for (const [k, v, d] of [[1, 1, 4], [2, 0.35, 2.4], [3.01, 0.12, 1.1], [0.5, 0.25, 3]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * k;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * NOTE_VOL, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+  }
+}
+
 // flow: 물살. 클수록 물방울이 잦고 굵다
 export function createWalkSound(url, flow = 1) {
   let ctx = null, el, music, water, chime, pan, timer = 0, off = 0, near = 0, wet = 0, hush = 0, on = false, skip = 0, goal = null;
@@ -73,6 +84,7 @@ export function createWalkSound(url, flow = 1) {
         // 물소리 크기 v(0~1)와 방향 p(-1 왼쪽 ~ 1 오른쪽). shut: 눈을 감거나 종소리를 듣는 정도(0~1). 음악이 잦아들고 물소리가 두 배로 커진다
         setWater(v, p, shut = 0) { near = v; if (!ctx) return; fade(water, v * WATER * (1 + shut), 0.5); if (shut !== hush) { hush = shut; fade(music, MUSIC * (1 - 0.92 * shut), 0.25); } pan?.pan.setTargetAtTime(p, ctx.currentTime, 0.3); },
         bell(kind) { if (ctx) (kind === 'fizz' ? fizz : strike)(ctx, chime); },
+        note(f) { if (ctx) ding(ctx, chime, f); },
         stop() { on = false; clearTimeout(skip); if (goal !== null) { el.currentTime = goal; goal = null; } clearInterval(timer); if (!ctx) return; fade(music, 0, 0.2); fade(chime, 0, 0.2); fade(water, 0, 0.2); clearTimeout(off); off = setTimeout(quiet, 1000); },
       };
     },
