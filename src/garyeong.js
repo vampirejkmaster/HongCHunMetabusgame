@@ -88,7 +88,7 @@ export const GARYEONG = {      // shut(walk): 눈을 감은 정도 0~1 (화면�
     if (amount) {      // 코드로 그린 무늬 (texture.js): 풀결과 낙엽이 섞인 바닥, 잔돌 섞인 흙길, 나뭇결
       const grass = new THREE.Color(GRASS[season] ?? GRASS.summer), dirt = new THREE.Color('#86744f'), mix = new THREE.Color();
       repaint(land, (c, x, y, z) => { const e = edgeOf(x, z); if (e > 0.4 && hillOf(x, z) < 30) c.lerp(mix.copy(grass).lerp(dirt, soilAt(x, z)), 0.72 * Math.min(1, (e - 0.4) / 2)); });
-      groundUv(land, 3.6); textured(soil, groundTile()); textured(path, pathTile()); textured(wood, woodTile()); path.transparent = true; path.depthWrite = false;
+      groundUv(land, 5); textured(soil, groundTile()); textured(path, pathTile()); textured(wood, woodTile()); path.transparent = true; path.depthWrite = false;
     }
     add(land, soil, 0, 0, 0);
     const wall = painted(); wall.side = THREE.DoubleSide; wall.emissive.set('#23261f'); if (amount) wall.normalMap = grain.normalMap; const wetTint = new THREE.Color('#4c5a5c'), mossTint = new THREE.Color('#55713f');

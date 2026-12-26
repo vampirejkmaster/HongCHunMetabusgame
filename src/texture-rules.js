@@ -23,8 +23,8 @@ function speck(c, x, y, rx, ry, turn, color, k) { const R = Math.ceil(Math.max(r
 // 숲 바닥: 얼룩진 흙과 풀잎, 드문드문 떨어진 낙엽
 export function groundTile(N = 256) {
   const rand = random(71), a = tileNoise(3, 5, 5), b = tileNoise(4, 14, 14), d = tileNoise(5, 48, 48);
-  const c = canvas(N, N, (u, v) => { const k = 0.8 + 0.18 * a(u, v) + 0.16 * b(u, v) + 0.12 * d(u, v); return [k * 1.01, k, k * 0.95, 1]; });
-  for (let i = 0; i < N * 9; i++) { const x = rand() * N, y = rand() * N, t = rand() * 6.283, l = 3 + rand() * 6, light = rand() < 0.55; for (let s = 0; s < l; s++) c.dot(x + Math.cos(t) * s, y + Math.sin(t) * s, light ? [1.12, 1.24, 0.95] : [0.66, 0.76, 0.62], 0.5 * (1 - s / l * 0.6)); }
+  const c = canvas(N, N, (u, v) => { const k = 0.66 + 0.32 * a(u, v) + 0.26 * b(u, v) + 0.14 * d(u, v); return [k * 1.01, k, k * 0.95, 1]; });
+  for (let i = 0; i < N * 9; i++) { const x = rand() * N, y = rand() * N, t = rand() * 6.283, l = 3 + rand() * 6, light = rand() < 0.55; for (let s = 0; s < l; s++) c.dot(x + Math.cos(t) * s, y + Math.sin(t) * s, light ? [1.18, 1.3, 0.95] : [0.52, 0.64, 0.5], 0.75 * (1 - s / l * 0.6)); }
   for (let i = 0; i < N / 5; i++) speck(c, rand() * N, rand() * N, 2 + rand() * 2, 1.2 + rand(), rand() * 3, [[1.3, 0.92, 0.6], [1.15, 0.74, 0.5], [1.3, 1.08, 0.62]][Math.floor(rand() * 3)], 0.72);
   return c.out();
 }
