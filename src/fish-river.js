@@ -109,8 +109,8 @@ export function createFishRiver(scene) {
     const big = at.rocks.filter((o) => o.k > 0.75), small = at.rocks.filter((o) => o.k <= 0.75);
     g.add(instanced(boulder(3), K.rock, big.map(stone)), instanced(boulder(1), K.rock, [...small.map(stone), ...at.gravel.map((o) => ({ x: o.x, y: 0.05 + o.k * 0.2, z: o.z, s: [o.k * 1.3, o.k * 0.7, o.k], r: o.r }))]));
     g.add(instanced(new THREE.ConeGeometry(0.035, 1, 3), mat('#a9b56a'), at.reeds.flatMap((o) => [0, 1, 2, 3, 4].map((n) => ({ x: o.x + 0.22 * Math.sin(o.r + n * 1.26), y: o.h * (0.42 - n * 0.03), z: o.z + 0.22 * Math.cos(o.r + n * 1.26), s: [1, o.h * (1 - n * 0.1), 1], r: o.r + n })))));
-    const plant = (models, leaf, list, size) => models.forEach((m, i) => { const own = list.filter((_, n) => n % models.length === i).map((t) => ({ x: t.x, y: -0.1, z: t.z, s: [t.k * size, t.k * size, t.k * size], r: t.r })); if (own.length) g.add(shared(instanced(m.wood, K.bark, own)), shared(instanced(m.leaf, leaf, own))); });
-    plant(K.pines, K.pine, at.trees.filter((t) => !t.round), 0.55); plant(K.rounds, K.round, at.trees.filter((t) => t.round), 0.55);
+    const plant = (models, leaf, list, wide, high, sink) => models.forEach((m, i) => { const own = list.filter((_, n) => n % models.length === i).map((t) => ({ x: t.x, y: -sink * t.k, z: t.z, s: [t.k * wide, t.k * high, t.k * wide], r: t.r })); if (own.length) g.add(shared(instanced(m.wood, K.bark, own)), shared(instanced(m.leaf, leaf, own))); });
+    plant(K.pines, K.pine, at.trees.filter((t) => !t.round), 0.85, 0.62, 1.5); plant(K.rounds, K.round, at.trees.filter((t) => t.round), 0.6, 0.6, 0.7);
   }
   show('mid', 0);      // 게임을 켤 때는 간단히. 들어갈 때 품질에 맞춰 다시 그린다
 
