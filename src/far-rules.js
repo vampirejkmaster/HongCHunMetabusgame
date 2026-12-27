@@ -2,17 +2,17 @@
 import { noise } from './rock-rules.js';
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// 산줄기 한 겹의 점들. crest(az): 능선 높이, d: 능선까지의 거리, low: 밑동 높이, depth: 밑동이 앞으로 나온 만큼, fold: 골짜기의 깊이(m)
-// 능선에서 앞으로 뻗은 작은 산등성이와 골짜기가 번갈아 나오고, 능선은 나무 꼭대기처럼 잘게 오르내린다. 줄마다 t = 0 밑동 ~ 1 능선
-export function rangeRows({ crest, d, low, depth = 34, fold = 26, seed = 0, wide = 17, cz = -10 }, N = 260, M = 9) {
+// 산줄기 한 겹의 점들 [x, y, z, t, 빛]. crest(az): 능선 높이, d: 능선까지의 거리, low: 밑동 높이, t: 0 밑동 ~ 1 능선, wide: 골짜기 사이의 너비(m)
+// 앞뒤 산줄기를 뚫거나 앞의 강을 덮지 않게 모양은 d-14 ~ d 안에서만 움직이고, 산등성이와 골짜기는 빛(-1 그늘 ~ 1 햇빛)으로 나타낸다
+export function rangeRows({ crest, d, low, seed = 0, wide = 17, cz = -10 }, N = 260, M = 9) {
   const rows = [], K = d / wide, wave = (az, t, k, s) => noise(Math.sin(az) * k + 50 + s, t, Math.cos(az) * k + 50);
+  const spur = (az, t) => 1 - Math.min(1, 3 * Math.abs(wave(az + 0.05 * t, t * 0.7, K, seed) - 0.5)) + 0.45 * wave(az - 0.04 * t, t * 1.6, K * 2.6, seed + 4), step = wide * 0.09 / d;
   for (let j = 0; j <= M; j++) {
     const t = j / M, row = []; rows.push(row);
     for (let i = 0; i <= N; i++) {
-      const az = i % N / N * 6.2832 - Math.PI,      // 이음매는 등 뒤(남쪽)에 둔다
-        top = crest(az) + 0.9 * (wave(az, 0, d / 2.6, seed + 9) - 0.5) * (j === M ? 1 : 0), spur = 1 - Math.min(1, 3.4 * Math.abs(wave(az, t * 0.8, K, seed) - 0.5));
-      const r = d - depth * (1 - t) - fold * (spur - 0.4) * (1 - ramp(0.5, 1, t)) - fold * 0.5 * (wave(az, t * 2, K * 2.7, seed + 4) - 0.5) * (1 - t);
-      row.push([Math.sin(az) * r, low + (top - low) * t ** 1.12, cz - Math.cos(az) * r, t]);
+      const az = i % N / N * 6.2832 - Math.PI, top = crest(az) + (j === M ? 0.9 * (wave(az, 0, d / 2.6, seed + 9) - 0.5) : 0), r = d - 12 * (1 - t) - 2 * (1 - t) * Math.min(1, spur(az, t));      // 이음매는 등 뒤(남쪽)에 둔다
+      const light = Math.max(-1, Math.min(1, (spur(az + step, t) - spur(az - step, t)) * 1.5 + 0.35 * (spur(az, t) - 0.7)));
+      row.push([Math.sin(az) * r, low + (top - low) * t, cz - Math.cos(az) * r, t, light]);
     }
   }
   return rows;

@@ -91,13 +91,13 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); 
     if (amount) {      // 정상은 세모 얼룩 대신 풀과 마른 흙, 드러난 바위가 부드럽게 섞인다
       const turf = new THREE.Color('#8f8648'), dirt = new THREE.Color('#a5875c'), bare = new THREE.Color('#948a7c'), q = new THREE.Color();
-      repaint(land, (c, x, y, z) => { const k = Math.min(1, Math.max(0, (y - 6.4) / 1.6)) * (z > -33 ? 1 : 0); if (k) c.lerp(q.copy(turf).lerp(dirt, THREE.MathUtils.smoothstep(noise(x * 0.3 + 9, 3, z * 0.3), 0.35, 0.7)).lerp(bare, 0.8 * THREE.MathUtils.smoothstep(noise(x * 0.45, 8, z * 0.45), 0.58, 0.72)), 0.9 * k); });
+      repaint(land, (c, x, y, z) => { const k = y < -4 ? 0 : Math.max(Math.min(1, Math.max(0, (y - 6.4) / 1.6)), Math.min(1, Math.max(0, (-25 - z) / 3))); if (k) c.lerp(q.copy(turf).lerp(dirt, THREE.MathUtils.smoothstep(noise(x * 0.3 + 9, 3, z * 0.3), 0.35, 0.7)).lerp(bare, 0.8 * THREE.MathUtils.smoothstep(noise(x * 0.45, 8, z * 0.45), 0.58, 0.72)), 0.9 * k); });
     }
     add(land, soil, 0, 0, 0, false); const plain = valley(rand); add(amount ? woodland() : plain, flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false); if (amount) plain.dispose();
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
     RANGES.forEach((o, i) => {
       const turn = i * 1.7 + 0.6, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
-      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1 - 0.22 * i, tile: 9 + i * 4 }), flat(leafy({ side: THREE.DoubleSide })), 0, 0, 0, false);
+      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1 - 0.22 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 2 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     });
     const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9a271'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
     // 지는 해와 햇무리, 구름

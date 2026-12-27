@@ -15,12 +15,11 @@ const grid = (rows) => {      // 점들의 줄 → 꼭짓점을 나눠 쓰는 �
 };
 // 산줄기 한 겹. color: 빛깔, mist: 밑동에 낀 옅은 빛깔, shade: 골짜기의 진하기(멀수록 옅게)
 export function farRange({ color, mist = color, shade = 1, tile = 9, ...o }) {
-  const rows = rangeRows(o), g = grid(rows), N = g.attributes.normal, col = [], uv = [];
+  const rows = rangeRows(o), g = grid(rows), col = [], uv = [];
   const w = rows[0].length, turns = Math.round(6.2832 * o.d / tile);
-  rows.flat().forEach(([x, y, z, t], i) => {
-    n.fromBufferAttribute(N, i); const out = Math.hypot(x, z) || 1; if (n.x * x + n.z * z > 0) n.negate();      // 보는 사람 쪽 면
-    const side = (n.x * z - n.z * x) / out, k = 1 + shade * (0.62 * side + 0.3 * (n.y - 0.6) + 0.12 * (t - 0.5));      // 산등성이의 한쪽은 밝고 다른 쪽은 그늘
-    c.set(color).multiplyScalar(k).lerp(haze.set(mist), 0.5 * (1 - t) ** 1.5); col.push(c.r, c.g, c.b); uv.push(i % w / (w - 1) * turns, y / tile * 1.4);
+  rows.flat().forEach(([, y, , t, light], i) => {
+    const k = 1 + shade * (0.4 * light * (1 - 0.35 * t) + 0.14 * (t - 0.5));
+    c.set(color).multiplyScalar(k).lerp(haze.set(mist), 0.45 * (1 - t) ** 1.5); col.push(c.r, c.g, c.b); uv.push(i % w / (w - 1) * turns, y / tile * 1.4);
   });
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
 }
