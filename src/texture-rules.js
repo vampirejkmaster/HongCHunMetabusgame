@@ -81,5 +81,5 @@ export function riverTile(w = 128, h = 256) {
 // 강가 모래톱: 안쪽은 젖어 짙고, 바깥은 들쭉날쭉 풀밭으로 사라진다(투명도)
 export function shoreTile(w = 128, h = 256) {
   const a = tileNoise(67, 5, 9), b = tileNoise(68, 26, 60), e = tileNoise(69, 4, 14);
-  return canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = (0.86 + 0.16 * a(u, v) + 0.16 * b(u, v)) * (1 - 0.3 * ramp(0.36, 0.5, side)); return [k, k * 0.99, k * 0.96, ramp(0.05, 0.26, side + (e(u, v) - 0.5) * 0.24)]; }).out();
+  return canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = (0.86 + 0.16 * a(u, v) + 0.16 * b(u, v)) * (1 - 0.3 * ramp(0.36, 0.5, side)); return [k, k * 0.99, k * 0.96, ramp(0.05, 0.26, side + (e(u, v) - 0.5) * 0.24) * ramp(0, 0.12, side)]; }).out();
 }

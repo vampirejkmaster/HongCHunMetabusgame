@@ -23,7 +23,7 @@ const homes = [{ x: 0, z: -87 }, { x: 5, z: -84 }, { x: -5, z: -91 }], tile = no
 assert.equal(lanes(homes).length, 2); assert(plotAt(1, 2).edge >= 0); let shown = 0;
 for (let j = 0; j < tile.h; j++) for (let i = 0; i < tile.w; i++) {
   if (!at(i, j)) continue; shown++; const [u, v] = toDisc(NOIL.x + ((i + 0.5) / tile.w - 0.5) * NOIL.w, NOIL.z + ((j + 0.5) / tile.h - 0.5) * NOIL.d);
-  assert(i && j && i < tile.w - 1 && j < tile.h - 1, '논밭이 네모 끝에서 잘림'); if (at(i, j) > 128) assert(lobeOf(u, v) === 'village' && bankOf(u, v) > 0.09, `논밭이 강에 잠김 ${u},${v}`);
+  assert(i && j && i < tile.w - 1 && j < tile.h - 1, '논밭이 네모 끝에서 잘림'); if (at(i, j) > 128) assert(lobeOf(u, v) !== 'wood' && Math.hypot(u, v) < 1.02 && bankOf(u, v) > 0.12, `논밭이 강에 잠김 ${u},${v}`);
 }
 assert(shown > tile.w * tile.h * 0.1);
 const lin = (b) => { const v = b / 255; return GAIN * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); };
