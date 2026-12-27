@@ -42,10 +42,11 @@
 | 면 마을의 땅·숲·냇물 / 냇물 계산 | `src/world.js` / `src/village-river-rules.js` |
 | 장터 꾸미기(땅·천막·농산물 더미·둘레 나무) | `src/market-dress-rules.js` / `src/market-dress.js` |
 | 강 낚시터의 강 모양·돌·나무 자리 / 그림 | `src/fish-river-rules.js` / `src/fish-river.js` |
-| 9경의 흐르는 물·물방울(가령폭포, 강 낚시터, 장터, 면 마을) | `src/water-rules.js`, `src/water.js` |
-| 9경의 절벽·바위 결(가령폭포, 강 낚시터, 장터, 면 마을) | `src/rock-rules.js`, `src/rock.js` |
-| 9경의 프랙탈 나무(가령폭포, 강 낚시터, 장터, 면 마을) | `src/tree-rules.js`, `src/tree.js` |
-| 9경의 땅·길·나뭇결 무늬(가령폭포, 강 낚시터, 장터, 면 마을) | `src/texture-rules.js`, `src/texture.js` |
+| 9경 여러 곳이 함께 쓰는 꾸미기(가령폭포 밖 여덟 곳) | `src/nine-dress.js` |
+| 9경의 흐르는 물·물방울(9경, 강 낚시터, 장터, 면 마을) | `src/water-rules.js`, `src/water.js` |
+| 9경의 절벽·바위 결(9경, 강 낚시터, 장터, 면 마을) | `src/rock-rules.js`, `src/rock.js` |
+| 9경의 프랙탈 나무(9경, 강 낚시터, 장터, 면 마을) | `src/tree-rules.js`, `src/tree.js` |
+| 9경의 땅·길·나뭇결 무늬(9경, 강 낚시터, 장터, 면 마을) | `src/texture-rules.js`, `src/texture.js` |
 
 ## 시험
 화면 없이 `node tools/test-<이름>.mjs`. 서버 시험은 `server/test/`.

@@ -16,14 +16,14 @@ function wood(branches) {
   }
   return toGeometry(pos, col, uv);
 }
-// 잎 뭉치(활엽수): 찌그러진 각진 덩어리. 아래쪽은 그늘져 어둡다
-function clumps(leaves, rand) {
+// 잎 뭉치(활엽수): 찌그러진 각진 덩어리. 아래쪽은 그늘져 어둡다. flat: 위아래로 눌린 정도, wide: 옆으로 퍼진 정도
+function clumps(leaves, rand, flat = 0.72, wide = 1) {
   const pos = [], col = [], uv = [], ball = new THREE.IcosahedronGeometry(1, 0).attributes.position, bumps = new Map();
   for (const { p, s } of leaves) {
     bumps.clear(); const tone = 0.9 + rand() * 0.22, turn = rand() * 6.283, c = Math.cos(turn), d = Math.sin(turn);
     for (let i = 0; i < ball.count; i++) {
       const [x, y, z] = [ball.getX(i), ball.getY(i), ball.getZ(i)], key = [x, y, z].map((o) => o.toFixed(3)).join(); if (!bumps.has(key)) bumps.set(key, 0.78 + rand() * 0.44); const r = s * bumps.get(key), light = tone * (0.86 + 0.2 * y);
-      pos.push(p[0] + (x * c + z * d) * r, p[1] + y * r * 0.72, p[2] + (z * c - x * d) * r); col.push(light, light, light); uv.push(0, 0);
+      pos.push(p[0] + (x * c + z * d) * r * wide, p[1] + y * r * flat, p[2] + (z * c - x * d) * r * wide); col.push(light, light, light); uv.push(0, 0);
     }
   }
   return toGeometry(pos, col, uv);
@@ -43,8 +43,8 @@ function sprays(leaves, detail, rand) {
   }
   return toGeometry(pos, col, uv);
 }
-// → { wood, leaf } 모양 둘. levels: 3 이면 가까이서 볼 나무, 2 면 멀리 있는 나무
+// → { wood, leaf } 모양 둘. kind: pine 침엽수, round 활엽수, cloud 납작한 솔잎 구름이 얹힌 소나무. levels: 3 이면 가까이서 볼 나무, 2 면 멀리 있는 나무
 export function fractalTree(kind, seed, levels) {
   const t = (kind === 'pine' ? conifer : broadleaf)(seed, levels), rand = random(seed + 77);
-  return { wood: wood(t.branches), leaf: kind === 'pine' ? sprays(t.leaves, levels, rand) : clumps(t.leaves, rand) };
+  return { wood: wood(t.branches), leaf: kind === 'pine' ? sprays(t.leaves, levels, rand) : kind === 'cloud' ? clumps(t.leaves, rand, 0.36, 1.2) : clumps(t.leaves, rand) };
 }

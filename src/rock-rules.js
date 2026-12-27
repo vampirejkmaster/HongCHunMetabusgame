@@ -16,6 +16,9 @@ export function cliffGrain(x, y, z) {
   return Math.max(-1, Math.min(1, 0.6 * layer + 0.8 * lump - 0.75 * crack));
 }
 
+// 바위 기둥·봉우리(가운데가 x 0, z 0)의 결: 안쪽으로만 파여 길이나 화면으로 튀어나오지 않는다. seed: 봉우리마다 다른 결
+export const pillarPush = (seed, deep = 0.6) => (x, y, z) => { const h = cliffGrain(x + seed, y, z - seed), k = -deep * Math.max(0, 0.35 - h) / Math.max(1, Math.hypot(x, z)); return [x * k, 0, z * k, Math.min(1.2, 1 + 0.4 * h)]; };
+
 // 세모 그물 { pos, col }(꼭짓점을 나눠 쓰지 않는 것)의 세모를 n×n 개로 나누고 push(x, y, z) → [dx, dy, dz, 밝기] 만큼 옮긴다
 // push 가 자리로만 정해지므로 이웃한 세모 사이가 벌어지지 않는다. uv: 세모가 바라보는 쪽에서 비춘 무늬 자리(tile = 무늬 한 장의 크기)
 export function carve({ pos, col = null }, n, push, tile = 1) {

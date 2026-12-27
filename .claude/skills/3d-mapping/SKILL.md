@@ -18,12 +18,13 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 | 큰 절벽 | 디스플레이스먼트 + 노멀맵 | `src/rock.js`의 `carved(geo, n, push, tile)`, 결은 `src/rock-rules.js`의 `cliffGrain` |
 | 가까이 보이는 큰 바위 몇 개 | 디스플레이스먼트 + 노멀맵 | `boulder(3)`~`boulder(4)` |
 | 자갈돌·숲 바위 수백 개 | 노멀맵만 | `boulder(1)` + `rockNormal()` |
-| 나무 | 프랙탈 가지 + 노멀맵 껍질 | `src/tree.js`의 `fractalTree('pine' 또는 'round', 씨앗, 3 또는 2)`. 씨앗은 `SEEDS`에 있는 것만 쓰고, 길에서 가까우면 3, 멀면 2 |
+| 나무 | 프랙탈 가지 + 노멀맵 껍질 | `src/tree.js`의 `fractalTree('pine'·'round'·'cloud'(납작한 솔잎의 소나무), 씨앗, 3 또는 2)`. 씨앗은 `SEEDS`에 있는 것만 쓰고, 길에서 가까우면 3, 멀면 2 |
 | 땅·흙길·나무판의 무늬 | 코드로 그린 무늬 | `src/texture.js`의 `textured(재질, 무늬)`. 무늬는 부르지 않고 이름만 넘긴다(`groundTile()`이 아니라 `groundTile`. 그림을 한 번만 만들어 함께 쓴다): `src/texture-rules.js`의 `groundTile`·`pathTile`·`woodTile`, 땅은 `groundUv(geo, 5)`로 자리를 잡는다 |
 | 큰 얼룩(흙·이끼·젖은 자국) | 꼭짓점 색 | `repaint(geo, paint)`. 자리 계산은 `*-rules.js`에 둔다(`soilAt`, `cliffStain`) |
 | 게임 건물 | 규칙으로 짓기(프로시저럴 모델링) | 기와집은 `src/house-rules.js`의 `houseFaces(설계)`, 평평한 지붕의 건물은 `src/town-rules.js`의 `TOWN`에 설계와 색을 적고 `src/house.js`의 `townModel(id)`. 겉 크기는 `src/solids.js`에 맞추고 `tools/test-house.mjs`·`tools/test-town.mjs`로 확인한다. 밤 불빛과 쌓인 눈은 저절로 붙는다(`houseLook`). 품질 `낮음`에는 상자로 된 옛 모습을 남긴다. 사진은 `compare.mjs home`(또는 `school`·`coop`·`terminal`·`chicken`·`office`)이고 `--hour 21`, `--season winter`로 밤과 겨울을 찍는다 |
 | 멀리 내려다보이는 물, 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 금학산 강, 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
 
+- 9경의 새 구역은 `src/nine-dress.js`의 `dress({ g, many, loop })`를 먼저 쓴다. 돌·땅·길·나무·물을 한 번에 다루고 `낮음`도 나눠 준다. 구역의 `rand`를 더 부르면 돌과 꽃의 자리가 달라지므로 부르지 않는다.
 - 새 라이브러리·그림·지도 자료를 넣지 않는다. 흐름과 결은 이미 있는 물길·바위 자리로 계산한다.
 - 이미 적용된 곳은 `grep -l "from './water.js'\|from './rock.js'\|from './tree.js'\|from './texture.js'" src/*.js`로 확인한다.
 
@@ -54,7 +55,7 @@ node .claude/skills/3d-mapping/compare.mjs garyeong "<임시 폴더>" --cam "4,3
 | 보이는 것 | 원인과 할 일 |
 |---|---|
 | 속도가 갑자기 떨어짐 | 공개본도 같이 느리면 PC가 바쁜 것이다. 작업본만 재고 판단하지 않는다 |
-| 들어갈 때 오래 걸림 | 도구가 출력한 `들어가기` 시간이 공개본보다 크게 늘었는지 본다(`--cpu`로도 보인다). 늘었으면 공개 전에 알리고 고친다. 점마다 `nearestOn`·`hillOf`를 되풀이해 부르는 곳이 흔한 원인이다. `tools/test-garyeong-load.mjs`가 장면 짓는 시간을 잰다 |
+| 들어갈 때 오래 걸림 | 도구가 출력한 `들어가기` 시간이 공개본보다 크게 늘었는지 본다(`--cpu`로도 보인다). 늘었으면 공개 전에 알리고 고친다. 점마다 `nearestOn`·`hillOf`를 되풀이해 부르는 곳이 흔한 원인이다. `tools/test-nine-load.mjs`가 장면 짓는 시간을 잰다 |
 | 사진이 바뀌지 않음 | 촬영이 실패해 옛 사진을 본 것이다. 도구가 `사진:`을 출력했는지 먼저 본다 |
 | 그래픽이 꺼짐(crash) | 화면을 너무 크게 했거나 크롬을 여러 개 띄웠다. 한 번에 하나만 돌린다 |
 | 바위가 물줄기를 뚫음 | 물줄기 뒤에서는 `push`가 파이기만 하게 한다(`garyeong-rules.js`의 `cliffPush`) |
