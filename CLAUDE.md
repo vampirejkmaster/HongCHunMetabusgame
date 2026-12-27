@@ -38,7 +38,7 @@
 | 규칙으로 짓는 건물 | 설계 `src/house-rules.js`(집)·`src/town-rules.js`(학교·농협·터미널·치킨집·군청·부동산·거래소), 모형 `src/house.js`, 쓰는 곳 `src/home.js`·`places.js`·`chicken.js`·`hongcheon.js`·`estate.js`·`bazaar.js`·`gmarket.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |
 | 시장 손님 대화 | `src/hongcheon-talk.js` |
-| 홍천 9경 탐험 수첩 | `src/nine-book.js` |
+| 홍천 9경 탐험 수첩·엽서집 / 완주 장면·보상 | `src/nine-book.js` / `src/nine-finale.js` |
 | 홍천 9경 공통 규칙·보상 / 구역별 이야기·산책로 | `src/nine-walk.js` / `src/miyak-rules.js`, `src/yongso-rules.js`, `src/saldun-rules.js`, `src/garyeong-rules.js`, `src/sutasa-rules.js`, `src/sambong-rules.js`, `src/garisan-rules.js`, `src/geumhak-rules.js`, `src/palbong-rules.js` |
 | 면 마을의 땅·숲·냇물 / 냇물 계산 | `src/world.js` / `src/village-river-rules.js` |
 | 장터 꾸미기(땅·천막·농산물 더미·둘레 나무) | `src/market-dress-rules.js` / `src/market-dress.js` |

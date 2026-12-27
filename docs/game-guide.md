@@ -104,6 +104,7 @@
 ## 6. 홍천 9경 탐험 (미약골, 용소계곡, 살둔계곡, 가령폭포, 수타사, 삼봉약수, 가리산, 금학산, 팔봉산)
 지역 화면의 `📖 홍천 9경 수첩 3/9`(숫자는 도장 수)를 열고, 가고 싶은 곳을 눌러 `떠나기`를 누르면 버스로 간다(무료, 혼자 걷는 곳). 공통 규칙은 `src/nine-walk.js`, 공통 화면은 `src/nine-zone.js`, 구역별 값과 땅은 `src/miyak-rules.js`·`src/miyakgol.js`, `src/yongso-rules.js`·`src/yongso.js`, `src/saldun-rules.js`·`src/saldun.js`, `src/garyeong-rules.js`·`src/garyeong.js`, `src/sutasa-rules.js`·`src/sutasa.js`, `src/sambong-rules.js`·`src/sambong.js`, `src/garisan-rules.js`·`src/garisan.js`, `src/geumhak-rules.js`·`src/geumhak.js`, `src/palbong-rules.js`·`src/palbong.js`.
 - 수첩(`src/nine-book.js`): 도장 9칸과 자연 조각 27칸. 처음부터 아홉 곳 모두 떠날 수 있고, 완주한 곳은 이야기 글을 다시 읽는다. 자연 조각 27개를 모두 모으면 표지가 금빛이 된다(보기만 달라짐). 기록은 그 기기의 브라우저에만 남는다.
+- 완주 장면(`src/nine-finale.js`): 아홉 곳을 모두 걸으면 마지막 산책의 도장 카드와 수첩에 `✨ 완주 장면 보기`가 나온다. 약 1분 30초 동안 아홉 풍경(게임 속 모습을 미리 찍은 그림, `assets/nine/`)이 미약골부터 팔봉산까지 6.8초씩 지나가고, 음악(`assets/music/finale.mp3`, 제작자가 제미나이로 만든 「Tracing Yesterday」)이 고요해지는 66초부터 글 네 줄이 나온다. 화면을 누르면 `건너뛰기`가 4초 동안 나온다. 처음 볼 때 한 번만(건너뛰어도) 70P, 밀짚모자의 물빛 띠, 수첩 안의 `🖼️ 엽서집`을 받는다. 띠는 내 화면에만 보이고 이웃에게는 보이지 않는다. 수첩에서 언제든 다시 볼 수 있다.
 
 아홉 곳 모두:
 - 캐릭터가 산책로 한 바퀴를 저절로 천천히 걷는다(약 2분 30초~2분 55초). 직접 걷지 않으며 조이스틱은 숨긴다. 빛나는 고리 5곳(가리산·금학산·팔봉산은 이야기 6개)을 지날 때 그곳의 이야기가 저절로 나오고 약 14초 뒤 사라진다. 시간 제한·실패는 없다.
