@@ -46,7 +46,7 @@
 | 9경 여러 곳이 함께 쓰는 꾸미기(가령폭포 밖 여덟 곳) | `src/nine-dress.js` |
 | 9경의 흐르는 물·물방울(9경, 강 낚시터, 장터, 면 마을) | `src/water-rules.js`, `src/water.js` |
 | 9경의 절벽·바위 결(9경, 강 낚시터, 장터, 면 마을) | `src/rock-rules.js`, `src/rock.js` |
-| 9경에서 멀리 보이는 산줄기·내려다본 숲(금학산, 가리산) / 노일마을 논밭 | `src/far-rules.js`, `src/far.js` / `src/noil-rules.js` |
+| 9경에서 멀리 보이는 산줄기·내려다본 숲(금학산, 가리산, 팔봉산) / 노일마을 논밭 | `src/far-rules.js`, `src/far.js` / `src/noil-rules.js` |
 | 9경의 프랙탈 나무(9경, 강 낚시터, 장터, 면 마을) | `src/tree-rules.js`, `src/tree.js` |
 | 9경의 땅·길·나뭇결 무늬(9경, 강 낚시터, 장터, 면 마을) | `src/texture-rules.js`, `src/texture.js` |
 
