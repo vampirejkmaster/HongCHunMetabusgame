@@ -5,6 +5,8 @@ import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { SD, TRAIL, WEST, EAST, WATER_Y, EAST_HALF, MEET, BRIDGE, SIGN, REST, FACE, DECK, EYE, STOPS, ITEMS, TREES, SKY_FROM, SKY_TO, westHalf, edgeOf, hillOf, groundY, nearCamera, createWalk, waterAt, gazeOf, lyingAt } from './saldun-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
+import { dress } from './nine-dress.js';
+import { makeFlow, joinFlow } from './water-rules.js';
 
 const LEAF = { spring: ['#3f6b4c', '#7fa566', '#5b8a52'], summer: ['#2f5a40', '#4f8246', '#3f7348'], autumn: ['#43634a', '#b0733a', '#9c4a34'], winter: ['#43604f', '#7d7868', '#6a766a'] };
 const GRASS = { spring: '#6f9458', summer: '#5b8248', autumn: '#8a7d50', winter: '#8c8f7f' };
@@ -80,16 +82,17 @@ export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉�
   again: '다시 걸어 주셔서 반가워요. 살둔의 별은 오늘도 제자리에서 기다렸습니다.',
   liftAt: (x, z) => 0.16 * Math.min(1, Math.max(0, (BRIDGE.len / 2 + 0.3 - Math.hypot(x - BRIDGE.x, z - BRIDGE.z)) / 0.5)),
   build({ g, season, rand, add, many, ribbon, flowTexture }) {
-    const leaf = LEAF[season] ?? LEAF.summer, rock = makeMat('#7f858c'), dark = makeMat('#666d75'), wood = makeMat('#8a6240'), pale = makeMat('#a9a99f'), glow = new THREE.MeshBasicMaterial({ color: '#ffd58a' });
-    const loop = [...TRAIL, TRAIL[0]], dodeca = () => new THREE.DodecahedronGeometry(1, 0), open = (x, z) => nearestOn(loop, x, z).d > 1.9 && nearCamera(x, z) > 2 && Math.hypot(x - DECK.x, z - DECK.z) > 3;
-    add(valley(season, rand), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }), 0, 0, 0);
+    const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D;
+    const leaf = LEAF[season] ?? LEAF.summer, rock = D.rock('#7f858c'), darkRock = D.rock('#666d75'), dark = makeMat('#666d75'), wood = D.wood(makeMat('#8a6240')), pale = D.rock('#a9a99f'), glow = new THREE.MeshBasicMaterial({ color: '#ffd58a' });
+    const open = (x, z) => nearestOn(loop, x, z).d > 1.9 && nearCamera(x, z) > 2 && Math.hypot(x - DECK.x, z - DECK.z) > 3;
+    const land = valley(season, rand), soil = D.painted(); D.ground(land, soil, GRASS[season] ?? GRASS.summer, '#6f6a50', (x, y) => (y > 1.5 ? 0 : Math.min(1, Math.max(0, (y + 0.25) / 0.2)))); add(land, soil, 0, 0, 0);
     // 산책로: 물을 건너는 자리에서는 끊는다
-    const path = makeMat('#b9a884'); let run = [];
+    const path = D.path(makeMat('#b9a884')); let run = [];
     const lay = () => { if (run.length > 1) ribbon(run, 1.1, 0.06, path); run = []; };
     for (const p of loop) { if (edgeOf(...p) > 1.4) run.push(p); else lay(); } lay();
     // 두 물줄기: 서쪽 갈래가 큰 물로 이어지고 동쪽 갈래가 그 밑으로 스며든다
     const flow = flowTexture(rand, '#4f86a8'), water = () => new THREE.MeshStandardMaterial({ map: flow, roughness: 0.16, metalness: 0.1 });
-    ribbon(WEST, ([, z]) => westHalf(z) + 1, WATER_Y + 0.02, water()); ribbon(EAST, EAST_HALF + 1, WATER_Y, water());
+    if (!amount) { ribbon(WEST, ([, z]) => westHalf(z) + 1, WATER_Y + 0.02, water()); ribbon(EAST, EAST_HALF + 1, WATER_Y, water()); }
     // 물가 자갈돌과 큰 바위
     const stones = [], big = [];
     for (let i = 0; i < 420; i++) {
@@ -97,11 +100,15 @@ export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉�
       const x = p.x + Math.cos(p.yaw) * off, z = p.z - Math.sin(p.yaw) * off, large = i % 14 === 0, k = large ? 0.8 + rand() * 0.8 : 0.18 + rand() ** 2 * 0.7;
       if (Math.hypot(x, z) < 62 && edgeOf(x, z) > -0.9 && nearestOn(loop, x, z).d > 1.2 + k && nearCamera(x, z) > 1 + k) (large ? big : stones).push({ x, y: groundY(x, z) + k * 0.22, z, s: [k * (0.8 + rand() * 0.5), k * 0.7, k], r: rand() * 6 });
     }
-    many(dodeca(), rock, stones); many(dodeca(), dark, big);
+    many(D.stone(), rock, stones); many(D.stone(4), darkRock, big);
     // 징검다리: 두 갈래를 건너는 북쪽
     const steps = []; let gap = 0;
     loop.forEach((p, i) => { if (!i || p[1] > -30) return; gap += Math.hypot(p[0] - loop[i - 1][0], p[1] - loop[i - 1][1]); if (edgeOf(...p) < 1.3 && gap > 0.95) { gap = 0; steps.push({ x: p[0], y: -0.76, z: p[1], s: [0.6, 1.6, 0.54], r: rand() * 3 }); } });
-    many(new THREE.CylinderGeometry(1, 1.15, 1, 8), pale, steps);
+    many(D.carve(new THREE.CylinderGeometry(1, 1.15, 1, 8), undefined, 1, 1.4), pale, steps);
+    if (amount) {      // 두 물이 만나 하나로 흐른다
+      const rocks = D.wet([...stones, ...big, ...steps], edgeOf), west = { line: WEST, half: (_, z) => westHalf(z), rocks }, east = { line: EAST, half: EAST_HALF, rocks };
+      D.water({ flow: { lines: [WEST, EAST], wide: 3.3, at: joinFlow(makeFlow(west), makeFlow(east)) }, y: WATER_Y + 0.02, speed: 0.9, shallow: '#5b93b3', deep: '#2f5f82' });
+    }
     // 나무다리
     const br = new THREE.Group(); br.position.set(BRIDGE.x, 0, BRIDGE.z); br.rotation.y = BRIDGE.yaw; g.add(br);
     const part = (to, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; to.add(m); }, L = BRIDGE.len, n = Math.round(L / 0.68);
@@ -122,9 +129,11 @@ export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉�
     many(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), lamps.map((o) => ({ x: o.x, y: 0.09, z: o.z, s: [2.9, 1, 2.9] })), false);
     // 나무
     const trees = TREES.map((t) => ({ ...t, y: groundY(t.x, t.z) - 0.25 })), pines = trees.filter((t) => t.pine), rounds = trees.filter((t) => !t.pine);
+    if (amount) { D.plant(pines, 'pine', [leaf[0]], '#5a4636', [0.7, 0.64]); D.plant(rounds, 'round', [leaf[1], leaf[2]], '#5a4636', [0.66, 0.62]); } else {
     many(new THREE.CylinderGeometry(0.7, 1, 1, 6), makeMat('#5a4636'), trees.map((t) => ({ x: t.x, y: t.y + 1.1 * t.k, z: t.z, s: [0.24 * t.k, 2.4 * t.k, 0.24 * t.k] })));
     many(new THREE.ConeGeometry(1, 1, 7), makeMat(leaf[0]), pines.flatMap((t) => [[1.7, 2.4, 2.6], [1.3, 2.1, 3.9], [0.85, 1.8, 5.1]].map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x }))));
     [1, 2].forEach((k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(leaf[k]), rounds.filter((_, i) => i % 2 === k - 1).map((t) => ({ x: t.x, y: t.y + 3.4 * t.k, z: t.z, s: [1.8 * t.k, 1.8 * t.k, 1.8 * t.k], r: t.z }))));
+    }
     // 풀, 물가 갈대, 평상 지나 철쭉
     const ferns = [], reeds = [], bush = [];
     for (let i = 0; i < 320; i++) { const a = rand() * 6.283, r = 46 * Math.sqrt(rand()), x = Math.sin(a) * r, z = Math.cos(a) * r - 3; if (edgeOf(x, z) > 1.8 && open(x, z)) ferns.push({ x, y: 0.2, z, s: [0.3, 0.45 + rand() * 0.2, 0.3], r: rand() * 3 }); }
@@ -151,8 +160,9 @@ export const SALDUN = {      // face: 앉아서 바라볼 쪽 · pose(act): 앉�
     });
     const stars = starPoints(field); drift.add(stars);
     const milky = new THREE.Mesh(new THREE.PlaneGeometry(760, 165), new THREE.MeshBasicMaterial({ map: milkyTexture(rand), transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); milky.rotation.z = 0.95; milky.position.z = -0.5; milky.renderOrder = 1; drift.add(milky);
+    const flowing = D.done();
     return (dt, time, walk) => {
-      flow.offset.y -= dt * 0.16;
+      flowing(time); flow.offset.y -= dt * 0.16;
       const t = walk.act, k = walk.resting ? gazeOf(t) : 0, p = t === null ? 0 : Math.min(1, Math.max(0, (t - 1) / (SKY_TO + 0.8)));
       dome.material.uniforms.time.value = stars.material.uniforms.time.value = time;
       dome.material.uniforms.dim.value = 1 - k; vault.visible = k > 0;
