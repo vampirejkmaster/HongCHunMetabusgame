@@ -17,7 +17,11 @@ export function tornMulch(kind, len) {
     const hs = HOLES[kind](r, half), base = pos.length / 3; holes.push(...hs.map(([x, a]) => ({ x, z, a })));
     const far = (x, a) => Math.min(...hs.map(([hx, ha, rx, ra]) => Math.hypot((x - hx) / rx, (a - ha) / ra)));      // 1보다 작으면 구멍 안
     for (let i = 0; i <= NX; i++) for (let j = 0; j <= NA; j++) {
-      const x = -half + len * i / NX, a = Math.PI * j / NA, d = far(x, a), lift = Math.min(1, Math.max(0, (1.5 - d) / 0.5)) * (0.03 + r() * 0.06), R = RIDGE_H + lift;      // 찢어진 가장자리는 들뜬다
+      let x = -half + len * i / NX, a = Math.PI * j / NA; const d = far(x, a), lift = Math.min(1, Math.max(0, (1.5 - d) / 0.5)) * (0.03 + r() * 0.06), R = RIDGE_H + lift;      // 찢어진 가장자리는 들뜬다
+      if (d < 1) {      // 구멍 안에 든 점은 구멍 둘레로 밀어내 가장자리가 계단처럼 보이지 않게 한다
+        const [hx, ha, rx, ra] = hs.find(([hx, ha, rx, ra]) => Math.hypot((x - hx) / rx, (a - ha) / ra) === d), k = (0.88 + r() * 0.2) / Math.max(d, 0.01);
+        x = Math.min(half, Math.max(-half, hx + (x - hx) * k)); a = Math.min(Math.PI, Math.max(0, ha + (a - ha) * k));
+      }
       pos.push(x, Math.max(0.005, Math.sin(a) * R), z + Math.cos(a) * R);
     }
     for (let i = 0; i < NX; i++) for (let j = 0; j < NA; j++) {
