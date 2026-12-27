@@ -1,6 +1,6 @@
 // 바위 빚기: 늘 같은 모양인지, 세모 사이가 벌어지지 않는지, 폭포를 뚫지 않는지. node tools/test-rock.mjs
 import assert from 'node:assert/strict';
-import { noise, cliffGrain, carve } from '../src/rock-rules.js';
+import { noise, cliffGrain, carve, pillarPush } from '../src/rock-rules.js';
 import { CLIFF, cliffPush } from '../src/garyeong-rules.js';
 
 let lo = 1, hi = -1;
@@ -24,4 +24,6 @@ for (let a = -1.9; a <= 1.9; a += 0.01) for (let y = 0; y < 34; y += 0.4) {
   if (Math.abs(x) < 4.5 && z < CLIFF.z) assert(out < 1e-9, `물줄기 앞으로 ${out}`); if (y < 0.3) assert(Math.abs(out) < 1e-9);
 }
 assert(far > 0.3 && far < 1, `튀어나온 거리 ${far}`);
+// 봉우리와 기둥: 안쪽으로만 파인다 (길·얼굴 바위·화면을 뚫지 않는다)
+for (const seed of [0, 13, 34]) { const push = pillarPush(seed); for (let i = 0; i < 2000; i++) { const x = Math.sin(i) * 4, z = Math.cos(i * 1.7) * 4, y = i % 17, [dx, dy, dz] = push(x, y, z); assert(Math.hypot(x + dx, z + dz) <= Math.hypot(x, z) + 1e-9 && dy === 0); } }
 console.log(`바위 빚기 시험 통과: 바위 결 ${lo.toFixed(2)}~${hi.toFixed(2)}`);
