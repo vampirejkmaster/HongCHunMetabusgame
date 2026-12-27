@@ -9,7 +9,8 @@ import { rangeGeo, skyGeo } from './geumhak.js';
 import { dress } from './nine-dress.js';
 import { farRange } from './far.js';
 import { noise, cliffGrain, pillarPush } from './rock-rules.js';
-import { repaint } from './texture.js';
+import { repaint, textured } from './texture.js';
+import { shoreTile } from './texture-rules.js';
 import { PB, TRAIL, REST, SIGN, STOPS, ITEMS, TREES, SHOTS, PEAKS, NOTES, RIVER, TUNNEL, cutShore, WATER_Y, DECK, IN, OUT, SUN_AZ, REST_EYE, edgeOf, halfOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, dayOf, lampsBy, peakAt, squeeze } from './palbong-rules.js';
 
 const FLOOR = ['#6f9a55', '#7aa55c', '#66904f', '#82a862', '#8aa35c'], SAND = ['#dccba0', '#d3c094', '#e4d4ac'];
@@ -27,18 +28,20 @@ function ground(rand, fine) {
   }));
   const geo = facets(rows, rand, (p) => { for (const o of p) far.push(o[3]); const e = mean(p, 3), z = mean(p, 2), x = Math.abs(mean(p, 0)); return e < 0.7 ? '#a99f80' : z > 0 && x < 30 && e < 7.5 || e < 1.6 ? pick(SAND, rand) : pick(FLOOR, rand); });
   if (!fine) return sift(geo, (y) => Math.max(...y) > WATER_Y + 0.02);
-  const cut = cutShore(geo.attributes.position.array, geo.attributes.color.array, far), out = new THREE.BufferGeometry(); geo.dispose();
+  const all = cutShore(geo.attributes.position.array, geo.attributes.color.array, far), cut = { pos: [], col: [], far: [] }, wide = (x, z) => (z > 0 && Math.abs(x) < 30 ? 6.5 : 2.4), ends = [], out = new THREE.BufferGeometry(); geo.dispose();
+  for (const sandy of [false, true]) { for (let t = 0; t < all.far.length; t += 3) if ((all.far[t] < wide(all.pos[t * 3], all.pos[t * 3 + 2])) === sandy) { cut.pos.push(...all.pos.slice(t * 3, t * 3 + 9)); cut.col.push(...all.col.slice(t * 3, t * 3 + 9)); cut.far.push(...all.far.slice(t, t + 3)); } ends.push(cut.far.length); }
+  out.addGroup(0, ends[0], 0); out.addGroup(ends[0], ends[1] - ends[0], 1);      // 풀밭과 모래밭은 무늬가 다르다
   out.setAttribute('position', new THREE.Float32BufferAttribute(cut.pos, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(cut.col, 3)); out.computeVertexNormals();
-  const [grass, dirt, light, dark, wet] = ['#76a058', '#97935a', '#dfcfa6', '#cdb98c', '#978b6c'].map((c) => new THREE.Color(c)), q = new THREE.Color(), mix = THREE.MathUtils.smoothstep; let i = 0;
+  const [grass, dirt, light, dark, wet] = ['#76a058', '#97935a', '#ecdcb4', '#d8c498', '#a3967a'].map((c) => new THREE.Color(c)), q = new THREE.Color(), mix = THREE.MathUtils.smoothstep; let i = 0;
   return repaint(out, (c, x, y, z) => {      // 풀밭 → 모래 → 젖은 모래가 부드럽게 이어진다
-    const e = cut.far[i++], n = noise(x * 0.35 + 40, 4, z * 0.35 + 40), w = z > 0 && Math.abs(x) < 30 ? 6.5 : 1.7;
+    const e = cut.far[i++], n = noise(x * 0.35 + 40, 4, z * 0.35 + 40), w = wide(x, z);
     c.lerp(q.copy(grass).lerp(dirt, mix(0.7 * noise(x * 0.16 + 40, 2, z * 0.16 + 40) + 0.3 * noise(x * 0.7 + 90, 6, z * 0.7 + 90), 0.5, 0.75)), 0.8);
     c.lerp(q.copy(light).lerp(dark, mix(n, 0.3, 0.7)), 1 - mix(e + (n - 0.5) * 2.4, w - 0.7, w + 0.9)); c.lerp(wet, 0.75 * (1 - mix(e + (n - 0.5) * 0.5, 0.25, 0.95)));
   });
 }
 // 해산굴 겉의 바위 결: 굴 어귀의 테두리는 그대로 두고 바깥으로 울퉁불퉁하게
 function tunnelPush(x, y, z) {
-  const dx = x - TUNNEL.x, dy = y - liftAt(TUNNEL.x, z) + 0.6, r = Math.hypot(dx, dy) || 1, edge = Math.min(1, Math.max(0, Math.min(TUNNEL.from - z, z - TUNNEL.to) / 0.6)), h = cliffGrain(x, y, z), k = edge * (0.55 * h + 1.5 * (noise(x * 0.4 + 60, y * 0.4 + 9, z * 0.4 + 60) - 0.35)) / r;
+  const dx = x - TUNNEL.x, dy = y - liftAt(TUNNEL.x, z) + 0.6, r = Math.hypot(dx, dy) || 1, edge = Math.min(1, Math.max(0, Math.min(TUNNEL.from - z, z - TUNNEL.to) / 0.6)), h = cliffGrain(x, y, z), k = edge * (0.95 * h + 1.3 * (noise(x * 0.4 + 60, y * 0.4 + 9, z * 0.4 + 60) - 0.35)) / r;
   return [dx * k, dy * k, 0, Math.min(1.2, 1 + 0.4 * h)];
 }
 // 해산굴: 둥근 굴을 품은 바위 덩어리. inside: 어두운 굴 벽만
@@ -84,7 +87,7 @@ export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 t
     const domes = [DAWN_SKY, DAY_SKY].map((b, i) => { const m = add(skyGeo(b, true), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false, transparent: i > 0, opacity: 1 - i }), 0, 0, 0, false); m.renderOrder = -4 + i; return m; });
     // ---- 물에 비칠 것들: 땅, 봉우리, 나무, 먼 산. 다 만든 뒤 위아래를 뒤집어 하나 더 둔다
     const mark = g.children.length;
-    const soil = painted(), land = add(D.ground(ground(rand, amount > 0), soil, '#76a058', '#97935a', () => 0), soil, 0, 0, 0, false);
+    const soil = painted(), land = add(D.ground(ground(rand, amount > 0), soil, '#76a058', '#97935a', () => 0), amount ? [soil, textured(painted(), shoreTile)] : soil, 0, 0, 0, false);
     RANGES.forEach((o, i) => {
       const turn = i * 2.1 + 0.9, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({}), 0, 0, 0, false);
       old.dispose(); add(farRange({ d: o.d, low: o.low, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(2, i + 1)].colors[0], shade: 1.1 - 0.25 * i, wide: 17 + i * 3 }), flat({}), 0, 0, 0, false);
@@ -100,8 +103,10 @@ export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 t
     }
     const cave = D.carve(tunnelGeo(rand, false), tunnelPush, amount < 1 ? 4 : 5), moss = new THREE.Color('#5d7a47'); if (amount) repaint(cave, (c, x, y, z) => c.lerp(moss, 0.8 * THREE.MathUtils.smoothstep(y - liftAt(TUNNEL.x, z) + 5 * (noise(x * 0.8 + 60, y * 0.8, z * 0.8 + 60) - 0.5), 5.4, 7.2)));
     add(cave, painted({ side: THREE.DoubleSide }, true), 0, 0, 0);
-    const world = g.children.slice(mark), below = new THREE.Group(); below.scale.y = -1; below.position.y = WATER_Y * 2; for (const m of world) { const c = m.clone(); c.castShadow = c.receiveShadow = false; if (m === land) { c.material = flat({}); if (!amount) c.geometry = sift(land.geometry, (y) => Math.min(...y) > WATER_Y + 0.02); } below.add(c); } g.add(below);
-    add(tunnelGeo(rand, true), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }), 0, 0, 0, false);
+    const world = g.children.slice(mark), below = new THREE.Group(); below.scale.y = -1; below.position.y = WATER_Y * 2; for (const m of world) { const c = m.clone(); c.castShadow = c.receiveShadow = false; if (m === land) { c.material = flat({}); c.geometry = amount ? repaint(land.geometry.clone(), (q) => q.multiplyScalar(0.5).lerp(new THREE.Color('#6d6a55'), 0.3)) : sift(land.geometry, (y) => Math.min(...y) > WATER_Y + 0.02); } below.add(c); } g.add(below);
+    const inner = D.carve(tunnelGeo(rand, true), (x, y, z) => [0, 0, 0, 1], 4), lip = new THREE.Color('#77716a'), dark = new THREE.Color('#1d1b20');
+    if (amount) repaint(inner, (c, x, y, z) => c.copy(lip).lerp(dark, Math.min(1, 0.4 + Math.min(TUNNEL.from - z, z - TUNNEL.to) / 3.6)).multiplyScalar(1 + 0.5 * cliffGrain(x, y, z)));
+    add(inner, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }), 0, 0, 0, false);
     // 강물: 비친 모습 위에 얹은 옅은 물빛
     const water = flowTexture(rand, '#6f9fb4'), film = ribbon(RIVER, ([x]) => halfOf(x) + 0.9, WATER_Y + 0.03, new THREE.MeshBasicMaterial({ map: water, transparent: true, opacity: 0.34, depthWrite: false })); film.renderOrder = 1; const deep = new THREE.Color('#7d92c0'), warm = new THREE.Color('#ffffff');
     // 길과 나무다리
