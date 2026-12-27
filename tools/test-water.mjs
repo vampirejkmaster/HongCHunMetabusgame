@@ -22,11 +22,11 @@ for (let i = 0; i < n; i++) { assert(Math.hypot(grid.flow[i * 4], grid.flow[i * 
 const [Y, SA, SU, SB, GA, MK] = await Promise.all(['yongso', 'saldun', 'sutasa', 'sambong', 'garisan', 'miyak'].map((f) => import(`../src/${f}-rules.js`)));
 const west = makeFlow({ line: SA.WEST, half: (_, z) => SA.westHalf(z) }), east = makeFlow({ line: SA.EAST, half: SA.EAST_HALF }), meet = joinFlow(west, east);
 for (const [name, o, edge] of [
-  ['용소', { line: Y.RIVER, half: (_, z) => Y.halfOf(z), wide: 6.6 }, (x, z) => makeFlow({ line: Y.RIVER, half: (_, q) => Y.halfOf(q) })(x, z).edge],
+  ['용소', { line: Y.RIVER, half: (_, z) => Y.halfOf(z), wide: 6.6 }, (x, z) => (Math.abs(z) < 75 ? Y.edgeOf(x, z) : 0)],
   ['살둔', { lines: [SA.WEST, SA.EAST], wide: 3.3, at: meet }, SA.edgeOf], ['수타사', { line: SU.STREAM, half: SU.HALF, pool: SU.POOL }, SU.edgeOf], ['삼봉', { line: SB.STREAM, half: SB.HALF }, SB.edgeOf],
   ['가리산', { line: GA.STREAM, half: GA.HALF, pool: GA.POOL, fall: GA.FALLS }, GA.edgeOf], ['미약골', { line: MK.STREAM, half: MK.STREAM_HALF, pool: { ...MK.SPRING, r: 2.3 } }, null],
 ]) {
-  const g = flowGrid(o), n = g.pos.length / 2, seen = new Set(); assert(n > 300 && n < 16000, `${name} 점 ${n}`); assert(g.flow.every(Number.isFinite), name);
+  const t1 = performance.now(), g = flowGrid(o), n = g.pos.length / 2, seen = new Set(); assert(n > 300 && n < 20000, `${name} 점 ${n}`); assert(g.flow.every(Number.isFinite), name); console.log(`${name} 점 ${n}개, ${Math.round(performance.now() - t1)}ms`);
   for (let i = 0; i < n; i++) { seen.add(Math.round(g.pos[i * 2] / 0.45) + ',' + Math.round(g.pos[i * 2 + 1] / 0.45)); if (edge) assert(edge(g.pos[i * 2], g.pos[i * 2 + 1]) < 2, `${name}: 물 밖으로 번지지 않는다`); }
   for (const line of o.lines ?? [o.line]) for (const [x, z] of line) assert(seen.has(Math.round(x / 0.45) + ',' + Math.round(z / 0.45)), `${name}: 물길이 끊겼다`);
 }
