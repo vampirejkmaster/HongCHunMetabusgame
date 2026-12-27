@@ -1,6 +1,6 @@
 // 가리산 산책: 저절로 완주되는지, 오르막이 너무 가파르지 않은지, 명소를 5초 넘게 보는지, 정상이 트이는 때가 음악과 맞는지. node tools/test-garisan.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STOPS, ITEMS, TREES, SIGN, VIEW, WELL, REST, FOOT, CRAGS, FALLS, SPRING, STONE, SHOTS, LAKE_Y, IN, TURN, TURNED, OUT, SIT, RANGE_YAW, LAKE_YAW, edgeOf, groundY, liftAt, trailD, nearCamera, openTo, clearOf, createWalk, waterAt, lookOf, panOf, lookEye } from '../src/garisan-rules.js';
+import { TRAIL, STOPS, ITEMS, TREES, SIGN, VIEW, WELL, REST, FOOT, CRAGS, FALLS, SPRING, STONE, SHOTS, LAKE_Y, IN, TURN, TURNED, OUT, SIT, RANGE_YAW, LAKE_YAW, RANGES, FOREST, crestOf, edgeOf, groundY, liftAt, trailD, nearCamera, openTo, clearOf, createWalk, waterAt, lookOf, panOf, lookEye } from '../src/garisan-rules.js';
 import { nearestOn, lengthOf, pointAt, canGaze } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], len = lengthOf(loop);
@@ -43,4 +43,8 @@ assert.equal(r.log.filter((ev) => ev.type === 'item').length, ITEMS.length); ass
 // 음악은 102초에 활짝 트이고 125초까지 넓게 이어지며 166초쯤 잦아든다. 한 곡은 168.4초
 assert(lazy.open > 100 && lazy.open < 102.5, `트임 ${lazy.open}`); assert(w.finished && lazy.t < 168, `한 바퀴 ${lazy.t}초`);
 const v = (o) => waterAt(o.x, o.z).v; assert(v(FOOT) > 0.25 && v(WELL) > 0.1 && v(WELL) < v(FOOT) && v(VIEW) < 0.05 && v(REST) < 0.05);
+// 정상에서 보는 먼 풍경: 가까운 세 산줄기는 호수 쪽에서 물 아래로 낮아지고, 호숫가 숲은 물 밖에 서서 호수로 가는 눈길을 막지 않는다
+for (const o of RANGES.slice(0, 3)) for (let az = -0.6; az <= -0.3; az += 0.05) assert(crestOf(o, az) < LAKE_Y + 4, `산이 호수를 가림 ${o.R} ${az}`);
+assert(FOREST.length > 300, `숲 ${FOREST.length}`); const eye = lookEye(TURNED);
+for (const t of FOREST) { assert(t.y >= LAKE_Y && t.z > -134, `숲이 물에 잠김 ${t.x},${t.z}`); assert(t.y + t.k * 1.5 < eye.y - 0.3 * Math.hypot(t.x - eye.x, t.z - eye.z), `숲이 호수를 가림 ${t.x},${t.z}`); }
 console.log('garisan ok');
