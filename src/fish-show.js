@@ -10,8 +10,8 @@ export function loadFish(id) {
   loading.add(id);
   loadGltf(FISH_FILES[id]).then(({ scene }) => {
     const hang = new THREE.Group(); hang.add(scene); hang.updateMatrixWorld(true);
-    scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    // 마디마다 옆으로 휘는 축(등 쪽)을 뼈 기준으로 바꿔 둔다
+    scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; const m = o.material; m.emissive.set('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; } });
+    // 스스로 조금 빛나게 해서 밤에도 무늬가 보인다. 마디마다 옆으로 휘는 축(등 쪽)을 뼈 기준으로 바꿔 둔다
     const bones = [1, 2, 3].map((i) => { const b = scene.getObjectByName(`spine${i}`); return { b, rest: b.quaternion.clone(), axis: new THREE.Vector3(0, 1, 0).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).invert()) }; });
     scene.position.set(0.045, 0.07, 0); hang.rotation.order = 'YZX';      // 아래턱을 잡은 손이 원점에 오게
     ready.set(id, { hang, bones });
