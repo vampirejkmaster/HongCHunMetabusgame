@@ -5,6 +5,7 @@ import * as R from './farm-rules.js';
 import { FIELD } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
 import { LAND_GRADES } from './estate-rules.js';
+import { RIDGES, RIDGE_H, tornMulch } from './mulch-rules.js';
 
 export { CROPS } from './farm-rules.js';
 
@@ -20,14 +21,25 @@ const M = {
 const SOIL = new THREE.Color('#c4a374');      // 처음 땅: 연한 갈색 (멀칭 뒤 고랑 색이기도 하다)
 const TILLED = new THREE.Color('#a9825a');
 const COMPOST = ['#f4f1e8', '#5c9a3c', '#2b1d14'].map((c) => new THREE.Color(c));   // 흰색 → 초록 → 흑갈색
-const RIDGES = [-1.28, -0.43, 0.43, 1.28];    // 이랑(비닐 두둑)의 z 자리
-const RIDGE_TOP = 0.19;
+const RIDGE_TOP = RIDGE_H - 0.01;
 const SPOTS = RIDGES.flatMap((z) => [-2.1, 0, 2.1].map((x) => [x, z]));   // 옥수수 12포기
 
 const soilGeo = new THREE.BoxGeometry(FIELD.w, 0.3, FIELD.d);
-const ridgeGeo = new THREE.CylinderGeometry(0.3, 0.3, FIELD.w - 0.3, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);   // 눕힌 반원통
+const ridgeGeo = new THREE.CylinderGeometry(RIDGE_H, RIDGE_H, FIELD.w - 0.3, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);   // 눕힌 반원통
 const rockGeo = new THREE.DodecahedronGeometry(0.2, 0);
 const weedGeo = new THREE.ConeGeometry(0.16, 0.46, 5);
+
+// 동물이 망가뜨린 멀칭: 찢어진 비닐과 그 밑으로 드러난 흙 두둑. 두더지는 파 올린 흙더미도 남긴다. 모양은 동물마다 한 번만 만들어 모든 밭이 나눠 쓴다
+const torn = {}, tornMat = M.mulch.clone(), moundMat = mat('#8a6242'), pitMat = mat('#2b1d14'), moundGeo = new THREE.SphereGeometry(0.34, 9, 6), pitGeo = new THREE.CircleGeometry(0.13, 9).rotateX(-Math.PI / 2);
+tornMat.side = THREE.DoubleSide;
+function buildTorn(kind) {
+  const g = new THREE.Group(), put = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const t = torn[kind] ??= (() => { const d = tornMulch(kind, FIELD.w - 0.3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3)); geo.setIndex(d.index); geo.computeVertexNormals(); return { geo, holes: d.holes }; })();
+  put(t.geo, tornMat, 0, 0, 0);
+  for (const z of RIDGES) put(ridgeGeo, moundMat, 0, 0, z).scale.set(0.99, 0.86, 0.86);
+  if (kind === 'mole') t.holes.forEach(({ x, z }, i) => { if (i % 2 === (i >> 1) % 2) { put(moundGeo, moundMat, x, 0.2, z).scale.y = 0.75; put(pitGeo, pitMat, x, 0.462, z); } });
+  return g;
+}
 
 // 넓은 밭 하나의 흙·이랑·돌·풀. 내 밭과 이웃 밭이 함께 쓴다. group 의 원점은 밭 윗면 가운데
 export function buildField(plot = 0) {
@@ -37,7 +49,7 @@ export function buildField(plot = 0) {
   const mulch = new THREE.Group();
   for (const z of RIDGES) {
     const r = new THREE.Mesh(ridgeGeo, M.mulch);
-    r.position.set(0, 0, z); r.scale.y = 0.65; r.castShadow = r.receiveShadow = true; r.userData.plot = plot;
+    r.position.set(0, 0, z); r.castShadow = r.receiveShadow = true; r.userData.plot = plot;
     mulch.add(r);
   }
   const litter = new THREE.Group();
@@ -49,12 +61,13 @@ export function buildField(plot = 0) {
     w.userData = { plot, kind: 'pullweed' }; grass.add(w);
   }
   group.add(soil, mulch, litter, grass);
-  let seed = null;
+  let seed = null, ruin = null, ruinKind = null;
   return {
     group, meshes: [soil, ...mulch.children, ...grass.children],
     litter, grass,
-    // wild: 돌·풀이 보인다. 반환값: 돌·풀을 새로 놓았으면 true
-    look(wild, covered, litterSeed) {
+    // pest: 멀칭을 망가뜨린 동물(없으면 null). wild: 돌·풀이 보인다. 반환값: 돌·풀을 새로 놓았으면 true
+    look(wild, covered, litterSeed, pest = null) {
+      if (pest !== ruinKind) { if (ruin) group.remove(ruin); ruin = pest && buildTorn(pest); if (ruin) group.add(ruin); ruinKind = pest; }
       litter.visible = wild; mulch.visible = covered;
       if (!wild || seed === litterSeed) return false;
       seed = litterSeed;
@@ -326,8 +339,8 @@ export function createFarm(scene, onChange, onWeeds) {
       const p = state.plots[v.i];
       const ph = R.phaseOf(p, t);
       if (!own) { setCrop(v, -1, null); continue; }
-      const covered = p.mulch !== null && !R.mulchBroken(p, t);
-      if (v.field.look(ph === 'wild', covered, p.seed)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
+      const broken = p.mulch !== null && R.mulchBroken(p, t), covered = p.mulch !== null && !broken;
+      if (v.field.look(ph === 'wild', covered, p.seed, broken ? p.pest : null)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
         for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.kind !== 'pullweed' && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
         meshes.push(...v.field.litter.children);
       }
