@@ -11,7 +11,7 @@ export function rangeRows({ crest, d, low, seed = 0, wide = 17, cz = -10 }, N = 
     const t = j / M, row = []; rows.push(row);
     for (let i = 0; i <= N; i++) {
       const az = i % N / N * 6.2832 - Math.PI, top = crest(az) + (j === M ? 0.9 * (wave(az, 0, d / 2.6, seed + 9) - 0.5) : 0), r = d - 12 * (1 - t) - 2 * (1 - t) * Math.min(1, spur(az, t));      // 이음매는 등 뒤(남쪽)에 둔다
-      const light = Math.max(-1, Math.min(1, (spur(az + step, t) - spur(az - step, t)) * 1.5 + 0.35 * (spur(az, t) - 0.7)));
+      const light = Math.max(-1, Math.min(1, (spur(az + step, t) - spur(az - step, t)) * 2.8 + 0.5 * (spur(az, t) - 0.7)));
       row.push([Math.sin(az) * r, low + (top - low) * t, cz - Math.cos(az) * r, t, light]);
     }
   }

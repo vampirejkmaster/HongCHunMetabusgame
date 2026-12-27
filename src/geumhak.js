@@ -97,7 +97,7 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
     RANGES.forEach((o, i) => {
       const turn = i * 1.7 + 0.6, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
-      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1 - 0.22 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 2 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1.1 - 0.25 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 2 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     });
     const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9a271'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
     // 지는 해와 햇무리, 구름
@@ -119,7 +119,7 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     }
     if (amount) {      // 가까운 나무는 촘촘하게, 먼 나무는 성기게. 언덕에 앉힌 둥근 잎 덩이
       const crowns = woods.map((list) => list.map((t) => ({ x: t.x, y: FLOOR_Y + woodHill(t.x, t.z) + t.s[0] * 0.3, z: t.z, s: [t.s[0] * 1.12, t.s[0] * 1.05, t.s[0] * 1.12] })));
-      ['#5d8050', '#72904f', '#4c6f50'].forEach((c, i) => [0, 1].forEach((far) => many(crownGeo(i * 5 + far * 2 + 1, far ? 1 : 2), flat(leafy({ color: c })), crowns[i].filter((t) => (t.z < -84) === !!far), false)));
+      ['#5d8050', '#72904f', '#4c6f50'].forEach((c, i) => [0, 1].forEach((far) => many(crownGeo(i * 5 + far * 2 + 1, far || amount < 1 ? 1 : 2), flat(leafy({ color: c })), crowns[i].filter((t) => (t.z < -84) === !!far), false)));
     } else ['#4f6d4a', '#5c7848', '#46604a'].forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), flat({ color: c }), woods[i], false));
     for (let n = 0; n < 400 && houses.length < 26; n++) {
       const u = (rand() - 0.62) * 1.0, v = -0.5 + (rand() - 0.5) * 0.66, [x, z] = toLand(u, v); if (lobeOf(u, v) !== 'village' || bankOf(u, v) < 0.24 || houses.some((h) => Math.hypot(h.x - x, h.z - z) < 4.2)) continue;

@@ -22,7 +22,8 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 | 땅·흙길·나무판의 무늬 | 코드로 그린 무늬 | `src/texture.js`의 `textured(재질, 무늬)`. 무늬는 부르지 않고 이름만 넘긴다(`groundTile()`이 아니라 `groundTile`. 그림을 한 번만 만들어 함께 쓴다): `src/texture-rules.js`의 `groundTile`·`pathTile`·`woodTile`, 땅은 `groundUv(geo, 5)`로 자리를 잡는다 |
 | 큰 얼룩(흙·이끼·젖은 자국) | 꼭짓점 색 | `repaint(geo, paint)`. 자리 계산은 `*-rules.js`에 둔다(`soilAt`, `cliffStain`) |
 | 게임 건물 | 규칙으로 짓기(프로시저럴 모델링) | 기와집은 `src/house-rules.js`의 `houseFaces(설계)`, 평평한 지붕의 건물은 `src/town-rules.js`의 `TOWN`에 설계와 색을 적고 `src/house.js`의 `townModel(id)`. 겉 크기는 `src/solids.js`에 맞추고 `tools/test-house.mjs`·`tools/test-town.mjs`로 확인한다. 밤 불빛과 쌓인 눈은 저절로 붙는다(`houseLook`). 품질 `낮음`에는 상자로 된 옛 모습을 남긴다. 사진은 `compare.mjs home`(또는 `school`·`coop`·`terminal`·`chicken`·`office`·`estate`·`bzoffice`·`gmoffice`)이고 `--hour 21`, `--season winter`로 밤과 겨울을 찍는다 |
-| 멀리 내려다보이는 물, 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 금학산 강, 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
+| 멀리 보이는 산줄기, 내려다본 숲과 땅 | 꼭짓점 색으로 칠한 빛과 그늘 + 잎 무늬 | `src/far.js`의 `farRange`·`crownGeo`·`farLand`(금학산). 모양은 앞의 물을 덮지 않게 제자리 안에서만 움직인다 |
+| 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
 
 - 9경의 새 구역은 `src/nine-dress.js`의 `dress({ g, many, loop })`를 먼저 쓴다. 돌·땅·길·나무·물을 한 번에 다루고 `낮음`도 나눠 준다. 구역의 `rand`를 더 부르면 돌과 꽃의 자리가 달라지므로 부르지 않는다.
 - 새 라이브러리·그림·지도 자료를 넣지 않는다. 흐름과 결은 이미 있는 물길·바위 자리로 계산한다.
