@@ -1,5 +1,5 @@
 // 🌊 물 흐름 지도(플로우맵)의 계산: 자리마다 물이 가는 쪽과 빠르기, 흰 물거품, 깊이. THREE·화면을 쓰지 않는다 (시험: node tools/test-water.mjs)
-import { nearestOn, pointAt } from './nine-walk.js';
+import { nearestOn } from './nine-walk.js';
 
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -8,8 +8,8 @@ const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))
 export function makeFlow({ line, half, pool = null, fall = null, rocks = [], shelf = pool ? 3.5 : 1.6 }) {
   const halfAt = typeof half === 'function' ? half : () => half;
   return (x, z) => {
-    const { d, s } = nearestOn(line, x, z), half = halfAt(x, z), { yaw } = pointAt(line, s), k = Math.max(0.12, 1 - 0.85 * (d / half) ** 2);
-    let vx = Math.sin(yaw) * k, vz = Math.cos(yaw) * k, edge = d - half, foam = 0;
+    const { d, dx: lx, dz: lz } = nearestOn(line, x, z), half = halfAt(x, z), k = Math.max(0.12, 1 - 0.85 * (d / half) ** 2);
+    let vx = lx * k, vz = lz * k, edge = d - half, foam = 0;
     if (pool) {
       const e = Math.hypot(x - pool.x, z - pool.z) - pool.r, inside = 1 - ramp(-2, 1.5, e);
       vx *= 1 - 0.7 * inside; vz *= 1 - 0.7 * inside; edge = Math.min(edge, e);       // 깊은 소에서는 느리다
@@ -19,8 +19,9 @@ export function makeFlow({ line, half, pool = null, fall = null, rocks = [], she
       }
     }
     foam = Math.max(foam, 0.3 * ramp(-0.5, 0.1, edge));
-    for (const o of rocks) {                                                           // 바위에 부딪히면 옆으로 돌아간다 (원기둥을 도는 물)
-      const dx = x - o.x, dz = z - o.z, r = Math.hypot(dx, dz) || 1e-6; if (r > o.r * 4) continue;
+    if (edge < 2) for (const o of rocks) {      // 물 밖의 점은 그리지 않으므로 바위를 보지 않는다
+                                                              // 바위에 부딪히면 옆으로 돌아간다 (원기둥을 도는 물)
+      const dx = x - o.x, dz = z - o.z; if (dx * dx + dz * dz > o.r * o.r * 16) continue; const r = Math.hypot(dx, dz) || 1e-6;
       const v = Math.hypot(vx, vz) || 1e-6, along = (dx * vx + dz * vz) / v, side = Math.abs(dx * vz - dz * vx) / v, q = (o.r / Math.max(r, o.r)) ** 2, n = (vx * dx + vz * dz) / r;
       const wake = ramp(-1.6, -0.9, along / o.r) * (1 - ramp(0.8, 3.8, along / o.r)) * (1 - ramp(0.7, 1.4, side / o.r));
       foam = Math.max(foam, 0.75 * wake * Math.min(1, v * 1.4));
