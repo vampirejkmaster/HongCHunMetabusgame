@@ -10,7 +10,7 @@ export function tileNoise(seed, fx, fy) {
   return (u, v) => { const x = (u - Math.floor(u)) * fx, y = (v - Math.floor(v)) * fy, i = Math.floor(x), j = Math.floor(y), a = s(x - i), b = s(y - j), at = (p, q) => g[(q % fy) * fx + p % fx]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; };
 }
 const srgb = (x) => { const v = Math.min(1, Math.max(0, x / GAIN)); return Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); };
-function canvas(w, h, paint) {
+export function canvas(w, h, paint) {
   const px = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.set(paint((x + 0.5) / w, (y + 0.5) / h), (y * w + x) * 4);
   return {
     // 점 하나를 c 배율 쪽으로 k 만큼 물들인다. 가장자리를 넘으면 반대쪽에 찍는다
@@ -62,4 +62,24 @@ export function paveTile(N = 256) {
     const row = Math.floor(v * 8), x = u * 4 + (row % 2) * 0.5, i = Math.floor(x) % 4, fx = x - Math.floor(x), fy = v * 8 - row, gap = Math.min(ramp(0.01, 0.06, Math.min(fx, 1 - fx)), ramp(0.02, 0.11, Math.min(fy, 1 - fy)));
     const k = (tone[row * 4 + i] + 0.1 * (a(u, v) - 0.5) + 0.1 * (d(u, v) - 0.5)) * (0.6 + 0.4 * gap); return [k, k * 0.99, k * 0.97, 1];
   }).out();
+}
+// 멀리서 본 숲: 크고 작은 잎 덩이가 밝고 어둡게 모여 있다
+export function canopyTile(N = 128) {
+  const rand = random(83), a = tileNoise(61, 6, 6), b = tileNoise(62, 17, 17), d = tileNoise(63, 44, 44);
+  const c = canvas(N, N, (u, v) => { const k = 0.5 + 0.36 * a(u, v) + 0.42 * b(u, v) + 0.2 * d(u, v); return [k, k, k * 0.96, 1]; });
+  for (let i = 0; i < 260; i++) { const g = rand() < 0.5 ? 1.22 : 0.62; speck(c, rand() * N, rand() * N, 1 + rand() * 1.8, 1 + rand() * 1.2, rand() * 3, [g, g, g * 0.92], 0.4); }
+  return c.out();
+}
+// 내려다본 강물: u 는 강의 폭, v 는 흐르는 쪽. 가운데는 하늘빛이 밝고, 잔물결 사이로 노을빛이 반짝인다. 물가는 짙다
+export function riverTile(w = 128, h = 256) {
+  const a = tileNoise(64, 3, 5), b = tileNoise(65, 7, 26), d = tileNoise(66, 18, 74);
+  return canvas(w, h, (u, v) => {
+    const mid = ramp(0, 0.42, Math.min(u, 1 - u)), k = 0.66 + 0.24 * mid + 0.2 * (a(u, v) - 0.5) + 0.26 * (b(u, v) - 0.5), wink = ramp(0.6, 0.8, 0.55 * d(u, v) + 0.45 * b(u, v)) * mid;
+    return [k * 0.98 + 0.62 * wink, k + 0.36 * wink, k * 1.03 + 0.1 * wink, 1];
+  }).out();
+}
+// 강가 모래톱: 안쪽은 젖어 짙고, 바깥은 들쭉날쭉 풀밭으로 사라진다(투명도)
+export function shoreTile(w = 128, h = 256) {
+  const a = tileNoise(67, 5, 9), b = tileNoise(68, 26, 60), e = tileNoise(69, 4, 14);
+  return canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = (0.86 + 0.16 * a(u, v) + 0.16 * b(u, v)) * (1 - 0.3 * ramp(0.36, 0.5, side)); return [k, k * 0.99, k * 0.96, ramp(0.05, 0.26, side + (e(u, v) - 0.5) * 0.24) * ramp(0, 0.12, side)]; }).out();
 }

@@ -5,6 +5,11 @@ import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { ROCKS, facets, pick, mean, softDot } from './garyeong.js';
 import { dress } from './nine-dress.js';
+import { farRange, farLand, crownGeo, leafy } from './far.js';
+import { tileTexture, repaint } from './texture.js';
+import { noise } from './rock-rules.js';
+import { GAIN, riverTile, shoreTile, roofTile } from './texture-rules.js';
+import { NOIL, noilTile, woodHill } from './noil-rules.js';
 import { GH, TRAIL, REST, STONE, ROCK, SIGN, STOPS, ITEMS, TREES, BOUGHS, SHOTS, RIVER, RIVER_Y, FLOOR_Y, DRAW, TILT, SUN_AZ, LAMPS, LAMPED, GLOW, GLOWED, groundY, liftAt, trailD, nearCamera, clearOf, toLand, toDisc, wideAt, bankOf, lobeOf, createWalk, waterAt, lookOf, lookEye, drawOf, tiltOf, duskOf } from './geumhak-rules.js';
 
 const FLOOR = ['#8d8450', '#97894f', '#a08a55', '#857d4a', '#a3925c'], CLIFF = ['#8a7d6c', '#7d7263', '#96866f'], SLOPE = ['#5f7048', '#6b7a4c', '#566641'];
@@ -20,6 +25,28 @@ function valley(rand) {
   const rows = []; for (let j = 0; j <= 84; j++) rows.push(Array.from({ length: 105 }, (_, i) => { const x = (i - 52) * 4 + (rand() - 0.5) * 1.6, z = -34 - j * 2.4 + (rand() - 0.5) * 1.2; return [x, FLOOR_Y, z]; }));
   const FIELDS = ['#d9b45c', '#cfa552', '#e2c06a', '#b9a955', '#c79a4c'], WOOD = ['#4c6a4c', '#456148', '#547050'], EDGE = ['#6d7a4d', '#76804f', '#647249'];
   return facets(rows, rand, (p) => { const [u, v] = toDisc(mean(p, 0), mean(p, 2)), lobe = lobeOf(u, v); return bankOf(u, v) < 0.2 ? pick(['#dcc394', '#d3b888'], rand) : lobe === 'village' ? pick(FIELDS, rand) : lobe ? pick(WOOD, rand) : pick(EDGE, rand); });
+}
+// 품질 보통·높음의 강가: 숲이 앉은 언덕과 마을 땅
+function woodland() {
+  const rows = [];
+  for (let j = 0; j <= 76; j++) rows.push(Array.from({ length: 121 }, (_, i) => { const x = (i - 60) * 3.5, z = -34 - j * 2.6, [u, v] = toDisc(x, z), bank = bankOf(u, v), hill = woodHill(x, z, bank); return [x, FLOOR_Y + hill * 0.92, z, lobeOf(u, v) === 'village' ? '#b9a566' : bank < 0.2 ? '#7d7a4e' : '#33482f']; }));
+  return farLand(rows);
+}
+// 노일마을의 농가: 회벽에 나무 기둥, 창호문과 마루, 추녀가 살짝 들린 기와지붕. 앞이 +z, 단위 m
+let noil = null;      // 논밭 무늬. 집 자리가 늘 같아 한 번만 만든다
+function cottage() {
+  const pos = [], col = [], c = new THREE.Color(), quad = (a, b, d, e, hex, k = 1) => { c.set(hex).multiplyScalar(k); for (const p of [a, b, d, a, d, e]) { pos.push(...p); col.push(c.r, c.g, c.b); } };
+  const box = (x0, x1, y0, y1, z0, z1, hex) => { quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], hex); quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], hex, 0.72); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], hex, 0.86); quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], hex, 1.05); };
+  box(-1.42, 1.42, 0, 0.2, -1, 1.12, '#a89c88'); box(-1.25, 1.25, 0.2, 1.32, -0.85, 0.75, '#efdfc4');
+  for (const x of [-1.25, -0.42, 0.42, 1.15]) box(x, x + 0.1, 0.2, 1.32, 0.75, 0.79, '#6b4a34');
+  box(-0.3, 0.42, 0.24, 1.1, 0.75, 0.78, '#8a6244'); box(-1.02, -0.55, 0.5, 1.05, 0.75, 0.78, '#fff0cf'); box(0.62, 1.05, 0.5, 1.05, 0.75, 0.78, '#fff0cf'); box(-0.42, 1.25, 0.2, 0.32, 0.79, 1.06, '#9a7450');
+  const roof = new THREE.BufferGeometry(), rp = [], rc = [], uv = [], E = [[-1.72, 1.36, 1.22], [1.72, 1.36, 1.22], [1.72, 1.36, -1.22], [-1.72, 1.36, -1.22]], M = [[0, 1.24, 1.26], [1.76, 1.24, 0], [0, 1.24, -1.26], [-1.76, 1.24, 0]], T = [[-0.95, 2.2, 0], [0.95, 2.2, 0]];
+  const face = (list, k, u, dir) => { for (let i = 1; i < list.length - 1; i++) for (const p of [list[0], list[i], list[i + 1]]) { rp.push(...p); rc.push(k, k, k); uv.push(p[u] / 0.62, (p[1] - 1.24) / 0.3 * dir); } };
+  face([M[0], E[1], T[1], T[0], E[0]], 1.08, 0, 1); face([M[1], E[2], T[1], E[1]], 0.72, 2, 1); face([M[2], E[3], T[0], T[1], E[2]], 0.8, 0, 1); face([M[3], E[0], T[0], E[3]], 0.94, 2, 1);
+  for (const [a, b] of [[E[0], E[1]], [E[1], E[2]], [E[3], E[0]]]) { const m = M[a === E[0] ? 0 : a === E[1] ? 1 : 3], low = (p) => [p[0] * 0.97, p[1] - 0.13, p[2] * 0.97]; quad(low(a), low(m), m, a, '#5a4030'); quad(low(m), low(b), b, m, '#5a4030'); }      // 처마 끝
+  box(-1, 1, 2.16, 2.26, -0.05, 0.05, '#5d5650');
+  const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  roof.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); roof.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); roof.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return { body, roof };
 }
 // 멀리 겹겹이 선 산줄기 한 겹
 export function rangeGeo({ d, y, amp, colors, low = FLOOR_Y - 2 }, rand, turn) {
@@ -61,16 +88,26 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D, rock = D.rock('#9b8f80'), wood = D.wood(makeMat('#8a6240')), dodeca = (n) => D.stone(n), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
     // 멀리 있는 것은 해와 상관없이 정해진 빛깔로 칠하고, 날이 저물면 함께 어두워진다
     const lift = (n) => ({ polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 * n }), far = [], flat = (o = {}) => { const m = new THREE.MeshBasicMaterial({ fog: false, ...o }); far.push([m, m.color.clone()]); return m; }, night = new THREE.Color('#aaa2cc'), white = new THREE.Color('#ffffff'), tint = new THREE.Color();
-    const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); add(land, soil, 0, 0, 0, false); add(valley(rand), flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+    const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); 
+    if (amount) {      // 정상은 세모 얼룩 대신 풀과 마른 흙, 드러난 바위가 부드럽게 섞인다
+      const turf = new THREE.Color('#8f8648'), dirt = new THREE.Color('#a5875c'), bare = new THREE.Color('#948a7c'), q = new THREE.Color();
+      repaint(land, (c, x, y, z) => { const k = y < -4 ? 0 : Math.max(Math.min(1, Math.max(0, (y - 6.4) / 1.6)), Math.min(1, Math.max(0, (-25 - z) / 3))); if (k) c.lerp(q.copy(turf).lerp(dirt, THREE.MathUtils.smoothstep(noise(x * 0.3 + 9, 3, z * 0.3), 0.35, 0.7)).lerp(bare, 0.8 * THREE.MathUtils.smoothstep(noise(x * 0.45, 8, z * 0.45), 0.58, 0.72)), 0.9 * k); });
+    }
+    add(land, soil, 0, 0, 0, false); if (amount) for (let i = 2 * 85 * 105 + 4 * 84 * 104; i > 0; i--) rand();      // valley 가 쓰는 만큼 넘겨, 뒤에 놓는 돌과 갈대의 자리를 품질과 상관없이 같게 둔다
+    add(amount ? woodland() : valley(rand), flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
-    RANGES.forEach((o, i) => add(rangeGeo(o, rand, i * 1.7 + 0.6), flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false));
+    RANGES.forEach((o, i) => {
+      const turn = i * 1.7 + 0.6, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1.1 - 0.25 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 1 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+    });
     const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9a271'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
     // 지는 해와 햇무리, 구름
     const sprite = (rgb, w, h, o, order = -1) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(rgb), transparent: true, depthWrite: false, fog: false, opacity: o })); m.scale.set(w, h, 1); m.renderOrder = order; g.add(m); return m; }, put = (m, az, d, y) => m.position.set(Math.sin(az) * d, y, -10 - Math.cos(az) * d);
     const halo = sprite('255,214,140', 190, 120, 0.8), disc = add(new THREE.CircleGeometry(8, 40), new THREE.MeshBasicMaterial({ color: '#fff0c4', fog: false, transparent: true, depthWrite: false }), 0, 0, 0, false); disc.renderOrder = -1;
     const clouds = Array.from({ length: 11 }, (_, i) => { const m = sprite(i % 3 ? '255,206,170' : '214,150,160', 60 + rand() * 60, 5 + rand() * 6, 0.8); m.userData = { az: (i - 5) * 0.3 + rand() * 0.2, y: 34 + rand() * 60 }; return m; });
     // 강: 옅은 저녁빛 물 위에, 그린 만큼 금빛이 이어진다
-    const water = flowTexture(rand, '#a9b2cc'); ribbon(RIVER, ([x, z]) => wideAt(x, z), RIVER_Y, flat({ map: water, ...lift(1) }));
+    const plainWater = flowTexture(rand, '#a9b2cc'), water = amount ? tileTexture(riverTile) : plainWater, wash = (c) => new THREE.Color(c).multiplyScalar(GAIN); ribbon(RIVER, ([x, z]) => wideAt(x, z), RIVER_Y, flat({ map: water, ...(amount && { color: wash('#a9b2cc') }), ...lift(1) }));
+    if (amount) ribbon(RIVER, ([x, z]) => wideAt(x, z) * 1.9, RIVER_Y - 0.2, flat({ map: tileTexture(shoreTile), color: wash('#dcc394'), transparent: true, depthWrite: false, ...lift(0.7) })).renderOrder = -1;
     const edge = document.createElement('canvas'); edge.width = 64; edge.height = 1; { const x = edge.getContext('2d'), l = x.createLinearGradient(0, 0, 64, 0); l.addColorStop(0, 'rgba(255,205,90,0)'); l.addColorStop(0.5, 'rgba(255,214,110,.85)'); l.addColorStop(1, 'rgba(255,205,90,0)'); x.fillStyle = l; x.fillRect(0, 0, 64, 1); }
     const shine = flowTexture(rand, '#ffcf55'), gold = ribbon(RIVER, ([x, z]) => wideAt(x, z), RIVER_Y + 0.2, new THREE.MeshBasicMaterial({ map: shine, fog: false, ...lift(2) })), glow = ribbon(RIVER, ([x, z]) => wideAt(x, z) * 2.6, RIVER_Y + 0.4, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(edge), transparent: true, depthWrite: false, fog: false, ...lift(3) })), tip = sprite('255,244,200', 13, 13, 1, 5);
     // 건너 숲과 산자락의 나무, 강가 마을과 논둑
@@ -79,14 +116,22 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
       const x = (rand() - 0.5) * 300, z = -50 - rand() * 150, [u, v] = toDisc(x, z), lobe = lobeOf(u, v), bank = bankOf(u, v), far = Math.hypot(u, v);
       if (bank < 0.17 || lobe === 'village' && rand() < 0.985 || !lobe && rand() < 0.35 || groundY(x, z) > FLOOR_Y - 1) continue;
       const k = (1.5 + rand() * 1.3) * (lobe ? 1 : Math.min(2, 0.6 + 0.5 * far)), hill = lobe === 'wood' ? 5 * Math.min(1, (bank - 0.17) / 0.25) : Math.min(16, Math.max(0, bank - 0.2) * 9);
-      woods[n % 3].push({ x, y: FLOOR_Y + hill + k * 0.4, z, s: [k, k * 1.1 + hill * 0.55, k], r: n });
+      woods[n % 3].push({ bank, x, y: FLOOR_Y + hill + k * 0.4, z, s: [k, k * 1.1 + hill * 0.55, k], r: n });
     }
-    ['#4f6d4a', '#5c7848', '#46604a'].forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), flat({ color: c }), woods[i], false));
+    if (amount) {      // 가까운 나무는 촘촘하게, 먼 나무는 성기게. 언덕에 앉힌 둥근 잎 덩이
+      const crowns = woods.map((list) => list.map((t) => ({ x: t.x, y: FLOOR_Y + woodHill(t.x, t.z, t.bank) + t.s[0] * 0.3, z: t.z, s: [t.s[0] * 1.12, t.s[0] * 1.05, t.s[0] * 1.12] })));
+      ['#5d8050', '#72904f', '#4c6f50'].forEach((c, i) => [0, 1].forEach((far) => many(crownGeo(i * 5 + far * 2 + 1, far || amount < 1 ? 1 : 2), flat(leafy({ color: c })), crowns[i].filter((t) => (t.z < -84) === !!far), false)));
+    } else ['#4f6d4a', '#5c7848', '#46604a'].forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), flat({ color: c }), woods[i], false));
     for (let n = 0; n < 400 && houses.length < 26; n++) {
       const u = (rand() - 0.62) * 1.0, v = -0.5 + (rand() - 0.5) * 0.66, [x, z] = toLand(u, v); if (lobeOf(u, v) !== 'village' || bankOf(u, v) < 0.24 || houses.some((h) => Math.hypot(h.x - x, h.z - z) < 4.2)) continue;
       const r = rand() * 0.6 - 0.3; houses.push({ x, y: FLOOR_Y + 0.8, z, s: [2.6, 1.6, 2], r }); roofs.push({ x, y: FLOOR_Y + 2.1, z, s: [2.1, 1.1, 1.7], r: r + Math.PI / 4 }); windows.push([x, FLOOR_Y + 3, z + 3.2]);
     }
-    many(new THREE.BoxGeometry(1, 1, 1), flat({ color: '#f0dcc0' }), houses, false); [['#b5563f', 0], ['#5f7396', 1], ['#8a5a44', 2]].forEach(([c, k]) => many(new THREE.ConeGeometry(1, 1, 4), flat({ color: c }), roofs.filter((_, i) => i % 3 === k), false));
+    const TILES = [['#b5563f', 0], ['#5f7396', 1], ['#8a5a44', 2]];
+    if (amount) {
+      const { body, roof } = cottage(), own = houses.map((h) => ({ ...h, y: FLOOR_Y + 0.1, s: [1.06, 1.12, 1.06] })); noil ??= () => noilTile(houses);
+      many(body, flat({ vertexColors: true, side: THREE.DoubleSide }), own, false); TILES.forEach(([c, k]) => many(roof, flat({ map: tileTexture(roofTile), vertexColors: true, color: wash(c).lerp(new THREE.Color('#8d8078'), 0.3), side: THREE.DoubleSide }), own.filter((_, i) => i % 3 === k), false));
+      const plots = new THREE.PlaneGeometry(NOIL.w, NOIL.d).rotateX(Math.PI / 2); add(plots, flat({ map: tileTexture(noil), color: wash('#ffffff'), transparent: true, depthWrite: false, side: THREE.DoubleSide, ...lift(0.4) }), NOIL.x, FLOOR_Y + 0.08, NOIL.z, false).renderOrder = -1;
+    } else { many(new THREE.BoxGeometry(1, 1, 1), flat({ color: '#f0dcc0' }), houses, false); TILES.forEach(([c, k]) => many(new THREE.ConeGeometry(1, 1, 4), flat({ color: c }), roofs.filter((_, i) => i % 3 === k), false)); }
     // 저녁 불빛: 앞에서부터 차례로 켜진다. 마을 창문과, 태극을 따라 이어지는 강둑의 등
     const lampSet = (list, size) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); const m = new THREE.Points(geo, new THREE.PointsMaterial({ map: softDot('255,206,110'), size, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.renderOrder = 6; geo.setDrawRange(0, 0); g.add(m); return { list, geo, m }; };
     const homes = lampSet(windows, 6.5), cores = lampSet(windows, 3), banks = lampSet(RIVER.filter(([x, z], i) => { const [u, v] = toDisc(x, z); return i % 2 === 0 && Math.hypot(u, v) < 1.06; }).flatMap(([x, z], i, all) => { const [a, b] = all[Math.min(i + 1, all.length - 1)], [c, d] = all[Math.max(0, i - 1)], l = Math.hypot(a - c, b - d) || 1, w = wideAt(x, z) * 1.35; return [-1, 1].map((q) => [x - (b - d) / l * w * q, RIVER_Y + 1, z + (a - c) / l * w * q]); }), 4.5);
