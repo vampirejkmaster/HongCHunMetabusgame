@@ -49,7 +49,7 @@ function rangeGeo({ colors, ...o }, rand) {
   return facets([crest, mid, foot], rand, () => pick(colors, rand));
 }
 export const GARISAN = {      // ownSeason: 달력의 계절과 상관없이 늘 봄
-  id: 'garisan', name: '가리산', button: '🌸 홍천 9경 가리산', at: GA, stops: STOPS, items: ITEMS, createWalk, waterAt, liftAt, ground: groundY,
+  id: 'garisan', name: '가리산', button: '🌸 홍천 9경 가리산', at: GA, stops: STOPS, items: ITEMS, createWalk, short: { tells: 4, time: '약 1분 20초' }, waterAt, liftAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.17, face: { x: REST.x + 4, z: REST.z - 12 }, pose: () => 'stand', music: './assets/music/garisan.mp3', flow: 1.8, ownSeason: true,
   shot(w) {
     const s = w?.stood; if (s && SHOTS[s.i]) return SHOTS[s.i](s.t);

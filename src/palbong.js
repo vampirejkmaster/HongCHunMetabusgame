@@ -66,7 +66,7 @@ function fit(eye) {
 }
 
 export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 true · notes(): 이번에 울릴 음
-  id: 'palbong', name: '팔봉산', button: '🌄 홍천 9경 팔봉산', at: PB, stops: STOPS, items: ITEMS, createWalk, waterAt, liftAt, ground: groundY,
+  id: 'palbong', name: '팔봉산', button: '🌄 홍천 9경 팔봉산', at: PB, stops: STOPS, items: ITEMS, createWalk, short: { tells: 3, time: '약 1분 20초' }, waterAt, liftAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.17, face: { x: REST.x, z: REST.z - 12 }, music: './assets/music/palbong.mp3', flow: 1.1, ownSeason: true,
   shot(w) {
     const s = w?.stood; if (s && SHOTS[s.i]) { const o = SHOTS[s.i](s.t); return { ...o, eye: fit(o.eye) }; }

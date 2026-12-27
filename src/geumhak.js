@@ -72,7 +72,7 @@ export function skyGeo(BANDS = DUSK_SKY, twin = false) {      // twin: 지평선
 const wide = (eye, k) => (innerWidth > innerHeight ? { ...eye, pitch: eye.pitch - 0.14 * k, fov: eye.fov + (56 - eye.fov) * k } : eye);
 let pen = 0;      // 손가락으로 그린 만큼 0~1. 그리지 않아도 물길은 저절로 이어진다
 export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 짧은 변 = 1)
-  id: 'geumhak', name: '금학산', button: '🌅 홍천 9경 금학산', at: GH, stops: STOPS, items: ITEMS, createWalk, waterAt, liftAt, ground: groundY,
+  id: 'geumhak', name: '금학산', button: '🌅 홍천 9경 금학산', at: GH, stops: STOPS, items: ITEMS, createWalk, short: { tells: 4, time: '약 1분 20초' }, waterAt, liftAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.17, face: { x: REST.x, z: REST.z - 12 }, pose: () => 'stand', music: './assets/music/geumhak.mp3', flow: 1.2, ownSeason: true,
   shot(w) {
     const s = w?.stood; if (s && SHOTS[s.i]) { const o = SHOTS[s.i](s.t); return s.i > 1 ? { ...o, eye: wide(o.eye, 1) } : o; }

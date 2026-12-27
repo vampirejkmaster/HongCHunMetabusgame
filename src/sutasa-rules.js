@@ -1,6 +1,6 @@
 // 🔔 홍천 9경 · 공작산 수타사: 계곡과 절 마당의 모양·산책로·이야기·조각 자리. THREE·화면을 쓰지 않는다 (시험: node tools/test-sutasa.mjs)
 // 길과 건물 배치는 게임을 위해 지어낸 것이고 실제 절·탐방로가 아니다. 좌표는 ST 를 가운데로 한 값, 물은 북서쪽에서 내려와 남쪽으로 흐른다
-import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
+import { smooth, nearestOn, pointAt, lengthOf, makeWalk } from './nine-walk.js';
 
 export const ST = { x: 5000, z: 0 };
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -113,6 +113,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 종을 치기 시작한 뒤 지난 시간
-export const createWalk = (items) => makeWalk({
-  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt,
+// 명소만 보기: 간판 → 흔들다리 → 종 울리기. 클립 사진이 사라진 뒤에 떠난다. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
+export const CUTS = [[14, SWING.s - 7], [SWING.s + 2, REST.s - 7], [REST.s + 11, lengthOf(LOOP) - 11]];
+export const createWalk = (items, short) => makeWalk({
+  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);
