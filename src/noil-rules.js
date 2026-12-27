@@ -7,8 +7,8 @@ const hash = (i, j) => { let h = Math.imul(i + 91, 374761393) ^ Math.imul(j + 47
 const rgb = (hex) => [1, 3, 5].map((k) => { const v = parseInt(hex.slice(k, k + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 
 // 숲이 앉은 언덕의 높이. 강가에서 멀수록 높고, 앞산 비탈에 닿으면 낮아진다
-export function woodHill(x, z) {
-  const [u, v] = toDisc(x, z), lobe = lobeOf(u, v), bank = bankOf(u, v); if (lobe === 'village') return 0;
+export function woodHill(x, z, bank = bankOf(...toDisc(x, z))) {      // bank 를 이미 쟀으면 넘긴다. 강까지의 거리는 재는 데 오래 걸린다
+  const lobe = lobeOf(...toDisc(x, z)); if (lobe === 'village') return 0;
   return (lobe ? 5 * Math.min(1, Math.max(0, bank - 0.17) / 0.25) : Math.min(16, Math.max(0, bank - 0.2) * 9)) * ramp(FLOOR_Y - 1, FLOOR_Y - 5, groundY(x, z));
 }
 

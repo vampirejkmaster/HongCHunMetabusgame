@@ -29,7 +29,7 @@ function valley(rand) {
 // 품질 보통·높음의 강가: 숲이 앉은 언덕과 마을 땅
 function woodland() {
   const rows = [];
-  for (let j = 0; j <= 76; j++) rows.push(Array.from({ length: 121 }, (_, i) => { const x = (i - 60) * 3.5, z = -34 - j * 2.6, [u, v] = toDisc(x, z), hill = woodHill(x, z); return [x, FLOOR_Y + hill * 0.92, z, lobeOf(u, v) === 'village' ? '#b9a566' : bankOf(u, v) < 0.2 ? '#7d7a4e' : '#33482f']; }));
+  for (let j = 0; j <= 76; j++) rows.push(Array.from({ length: 121 }, (_, i) => { const x = (i - 60) * 3.5, z = -34 - j * 2.6, [u, v] = toDisc(x, z), bank = bankOf(u, v), hill = woodHill(x, z, bank); return [x, FLOOR_Y + hill * 0.92, z, lobeOf(u, v) === 'village' ? '#b9a566' : bank < 0.2 ? '#7d7a4e' : '#33482f']; }));
   return farLand(rows);
 }
 // 노일마을의 농가: 회벽에 나무 기둥, 창호문과 마루, 추녀가 살짝 들린 기와지붕. 앞이 +z, 단위 m
@@ -93,11 +93,12 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
       const turf = new THREE.Color('#8f8648'), dirt = new THREE.Color('#a5875c'), bare = new THREE.Color('#948a7c'), q = new THREE.Color();
       repaint(land, (c, x, y, z) => { const k = y < -4 ? 0 : Math.max(Math.min(1, Math.max(0, (y - 6.4) / 1.6)), Math.min(1, Math.max(0, (-25 - z) / 3))); if (k) c.lerp(q.copy(turf).lerp(dirt, THREE.MathUtils.smoothstep(noise(x * 0.3 + 9, 3, z * 0.3), 0.35, 0.7)).lerp(bare, 0.8 * THREE.MathUtils.smoothstep(noise(x * 0.45, 8, z * 0.45), 0.58, 0.72)), 0.9 * k); });
     }
-    add(land, soil, 0, 0, 0, false); const plain = valley(rand); add(amount ? woodland() : plain, flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false); if (amount) plain.dispose();
+    add(land, soil, 0, 0, 0, false); if (amount) for (let i = 2 * 85 * 105 + 4 * 84 * 104; i > 0; i--) rand();      // valley 가 쓰는 만큼 넘겨, 뒤에 놓는 돌과 갈대의 자리를 품질과 상관없이 같게 둔다
+    add(amount ? woodland() : valley(rand), flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
     RANGES.forEach((o, i) => {
       const turn = i * 1.7 + 0.6, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
-      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1.1 - 0.25 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 2 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+      old.dispose(); add(farRange({ d: o.d, low: FLOOR_Y - 2, crest: (az) => o.y + o.amp * (Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 12 + turn * 2) + 0.3 * Math.sin(az * 25 + turn * 3)), seed: i * 7, color: o.colors[0], mist: RANGES[Math.min(3, i + 1)].colors[0], shade: 1.1 - 0.25 * i, wide: 17 + i * 3, tile: 8 }), flat(i < 1 ? leafy({ side: THREE.DoubleSide }) : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     });
     const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9a271'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
     // 지는 해와 햇무리, 구름
@@ -115,10 +116,10 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
       const x = (rand() - 0.5) * 300, z = -50 - rand() * 150, [u, v] = toDisc(x, z), lobe = lobeOf(u, v), bank = bankOf(u, v), far = Math.hypot(u, v);
       if (bank < 0.17 || lobe === 'village' && rand() < 0.985 || !lobe && rand() < 0.35 || groundY(x, z) > FLOOR_Y - 1) continue;
       const k = (1.5 + rand() * 1.3) * (lobe ? 1 : Math.min(2, 0.6 + 0.5 * far)), hill = lobe === 'wood' ? 5 * Math.min(1, (bank - 0.17) / 0.25) : Math.min(16, Math.max(0, bank - 0.2) * 9);
-      woods[n % 3].push({ x, y: FLOOR_Y + hill + k * 0.4, z, s: [k, k * 1.1 + hill * 0.55, k], r: n });
+      woods[n % 3].push({ bank, x, y: FLOOR_Y + hill + k * 0.4, z, s: [k, k * 1.1 + hill * 0.55, k], r: n });
     }
     if (amount) {      // 가까운 나무는 촘촘하게, 먼 나무는 성기게. 언덕에 앉힌 둥근 잎 덩이
-      const crowns = woods.map((list) => list.map((t) => ({ x: t.x, y: FLOOR_Y + woodHill(t.x, t.z) + t.s[0] * 0.3, z: t.z, s: [t.s[0] * 1.12, t.s[0] * 1.05, t.s[0] * 1.12] })));
+      const crowns = woods.map((list) => list.map((t) => ({ x: t.x, y: FLOOR_Y + woodHill(t.x, t.z, t.bank) + t.s[0] * 0.3, z: t.z, s: [t.s[0] * 1.12, t.s[0] * 1.05, t.s[0] * 1.12] })));
       ['#5d8050', '#72904f', '#4c6f50'].forEach((c, i) => [0, 1].forEach((far) => many(crownGeo(i * 5 + far * 2 + 1, far || amount < 1 ? 1 : 2), flat(leafy({ color: c })), crowns[i].filter((t) => (t.z < -84) === !!far), false)));
     } else ['#4f6d4a', '#5c7848', '#46604a'].forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), flat({ color: c }), woods[i], false));
     for (let n = 0; n < 400 && houses.length < 26; n++) {
