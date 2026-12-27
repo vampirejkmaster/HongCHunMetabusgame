@@ -1,6 +1,6 @@
 // 🍃 홍천 9경 산책의 공통 규칙: 길 계산과 저절로 걷기. 구역마다 다른 값은 miyak-rules.js, yongso-rules.js, saldun-rules.js, garyeong-rules.js, sutasa-rules.js, sambong-rules.js, garisan-rules.js, geumhak-rules.js, palbong-rules.js. THREE·화면을 쓰지 않는다
 export const NINE_REWARD = 20;           // 구역마다 처음 완주했을 때 한 번만
-const WALK_SPEED = 1.8, STOP_R = 5, ITEM_R = 2.6;      // 저절로 걷는 빠르기, 이야기·자연 조각이 나오는 거리
+const WALK_SPEED = 1.8, STOP_R = 5, ITEM_R = 2.6, VEIL = 0.8;      // 저절로 걷는 빠르기, 이야기·자연 조각이 나오는 거리, 건너뛸 때 안개가 덮는 초(걷히는 데도 그만큼)
 
 // 점들을 지나는 부드러운 곡선을 잘게 나눈 점 목록 (closed: 한 바퀴 이어짐)
 export function smooth(pts, closed, div = 12) {
@@ -46,12 +46,12 @@ export function cleanRecord(d) {
 // 바라보기 버튼이 나오는 때: 명소 앞에 섰거나(입구 간판은 빼고) 물가에 앉았을 때. 특별한 화면(shot)은 다 옮겨 간 뒤에만, 눈을 감은 동안(shut)은 빼고. 멈춘 동안에는 늘 나와서 다시 걸을 수 있다
 export const canGaze = (w, shot, shut = 0) => w.held || !w.finished && !shut && (w.waiting || ((w.stood?.i > 0 || w.resting) && (!shot || shot.k > 0.999)));
 
-// 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'finish', … }]
+// 저절로 걷는 한 바퀴. update(dt) → 이번에 일어난 일들 [{ type: 'story'|'item'|'cut'|'finish', … }]
 // Z: { loop 길, stops(after 가 있으면 미션을 한 뒤 그만큼 지나야 나온다), items, pauses [{ s, sec }] 잠깐 서는 자리, restAt 앉는 자리, wait 기다리는 초(지나면 저절로 한다), sit 한 뒤 더 앉아 있는 초,
-//      after(act, dt, x, z) 미션을 한 뒤 흘러가는 값, view(s, act, resting) 화면이 바라볼 방향 }
+//      cuts [[떠나는 s, 닿는 s]] 안개로 덮고 건너뛰는 길(명소만 보기에만 있다), after(act, dt, x, z) 미션을 한 뒤 흘러가는 값, view(s, act, resting) 화면이 바라볼 방향 }
 export function makeWalk(Z, items = []) {
   const len = lengthOf(Z.loop), read = new Set(), have = new Set(items);
-  let s = 0, wait = 0, sit = Z.sit, stops = 0, stand = 0, act = null, finished = false, held = false;
+  let s = 0, wait = 0, sit = Z.sit, stops = 0, stand = 0, act = null, finished = false, held = false, cut = 0, fog = 0;
   const launch = () => { held = false; if (act === null) act = 1; };
   return {
     read, have, launch,
@@ -62,6 +62,7 @@ export function makeWalk(Z, items = []) {
     get resting() { return s >= Z.restAt && (act === null || sit > 0); },
     get standing() { return stand > 0; },                                   // 볼거리 앞에 잠깐 서 있는 중
     get stood() { return stand > 0 ? { i: stops - 1, t: Z.pauses[stops - 1].sec - stand } : null; },      // 몇 번째 자리에 몇 초째 서 있나
+    get veil() { return fog ? Math.min(1, 1.25 * (1 - Math.abs(fog / VEIL - 1))) : 0; },      // 건너뛰는 동안 화면을 덮는 안개(0~1)
     get view() { return Z.view(s, act, this.resting); },
     update(dt) {
       const out = []; if (finished || held) return out;
@@ -71,6 +72,15 @@ export function makeWalk(Z, items = []) {
       else {
         s = Math.min(len, s + WALK_SPEED * dt);
         if (s >= Z.pauses[stops]?.s) { s = Z.pauses[stops].s; stand = Z.pauses[stops++].sec; }
+      }
+      if (fog || s >= Z.cuts?.[cut]?.[0]) {
+        const was = fog; fog += dt;
+        if (was < VEIL && fog >= VEIL) {      // 다 덮였을 때 옮긴다. 흘러가던 것(배)도 이때 제자리로
+          s = Z.cuts[cut++][1]; out.push({ type: 'cut' });
+          const p = pointAt(Z.loop, s); if (act !== null) act = Z.after(act, 99, p.x, p.z);
+          if (cut === Z.cuts.length) Z.items.forEach((_, i) => { if (!have.has(i)) { have.add(i); out.push({ type: 'item', i }); } });      // 건너뛴 길에 있던 조각도 담아 준다
+        }
+        if (fog >= VEIL * 2) fog = 0;
       }
       const { x, z } = pointAt(Z.loop, s), near = (o, r) => Math.hypot(x - o.x, z - o.z) < r;
       Z.stops.forEach((o, i) => { if (!read.has(i) && near(o, STOP_R) && (act ?? 0) >= (o.after ?? 0)) { read.add(i); out.push({ type: 'story', i }); } });

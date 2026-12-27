@@ -1,6 +1,6 @@
 // 🍃 홍천 9경 · 미약골(시범): 산책로·물길·이야기·조각 자리와 진행 규칙. THREE·화면을 쓰지 않는다 (시험: node tools/test-miyakgol.mjs)
 // 길과 물길 모양은 게임을 위해 지어낸 것이고 실제 탐방로가 아니다. 좌표는 MK 를 가운데로 한 값
-import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
+import { smooth, nearestOn, pointAt, lengthOf, makeWalk } from './nine-walk.js';
 
 export const MK = { x: 3400, z: 0 };
 const WAIT = 5, SIT = 5;                // 샘 앞에 앉아 배 띄우기를 기다리는 시간(지나면 저절로 띄운다), 띄운 뒤 더 앉아 있는 시간
@@ -43,6 +43,16 @@ function viewYaw(s, boat, resting) {
   const o = STOPS.find((p) => p.look && Math.hypot(x - p.x, z - p.z) < 8);
   return o ? to(o.look) : yaw;
 }
+// 명소만 보기: 간판 → 촛대바위 → 샘 → 암석폭포 → 입구. 사이의 길은 건너뛴다. 폭포는 여기서만 멈춰 서서 본다
+const FALLS_AT = nearestOn(LOOP, 38, -8).s, NEAR = 7;
+export const FALLS_SEC = 8, CUTS = [[14, CANDLE_AT - NEAR], [CANDLE_AT + 2, REST_AT - NEAR], [REST_AT + 12, FALLS_AT - NEAR], [FALLS_AT + 2, lengthOf(LOOP) - 11]];
+const FALLS_YAW = (() => { const p = pointAt(STREAM, nearestOn(STREAM, FALLS.x, FALLS.z).s); return Math.atan2(FALLS.x - p.x, FALLS.z - p.z); })();
+export const FALLS_EYE = { x: FALLS.x - Math.sin(FALLS_YAW) * 9.5, y: 1.7, z: FALLS.z - Math.cos(FALLS_YAW) * 9.5, yaw: FALLS_YAW, pitch: 0.02, fov: 56 };
+export const fallsShot = (t) => ramp(0, 1.2, t) * (1 - ramp(FALLS_SEC - 1.2, FALLS_SEC, t));
+function shortView(s, boat, resting) {
+  if (Math.abs(s - FALLS_AT) > NEAR + 1) return viewYaw(s, boat, resting);
+  const { x, z } = pointAt(LOOP, s); return Math.atan2(FALLS.x - x, FALLS.z - z);
+}
 // 물소리: 샘 앞에서 가장 크고(1), 물길 옆은 그 절반 아래, 14 밖은 0. x, z: 소리가 나는 쪽
 export function waterAt(x, z) {
   const spring = Math.hypot(x - SPRING.x, z - SPRING.z), n = nearestOn(STREAM, x, z), k = (d, near, far) => Math.min(1, Math.max(0, (far - d) / (far - near)));
@@ -66,8 +76,9 @@ export const TREES = (() => {
   }
   return out;
 })();
-// 저절로 걷는 한 바퀴. act = 띄운 배가 물길을 내려간 길이. 배는 나보다 조금 앞서 흘러간다
-export const createWalk = (items) => makeWalk({
+// 저절로 걷는 한 바퀴. act = 띄운 배가 물길을 내려간 길이. 배는 나보다 조금 앞서 흘러간다. short: 명소만 보기
+export const createWalk = (items, short) => makeWalk({
   loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST_AT, wait: WAIT, sit: SIT, view: viewYaw,
   after: (boat, dt, x, z) => Math.max(boat, Math.min(boat + 7 * dt, nearestOn(STREAM, x, z).s + 7, BOAT_END)),
+  ...(short && { cuts: CUTS, pauses: [...PAUSES, { s: FALLS_AT, sec: FALLS_SEC }], view: shortView }),
 }, items);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { disposeModel, instanced } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
 
-// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
+// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, short 명소만 보기가 있으면 { tells 그때 나오는 이야기 수 }, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
 // getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome() · onHold(켬): 바라보기 버튼으로 멈추거나 다시 걸을 때 · finaleReady(): 아홉 곳을 다 걷고 완주 장면을 아직 안 봤는지 · onFinale(): 완주 장면을 튼다
 export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome, onHold, finaleReady, onFinale }) {
   const { name, at, stops, items } = zone;
@@ -12,19 +12,20 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   panel.innerHTML = '<small></small><p></p>';
   const card = document.createElement('div'); card.className = 'nine-card hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', `${name} 산책을 마쳤어요`);
   card.innerHTML = `<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>${name}</b></div><h2>${name} 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>`
-    + '<button type="button" class="nine-end hidden" data-go="finale">✨ 완주 장면 보기</button><div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
+    + '<button type="button" class="nine-end hidden" data-go="finale">✨ 완주 장면 보기</button><div class="catch-btns"><button type="button" class="primary" data-go="stay"></button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
   const lids = document.createElement('div'); lids.className = 'nine-lids hidden'; lids.setAttribute('aria-hidden', 'true');      // 눈꺼풀: zone.shut 이 있는 곳에서 눈을 감고 뜬다
+  const veil = document.createElement('div'); veil.className = 'nine-veil hidden'; veil.setAttribute('aria-hidden', 'true'); veil.style.background = zone.mood.sky;      // 명소만 보기에서 길을 건너뛸 때 덮는 안개
   const gaze = document.createElement('button'); gaze.type = 'button'; gaze.className = 'nine-gaze hidden';
   gaze.addEventListener('click', () => walk.hold(!walk.held));
-  document.body.append(panel, gaze, lids, card);
+  document.body.append(panel, gaze, lids, veil, card);
   const closeCard = () => card.classList.add('hidden');
-  card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); restart(); });
+  card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); short = false; restart(); });
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
 
   const endBtn = card.querySelector('[data-go="finale"]');
   endBtn.addEventListener('click', () => { endBtn.classList.add('hidden'); onFinale(); });
 
-  let g = null, walk = null, animate = null, rings = [], gems = [], time = 0, held = false;
+  let g = null, walk = null, animate = null, rings = [], gems = [], time = 0, held = false, short = false;
 
   const add = (geo, mat, x, y, z, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
   const many = (geo, mat, list, shadow) => { g.add(instanced(geo, mat, list, shadow)); };
@@ -59,7 +60,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   }
   function say(i) {
     const p = panel.querySelector('p');
-    panel.querySelector('small').textContent = `${name} 이야기 ${i + 1}/${stops.length}`;
+    panel.querySelector('small').textContent = `${name} 이야기 ${short ? `${walk.read.size}/${zone.short.tells}` : `${i + 1}/${stops.length}`}`;
     p.textContent = stops[i].text; p.classList.toggle('geo', !!stops[i].geo);
     panel.classList.remove('hidden', 'on'); void panel.offsetWidth; panel.classList.add('on');      // 천천히 다시 나타나게
   }
@@ -67,6 +68,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
     const first = onFinish(), got = [...walk.have].sort();
     card.querySelector('.nine-gain').innerHTML = first ? `홍천 9경 ${name} 도장을 받았어요 · <b>+${NINE_REWARD}P</b>` : zone.again;
     card.querySelector('.nine-items').textContent = `자연 조각 ${got.length}/${items.length}` + (got.length ? ' · ' + got.map((i) => `${items[i].emoji} ${items[i].name}`).join(', ') : '');
+    card.querySelector('.primary').textContent = short ? '천천히 한 바퀴 걷기' : '한 바퀴 더 걷기';
     const ready = finaleReady(); endBtn.classList.toggle('hidden', !ready);
     card.classList.remove('hidden'); (ready ? endBtn : card.querySelector('.primary')).focus({ preventScroll: true });
   }
@@ -74,17 +76,18 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
     if (!g) return;
     scene.remove(g); disposeModel(g);
     g = walk = animate = null; rings = []; gems = [];
-    for (const el of [panel, lids, gaze]) el.classList.add('hidden'); closeCard();
+    for (const el of [panel, lids, veil, gaze]) el.classList.add('hidden'); closeCard();
   }
   function showGaze(shut) {
     if (walk.held !== held) { held = walk.held; onHold(held); }
     gaze.classList.toggle('hidden', !canGaze(walk, zone.shot?.(walk), shut));
     gaze.classList.toggle('on', held); gaze.textContent = held ? '🚶 다시 걷기' : '👀 가만히 바라보기';
   }
-  function restart() { held = false; walk = zone.createWalk(getRecord().items); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
+  function restart() { held = false; walk = zone.createWalk(getRecord().items, short); gems.forEach((m, i) => { m.visible = !walk.have.has(i); }); panel.classList.add('hidden'); }
   return {
     hide,
-    show() { hide(); time = 0; build(); restart(); },
+    show(only = false) { hide(); short = only; time = 0;      // only: 명소만 보기
+      build(); restart(); },
     get walk() { return walk; },
     update(dt) {
       if (!g) return;
@@ -92,11 +95,13 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
       for (const e of walk.update(dt)) {
         if (e.type === 'story') say(e.i);
         else if (e.type === 'item') { const o = items[e.i]; gems[e.i].visible = false; onItem(e.i); toast(`${o.emoji} 자연 조각을 담았어요 · <b>${o.name}</b> (${walk.have.size}/${items.length})`, 2600); }
+        else if (e.type === 'cut') panel.classList.add('hidden');
         else finish();
       }
       rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = m.userData.y + 0.12 * Math.sin(time * 2 + i); });
       const shut = zone.shut?.(walk) ?? 0; lids.classList.toggle('hidden', !shut); if (shut) lids.style.setProperty('--shut', shut);
+      veil.classList.toggle('hidden', !walk.veil); veil.style.opacity = walk.veil;
       showGaze(shut);
       animate(dt, time, walk);
     },

@@ -1,5 +1,5 @@
 // 📖 홍천 9경 탐험 수첩: 도장 9칸과 자연 조각 27칸. 다녀온 곳의 이야기를 다시 읽고 바로 떠난다
-// zones: 구역 목록(nine-zone.js 의 zone) · getRecord(id) → { done, items } · onGo(id): 그곳으로 떠난다
+// zones: 구역 목록(nine-zone.js 의 zone) · getRecord(id) → { done, items } · onGo(id, short): 그곳으로 떠난다 (short: 명소만 보기)
 // seen(): 완주 장면을 봤는지 · onFinale(): 완주 장면을 튼다
 import { FINALE_REWARD, picOf } from './nine-finale.js';
 
@@ -38,7 +38,9 @@ export function createNineBook({ zones, getRecord, onGo, seen, onFinale }) {
       <p class="nb-sum">${r.done ? '도장을 받았어요' : '아직 도장이 없어요'} · 자연 조각 <b>${r.items.length}/${z.items.length}</b></p>
       <ul class="nb-list">${z.items.map((o, i) => (r.items.includes(i) ? `<li>${o.emoji} ${o.name}</li>` : '<li class="off">아직 못 찾음</li>')).join('')}</ul>
       ${r.done ? `<ol class="nb-story">${z.stops.map((s) => `<li>${s.text}</li>`).join('')}</ol>` : '<p class="nb-empty">한 바퀴 걷고 나면 이곳의 이야기를 여기서 다시 읽을 수 있어요.</p>'}
-      <button type="button" class="nb-go" data-go="${id}">🚌 ${r.done ? '다시 ' : ''}떠나기</button>
+      ${z.short ? `<button type="button" class="nb-go" data-go="${id}">🚶 천천히 걷기 <small>한 바퀴 약 2분 40초</small></button>
+      <button type="button" class="nb-go nb-short" data-go="${id}" data-short>👀 명소만 보기 <small>약 1분</small></button>
+      <p class="nb-same">도장과 자연 조각은 똑같이 받아요.</p>` : `<button type="button" class="nb-go" data-go="${id}">🚌 ${r.done ? '다시 ' : ''}떠나기</button>`}
       <small>실제로 가실 때는 방문 전에 홍천군 안내를 확인해 주세요.</small>`;
     dlg.scrollTop = 0; dlg.querySelector('[data-back]').focus({ preventScroll: true });
   }
@@ -49,7 +51,7 @@ export function createNineBook({ zones, getRecord, onGo, seen, onFinale }) {
     else if (b?.dataset.card) { const step = b.getAttribute('aria-label'); cards(+b.dataset.card); dlg.querySelector(step ? `[aria-label="${step}"]` : '[aria-label="다음 엽서"]').focus({ preventScroll: true }); }
     else if (b?.matches('[data-finale]')) { dlg.close(); onFinale(); }
     else if (b?.dataset.back !== undefined) cover(b.dataset.back);
-    else if (b?.dataset.go) { dlg.close(); onGo(b.dataset.go); }
+    else if (b?.dataset.go) { dlg.close(); onGo(b.dataset.go, b.dataset.short !== undefined); }
   });
   button.addEventListener('click', () => { dlg.showModal(); cover(); });
   refresh();

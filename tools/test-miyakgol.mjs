@@ -1,6 +1,6 @@
 // 미약골 산책: 저절로 한 바퀴를 걸어 완주되는지, 배를 안 눌러도 이어지는지, 길을 막는 나무가 없는지. node tools/test-miyakgol.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, createWalk, waterAt, SIGN, VIEW_SEC, VIEW_EYE, viewShot } from '../src/miyak-rules.js';
+import { TRAIL, STREAM, STOPS, ITEMS, TREES, CANDLE, FALLS, BRIDGE, createWalk, waterAt, SIGN, VIEW_SEC, VIEW_EYE, viewShot, CUTS, FALLS_SEC, FALLS_EYE, fallsShot } from '../src/miyak-rules.js';
 import { nearestOn, lengthOf, cleanRecord, pointAt, canGaze } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], LOOP = lengthOf(loop);
@@ -56,6 +56,26 @@ assert(w.finished && w.act > 80); assert(lazy.rest > 9 && lazy.rest < 11 && lazy
   still(); assert(canGaze(v, { k: 0.5 }, 0.5), '멈춘 동안 버튼이 늘 남아 있다'); v.hold(false); go(() => !v.standing); assert(!canGaze(v, shot()));
   go(() => v.waiting); assert(canGaze(v, null)); still(); v.launch(); assert(!v.held && v.act !== null, '할 일을 누르면 멈춤이 풀린다'); go(() => v.finished); assert(!canGaze(v, null));
 }
+// 명소만 보기: 1분 남짓에 완주하고, 다 덮였을 때만 건너뛰며, 도장·조각은 똑같이 받는다. 폭포 앞에서도 5초 넘게 본다
+for (const tap of [true, false]) {
+  const v = createWalk([], true), log = [], stood = [0, 0, 0]; let t = 0, prev = v.at, full = 0, cuts = 0;
+  for (; !v.finished && t < 200; t += 0.05) {
+    if (tap && v.waiting) v.launch();
+    const veil = v.veil, out = v.update(0.05), a = v.at; for (const e of out) log.push({ ...e, t });
+    assert(v.veil >= 0 && v.veil <= 1);
+    if (out.some((e) => e.type === 'cut')) { cuts++; assert(veil === 1 && v.veil === 1, '다 덮였을 때만 옮긴다'); if (cuts === 3) assert(nearestOn(STREAM, a.x, a.z).s + 7 - v.act < 0.1, '배도 따라와 있다'); }
+    else assert(Math.hypot(a.x - prev.x, a.z - prev.z) < 0.2, '그 밖에는 순간이동 없음');
+    if (v.stood) { stood[v.stood.i] += 0.05; assert.equal(v.veil, 0, '멈춰 보는 동안에는 덮지 않는다'); if (v.stood.i === 2 && fallsShot(v.stood.t) > 0.999) full += 0.05; }
+    if (v.resting) assert.equal(v.veil, 0);
+    prev = a;
+  }
+  assert.equal(cuts, CUTS.length); assert(t > 50 && t < 75, `명소만 보기 ${t}초`); if (!tap) console.log(`명소만 보기 ${t.toFixed(0)}초`);
+  assert.deepEqual(log.filter((e) => e.type === 'story').map((e) => e.i), [0, 2, 3, 4]); assert.deepEqual(log.filter((e) => e.type === 'item').map((e) => e.i).sort(), [0, 1, 2]); assert.equal(log.at(-1).type, 'finish');
+  const gone = [...log.filter((e) => e.type === 'cut' || e.type === 'finish')], told = log.filter((e) => e.type === 'story');
+  for (const s of told) assert(gone.find((e) => e.t > s.t).t - s.t > 8, `글을 읽을 시간 ${s.i}`);
+  assert(Math.abs(stood[1] - VIEW_SEC) < 0.11 && Math.abs(stood[2] - FALLS_SEC) < 0.11, `${stood}`); assert(full >= 5, `폭포가 다 보이는 시간 ${full}`);
+}
+assert.equal(createWalk([]).veil, 0); for (const t of TREES) assert(Math.hypot(t.x - FALLS_EYE.x, t.z - FALLS_EYE.z) > 3, '나무가 폭포를 막음');
 // 물소리는 샘 앞에서 가장 크고 숲길에서는 없다
 assert.equal(waterAt(2, -38).v, 1); assert.equal(waterAt(-43, 3).v, 0); assert.equal(waterAt(-24, -31).v, 0); assert(waterAt(38, -8).v > 0.15 && waterAt(38, -8).v < 0.4);
 assert.deepEqual(cleanRecord(undefined), { done: false, items: [] }); assert.deepEqual(cleanRecord({ done: 1, items: [2, 9, 'x', 0] }), { done: false, items: [0, 2] });

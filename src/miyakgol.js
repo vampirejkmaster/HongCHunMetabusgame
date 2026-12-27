@@ -3,18 +3,20 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
-import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt, viewShot, VIEW_EYE } from './miyak-rules.js';
+import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt, viewShot, VIEW_EYE, fallsShot, FALLS_EYE } from './miyak-rules.js';
 import { nearestOn, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
+import { streakTexture } from './garyeong.js';
 import { pillarPush } from './rock-rules.js';
 
 const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#5f9448', '#4d8050'], autumn: ['#5b7a45', '#d08a34', '#c05a35'], winter: ['#55705c', '#98917c', '#7d8a78'] };
 
 export const MIYAKGOL = {
   id: 'miyakgol', name: '미약골', button: '🍃 홍천 9경 미약골', at: MK, stops: STOPS, items: ITEMS, createWalk, waterAt,
+  short: { tells: 4 },      // 명소만 보기가 있는 곳. tells: 그때 나오는 이야기 수
   yaw: -Math.PI / 2, pitch: 0.26, face: SPRING, music: './assets/music/miyakgol.mp3',      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
-  // 촛대바위를 밑동에서 꼭대기까지 올려다보기
-  shot(w) { if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
+  // 촛대바위를 밑동에서 꼭대기까지 올려다보기. 명소만 보기에서는 암석폭포 앞으로도 다가간다
+  shot(w) { if (w?.stood?.i === 2) return { k: fallsShot(w.stood.t), eye: FALLS_EYE, talk: true }; if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
   mist: { y: 0, thin: 0.38, power: 0.07 },      // 낮게 깔린 높이 안개 (lights.js)
@@ -41,7 +43,14 @@ export const MIYAKGOL = {
     const sp = pointAt(STREAM, nearestOn(STREAM, FALLS.x, FALLS.z).s), dir = Math.atan2(sp.x - FALLS.x, sp.z - FALLS.z), fx = Math.sin(dir), fz = Math.cos(dir);
     [[2.3, 0, 0, 1.6], [1.7, -0.3, 0.9, 3.1], [1.5, 0.2, -1, 2.7]].forEach(([r, f, w, y]) => { const m = add(amount ? D.stone(4) : new THREE.DodecahedronGeometry(r, 0), rock, FALLS.x + fx * f + fz * w, y, FALLS.z + fz * f - fx * w); if (amount) m.scale.setScalar(r); m.scale.y *= 1.15; });
     const falls = new THREE.MeshStandardMaterial({ map: flow.clone(), roughness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
-    const sheet = add(new THREE.PlaneGeometry(1.5, 4), falls, FALLS.x + fx * 2.35, 1.9, FALLS.z + fz * 2.35, false); sheet.rotation.set(-0.16, dir, 0, 'YXZ');
+    if (!amount) add(new THREE.PlaneGeometry(1.5, 4), falls, FALLS.x + fx * 2.35, 1.9, FALLS.z + fz * 2.35, false).rotation.set(-0.16, dir, 0, 'YXZ');
+    // 바위 앞면을 타고 휘어 내리는 두 겹 물줄기. 다른 자리가 바뀌지 않게 따로 뽑은 수를 쓴다
+    let n = 5; const own = () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
+    const streams = !amount ? [] : [[60, 0.75, 1.5, 0.2, 0.55], [34, 0, 1.3, 0.32, 0.95]].map(([lines, base, w, out, speed], i) => {
+      const map = streakTexture(own, lines, base), geo = new THREE.PlaneGeometry(w, 4.1, 4, 14), p = geo.attributes.position;
+      for (let k = 0; k < p.count; k++) { const y = p.getY(k) + 2.1, f = 1 - y / 4.15, up = Math.max(0, y - 1.6) / 2.65; p.setXYZ(k, p.getX(k) * (0.75 + 0.45 * f), y, 2.3 * Math.sqrt(1 - up * up) + out + 0.25 * f); }
+      const m = add(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide }), FALLS.x, 0, FALLS.z, false); m.rotation.y = dir; m.renderOrder = 1 + i; return { map, speed };
+    });
     // 다리
     const br = new THREE.Group(); br.position.set(BRIDGE.x, 0, BRIDGE.z); br.rotation.y = BRIDGE.yaw; g.add(br);
     const plank = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; br.add(m); };
@@ -78,7 +87,7 @@ export const MIYAKGOL = {
     boat.add(hull, stem);
     const flowing = D.done();
     return (dt, time, walk) => {
-      flowing(time); flow.offset.y -= dt * 0.16; falls.map.offset.y += dt * 0.9;
+      flowing(time); flow.offset.y -= dt * 0.16; falls.map.offset.y += dt * 0.9; for (const o of streams) o.map.offset.y += dt * o.speed;
       boat.visible = walk.act !== null;
       if (boat.visible) {
         const b = pointAt(STREAM, walk.act); boat.position.set(b.x, 0.06 + 0.03 * Math.sin(time * 3), b.z);
