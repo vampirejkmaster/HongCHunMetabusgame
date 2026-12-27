@@ -126,7 +126,7 @@ export const GARISAN = {      // ownSeason: 달력의 계절과 상관없이 늘
     PINK.forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), makeMat(c), bloom[i], false)); many(new THREE.CylinderGeometry(0.6, 1, 1, 5), makeMat('#7a5a48'), stems, false); many(dodeca(), rock, stones);
     if (amount) {      // 소에서 퍼져 개울로 흘러 나가는 물, 폭포에서 떨어지고 튀는 물방울 (fall 안의 좌표)
       D.water({ flow: { line: STREAM, half: HALF, pool: POOL, fall: { x: fall.position.x + Math.sin(fall.rotation.y) * 0.3, z: fall.position.z + Math.cos(fall.rotation.y) * 0.3 }, rocks: D.wet(stones, edgeOf) }, level: (x, z) => waterY(x, z) + 0.02, shallow: '#74b3b0', deep: '#3f8785' });
-      const near = new THREE.Group(); near.scale.setScalar(0.6); fall.add(near); D.drops({ top: [0, FALLS.h / 0.6, -0.75 / 0.6], foot: [0, 0.03, 0.1], wide: [0.9, 1.3], bulge: 0.4, drops: 260, splash: 200, mist: 8 }, near);
+      const near = new THREE.Group(); near.scale.setScalar(0.6); fall.add(near); D.drops({ top: [0, FALLS.h / 0.6, -0.75 / 0.6], foot: [0, 0.03, 0.1], wide: [0.9, 1.3], bulge: 0.4, drops: 260, splash: 200, mist: 3 }, near);
     }
     ['#a67c4a', '#8f6a42'].forEach((c, i) => many(new THREE.CylinderGeometry(1, 1, 1, 5), makeMat(c), dry[i], false));
     // 흩날리는 꽃잎: 걷는 사람 둘레에서만

@@ -92,7 +92,7 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const homes = lampSet(windows, 6.5), cores = lampSet(windows, 3), banks = lampSet(RIVER.filter(([x, z], i) => { const [u, v] = toDisc(x, z); return i % 2 === 0 && Math.hypot(u, v) < 1.06; }).flatMap(([x, z], i, all) => { const [a, b] = all[Math.min(i + 1, all.length - 1)], [c, d] = all[Math.max(0, i - 1)], l = Math.hypot(a - c, b - d) || 1, w = wideAt(x, z) * 1.35; return [-1, 1].map((q) => [x - (b - d) / l * w * q, RIVER_Y + 1, z + (a - c) / l * w * q]); }), 4.5);
     // 소나무: 붉은 줄기에 납작한 솔잎 구름
     const trees = TREES.map((t) => ({ ...t, y: t.y ?? groundY(t.x, t.z) - 0.3 }));
-    if (amount) D.plant(trees, 'cloud', ['#4f7a4a', '#5d8449'], '#a5694a'); else {
+    if (amount) D.plant(trees, 'cloud', ['#4f7a4a', '#5d8449'], '#a5694a', [0.83, 1.12]); else {
     many(new THREE.CylinderGeometry(0.55, 1, 1, 6), makeMat('#a5694a'), trees.map((t) => ({ x: t.x, y: t.y + 3.4 * t.k, z: t.z, s: [0.25 * t.k, 6.8 * t.k, 0.25 * t.k], r: t.x })));
     ['#4f7a4a', '#5d8449'].forEach((c, k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(c), trees.filter((_, i) => i % 2 === k).flatMap((t) => [[0, 7.6, 0, 1.9], [1.3, 6.4, 0.5, 1.4], [-1.2, 5.7, -0.7, 1.35], [0.2, 5.1, 1.2, 1]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.5 * t.k, r * t.k], r: t.z + y })))));
     }
