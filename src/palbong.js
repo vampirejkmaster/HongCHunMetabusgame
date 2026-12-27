@@ -6,6 +6,8 @@ import { makeSign } from './signs.js';
 import { facets, pick, mean, softDot } from './garyeong.js';
 import { cragGeo } from './garisan.js';
 import { rangeGeo, skyGeo } from './geumhak.js';
+import { dress } from './nine-dress.js';
+import { pillarPush } from './rock-rules.js';
 import { PB, TRAIL, REST, SIGN, STOPS, ITEMS, TREES, SHOTS, PEAKS, NOTES, RIVER, TUNNEL, WATER_Y, DECK, IN, OUT, SUN_AZ, REST_EYE, edgeOf, halfOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, dayOf, lampsBy, peakAt, squeeze } from './palbong-rules.js';
 
 const FLOOR = ['#6f9a55', '#7aa55c', '#66904f', '#82a862', '#8aa35c'], SAND = ['#dccba0', '#d3c094', '#e4d4ac'];
@@ -60,30 +62,32 @@ export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 t
   again: '다시 와 주셔서 반가워요. 여덟 봉우리는 오늘도 강가에서 아침을 기다리고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {
     step = 0; lit = new Set(); rang = [];
-    const loop = [...TRAIL, TRAIL[0]], rock = makeMat('#a19a8c'), wood = makeMat('#8a6240'), dodeca = () => new THREE.DodecahedronGeometry(1, 0), painted = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, ...o }), box = () => new THREE.BoxGeometry(1, 1, 1);
+    const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D, rock = D.rock('#a19a8c'), wood = D.wood(makeMat('#8a6240')), painted = D.painted, box = () => new THREE.BoxGeometry(1, 1, 1);
     const far = [], flat = (o) => { const m = new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, side: THREE.DoubleSide, ...o }); far.push(m); return m; }, blue = new THREE.Color('#7186bd'), white = new THREE.Color('#ffffff');
     const domes = [DAWN_SKY, DAY_SKY].map((b, i) => { const m = add(skyGeo(b, true), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false, transparent: i > 0, opacity: 1 - i }), 0, 0, 0, false); m.renderOrder = -4 + i; return m; });
     // ---- 물에 비칠 것들: 땅, 봉우리, 나무, 먼 산. 다 만든 뒤 위아래를 뒤집어 하나 더 둔다
     const mark = g.children.length;
-    const land = add(ground(rand), painted(), 0, 0, 0, false);
+    const soil = painted(), land = add(D.ground(ground(rand), soil, '#76a058', '#97935a', (x, y, z) => (z > -2 && Math.abs(x) < 32 || y > 14 ? 0 : Math.min(1, Math.max(0, (y - 0.6) / 0.6)))), soil, 0, 0, 0, false);
     RANGES.forEach((o, i) => add(rangeGeo(o, rand, i * 2.1 + 0.9), flat({}), 0, 0, 0, false));
-    const crags = PEAKS.map((c, i) => { const m = painted({ emissive: '#ffa653', emissiveIntensity: 0 }); add(cragGeo(c, groundY(c.x, c.z) - 2, rand, i * 2.3 + 0.4), m, c.x, 0, c.z); return m; });
+    const crags = PEAKS.map((c, i) => { const m = painted({ emissive: '#ffa653', emissiveIntensity: 0 }, true); add(D.carve(cragGeo(c, groundY(c.x, c.z) - 2, rand, i * 2.3 + 0.4), pillarPush(i * 13)), m, c.x, 0, c.z); return m; });
     const trees = TREES.map((t) => ({ ...t, y: groundY(t.x, t.z) - 0.3 })), pines = trees.filter((t) => t.pine), oaks = trees.filter((t) => !t.pine);
     for (let n = 0, i = 0; n < 2000 && i < 120; n++) { const c = PEAKS[n % 8], a = rand() * 6.283, d = c.r + 0.9 + rand() * 5, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d; if (PEAKS.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.8)) continue; i++; (n % 3 ? oaks : pines).push({ x, z, y: groundY(x, z) - 0.3, k: 0.45 + rand() * 0.3 }); }      // 봉우리 밑의 작은 숲
     for (const [i, c] of PEAKS.entries()) for (let n = 0; n < 3; n++) { const a = i * 1.9 + n * 2.1, d = c.r * 0.62; pines.push({ x: c.x + Math.sin(a) * d, z: c.z + Math.cos(a) * d, y: c.top - 2.6 - n * 1.7, k: 0.34 + n * 0.05 }); }      // 바위에 붙어 자란 소나무
+    if (amount) { D.plant(pines, 'pine', ['#3f7350'], '#7a604a', [0.8, 0.77], 4); D.plant(oaks, 'round', ['#5f9a50', '#6faa58', '#548c4b'], '#7a604a', [0.92, 0.84], 4); } else {      // 물에도 한 번 더 그리므로 모두 성긴 나무
     many(new THREE.CylinderGeometry(0.6, 1, 1, 6), makeMat('#7a604a'), [...oaks, ...pines].map((t) => ({ x: t.x, y: t.y + 2.2 * t.k, z: t.z, s: [0.24 * t.k, 4.6 * t.k, 0.24 * t.k], r: t.x })));
     many(new THREE.ConeGeometry(1, 1, 7), makeMat('#3f7350'), pines.flatMap((t) => [[1.9, 2.7, 3.7], [1.45, 2.4, 5.2], [0.9, 2.1, 6.6]].map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x + y }))));
     ['#5f9a50', '#6faa58', '#548c4b'].forEach((c, k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(c), oaks.filter((_, i) => i % 3 === k).flatMap((t) => [[0, 5.5, 0, 1.9], [1.1, 4.6, 0.5, 1.3], [-1, 4.8, -0.7, 1.4]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.85 * t.k, r * t.k], r: t.z })))));
-    add(tunnelGeo(rand, false), painted({ side: THREE.DoubleSide }), 0, 0, 0);
+    }
+    add(D.carve(tunnelGeo(rand, false), undefined, 1), painted({ side: THREE.DoubleSide }, true), 0, 0, 0);
     const world = g.children.slice(mark), below = new THREE.Group(); below.scale.y = -1; below.position.y = WATER_Y * 2; for (const m of world) { const c = m.clone(); c.castShadow = c.receiveShadow = false; if (m === land) { c.material = flat({}); c.geometry = sift(land.geometry, (y) => Math.min(...y) > WATER_Y + 0.02); } below.add(c); } g.add(below);
     add(tunnelGeo(rand, true), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }), 0, 0, 0, false);
     // 강물: 비친 모습 위에 얹은 옅은 물빛
     const water = flowTexture(rand, '#6f9fb4'), film = ribbon(RIVER, ([x]) => halfOf(x) + 0.9, WATER_Y + 0.03, new THREE.MeshBasicMaterial({ map: water, transparent: true, opacity: 0.34, depthWrite: false })); film.renderOrder = 1; const deep = new THREE.Color('#7d92c0'), warm = new THREE.Color('#ffffff');
     // 길과 나무다리
-    const path = ribbon([...loop, loop[1]], 1.05, 0, makeMat('#c9b083')), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, liftAt(pp.getX(i), pp.getZ(i)) + 0.07); path.geometry.computeVertexNormals();
+    const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9b083'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, liftAt(pp.getX(i), pp.getZ(i)) + 0.07); path.geometry.computeVertexNormals();
     const planks = [], posts = [], rails = []; let gone = 0;
     for (let i = 1; i < loop.length; i++) { const [ax, az] = loop[i - 1], [bx, bz] = loop[i], l = Math.hypot(bx - ax, bz - az), r = Math.atan2(bx - ax, bz - az); for (let d = 0; d < l; d += 0.1) { gone += 0.1; if (gone < 0.5) continue; const x = ax + (bx - ax) * d / l, z = az + (bz - az) * d / l; if (edgeOf(x, z) > 2.2) continue; gone = 0; planks.push({ x, y: DECK + 0.03, z, s: [2.5, 0.14, 0.44], r }); for (const q of [-1.2, 1.2]) { const px = x + Math.cos(r) * q, pz = z - Math.sin(r) * q; rails.push({ x: px, y: DECK + 0.95, z: pz, s: [0.09, 0.09, 0.56], r }); if (planks.length % 4 === 0) posts.push({ x: px, y: DECK - 0.1, z: pz, s: [0.13, 2.2, 0.13], r }); } } }
-    many(box(), makeMat('#a87d52'), planks); many(box(), wood, [...rails, ...posts]);
+    many(box(), D.wood(makeMat('#a87d52')), planks); many(box(), wood, [...rails, ...posts]);
     // 길가의 들꽃과 강가 풀, 조약돌
     const white5 = [], hearts = [], blades = [], stones = [], shells = [];
     for (let i = 0; i < 2600; i++) {
@@ -93,7 +97,7 @@ export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 t
       if (nearCamera(x, z) < 2.4) continue; const h = 0.3 + rand() * 0.35; blades.push({ x, y: y + h / 2, z, s: [0.03, h, 0.03], r: a }); if (i % 2) { white5.push({ x, y: y + h, z, s: [0.085, 0.03, 0.085], r: a }); hearts.push({ x, y: y + h + 0.015, z, s: [0.032, 0.03, 0.032], r: a }); }
     }
     for (let i = 0; i < 90; i++) { const a = rand() * 6.283, r = 60 * Math.sqrt(rand()), x = Math.sin(a) * r, z = Math.cos(a) * r - 6, k = 0.3 + rand() * 0.7; if (trailD(x, z) > 1.8 + k && nearCamera(x, z) > 1.4 + k && Math.abs(edgeOf(x, z)) < 1.6 && clearOf(x, z, 2)) shells.push({ x, y: Math.max(0, groundY(x, z)) + k * 0.15, z, s: [k * 1.3, k * 0.7, k], r: a }); }
-    many(new THREE.CylinderGeometry(1, 1, 1, 6), makeMat('#fbf7ea'), white5, false); many(new THREE.CylinderGeometry(1, 1, 1, 5), makeMat('#f0c040'), hearts, false); many(new THREE.CylinderGeometry(0.4, 1, 1, 4), makeMat('#6d9a4c'), blades, false); many(dodeca(), rock, [...stones, ...shells]);
+    many(new THREE.CylinderGeometry(1, 1, 1, 6), makeMat('#fbf7ea'), white5, false); many(new THREE.CylinderGeometry(1, 1, 1, 5), makeMat('#f0c040'), hearts, false); many(new THREE.CylinderGeometry(0.4, 1, 1, 4), makeMat('#6d9a4c'), blades, false); many(D.stone(), rock, [...stones, ...shells]); D.done();
     // 해, 봉우리의 불, 물안개. 불과 해는 물에도 비친다
     const sprite = (rgb, w, h, o, order = 3, add2 = false) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(rgb), transparent: true, depthWrite: false, fog: false, opacity: o, blending: add2 ? THREE.AdditiveBlending : THREE.NormalBlending })); m.scale.set(w, h, 1); m.renderOrder = order; g.add(m); return m; };
     const suns = [1, -1].map((q) => ({ q, halo: sprite('255,236,170', 190, 160, 0, -2), disc: Object.assign(add(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: '#fffbe2', transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide }), 0, 0, 0, false), { renderOrder: -1 }) }));
