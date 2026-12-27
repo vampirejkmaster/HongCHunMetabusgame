@@ -1,6 +1,6 @@
 ---
 name: 3d-mapping
-description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바위·땅 표면·나무·게임 건물을 바꿀 때. 플로우맵(flow map), 파티클(particle system), 디스플레이스먼트(displacement mapping), 노멀맵(normal map), 프랙탈 나무(fractal tree), 코드로 그린 무늬(procedural texture), 규칙으로 짓는 건물(procedural modeling), 텍스처·3D 매핑 요청이나 "가령폭포처럼 바꿔줘" 같은 말이 나올 때.
+description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바위·땅 표면·나무·게임 건물을 바꿀 때. 플로우맵(flow map), 파티클(particle system), 디스플레이스먼트(displacement mapping), 노멀맵(normal map), 프랙탈 나무(fractal tree), 코드로 그린 무늬(procedural texture), 규칙으로 짓는 건물(procedural modeling), 물고기·동물·소품의 새 3D 모형, 턴어라운드 시트, 스마트 메시, UV 맵, 리토폴로지, 텍스처·3D 매핑 요청이나 "가령폭포처럼 바꿔줘" 같은 말이 나올 때.
 ---
 
 # 3D 매핑
@@ -26,10 +26,26 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 | 거울처럼 비치는 물, 고요한 연못 | 그대로 둔다 | 팔봉산 강, 수타사 연못, 가리산에서 보이는 소양호 |
 
 - 9경의 새 구역은 `src/nine-dress.js`의 `dress({ g, many, loop })`를 먼저 쓴다. 돌·땅·길·나무·물을 한 번에 다루고 `낮음`도 나눠 준다. 구역의 `rand`를 더 부르면 돌과 꽃의 자리가 달라지므로 부르지 않는다.
-- 새 라이브러리·그림·지도 자료를 넣지 않는다. 흐름과 결은 이미 있는 물길·바위 자리로 계산한다.
+- 새 라이브러리·그림·지도 자료를 넣지 않는다(아래 순서로 직접 만든 모형과 그 UV 무늬는 넣는다). 흐름과 결은 이미 있는 물길·바위 자리로 계산한다.
 - 이미 적용된 곳은 `grep -l "from './water.js'\|from './rock.js'\|from './tree.js'\|from './texture.js'" src/*.js`로 확인한다.
 
-## 만드는 순서
+## 새 3D 모형 만드는 순서
+
+물고기·동물·소품·캐릭터의 모형은 늘 이 순서로 만든다. 단계마다 실제 모형을 찍은 그림을 남기고, 한 종을 먼저 확인받은 뒤 다음 종으로 넓힌다. 본보기는 저장소 밖 `모델링/물고기`(쏘가리)이다.
+
+1. **턴어라운드 시트**: 좌측면·우측면·정면·후면·상면·하면과 머리·지느러미 확대. 참고 그림에서 등선·배선·폭을 길이에 대한 비율로 읽어 `fish_design.py`에 적는다. 참고 그림의 무늬를 잘라 쓰지 않는다.
+2. **스마트 메시 + UV 맵**: 고르고 촘촘한 메시를 만들어 면이 보이게 찍고, 펼친 UV 무늬(1024)를 함께 보여 준다. 무늬는 겉면의 실제 자리로 칠해 이음매가 없게 하고, 비늘 같은 결은 노멀맵(512)으로 만든다.
+3. **리토폴로지**: 스마트 메시를 기준으로 입·눈·아가미·휘는 자리에 맞춰 면을 다시 놓는다. 물고기는 세모 6,000개, 파일 400KB 이하. 움직이는 것은 마디 뼈를 넣는다. 접힌 면(어두운 자국)이 없는지 본다.
+4. **게임에 넣기**: GLB를 `assets/models/`에 두고 쓸 때 한 번만 받는다. 못 받으면 전에 있던 모습으로 이어진다. 품질 `낮음`에서도 보인다. 물고기는 `src/fish-show-rules.js`의 `FISH_FILES`에 더하고 `tools/test-fish-show.mjs`를 돌린다.
+
+```bash
+# 모델링/물고기 폴더에서. 사진은 CPU 로만 그린다(몇 분 걸리므로 백그라운드로)
+PYTHONPATH="$(pwd -W)" blender -b --factory-startup --python-use-system-env -P fish_build.py -- sogari
+blender -b --factory-startup sogari.blend -P fish_views.py -- sogari all
+python fish_sheet.py sogari
+```
+
+## 맵을 바꾸는 순서
 
 1. **자리 읽기**: 그 구역의 `*-rules.js`에서 물길 선·반폭·수면 높이·폭포 자리, `*.js`에서 물·절벽·바위를 그리는 줄을 찾는다.
 2. **품질 나누기**: `const amount = waterAmount()`. 0(`낮음`)이면 지금 있던 코드를 그대로 쓰고, 0.6(`보통`)·1(`높음`)이면 새것을 그린다. 물방울 수와 나누는 수(`보통` 3, `높음` 4~5)도 여기에 맞춘다.

@@ -6,6 +6,7 @@ import { loadGltf } from './gfx.js';
 
 const FILES = { man: 'assets/models/farmer.glb', woman: 'assets/models/farmer_woman.glb' };
 const SIZE = 1.17;                    // 모형 1.71m → 게임 속 키 2.0
+const HOLD_AT = 1.4;                  // 'Catch' 동작에서 왼손을 치켜든 때(초)
 const LIE_UP = 0.47;                  // 의자·평상에 누웠을 때 등이 놓이는 높이
 // 인사 단추의 네 가지. 순서는 서버로 보내는 번호이므로 바꾸지 않는다
 export const EMOTES = [
@@ -66,9 +67,9 @@ function buildTools() {
 export function createFarmer(who = 'man') {
   const old = createCharacter(), { root } = old;                 // 대신 서 있는 캐릭터. 자리(root)는 끝까지 같이 쓴다
   const oldBody = root.children[0];
-  let model = null, mixer = null, clips = null, grip = null, kit = null, faces = {}, waders = null, now = null, gone = false;
+  let model = null, mixer = null, clips = null, grip = null, left = null, kit = null, faces = {}, waders = null, now = null, gone = false;
   let sitting = false, mode = 'chair', tool = null, tilling = false, held = null, eatKind = null, eatT = 0, wade = false, shirt = null, band = null, hold = false, stage = null;
-  let shot = null, face = 'Basic', faceT = 0, lift = 0;          // shot: 한 번만 하는 동작 { name, left }
+  let shot = null, face = 'Basic', faceT = 0, lift = 0, showing = false;          // shot: 한 번만 하는 동작 { name, left }
   const q = new THREE.Quaternion(), r = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
   load(who).then((g) => {
@@ -76,7 +77,7 @@ export function createFarmer(who = 'man') {
     model = cloneRig(g.scene); model.scale.setScalar(SIZE);
     clips = new Map(g.animations.map((c) => [c.name, c])); mixer = new THREE.AnimationMixer(model);
     model.traverse((o) => { if (o.name.startsWith('Face')) faces[o.name.slice(4)] = o; if (o.name === 'Waders') waders = o; });
-    grip = model.getObjectByName('gripR'); kit = buildTools(); for (const t of Object.values(kit.tools)) grip.add(t);
+    grip = model.getObjectByName('gripR'); left = model.getObjectByName('gripL'); kit = buildTools(); for (const t of Object.values(kit.tools)) grip.add(t);
     loadTools().then((src) => {
       if (gone) return;
       for (const id of ['hoe', 'fork', 'shovel']) { const t = kit.tools[id]; t.children.forEach((o) => o.geometry.dispose()); t.clear(); t.add(src.getObjectByName(id).clone()); }
@@ -113,7 +114,8 @@ export function createFarmer(who = 'man') {
     if (eatKind && (eatT += dt) >= EAT_SEC[eatKind]) eat(null);
     if (!model) { old.update(dt, speed); return; }
     if (sitting) speed = 0;
-    if (shot && ((shot.left -= dt) <= 0 || speed > 0.25 || sitting)) { shot = null; showTool(); }     // 걷기 시작하면 하던 동작을 멈춘다
+    const pause = showing && shot?.name === 'Catch' && now.time >= HOLD_AT; if (pause) { speed = 0; now.paused = true; }      // 물고기를 치켜든 채 멈춘다
+    if (shot && !pause && ((shot.left -= dt) <= 0 || speed > 0.25 || sitting)) { shot = null; showTool(); }     // 걷기 시작하면 하던 동작을 멈춘다
     if (faceT > 0 && (faceT -= dt) <= 0) { face = 'Basic'; showFace(); }
     if (!shot) { const b = base(speed); play(b, { rate: b === 'Walk' ? Math.max(0.45, speed) * 1.1 : eatKind === 'beer' ? 3 / EAT_SEC.beer : eatKind ? 2.2 * BITES / EAT_SEC.chicken : 1, fade: b === 'Lie' ? 0.9 : 0.2 }); }
     lift += ((sitting && mode === 'lie' ? LIE_UP : 0) - lift) * Math.min(1, dt * 3); model.position.y = lift;
@@ -151,6 +153,9 @@ export function createFarmer(who = 'man') {
     setShirt(c) { shirt = c; old.root.traverse((o) => { if (o.isMesh && o.material.color?.getHexString() === 'd9774a') { o.material = o.material.clone(); o.material.color.set(c); } }); if (model) paintShirt(); },
     wearBand() { if (band) return; band = buildBand(); model?.getObjectByName('head').add(band); },
     get ready() { return !!model; },
+    // 잡은 물고기 들어 보이기: 켜 둔 동안 'Catch' 의 치켜든 자세에 머문다. leftHand: 왼손 자리
+    present(on) { showing = on; if (on) setFace('Happy', 4); else if (now) now.paused = false; },
+    leftHand(out) { return left.getWorldPosition(out); },
     // 이웃이 나갈 때: 나눠 쓰는 모양·그림은 남기고 이 사람 것만 지운다
     dispose() {
       gone = true; mixer?.stopAllAction(); if (model) root.remove(model);

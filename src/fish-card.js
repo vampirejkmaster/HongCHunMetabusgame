@@ -35,15 +35,16 @@ function drawAngler(g, x, y, look, fishId, cm) {
   g.save(); g.translate(x + 120, y - 60 + len * 0.12); g.rotate(Math.PI / 2); drawFish(g, fishId, len / 2, 0, len, 1); g.restore();
 }
 
-// canvas 에 카드를 그린다. info: { id, cm, scene: 'river'|'ice', look, isNew, gold }
+// canvas 에 카드를 그린다. info: { id, cm, scene: 'river'|'ice', look, isNew, gold, photo } photo 가 있으면(3D 물고기를 든 게임 화면) 그림 대신 쓴다
 export function drawCatchCard(canvas, info) {
+  canvas.height = info.photo ? 600 : 320;
   const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   const ice = info.scene === 'ice';
   const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, ice ? '#cfe6f5' : '#bfe0ee'); grd.addColorStop(1, ice ? '#f2f8fc' : '#8fb87a');
   g.fillStyle = grd; g.fillRect(0, 0, W, H);
   g.fillStyle = ice ? '#e4f0f8' : '#6fa7b8'; g.fillRect(0, H * 0.62, W, H * 0.38);
   if (info.gold) { g.fillStyle = 'rgba(255,214,90,.35)'; g.beginPath(); g.arc(W * 0.62, H * 0.42, 120, 0, 7); g.fill(); }
-  drawAngler(g, W * 0.3, H * 0.78, info.look, info.id, info.cm);
+  if (info.photo) g.drawImage(info.photo, 0, 0, W, H); else drawAngler(g, W * 0.3, H * 0.78, info.look, info.id, info.cm);
   const sp = SPECIES[info.id];
   g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(12, 12, W - 24, 46);
   g.fillStyle = '#2b3b2b'; g.font = `bold 26px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left';

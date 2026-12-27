@@ -1,0 +1,14 @@
+// 🐟 잡은 물고기를 들어 보이는 장면의 계산. THREE·화면을 쓰지 않는다 (시험: node tools/test-fish-show.mjs)
+export const FISH_FILES = { sogari: 'assets/models/fish_sogari.glb' };      // 3D 모형이 있는 어종. 없는 어종은 바로 카드가 나온다
+export const SHOW_SEC = 3.4, SKIP_AFTER = 0.8, PHOTO_AT = 1.9;               // 장면 길이, 누르면 넘어가기 시작하는 때(릴을 누르던 손이 바로 넘기지 않게), 인증샷을 찍는 때
+const ease = (k) => { const s = Math.min(1, Math.max(0, k)); return s * s * (3 - 2 * s); };
+
+export const showLength = (cm) => 0.2 + cm / 100 * 1.4;                      // 게임 속 길이(m). 작은 고기도 휴대폰에서 보이게 조금 크게
+export const zoomAt = (t) => ease(t / 0.7);                                  // 화면이 다가간 정도 0~1
+// 팔딱임: 세게 두 번 몰아치고 사이에 숨을 고른다. bend: 몸통 마디 셋의 휘는 각, twist: 몸을 비트는 각, swing: 손에서 흔들리는 각. power 0~1
+export function flapAt(t, power) {
+  const burst = Math.exp(-(((t - 0.95) / 0.42) ** 2)) + Math.exp(-(((t - 2.55) / 0.48) ** 2)), k = (0.16 + 0.84 * Math.min(1, burst)) * (0.6 + 0.4 * power), w = t * 21;
+  return { bend: [0.2, 0.4, 0.55].map((a, i) => a * k * Math.sin(w - i * 0.75)), twist: 0.3 + 0.5 * k * Math.sin(w * 0.5), swing: 0.16 * k * Math.sin(w * 0.5 + 1) };
+}
+// 장면의 끝: 시간이 다 됐거나, 눌러서 넘겼을 때
+export const showOver = (t, skip) => t >= SHOW_SEC || (skip && t >= SKIP_AFTER);

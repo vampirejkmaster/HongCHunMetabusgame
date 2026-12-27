@@ -50,12 +50,14 @@ import { untilText, OPEN_RULE_TEXT } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
+import { loadFish, startFishShow } from './fish-show.js';
+import { FISH_FILES, SKIP_AFTER, PHOTO_AT, zoomAt, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
 import { createGear } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
-import { SPECIES, GOLD_REWARD } from './fish-data.js';
+import { SPECIES, GOLD_REWARD, strengthOf } from './fish-data.js';
 import { gameSeason } from './game-season.js';
 import { createHongcheon, HC, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { HC_DOOR } from './hc-traffic.js';
@@ -243,15 +245,18 @@ function updateArrival(dt) {
   camYaw = mix('yaw'); camPitch = mix('pitch'); camDist = mix('dist');
   if (arriveT >= 1) setArriving(null);
 }
+let catchShow = null;      // 잡은 물고기를 들어 보이는 중 { r, show, t, area, skip, photo }
+const catchSkip = document.getElementById('catch-skip');
 function placeCamera(instant) {
   const p = player.root.position;
-  camGoal.set(p.x, p.y + 1.2, p.z);
+  const near = catchShow ? zoomAt(catchShow.t) : 0, dist = camDist + (3 - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
+  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + 0.03 * near, p.z + Math.sin(camYaw) * 0.14 * near);
   if (instant) camLook.copy(camGoal);
   else camLook.lerp(camGoal, 0.15);
-  const cp = Math.cos(camPitch);
-  const x = camLook.x - Math.sin(camYaw) * cp * camDist;
-  const z = camLook.z - Math.cos(camYaw) * cp * camDist;
-  const y = Math.max(camLook.y + Math.sin(camPitch) * camDist, groundH(x, z) + 1.2); // 땅속으로 안 들어가게
+  const cp = Math.cos(pitch);
+  const x = camLook.x - Math.sin(camYaw) * cp * dist;
+  const z = camLook.z - Math.cos(camYaw) * cp * dist;
+  const y = Math.max(camLook.y + Math.sin(pitch) * dist, groundH(x, z) + 1.2); // 땅속으로 안 들어가게
   camera.position.set(x, y, z);
   camera.lookAt(camLook);
   gazeCamera();
@@ -591,7 +596,7 @@ function updateElderGate(dt) {
 function updatePlayer(dt) {
   if (NINE[area]) { walkNine(dt); return; }
   const p = player.root.position;
-  if (caught) {
+  if (caught || catchShow) {
     let diff = facing - player.root.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     cancelTarget(); player.update(dt, 0); return;                  // 붙잡혀서 움직일 수 없다
@@ -1194,7 +1199,7 @@ const fishing = createFishing({
   rodTip: (out) => player.rodTip(out),
   onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); player.fish('cast'); },
   onSnap: () => saveAllSoon(),
-  onCatch: (r) => { player.fish('catch'); showCatch(r); },
+  onCatch: landFish,
   getNight: () => (nightNow() ? 1 : 0),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
@@ -1202,10 +1207,27 @@ const fishing = createFishing({
   const b = document.getElementById('fish-btn');
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; try { b.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ } fishing.press(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); fishing.press(true); } });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); if (catchShow) skipCatch(); else fishing.press(true); } });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
 let pendingCard = null;
+// 잡은 물고기를 들어 보이는 장면(3D 모형이 있는 어종만). 카드는 끝날 때 한 번만 나온다
+function landFish(r) {
+  player.fish('catch'); const show = sitting ? null : startFishShow(player, r, strengthOf(r.id, r.cm));
+  if (!show) { showCatch(r); return; }
+  catchShow = { r, show, t: 0, area, skip: false, photo: null }; facing = camYaw + Math.PI; cancelTarget(); keys.clear(); setSheet(null); catchSkip.classList.remove('hidden');
+}
+const skipCatch = () => { if (catchShow) catchShow.skip ||= catchShow.t >= SKIP_AFTER; };
+catchSkip.addEventListener('click', skipCatch);
+function snapCatch() {      // 방금 그린 게임 화면에서 가운데를 잘라 인증샷으로 쓴다
+  const v = renderer.domElement, c = document.createElement('canvas'); c.width = 480; c.height = 600;
+  const h = Math.min(v.height, v.width * c.height / c.width), w = h * c.width / c.height; c.getContext('2d').drawImage(v, (v.width - w) / 2, (v.height - h) / 2, w, h, 0, 0, c.width, c.height); return c;
+}
+function updateCatchShow(dt) { if (catchShow) { catchShow.t += dt; catchShow.show.update(catchShow.t); } }
+function endCatchShow() {      // 화면을 그린 바로 뒤에 부른다
+  const s = catchShow; if (!s) return; const over = showOver(s.t, s.skip) || s.area !== area; if (!s.photo && (over || s.t >= PHOTO_AT)) s.photo = snapCatch();
+  if (over) { catchShow = null; s.show.end(); catchSkip.classList.add('hidden'); showCatch({ ...s.r, photo: s.photo }); }
+}
 const catchCard = document.getElementById('catch-card'), catchCanvas = document.getElementById('catch-canvas');
 const bestEl = document.getElementById('fish-best');
 function refreshBest() {
@@ -1226,7 +1248,7 @@ function showCatch(r) {
   if (r.cm >= best) lines.push('🎉 지금까지 잡은 물고기 중 가장 커요!');
   document.getElementById('catch-title').textContent = `${sp.name} · ${r.cm}cm`;
   document.getElementById('catch-note').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
-  drawCatchCard(catchCanvas, { id: r.id, cm: r.cm, scene: r.place === 'ice' ? 'ice' : 'river', look: { shirt: '#d9774a', hat: true }, isNew: rec.isNew, gold: r.gold });
+  drawCatchCard(catchCanvas, { id: r.id, cm: r.cm, scene: r.place === 'ice' ? 'ice' : 'river', look: { shirt: '#d9774a', hat: true }, isNew: rec.isNew, gold: r.gold, photo: r.photo });
   document.getElementById('catch-keep').classList.toggle('hidden', r.gold);
   document.getElementById('catch-release').classList.toggle('hidden', r.gold);
   document.getElementById('catch-close').classList.toggle('hidden', !r.gold);
@@ -1483,7 +1505,7 @@ function placeFishProps() {
 function enterFishArea(id) {
   area = FISH_AREA[id];
   const spawn = area === 'festival' ? fest.spawn : (fr.show(id), fr.spawn);
-  if (area !== 'festival') placeFishProps();
+  if (area !== 'festival') { placeFishProps(); for (const f of Object.keys(FISH_FILES)) loadFish(f); }
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
@@ -1727,7 +1749,7 @@ function frame() {
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
     updateNine(dt);
-    placeCamera(false);
+    updateCatchShow(dt); placeCamera(false);
     marker.rotation.z += dt * 2;
     if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list());
   } else {
@@ -1742,6 +1764,7 @@ function frame() {
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  endCatchShow();
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
@@ -1773,7 +1796,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
-  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch,
+  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish,
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },
