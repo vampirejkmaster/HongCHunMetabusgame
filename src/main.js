@@ -250,7 +250,7 @@ const catchSkip = document.getElementById('catch-skip');
 function placeCamera(instant) {
   const p = player.root.position;
   const near = catchShow ? zoomAt(catchShow.t) : 0, dist = camDist + (3 - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
-  camGoal.set(p.x, p.y + 1.2 + 0.03 * near, p.z);
+  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + 0.03 * near, p.z + Math.sin(camYaw) * 0.14 * near);
   if (instant) camLook.copy(camGoal);
   else camLook.lerp(camGoal, 0.15);
   const cp = Math.cos(pitch);

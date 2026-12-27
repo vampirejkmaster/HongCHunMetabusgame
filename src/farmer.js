@@ -154,7 +154,7 @@ export function createFarmer(who = 'man') {
     wearBand() { if (band) return; band = buildBand(); model?.getObjectByName('head').add(band); },
     get ready() { return !!model; },
     // 잡은 물고기 들어 보이기: 켜 둔 동안 'Catch' 의 치켜든 자세에 머문다. leftHand: 왼손 자리
-    present(on) { showing = on; if (!on && now) now.paused = false; },
+    present(on) { showing = on; if (on) setFace('Happy', 4); else if (now) now.paused = false; },
     leftHand(out) { return left.getWorldPosition(out); },
     // 이웃이 나갈 때: 나눠 쓰는 모양·그림은 남기고 이 사람 것만 지운다
     dispose() {

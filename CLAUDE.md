@@ -42,6 +42,7 @@
 | 홍천 9경 공통 규칙·보상 / 구역별 이야기·산책로 | `src/nine-walk.js` / `src/miyak-rules.js`, `src/yongso-rules.js`, `src/saldun-rules.js`, `src/garyeong-rules.js`, `src/sutasa-rules.js`, `src/sambong-rules.js`, `src/garisan-rules.js`, `src/geumhak-rules.js`, `src/palbong-rules.js` |
 | 면 마을의 땅·숲·냇물 / 냇물 계산 | `src/world.js` / `src/village-river-rules.js` |
 | 장터 꾸미기(땅·천막·농산물 더미·둘레 나무) | `src/market-dress-rules.js` / `src/market-dress.js` |
+| 3D 물고기와 잡아서 들어 보이는 장면 | `src/fish-show-rules.js`, `src/fish-show.js`, `assets/models/fish_*.glb` (만드는 순서는 `3d-mapping` 스킬) |
 | 강 낚시터의 강 모양·돌·나무 자리 / 그림 | `src/fish-river-rules.js` / `src/fish-river.js` |
 | 9경 여러 곳이 함께 쓰는 꾸미기(가령폭포 밖 여덟 곳) | `src/nine-dress.js` |
 | 9경의 흐르는 물·물방울(9경, 강 낚시터, 장터, 면 마을) | `src/water-rules.js`, `src/water.js` |
