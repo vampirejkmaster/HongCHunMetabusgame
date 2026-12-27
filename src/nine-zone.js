@@ -5,14 +5,14 @@ import { disposeModel, instanced } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
 
 // zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
-// getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome() · onHold(켬): 바라보기 버튼으로 멈추거나 다시 걸을 때
-export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome, onHold }) {
+// getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome() · onHold(켬): 바라보기 버튼으로 멈추거나 다시 걸을 때 · finaleReady(): 아홉 곳을 다 걷고 완주 장면을 아직 안 봤는지 · onFinale(): 완주 장면을 튼다
+export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome, onHold, finaleReady, onFinale }) {
   const { name, at, stops, items } = zone;
   const panel = document.createElement('div'); panel.className = 'nine-story hidden'; panel.setAttribute('role', 'status');
   panel.innerHTML = '<small></small><p></p>';
   const card = document.createElement('div'); card.className = 'nine-card hidden'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', `${name} 산책을 마쳤어요`);
   card.innerHTML = `<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>${name}</b></div><h2>${name} 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>`
-    + '<div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
+    + '<button type="button" class="nine-end hidden" data-go="finale">✨ 완주 장면 보기</button><div class="catch-btns"><button type="button" class="primary" data-go="stay">한 바퀴 더 걷기</button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
   const lids = document.createElement('div'); lids.className = 'nine-lids hidden'; lids.setAttribute('aria-hidden', 'true');      // 눈꺼풀: zone.shut 이 있는 곳에서 눈을 감고 뜬다
   const gaze = document.createElement('button'); gaze.type = 'button'; gaze.className = 'nine-gaze hidden';
   gaze.addEventListener('click', () => walk.hold(!walk.held));
@@ -20,6 +20,9 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   const closeCard = () => card.classList.add('hidden');
   card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); restart(); });
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
+
+  const endBtn = card.querySelector('[data-go="finale"]');
+  endBtn.addEventListener('click', () => { endBtn.classList.add('hidden'); onFinale(); });
 
   let g = null, walk = null, animate = null, rings = [], gems = [], time = 0, held = false;
 
@@ -64,7 +67,8 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
     const first = onFinish(), got = [...walk.have].sort();
     card.querySelector('.nine-gain').innerHTML = first ? `홍천 9경 ${name} 도장을 받았어요 · <b>+${NINE_REWARD}P</b>` : zone.again;
     card.querySelector('.nine-items').textContent = `자연 조각 ${got.length}/${items.length}` + (got.length ? ' · ' + got.map((i) => `${items[i].emoji} ${items[i].name}`).join(', ') : '');
-    card.classList.remove('hidden'); card.querySelector('.primary').focus({ preventScroll: true });
+    const ready = finaleReady(); endBtn.classList.toggle('hidden', !ready);
+    card.classList.remove('hidden'); (ready ? endBtn : card.querySelector('.primary')).focus({ preventScroll: true });
   }
   function hide() {
     if (!g) return;

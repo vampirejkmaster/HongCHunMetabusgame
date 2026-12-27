@@ -36,6 +36,7 @@ import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createNineZone } from './nine-zone.js';
 import { createNineBook } from './nine-book.js';
 import { NINE_REWARD, cleanRecord } from './nine-walk.js';
+import { createNineFinale, FINALE_REWARD } from './nine-finale.js';
 import { MIYAKGOL } from './miyakgol.js';
 import { YONGSO } from './yongso.js';
 import { SALDUN } from './saldun.js';
@@ -1334,10 +1335,22 @@ const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => { save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points }); nineBook.refresh(); };   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 let heldAt = 0;
 const NINE_ZONES = [MIYAKGOL, YONGSO, SALDUN, GARYEONG, SUTASA, SAMBONG, GARISAN, GEUMHAK, PALBONG];
-const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id) => travelNine(id) });
+// 완주 장면: 아홉 곳을 모두 걸으면 볼 수 있고, 처음 볼 때 70P·모자의 물빛 띠·엽서집을 준다
+const finaleSeen = () => save.data.nine?.finale === true;
+const finale = createNineFinale({
+  zones: NINE_ZONES, isMuted: () => muted,
+  onEnd() {
+    if (finaleSeen()) return false;
+    trade.wallet.points += FINALE_REWARD; save.write({ nine: { ...save.data.nine, finale: true }, points: trade.wallet.points });      // 한 번에 저장해 두 번 받지 못하게
+    refreshHud(); player.wearBand(); return true;
+  },
+});
+if (finaleSeen()) player.wearBand();
+const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id) => travelNine(id), seen: finaleSeen, onFinale: () => finale.open() });
 grid.appendChild(nineBook.button);
 const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
+  finaleReady: () => !finaleSeen() && NINE_ZONES.every((z) => nineRecord(z.id).done), onFinale: () => finale.open(),
   onHold(on) { const s = NINE[zone.id].sound; if (on) heldAt = s.at; else s.back(heldAt); },      // 바라보는 동안에도 음악은 흐르고, 다시 걸으면 멈췄던 자리로 돌아간다
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
   onFinish() {
@@ -1666,11 +1679,11 @@ function syncBgm() {
   const at = NINE[area] ? area : '';
   if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
   bgmAt = at;
-  const want = at && playing && !riding && !isResting() && !muted && !document.hidden;
+  const want = at && !finale.on && playing && !riding && !isResting() && !muted && !document.hidden;
   if (want && !bgm) bgm = NINE[at].sound.play();
   else if (!want && bgm) { bgm.stop(); bgm = null; }
   const p = player.root.position, near = Math.hypot(p.x - chickenShop.entrance.x, p.z - chickenShop.entrance.z);
-  sound.music(playing && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
+  sound.music(playing && !finale.on && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
 }
 document.addEventListener('visibilitychange', syncBgm);
 const soundBtn = document.getElementById('btn-sound');
@@ -1726,7 +1739,7 @@ function frame() {
   fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
-  if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
@@ -1762,7 +1775,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },
-  tutorial, questState, NINE, enterNine,
+  tutorial, questState, NINE, enterNine, finale, nineBook,
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);

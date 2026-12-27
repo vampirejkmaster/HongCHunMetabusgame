@@ -42,6 +42,13 @@ const loadTools = () => farmTools ??= loadGltf('assets/models/tools.glb').then((
 // 손에 드는 것: y = 자루가 뻗는 쪽, z = 손가락 쪽 (모형 크기 기준)
 const paint = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
 let toolMats;
+// 홍천 9경을 모두 걸은 사람이 밀짚모자에 두르는 물빛 띠. 머리뼈 기준 자리이고, 모자가 뒤로 기운 만큼 함께 기울인다
+function buildBand() {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#3fb8c9', roughness: 0.45, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.157, 0.052, 20, 1, true), m); ring.position.y = 0.032; g.add(ring);
+  for (const s of [-1, 1]) { const tail = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.008, 0.13), m); tail.position.set(s * 0.024, 0.024, -0.21); tail.rotation.set(-0.15, -s * 0.2, 0); g.add(tail); }      // 뒤로 늘어진 끈
+  g.position.set(0, 0.258, -0.007); g.rotation.x = -0.239; return g;
+}
 function buildTools() {
   toolMats ??= { wood: paint('#8a6440'), iron: paint('#9aa3ab'), dark: paint('#3b3b3b'), pole: paint('#2f5d50'), can: paint('#4f8f86') };
   const { wood, iron, dark, pole, can } = toolMats, part = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; return b; };
@@ -60,7 +67,7 @@ export function createFarmer(who = 'man') {
   const old = createCharacter(), { root } = old;                 // 대신 서 있는 캐릭터. 자리(root)는 끝까지 같이 쓴다
   const oldBody = root.children[0];
   let model = null, mixer = null, clips = null, grip = null, kit = null, faces = {}, waders = null, now = null, gone = false;
-  let sitting = false, mode = 'chair', tool = null, tilling = false, held = null, eatKind = null, eatT = 0, wade = false, shirt = null, hold = false, stage = null;
+  let sitting = false, mode = 'chair', tool = null, tilling = false, held = null, eatKind = null, eatT = 0, wade = false, shirt = null, band = null, hold = false, stage = null;
   let shot = null, face = 'Basic', faceT = 0, lift = 0;          // shot: 한 번만 하는 동작 { name, left }
   const q = new THREE.Quaternion(), r = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
@@ -75,6 +82,7 @@ export function createFarmer(who = 'man') {
       for (const id of ['hoe', 'fork', 'shovel']) { const t = kit.tools[id]; t.children.forEach((o) => o.geometry.dispose()); t.clear(); t.add(src.getObjectByName(id).clone()); }
     }).catch(() => { /* 간단한 모양으로 계속한다 */ });
     if (held) hang(held);
+    if (band) model.getObjectByName('head').add(band);
     paintShirt(); showFace(); showTool(); waders.visible = wade;
     oldBody.visible = false; root.add(model); update(0, 0);
   }).catch(() => { /* 전에 쓰던 캐릭터로 계속한다 */ });
@@ -141,6 +149,7 @@ export function createFarmer(who = 'man') {
     bow(sec = 1.6) { if (model) act('Bow', { rate: 2.2 / Math.max(1.4, sec) }); else old.bow(sec); },
     holdBow(on) { hold = !!on; old.holdBow(on); },
     setShirt(c) { shirt = c; old.root.traverse((o) => { if (o.isMesh && o.material.color?.getHexString() === 'd9774a') { o.material = o.material.clone(); o.material.color.set(c); } }); if (model) paintShirt(); },
+    wearBand() { if (band) return; band = buildBand(); model?.getObjectByName('head').add(band); },
     get ready() { return !!model; },
     // 이웃이 나갈 때: 나눠 쓰는 모양·그림은 남기고 이 사람 것만 지운다
     dispose() {
