@@ -1,5 +1,5 @@
 {
- "version": "71c310fcb6",
+ "version": "7d633fdfc3",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -70,6 +70,7 @@
   "src/neighbor-farms.js",
   "src/nine-book.js",
   "src/nine-dress.js",
+  "src/nine-finale.js",
   "src/nine-walk.js",
   "src/nine-zone.js",
   "src/notices.js",
