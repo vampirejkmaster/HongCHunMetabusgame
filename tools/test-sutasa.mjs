@@ -1,6 +1,7 @@
 // 수타사 산책: 저절로 완주되는지, 길이 물·건물·나무에 막히지 않는지, 종과 떠오르는 때가 음악과 맞는지. node tools/test-sutasa.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STOPS, ITEMS, TREES, HOUSES, SIGN, SWING, BELL, REST, POND, CAMERA_LINE, STRIKE, RISE, UP, DOWN, edgeOf, hillOf, groundY, liftAt, createWalk, waterAt, nearCamera, riseOf, hushOf, ringOf, riseEye, swingShot, SWING_EYE } from '../src/sutasa-rules.js';
+import { existsSync } from 'node:fs';
+import { TRAIL, STOPS, ITEMS, TREES, HOUSES, SIGN, SWING, BELL, REST, POND, CAMERA_LINE, STRIKE, RISE, UP, DOWN, edgeOf, hillOf, groundY, liftAt, createWalk, waterAt, nearCamera, riseOf, hushOf, ringOf, riseEye, swingShot, SWING_EYE, photoOn, SIT } from '../src/sutasa-rules.js';
 import { nearestOn, lengthOf } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], len = lengthOf(loop);
@@ -21,6 +22,8 @@ assert.equal(crossings, 2); assert.equal(STOPS.length, 5); assert.equal(STOPS.fi
 assert.equal(riseOf(null), 0); assert.equal(hushOf(null), 0); assert.equal(ringOf(1), 0); assert(hushOf(STRIKE) > 0.99 && hushOf(8) > 0.99 && hushOf(UP) === 0);
 assert(DOWN - UP > 7.9 && riseOf(UP) > 0.999 && riseOf(DOWN) > 0.999); assert(ringOf(UP) > 50, '빛이 숲까지 번진다');
 for (let t = RISE; t < DOWN + 1.8; t += 0.2) { const e = riseEye(t); assert(e.y > groundY(e.x, e.z) + 10); }
+// 실제 사진: 떠오른 채 절을 5초 본 뒤에 나오고, 내려와 걷기 시작한 뒤까지 7초 넘게 보인다
+assert(!photoOn(null) && !photoOn(UP + 5) && photoOn(UP + 5.3) && photoOn(DOWN) && photoOn(SIT + 3) && !photoOn(SIT + 6)); assert(existsSync(new URL('../assets/nine/sutasa-photo.webp', import.meta.url)), '사진 파일');
 assert.equal(swingShot(0), 0); for (const t of [1, 3.5, 6]) assert(swingShot(t) > 0.999, '소를 5초 동안 본다'); assert(swingShot(7) < 0.001 && SWING_EYE.y > 3);
 
 function stroll(w, tap) {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { disposeModel, instanced } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
 
-// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, short 명소만 보기가 있으면 { tells 그때 나오는 이야기 수 }, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
+// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, short 명소만 보기가 있으면 { tells 그때 나오는 이야기 수 }, photo 실제 사진이 있으면 { src, name, credit 출처, on(walk) 보이는 때 }, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
 // getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome() · onHold(켬): 바라보기 버튼으로 멈추거나 다시 걸을 때 · finaleReady(): 아홉 곳을 다 걷고 완주 장면을 아직 안 봤는지 · onFinale(): 완주 장면을 튼다
 export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome, onHold, finaleReady, onFinale }) {
   const { name, at, stops, items } = zone;
@@ -18,6 +18,19 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   const gaze = document.createElement('button'); gaze.type = 'button'; gaze.className = 'nine-gaze hidden';
   gaze.addEventListener('click', () => walk.hold(!walk.held));
   document.body.append(panel, gaze, lids, veil, card);
+  // 클립에 꽂힌 실제 사진. 누르면 걷기를 멈추고 크게, 다시 누르거나 다시 걸으면 작게
+  const photo = zone.photo && document.createElement('button'); let big = false;
+  if (photo) {
+    photo.type = 'button'; photo.className = 'nine-photo';
+    photo.innerHTML = `<svg viewBox="0 0 20 48" aria-hidden="true"><path d="M5 14v22a5 5 0 0 0 10 0V9a3.5 3.5 0 0 0-7 0v24a1.6 1.6 0 0 0 3.2 0V14"/></svg><img alt="${zone.photo.name} 실제 사진"><span>${zone.photo.name}<small>${zone.photo.credit}</small></span>`;
+    photo.addEventListener('click', () => { big = !big; walk.hold(big); });
+    document.body.append(photo);
+  }
+  function showPhoto() {
+    if (!photo) return; const img = photo.querySelector('img');
+    if (!walk.held) big = false;
+    photo.classList.toggle('on', img.naturalWidth > 0 && zone.photo.on(walk)); photo.classList.toggle('big', big); photo.setAttribute('aria-expanded', big);      // 못 받았으면 나오지 않는다
+  }
   const closeCard = () => card.classList.add('hidden');
   card.querySelector('[data-go="stay"]').addEventListener('click', () => { closeCard(); short = false; restart(); });
   card.querySelector('[data-go="home"]').addEventListener('click', () => { closeCard(); onHome(); });
@@ -76,7 +89,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
     if (!g) return;
     scene.remove(g); disposeModel(g);
     g = walk = animate = null; rings = []; gems = [];
-    for (const el of [panel, lids, veil, gaze]) el.classList.add('hidden'); closeCard();
+    for (const el of [panel, lids, veil, gaze]) el.classList.add('hidden'); photo?.classList.remove('on', 'big'); closeCard();
   }
   function showGaze(shut) {
     if (walk.held !== held) { held = walk.held; onHold(held); }
@@ -87,6 +100,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   return {
     hide,
     show(only = false) { hide(); short = only; time = 0;      // only: 명소만 보기
+      if (photo) photo.querySelector('img').src = zone.photo.src;      // 갈 때 미리 받아 둔다
       build(); restart(); },
     get walk() { return walk; },
     update(dt) {
@@ -102,7 +116,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = m.userData.y + 0.12 * Math.sin(time * 2 + i); });
       const shut = zone.shut?.(walk) ?? 0; lids.classList.toggle('hidden', !shut); if (shut) lids.style.setProperty('--shut', shut);
       veil.classList.toggle('hidden', !walk.veil); veil.style.opacity = walk.veil;
-      showGaze(shut);
+      showGaze(shut); showPhoto();
       animate(dt, time, walk);
     },
   };

@@ -662,6 +662,18 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-lids::before { bottom: 100%; border-radius: 0 0 50% 50%; transform: translateY(calc(var(--shut) * 100% + (var(--shut) - 1) * 120px)); }
 .nine-lids::after { top: 100%; border-radius: 50% 50% 0 0; transform: translateY(calc(var(--shut) * -100% + (1 - var(--shut)) * 120px)); }
 .nine-walk .nine-story { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px); }
+/* 클립에 꽂힌 실제 사진 */
+.nine-photo { position: fixed; right: max(16px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 104px); z-index: 5; box-sizing: border-box; width: min(230px, 50vw, 52vh); padding: 8px 8px 7px; border: 0; background: #fffdf6; color: #3d3a30; font: inherit; text-align: center; word-break: keep-all; cursor: pointer; box-shadow: 0 6px 18px rgba(20, 25, 20, .4); transform: rotate(3deg); transform-origin: 50% 0; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s .8s; }
+.nine-photo.on { opacity: 1; visibility: visible; transition: opacity .8s ease; animation: np-swing 2.6s ease-out; }
+.nine-photo.big { right: 50%; top: 48%; width: min(640px, 94vw, 96vh); transform: translate(50%, -50%); animation: nine-in .4s ease; }
+.nine-photo:focus-visible { outline: 3px solid #9cbf5a; outline-offset: 3px; }
+.nine-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.nine-photo span { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.nine-photo small { display: block; font-size: 11px; font-weight: 400; color: #6b675b; }
+.nine-photo svg { position: absolute; left: 50%; top: -26px; width: 26px; height: 62px; margin-left: -13px; fill: none; stroke: #e4e9eb; stroke-width: 2.1; stroke-linecap: round; filter: drop-shadow(0 0 1px #2c3438) drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
+@keyframes np-swing { 0% { transform: rotate(-9deg); } 25% { transform: rotate(9deg); } 50% { transform: rotate(-1deg); } 75% { transform: rotate(5deg); } 100% { transform: rotate(3deg); } }
+@media (max-height: 480px) { .nine-photo:not(.big) { right: auto; left: max(20px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }      /* 오른쪽에는 바라보기 버튼이 있다 */
+@media (prefers-reduced-motion: reduce) { .nine-photo.on { animation: none; } }
 /* 9경 완주 장면과 엽서집 (src/nine-finale.js, src/nine-book.js) */
 .nine-box .nine-end { width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 16px; background: #2f7d8a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .nine-box .nine-end.hidden { display: none; }
