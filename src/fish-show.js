@@ -18,6 +18,9 @@ export function loadFish(id) {
   }).catch(() => { /* 모형 없이 카드만 보여 준다 */ }).finally(() => loading.delete(id));
 }
 
+// 받아 둔 모형의 겉면 { geometry, material }. 아직 없으면 undefined
+export const fishModel = (id) => ready.get(id)?.hang.getObjectByProperty('isMesh', true);
+
 const turn = new THREE.Quaternion(), hand = new THREE.Vector3();
 // 시작하지 못하면(모형이 아직 없음) null
 export function startFishShow(player, { id, cm }, power) {

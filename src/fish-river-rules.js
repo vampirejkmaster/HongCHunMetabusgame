@@ -2,6 +2,7 @@
 import { makeFlow } from './water-rules.js';
 import { random } from './tree-rules.js';
 import { noise } from './rock-rules.js';
+import { densOf, denRocks } from './sogari-den-rules.js';
 
 // 구간마다 강 모양과 분위기. A·k: 굽이, hw: 강폭의 절반, flow: 물살
 export const REACH = {
@@ -21,7 +22,8 @@ export function layout(id) {
   const reeds = Array.from({ length: R.reeds }, () => { const x = along(5); return { x, z: midOf(R, x) + side() * (halfOf(R, x) + 0.5 + rand() * 1.8), h: 1 + rand() * 0.8, r: rand() * 6 }; });
   const trees = Array.from({ length: R.pines * 2 + 40 }, (_, i) => { const x = along(5), far = i >= R.pines * 2; return { x, z: midOf(R, x) - halfOf(R, x) - (far ? 24 + rand() * 24 : 4 + rand() ** 1.5 * 20), k: 1 + rand() * 1.2, round: !far && i % 3 === 2, r: rand() * 6 }; });
   const gravel = Array.from({ length: 220 }, () => { const x = along(5); return { x, z: midOf(R, x) + side() * (halfOf(R, x) + rand() * 1.8), k: 0.07 + rand() ** 2 * 0.24, r: rand() * 6 }; });
-  return { rocks, reeds, trees, gravel };
+  const dens = densOf(id, (x) => midOf(R, x), (x) => halfOf(R, x));      // 쏘가리가 숨는 돌틈
+  return { rocks: [...rocks, ...denRocks(dens)], reeds, trees, gravel, dens };
 }
 // 강을 덮는 그물 (water.js 의 flowWater 가 쓴다): 물가 선에 꼭 맞고, 자리마다 흐름·거품·깊이가 있다
 export function riverGrid(R, rocks) {

@@ -61,7 +61,7 @@ export function createFishRiver(scene) {
     clearContent(); drawn = key;
     reach = next; R = REACH[reach];
     const g = new THREE.Group(); content = g; root.add(g);
-    const at = layout(reach);
+    const at = layout(reach); dens = at.dens;
     if (detail) buildFine(g, at); else buildPlain(g, at);
     // 남쪽 둑 낚시 자리: 낚시터 매점(오두막)과 안내판
     const hx = -14, hz = zc(hx) + hwAt(hx) + 7;
@@ -77,7 +77,7 @@ export function createFishRiver(scene) {
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
-  let shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
+  let dens = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
   // 띠 모양: 물가 선을 따라 z 가 from(x) 에서 to(x) 까지
   function strip(from, to, y) {
     const N = 120, pos = [], uv = [], idx = [];
@@ -121,7 +121,7 @@ export function createFishRiver(scene) {
   return {
     root, show, inWater,
     get reach() { return reach; }, get name() { return R.name; },
-    get shop() { return shop; }, get spawn() { return spawn; },
+    get shop() { return shop; }, get spawn() { return spawn; }, get dens() { return dens; },
     get ground() { return content?.children.find((c) => c.userData.ground); },
     get water() { return content?.children.find((c) => c.userData.water); },
     // 걸을 수 있는 곳: 둑 안쪽, 물 밖
