@@ -8,7 +8,7 @@ import { GA, TRAIL, VIEW, WELL, REST, FOOT, CRAGS, FALLS, POOL, HALF, STREAM, LA
 import { lengthOf, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
 import { pillarPush, noise } from './rock-rules.js';
-import { farRange, crownGeo, leafy } from './far.js';
+import { farRange, leafy } from './far.js';
 import { textured, repaint } from './texture.js';
 import { blossomTile } from './texture-rules.js';
 
@@ -28,6 +28,18 @@ export function cragGeo({ r, top }, base, rand, turn) {
     return [Math.sin(a) * d, base + H * t + (j > 10 ? Math.sin((i % 26) * 2.1 + turn) * 0.5 : 0) + (j === 13 ? 0.9 : 0), Math.cos(a) * d, j];
   }));
   return facets(rows, rand, (p) => (mean(p, 3) > 12 && rand() < 0.6 ? '#7d9457' : rand() < 0.05 ? '#7d9457' : pick(['#b5ae9f', '#aaa395', '#bdb6a8', '#a09a8d'], rand)));
+}
+// 진달래 한 무더기(크기 1). 가까운 것은 둥근 덤불에 다섯 꽃잎의 꽃이 바깥을 보고 달리고, 먼 것은 꽃무늬를 입힌 둥근 덤불뿐이다
+function azalea(close) {
+  const ball = new THREE.IcosahedronGeometry(close ? 0.74 : 1, 0).attributes.position, pos = [], nor = [], col = [], uv = [], n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3();
+  const put = (q, m, k) => { pos.push(q.x, q.y, q.z); nor.push(m.x, m.y, m.z); col.push(k, k * (close ? 0.96 : 1), k); uv.push(q.x * 0.45 + q.y * 0.2, q.z * 0.45 - q.y * 0.4); };
+  for (let i = 0; i < ball.count; i++) { p.fromBufferAttribute(ball, i); n.copy(p).normalize(); put(p, n, close ? 0.62 + 0.14 * n.y : 1.08 + 0.2 * n.y); }
+  for (let i = 0; close && i < 9; i++) {
+    const y = 0.96 - i * 0.15, s = Math.sqrt(1 - y * y), t = i * 2.4; n.set(Math.cos(t) * s, y, Math.sin(t) * s); a.set(-n.z, 0, n.x).normalize(); b.crossVectors(n, a);
+    const at = (r, w, out) => p.copy(n).multiplyScalar(out).addScaledVector(a, Math.cos(w) * r).addScaledVector(b, Math.sin(w) * r).clone(), heart = at(0, 0, 0.72);
+    for (let j = 0; j < 5; j++) { const w = j * 1.2566 + i, tip = at(0.56, w, 1.02), l = at(0.36, w - 0.5, 0.96), r = at(0.36, w + 0.5, 0.96); for (const [q, k] of [[heart, 0.7], [l, 1.12], [tip, 1.3], [heart, 0.7], [tip, 1.3], [r, 1.12]]) put(q, n, k); }
+  }
+  const g = new THREE.BufferGeometry(); for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size)); return g;
 }
 // 멀리 겹겹이 선 산줄기 한 겹. az: 북쪽 0, 동쪽 +. 품질 낮음의 모습
 function rangeGeo({ colors, ...o }, rand) {
@@ -124,9 +136,9 @@ export const GARISAN = {      // ownSeason: 달력의 계절과 상관없이 늘
     for (let i = 0; i < 260; i++) { const a = rand() * 6.283, r = 60 * Math.sqrt(rand()), x = Math.sin(a) * r - 4, z = Math.cos(a) * r - 4, k = 0.3 + rand() * 0.8; if (clear(x, z, 1.6 + k) && Math.hypot(x - SPRING.x, z - SPRING.z) > 4) { if (i % 3) stones.push({ x, y: groundY(x, z) + k * 0.2, z, s: [k * 1.2, k * 0.7, k], r: a }); else if (clearOf(x, z, groundY(x, z) + 2)) bush(x, z, 0.8 + rand() * 0.5); } }
     for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283, r = POOL.r + 0.1 + rand() * 0.9, x = POOL.x + Math.sin(a) * r, z = POOL.z + Math.cos(a) * r, k = 0.25 + rand() * 0.4; if (trailD(x, z) > 1.5 + k) stones.push({ x, y: groundY(x, z) + 0.15, z, s: [k * 1.2, k * 0.8, k], r: a }); }
     for (let i = 0; i < 700; i++) { const p = pointAt(loop, rand() * L), off = (rand() < 0.5 ? -1 : 1) * (0.8 + rand() * 3), x = p.x + Math.cos(p.yaw) * off, z = p.z - Math.sin(p.yaw) * off; dry[i % 2].push({ x, y: groundY(x, z) + 0.12, z, s: [0.13 + rand() * 0.07, 0.02, 0.09], r: rand() * 6 }); }      // 지난가을의 참나무 잎
-    if (amount) PINK.forEach((c, i) => {      // 길 가까이는 둥글고 촘촘하게, 먼 것은 성기게. 꽃무늬는 같다
-      const near = amount < 1 ? 2.8 : 3.4, mat = textured(makeMat(c, { vertexColors: true, flatShading: false }), blossomTile), own = bloom[i].map((b) => ({ ...b, close: trailD(b.x, b.z) < near }));
-      for (const close of [true, false]) many(crownGeo(i * 3 + 2, close ? 1 : 0), mat, own.filter((b) => b.close === close), false);
+    if (amount) PINK.forEach((c, i) => {      // 길 가까이는 꽃송이가 달린 덤불, 먼 것은 꽃무늬만
+      const near = amount < 1 ? 2.3 : 2.8, look = { vertexColors: true, flatShading: false }, own = bloom[i].map((b) => ({ ...b, close: trailD(b.x, b.z) < near }));
+      many(azalea(true), makeMat(c, { ...look, side: THREE.DoubleSide }), own.filter((b) => b.close), false); many(azalea(false), textured(makeMat(c, look), blossomTile), own.filter((b) => !b.close), false);
     }); else PINK.forEach((c, i) => many(new THREE.IcosahedronGeometry(1, 0), makeMat(c), bloom[i], false)); many(new THREE.CylinderGeometry(0.6, 1, 1, 5), makeMat('#7a5a48'), stems, false); many(dodeca(), rock, stones);
     if (amount) {      // 소에서 퍼져 개울로 흘러 나가는 물, 폭포에서 떨어지고 튀는 물방울 (fall 안의 좌표)
       D.water({ flow: { line: STREAM, half: HALF, pool: POOL, fall: { x: fall.position.x + Math.sin(fall.rotation.y) * 0.3, z: fall.position.z + Math.cos(fall.rotation.y) * 0.3 }, rocks: D.wet(stones, edgeOf) }, level: (x, z) => waterY(x, z) + 0.02, shallow: '#74b3b0', deep: '#3f8785' });
