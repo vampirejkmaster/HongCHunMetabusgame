@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
-import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt, viewShot, VIEW_EYE } from './miyak-rules.js';
+import { MK, TRAIL, STREAM, STREAM_HALF, SPRING, CANDLE, FALLS, SIGN, BRIDGE, STOPS, ITEMS, TREES, createWalk, waterAt, viewShot, VIEW_EYE, fallsShot, FALLS_EYE } from './miyak-rules.js';
 import { nearestOn, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
 import { pillarPush } from './rock-rules.js';
@@ -12,9 +12,10 @@ const LEAF = { spring: ['#6f9a58', '#a9cf7c', '#5f8f55'], summer: ['#3f7048', '#
 
 export const MIYAKGOL = {
   id: 'miyakgol', name: '미약골', button: '🍃 홍천 9경 미약골', at: MK, stops: STOPS, items: ITEMS, createWalk, waterAt,
+  short: { tells: 4 },      // 명소만 보기가 있는 곳. tells: 그때 나오는 이야기 수
   yaw: -Math.PI / 2, pitch: 0.26, face: SPRING, music: './assets/music/miyakgol.mp3',      // 다리를 건너 서쪽 길로 · 앉으면 샘을 본다
-  // 촛대바위를 밑동에서 꼭대기까지 올려다보기
-  shot(w) { if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
+  // 촛대바위를 밑동에서 꼭대기까지 올려다보기. 명소만 보기에서는 암석폭포 앞으로도 다가간다
+  shot(w) { if (w?.stood?.i === 2) return { k: fallsShot(w.stood.t), eye: FALLS_EYE, talk: true }; if (w?.stood?.i !== 1) return null; const { k, pitch } = viewShot(w.stood.t); return { k, eye: { ...VIEW_EYE, pitch }, talk: true }; },
   // 이른 아침 옅은 안개 (weather.setMood)
   mood: { sky: '#dbe6e3', light: 1.35, hemi: 1.35, fogNear: 28, fogFar: 105, text: '🌫️ 이른 아침 · 옅은 안개' },
   mist: { y: 0, thin: 0.38, power: 0.07 },      // 낮게 깔린 높이 안개 (lights.js)

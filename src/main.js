@@ -1346,7 +1346,7 @@ const finale = createNineFinale({
   },
 });
 if (finaleSeen()) player.wearBand();
-const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id) => travelNine(id), seen: finaleSeen, onFinale: () => finale.open() });
+const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id, short) => travelNine(id, short), seen: finaleSeen, onFinale: () => finale.open() });
 grid.appendChild(nineBook.button);
 const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
@@ -1375,12 +1375,12 @@ function setFull(on) {              // 아이폰 사파리처럼 전체 화면�
     else if (!on && walkFull) { walkFull = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
   } catch {}
 }
-function travelNine(id) {
+function travelNine(id, short) {
   if (riding) return;
   riding = true; setFull(true); if (!muted) NINE[id].sound.prime();
-  playBusRide(faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id); });
+  playBusRide(faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id, short); });
 }
-function enterNine(id) {
+function enterNine(id, short) {
   const { zone, sound } = NINE[id], start = zone.stops[0];
   area = id;
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
@@ -1393,7 +1393,7 @@ function enterNine(id) {
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
-  NINE[id].show(); playing = true; placeCamera(true); sound.rewind();
+  NINE[id].show(short); playing = true; placeCamera(true); sound.rewind();
   toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 나가기 버튼이 나와요', 5000);
 }
 function leaveNine() {
@@ -1408,9 +1408,11 @@ function walkNine(dt) {
   const w = NINE[area].walk, a = w.at, still = riding || w.resting || w.standing || w.finished;
   const pose = zone.pose?.(w.act) ?? zone.sit ?? 'floor'; sitting = w.resting && pose !== 'stand'; player.sit(sitting, pose);      // 샘 앞이나 너래바위에서는 물가에, 평상에는 걸터앉았다가 눕는다. 종 앞에서는 선다
   player.root.visible = gazeNow() < 0.45;                        // 눈 속에서 볼 때는 내 모자가 가리지 않게
+  const cut = Math.hypot(zone.at.x + a.x - p.x, zone.at.z + a.z - p.z) > 3;      // 명소만 보기에서 길을 건너뛰었다
   p.set(zone.at.x + a.x, zone.liftAt(a.x, a.z), zone.at.z + a.z);
   facing = w.resting ? Math.atan2(zone.face.x - a.x, zone.face.z - a.z) : a.yaw;
   player.root.rotation.y += Math.atan2(Math.sin(facing - player.root.rotation.y), Math.cos(facing - player.root.rotation.y)) * Math.min(1, dt * 4);
+  if (cut) { player.root.rotation.y = facing; camYaw = w.view; lookAt = -Infinity; wheelSpin = 0; placeCamera(true); }      // 안개에 가린 사이 화면도 한 번에 옮긴다
   player.update(dt, still ? 0 : 0.6);
   sunFollow(p, zone.sunAt);
 }
