@@ -1,9 +1,10 @@
 // node tools/test-fish-show.mjs : 3D 물고기 모형 파일과 들어 보이는 장면의 시간 규칙
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FISH_FILES, SHOW_SEC, SKIP_AFTER, PHOTO_AT, showLength, zoomAt, flapAt, showOver } from '../src/fish-show-rules.js';
+import { FISH_FILES, SHOW_SEC, SKIP_AFTER, PHOTO_AT, showLength, zoomAt, smallOf, flapAt, showOver } from '../src/fish-show-rules.js';
 import { SPECIES } from '../src/fish-data.js';
 
+assert.deepEqual(Object.keys(FISH_FILES).sort(), Object.keys(SPECIES).sort(), '모든 어종에 모형이 있다');
 for (const [id, file] of Object.entries(FISH_FILES)) {
   assert.ok(SPECIES[id], id);
   const b = readFileSync(new URL('../' + file, import.meta.url)), g = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), acc = (i) => g.accessors[i];
@@ -18,6 +19,7 @@ assert.ok(SKIP_AFTER < PHOTO_AT && PHOTO_AT < SHOW_SEC);
 assert.ok(!showOver(0.3, true) && showOver(SKIP_AFTER, true) && !showOver(SHOW_SEC - 0.01, false) && showOver(SHOW_SEC, false), '눌러서 넘기기와 끝');
 assert.equal(zoomAt(0), 0); assert.equal(zoomAt(1), 1);
 assert.ok(showLength(SPECIES.sogari.max) > showLength(SPECIES.sogari.min) * 1.5 && showLength(SPECIES.sogari.max) < 1.2, '크기가 다르게 보이고 땅에 끌리지 않는다');
+assert.ok(smallOf(SPECIES.shiri.min) === 1 && smallOf(SPECIES.kkuri.max) === 0 && showLength(SPECIES.goldginseng.max) < 1.4, '작은 고기는 가까이, 가장 큰 고기도 땅에 끌리지 않는다');
 const most = (p) => { let m = 0; for (let t = 0; t < SHOW_SEC; t += 1 / 60) m = Math.max(m, Math.abs(flapAt(t, p).bend[2])); return m; };
 assert.ok(most(1) > most(0) * 1.3 && most(1) < 0.7, '힘센 고기가 더 세게 팔딱인다');
 console.log('물고기 장면 시험 통과');

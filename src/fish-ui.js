@@ -4,7 +4,7 @@ import { GEAR, SHOP_CATS, FOODS } from './fish-gear.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function createFishUI({ homeName, gear, body, toast, festivalOpen, travel, getArea, onChange }) {
+export function createFishUI({ homeName, gear, body, toast, travel, getArea, onChange }) {
   let tab = 'place', step = 'root';
   const inFishing = () => ['fishing', 'festival'].includes(getArea());
   function pickBtn(title, sub, fn, extra) {
@@ -22,15 +22,13 @@ export function createFishUI({ homeName, gear, body, toast, festivalOpen, travel
   }
   function placeTab() {
     const box = el('div', 'fish-pick');
-    const open = festivalOpen();
-    if (open && step === 'root') {
-      box.append(el('div', 'fish-banner', '🧊 지금은 꽁꽁축제 기간이라 꽁꽁낚시터가 열렸어요!'));
+    if (step === 'root') {
+      box.append(el('div', 'fish-banner', '🧊 꽁꽁낚시터는 사계절 내내 열려 있어요!'));
       box.append(pickBtn('🏞️ 홍천강', '하류·중류·상류에서 쏘가리·견지낚시', () => { step = 'river'; render(); }));
       box.append(pickBtn('🧊 꽁꽁축제 가기', '얼음구멍에서 송어낚시 · 황금 인삼 송어에 도전!', () => travel('ice')));
     } else {
-      if (open) { const back = pickBtn('← 뒤로', '낚시터 종류 다시 고르기', () => { step = 'root'; render(); }); box.append(back); }
+      box.append(pickBtn('← 뒤로', '낚시터 종류 다시 고르기', () => { step = 'root'; render(); }));
       for (const id of ['down', 'mid', 'up']) box.append(pickBtn(`${SPOTS[id].emoji} ${SPOTS[id].name}`, SPOTS[id].blurb, () => travel(id)));
-      if (!open) box.append(el('p', 'hint small', '겨울(게임 계절)에는 홍천강 꽁꽁축제 낚시터가 열려요.'));
     }
     if (inFishing()) box.append(pickBtn(`🏡 ${homeName?.() ?? '두촌면'}으로 돌아가기`, '버스를 타고 마을로', () => travel('home')));
     return box;

@@ -51,14 +51,13 @@ import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
-import { FISH_FILES, SKIP_AFTER, PHOTO_AT, zoomAt, showOver } from './fish-show-rules.js';
+import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
 import { createGear } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
 import { SPECIES, GOLD_REWARD, strengthOf } from './fish-data.js';
-import { gameSeason } from './game-season.js';
 import { createHongcheon, HC, HC_BOUNDS, HC_SPAWN, BOARD_POS } from './hongcheon.js';
 import { HC_DOOR } from './hc-traffic.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
@@ -249,8 +248,8 @@ let catchShow = null;      // 잡은 물고기를 들어 보이는 중 { r, show
 const catchSkip = document.getElementById('catch-skip');
 function placeCamera(instant) {
   const p = player.root.position;
-  const near = catchShow ? zoomAt(catchShow.t) : 0, dist = camDist + (3 - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
-  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + 0.03 * near, p.z + Math.sin(camYaw) * 0.14 * near);
+  const near = catchShow ? zoomAt(catchShow.t) : 0, small = catchShow ? smallOf(catchShow.r.cm) : 0, dist = camDist + (3 - small - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
+  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + (0.03 + 0.27 * small) * near, p.z + Math.sin(camYaw) * 0.14 * near);
   if (instant) camLook.copy(camGoal);
   else camLook.lerp(camGoal, 0.15);
   const cp = Math.cos(pitch);
@@ -1160,9 +1159,8 @@ function updateNight() {
     lamp.position.set(p.x, p.y + 1.7, p.z); lamp.target.position.set(p.x + Math.sin(facing) * 12, p.y, p.z + Math.cos(facing) * 12);
   }
 }
-const festivalOpen = () => gameSeason(Date.now()) === 'winter';   // 꽁꽁낚시터는 겨울(게임 계절)에만 열려요
 const FISH_AREA = { down: 'fishing', mid: 'fishing', up: 'fishing', ice: 'festival' };
-const fishUI = createFishUI({ homeName: () => faceName(), gear, body: document.getElementById('fish-body'), toast, festivalOpen, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
+const fishUI = createFishUI({ homeName: () => faceName(), gear, body: document.getElementById('fish-body'), toast, getArea: () => area, onChange: () => saveAllSoon(), travel: (id) => travelFish(id) });
 const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-body'), titleEl: document.getElementById('fishshop-title'), toast, onChange: () => { refreshHud(); saveAllSoon(); } });
 // 꽁꽁축제 방류: 매시 정각부터 10분. 방류 때 황금 인삼 송어 한 마리가 풀려 다음 방류까지 자리 잡은 낚시꾼들의 자리를 옮겨 다녀요(방류당 한 마리·한 번만 잡힘).
 const relNow = () => releaseInfo(Date.now());
@@ -1199,6 +1197,7 @@ const fishing = createFishing({
   rodTip: (out) => player.rodTip(out),
   onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); player.fish('cast'); },
   onSnap: () => saveAllSoon(),
+  onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
   getNight: () => (nightNow() ? 1 : 0),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
@@ -1213,9 +1212,10 @@ const fishing = createFishing({
 let pendingCard = null;
 // 잡은 물고기를 들어 보이는 장면(3D 모형이 있는 어종만). 카드는 끝날 때 한 번만 나온다
 function landFish(r) {
-  player.fish('catch'); const show = sitting ? null : startFishShow(player, r, strengthOf(r.id, r.cm));
-  if (!show) { showCatch(r); return; }
-  catchShow = { r, show, t: 0, area, skip: false, photo: null }; facing = camYaw + Math.PI; cancelTarget(); keys.clear(); setSheet(null); catchSkip.classList.remove('hidden');
+  if (sitting) player.sit(false);      // 얼음 구멍 앞에서는 잠깐 일어나 들어 보이고, 끝나면 다시 앉는다
+  player.fish('catch'); const show = startFishShow(player, r, strengthOf(r.id, r.cm));
+  if (!show) { if (sitting) player.sit(true); showCatch(r); return; }
+  catchShow = { r, show, t: 0, back: facing, area, skip: false, photo: null }; facing = camYaw + Math.PI; cancelTarget(); keys.clear(); setSheet(null); catchSkip.classList.remove('hidden');
 }
 const skipCatch = () => { if (catchShow) catchShow.skip ||= catchShow.t >= SKIP_AFTER; };
 catchSkip.addEventListener('click', skipCatch);
@@ -1226,7 +1226,7 @@ function snapCatch() {      // 방금 그린 게임 화면에서 가운데를 �
 function updateCatchShow(dt) { if (catchShow) { catchShow.t += dt; catchShow.show.update(catchShow.t); } }
 function endCatchShow() {      // 화면을 그린 바로 뒤에 부른다
   const s = catchShow; if (!s) return; const over = showOver(s.t, s.skip) || s.area !== area; if (!s.photo && (over || s.t >= PHOTO_AT)) s.photo = snapCatch();
-  if (over) { catchShow = null; s.show.end(); catchSkip.classList.add('hidden'); showCatch({ ...s.r, photo: s.photo }); }
+  if (over) { catchShow = null; s.show.end(); if (sitting) { player.sit(true); facing = player.root.rotation.y = s.back; } catchSkip.classList.add('hidden'); showCatch({ ...s.r, photo: s.photo }); }
 }
 const catchCard = document.getElementById('catch-card'), catchCanvas = document.getElementById('catch-canvas');
 const bestEl = document.getElementById('fish-best');
@@ -1488,7 +1488,6 @@ function leaveMyFarm() {
 // 낚시터로 이동 (버스 연출). id: down | mid | up | ice | home(두촌면으로)
 function travelFish(id) {
   if (riding) return;
-  if (id === 'ice' && !festivalOpen()) { toast('🧊 꽁꽁낚시터는 겨울에만 열려요', 2200); return; }
   riding = true;
   const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : NINE[area] ? NINE[area].zone.name : faceName();
   const toName = id === 'home' ? faceName() : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
@@ -1505,7 +1504,7 @@ function placeFishProps() {
 function enterFishArea(id) {
   area = FISH_AREA[id];
   const spawn = area === 'festival' ? fest.spawn : (fr.show(id), fr.spawn);
-  if (area !== 'festival') { placeFishProps(); for (const f of Object.keys(FISH_FILES)) loadFish(f); }
+  if (area !== 'festival') placeFishProps();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
@@ -1796,7 +1795,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
-  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish,
+  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },
