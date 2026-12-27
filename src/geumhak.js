@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { ROCKS, facets, pick, mean, softDot } from './garyeong.js';
+import { dress } from './nine-dress.js';
 import { GH, TRAIL, REST, STONE, ROCK, SIGN, STOPS, ITEMS, TREES, BOUGHS, SHOTS, RIVER, RIVER_Y, FLOOR_Y, DRAW, TILT, SUN_AZ, LAMPS, LAMPED, GLOW, GLOWED, groundY, liftAt, trailD, nearCamera, clearOf, toLand, toDisc, wideAt, bankOf, lobeOf, createWalk, waterAt, lookOf, lookEye, drawOf, tiltOf, duskOf } from './geumhak-rules.js';
 
 const FLOOR = ['#8d8450', '#97894f', '#a08a55', '#857d4a', '#a3925c'], CLIFF = ['#8a7d6c', '#7d7263', '#96866f'], SLOPE = ['#5f7048', '#6b7a4c', '#566641'];
@@ -57,13 +58,13 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
   again: '다시 올라와 주셔서 반가워요. 강은 오늘도 돌고 돌아, 같은 무늬를 그리고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {
     pen = 0;
-    const loop = [...TRAIL, TRAIL[0]], rock = makeMat('#9b8f80'), wood = makeMat('#8a6240'), dodeca = () => new THREE.DodecahedronGeometry(1, 0), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
+    const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D, rock = D.rock('#9b8f80'), wood = D.wood(makeMat('#8a6240')), dodeca = (n) => D.stone(n), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
     // 멀리 있는 것은 해와 상관없이 정해진 빛깔로 칠하고, 날이 저물면 함께 어두워진다
     const lift = (n) => ({ polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 * n }), far = [], flat = (o = {}) => { const m = new THREE.MeshBasicMaterial({ fog: false, ...o }); far.push([m, m.color.clone()]); return m; }, night = new THREE.Color('#aaa2cc'), white = new THREE.Color('#ffffff'), tint = new THREE.Color();
-    add(ground(rand), painted(), 0, 0, 0, false); add(valley(rand), flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
+    const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); add(land, soil, 0, 0, 0, false); add(valley(rand), flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
     RANGES.forEach((o, i) => add(rangeGeo(o, rand, i * 1.7 + 0.6), flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false));
-    const path = ribbon([...loop, loop[1]], 1.05, 0, makeMat('#c9a271')), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
+    const path = ribbon([...loop, loop[1]], 1.05, 0, D.path(makeMat('#c9a271'))), pp = path.geometry.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, groundY(pp.getX(i), pp.getZ(i)) + 0.09); path.geometry.computeVertexNormals();
     // 지는 해와 햇무리, 구름
     const sprite = (rgb, w, h, o, order = -1) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(rgb), transparent: true, depthWrite: false, fog: false, opacity: o })); m.scale.set(w, h, 1); m.renderOrder = order; g.add(m); return m; }, put = (m, az, d, y) => m.position.set(Math.sin(az) * d, y, -10 - Math.cos(az) * d);
     const halo = sprite('255,214,140', 190, 120, 0.8), disc = add(new THREE.CircleGeometry(8, 40), new THREE.MeshBasicMaterial({ color: '#fff0c4', fog: false, transparent: true, depthWrite: false }), 0, 0, 0, false); disc.renderOrder = -1;
@@ -91,8 +92,10 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const homes = lampSet(windows, 6.5), cores = lampSet(windows, 3), banks = lampSet(RIVER.filter(([x, z], i) => { const [u, v] = toDisc(x, z); return i % 2 === 0 && Math.hypot(u, v) < 1.06; }).flatMap(([x, z], i, all) => { const [a, b] = all[Math.min(i + 1, all.length - 1)], [c, d] = all[Math.max(0, i - 1)], l = Math.hypot(a - c, b - d) || 1, w = wideAt(x, z) * 1.35; return [-1, 1].map((q) => [x - (b - d) / l * w * q, RIVER_Y + 1, z + (a - c) / l * w * q]); }), 4.5);
     // 소나무: 붉은 줄기에 납작한 솔잎 구름
     const trees = TREES.map((t) => ({ ...t, y: t.y ?? groundY(t.x, t.z) - 0.3 }));
+    if (amount) D.plant(trees, 'cloud', ['#4f7a4a', '#5d8449'], '#a5694a'); else {
     many(new THREE.CylinderGeometry(0.55, 1, 1, 6), makeMat('#a5694a'), trees.map((t) => ({ x: t.x, y: t.y + 3.4 * t.k, z: t.z, s: [0.25 * t.k, 6.8 * t.k, 0.25 * t.k], r: t.x })));
     ['#4f7a4a', '#5d8449'].forEach((c, k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(c), trees.filter((_, i) => i % 2 === k).flatMap((t) => [[0, 7.6, 0, 1.9], [1.3, 6.4, 0.5, 1.4], [-1.2, 5.7, -0.7, 1.35], [0.2, 5.1, 1.2, 1]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.5 * t.k, r * t.k], r: t.z + y })))));
+    }
     many(new THREE.IcosahedronGeometry(1, 1), makeMat('#4a7346'), BOUGHS.flatMap((o) => [[0, 0, 1], [0.5, 0.18, 0.7], [-0.55, -0.12, 0.65]].map(([dx, dy, k]) => ({ x: o.x + dx * o.r, y: o.y + dy * o.r, z: o.z, s: [o.r * k, o.r * k * 0.42, o.r * k], r: o.r * 9 + dx }))), false);
     // 길가: 마른 솔잎, 억새, 바위
     const straw = [[], []], reeds = [], plumes = [], stones = [], L = loop.length;
@@ -105,7 +108,7 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     ['#a8743f', '#b98a4d'].forEach((c, i) => many(new THREE.BoxGeometry(1, 1, 1), makeMat(c), straw[i], false)); many(new THREE.CylinderGeometry(1, 1, 1, 4), makeMat('#b99a5c'), reeds, false); many(new THREE.IcosahedronGeometry(1, 0), makeMat('#f3e0bd'), plumes, false);
     // 전망 바위: 능선 끝으로 내민 너른 바위
     for (const [dx, dy, dz, a, b, c] of [[0, -0.55, -4, 2.8, 1, 2.2], [-2.6, -0.5, -3.4, 1.7, 1.1, 1.6], [2.8, -0.4, -3.6, 1.8, 1.3, 1.6], [3.9, 0.1, -4.4, 1.2, 1.5, 1.1]]) stones.push({ x: ROCK.x + dx, y: groundY(ROCK.x + dx, ROCK.z + dz) + dy + 0.3, z: ROCK.z + dz, s: [a, b, c], r: dx });
-    many(dodeca(), rock, stones);
+    many(dodeca(3), rock, stones); D.done();
     // 정상 표석과 입구 간판
     const ty = groundY(STONE.x, STONE.z); add(dodeca(), rock, STONE.x, ty + 0.15, STONE.z).scale.set(1.3, 0.45, 0.8);
     add(new THREE.BoxGeometry(1.75, 1.1, 0.36), makeMat('#d8cdb8'), STONE.x, ty + 0.95, STONE.z); const plate = makeSign('금학산 652m', { w: 1.6, h: 0.55, bg: '#5a4e44', edge: '#d8cdb8' }); plate.position.set(STONE.x, ty + 1, STONE.z + 0.24); g.add(plate);
