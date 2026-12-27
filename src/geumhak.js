@@ -6,7 +6,8 @@ import { makeSign } from './signs.js';
 import { ROCKS, facets, pick, mean, softDot } from './garyeong.js';
 import { dress } from './nine-dress.js';
 import { farRange, farLand, crownGeo, leafy } from './far.js';
-import { tileTexture } from './texture.js';
+import { tileTexture, repaint } from './texture.js';
+import { noise } from './rock-rules.js';
 import { GAIN, riverTile, shoreTile, roofTile } from './texture-rules.js';
 import { NOIL, noilTile, woodHill } from './noil-rules.js';
 import { GH, TRAIL, REST, STONE, ROCK, SIGN, STOPS, ITEMS, TREES, BOUGHS, SHOTS, RIVER, RIVER_Y, FLOOR_Y, DRAW, TILT, SUN_AZ, LAMPS, LAMPED, GLOW, GLOWED, groundY, liftAt, trailD, nearCamera, clearOf, toLand, toDisc, wideAt, bankOf, lobeOf, createWalk, waterAt, lookOf, lookEye, drawOf, tiltOf, duskOf } from './geumhak-rules.js';
@@ -43,7 +44,7 @@ function cottage() {
   const face = (list, k, u, dir) => { for (let i = 1; i < list.length - 1; i++) for (const p of [list[0], list[i], list[i + 1]]) { rp.push(...p); rc.push(k, k, k); uv.push(p[u] / 0.62, (p[1] - 1.24) / 0.3 * dir); } };
   face([M[0], E[1], T[1], T[0], E[0]], 1.08, 0, 1); face([M[1], E[2], T[1], E[1]], 0.72, 2, 1); face([M[2], E[3], T[0], T[1], E[2]], 0.8, 0, 1); face([M[3], E[0], T[0], E[3]], 0.94, 2, 1);
   for (const [a, b] of [[E[0], E[1]], [E[1], E[2]], [E[3], E[0]]]) { const m = M[a === E[0] ? 0 : a === E[1] ? 1 : 3], low = (p) => [p[0] * 0.97, p[1] - 0.13, p[2] * 0.97]; quad(low(a), low(m), m, a, '#5a4030'); quad(low(m), low(b), b, m, '#5a4030'); }      // 처마 끝
-  box(-1.05, 1.05, 2.16, 2.3, -0.07, 0.07, '#4b4540');
+  box(-1, 1, 2.16, 2.26, -0.05, 0.05, '#5d5650');
   const body = new THREE.BufferGeometry(); body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   roof.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); roof.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); roof.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return { body, roof };
 }
@@ -87,7 +88,12 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D, rock = D.rock('#9b8f80'), wood = D.wood(makeMat('#8a6240')), dodeca = (n) => D.stone(n), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
     // 멀리 있는 것은 해와 상관없이 정해진 빛깔로 칠하고, 날이 저물면 함께 어두워진다
     const lift = (n) => ({ polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 * n }), far = [], flat = (o = {}) => { const m = new THREE.MeshBasicMaterial({ fog: false, ...o }); far.push([m, m.color.clone()]); return m; }, night = new THREE.Color('#aaa2cc'), white = new THREE.Color('#ffffff'), tint = new THREE.Color();
-    const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); add(land, soil, 0, 0, 0, false); const plain = valley(rand); add(amount ? woodland() : plain, flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false); if (amount) plain.dispose();
+    const land = ground(rand), soil = painted(); D.ground(land, soil, '#958850', '#a88a58', (x, y, z) => (z < -33 || y > 8 ? 0 : Math.min(1, Math.max(0, (y + 1) / 1.5)))); 
+    if (amount) {      // 정상은 세모 얼룩 대신 풀과 마른 흙, 드러난 바위가 부드럽게 섞인다
+      const turf = new THREE.Color('#8f8648'), dirt = new THREE.Color('#a5875c'), bare = new THREE.Color('#948a7c'), q = new THREE.Color();
+      repaint(land, (c, x, y, z) => { const k = Math.min(1, Math.max(0, (y - 6.4) / 1.6)) * (z > -33 ? 1 : 0); if (k) c.lerp(q.copy(turf).lerp(dirt, THREE.MathUtils.smoothstep(noise(x * 0.3 + 9, 3, z * 0.3), 0.35, 0.7)).lerp(bare, 0.8 * THREE.MathUtils.smoothstep(noise(x * 0.45, 8, z * 0.45), 0.58, 0.72)), 0.9 * k); });
+    }
+    add(land, soil, 0, 0, 0, false); const plain = valley(rand); add(amount ? woodland() : plain, flat(amount ? leafy() : { vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false); if (amount) plain.dispose();
     const sky = add(skyGeo(), flat({ vertexColors: true, side: THREE.BackSide, depthWrite: false }), 0, 0, 0, false); sky.renderOrder = -2;
     RANGES.forEach((o, i) => {
       const turn = i * 1.7 + 0.6, old = rangeGeo(o, rand, turn); if (!amount) return add(old, flat({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, false);
@@ -122,7 +128,7 @@ export const GEUMHAK = {      // onDrag(walk, d): 화면을 끈 길이(화면 �
     const TILES = [['#b5563f', 0], ['#5f7396', 1], ['#8a5a44', 2]];
     if (amount) {
       const { body, roof } = cottage(), own = houses.map((h) => ({ ...h, y: FLOOR_Y + 0.1, s: [1.06, 1.12, 1.06] })); noil ??= () => noilTile(houses);
-      many(body, flat({ vertexColors: true, side: THREE.DoubleSide }), own, false); TILES.forEach(([c, k]) => many(roof, flat({ map: tileTexture(roofTile), vertexColors: true, color: wash(c), side: THREE.DoubleSide }), own.filter((_, i) => i % 3 === k), false));
+      many(body, flat({ vertexColors: true, side: THREE.DoubleSide }), own, false); TILES.forEach(([c, k]) => many(roof, flat({ map: tileTexture(roofTile), vertexColors: true, color: wash(c).lerp(new THREE.Color('#8d8078'), 0.3), side: THREE.DoubleSide }), own.filter((_, i) => i % 3 === k), false));
       const plots = new THREE.PlaneGeometry(NOIL.w, NOIL.d).rotateX(Math.PI / 2); add(plots, flat({ map: tileTexture(noil), color: wash('#ffffff'), transparent: true, depthWrite: false, side: THREE.DoubleSide, ...lift(0.4) }), NOIL.x, FLOOR_Y + 0.08, NOIL.z, false).renderOrder = -1;
     } else { many(new THREE.BoxGeometry(1, 1, 1), flat({ color: '#f0dcc0' }), houses, false); TILES.forEach(([c, k]) => many(new THREE.ConeGeometry(1, 1, 4), flat({ color: c }), roofs.filter((_, i) => i % 3 === k), false)); }
     // 저녁 불빛: 앞에서부터 차례로 켜진다. 마을 창문과, 태극을 따라 이어지는 강둑의 등
