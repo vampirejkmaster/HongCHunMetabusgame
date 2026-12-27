@@ -29,6 +29,20 @@ export function groundY(x, z) { const e = edgeOf(x, z), h = hillOf(x, z); return
 export const DECK = 0.95;                            // 다리 높이
 export const liftAt = (x, z) => (edgeOf(x, z) < 3.4 ? Math.max(DECK, groundY(x, z)) : groundY(x, z));
 
+// 땅을 물가 선에서 잘라 낸다(품질 보통·높음). 세모 { pos, col } 와 꼭짓점마다의 물가까지 거리 far → 거리가 min 이상인 쪽만 남긴 세모
+export function cutShore(pos, col, far, min = 0.12) {
+  const P = [], C = [], E = [];
+  for (let t = 0; t < far.length; t += 3) {
+    const poly = [], at = (i) => ({ p: [0, 1, 2].map((k) => pos[(t + i) * 3 + k]), c: [0, 1, 2].map((k) => col[(t + i) * 3 + k]), e: far[t + i] });
+    for (let i = 0; i < 3; i++) {
+      const a = at(i), b = at((i + 1) % 3); if (a.e >= min) poly.push(a); if (a.e >= min === b.e >= min) continue;
+      const q = (min - a.e) / (b.e - a.e), p = a.p.map((v, k) => v + (b.p[k] - v) * q); p[1] = WATER_Y + 0.035; poly.push({ p, c: a.c, e: min });
+    }
+    for (let i = 2; i < poly.length; i++) for (const o of [poly[0], poly[i - 1], poly[i]]) { P.push(...o.p); C.push(...o.c); E.push(o.e); }
+  }
+  return { pos: P, col: C, far: E };      // 자른 끝은 물 높이에 맞닿는다: 떠 있으면 낮은 눈높이에서 땅 밑이 보인다
+}
+
 export const SIGN = { x: -11, z: 19.5 };
 export const TUNNEL = { x: -23.9, from: -8.2, to: -18, half: 2.6, high: 4.7 };      // 해산굴: 남쪽 어귀에서 북쪽 어귀까지 곧은 바위굴. 나가는 쪽으로 갈수록 좁아진다
 export const squeeze = (z) => 1 - 0.36 * Math.min(1, Math.max(0, (TUNNEL.from - z) / (TUNNEL.from - TUNNEL.to)));

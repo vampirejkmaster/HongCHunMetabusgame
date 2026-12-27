@@ -79,6 +79,11 @@ export function riverTile(w = 128, h = 256) {
   }).out();
 }
 // 강가 모래톱: 안쪽은 젖어 짙고, 바깥은 들쭉날쭉 풀밭으로 사라진다(투명도)
+// 모래밭: 잔물결 같은 옅은 얼룩과 모래알
+export function sandTile(n = 128) {
+  const a = tileNoise(71, 4, 7), b = tileNoise(72, 40, 40);
+  return canvas(n, n, (u, v) => { const k = 0.84 + 0.12 * a(u, v) + 0.2 * b(u, v); return [k, k * 0.99, k * 0.96, 1]; }).out();
+}
 export function shoreTile(w = 128, h = 256) {
   const a = tileNoise(67, 5, 9), b = tileNoise(68, 26, 60), e = tileNoise(69, 4, 14);
   return canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = (0.86 + 0.16 * a(u, v) + 0.16 * b(u, v)) * (1 - 0.3 * ramp(0.36, 0.5, side)); return [k, k * 0.99, k * 0.96, ramp(0.05, 0.26, side + (e(u, v) - 0.5) * 0.24) * ramp(0, 0.12, side)]; }).out();

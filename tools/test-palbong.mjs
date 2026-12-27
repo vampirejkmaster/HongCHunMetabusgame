@@ -1,6 +1,6 @@
 // 팔봉산 산책: 저절로 완주되는지, 봉우리 여덟이 다 보이고 가려지지 않는지, 봉우리 깨우기가 맞는지, 하늘이 열리는 때와 해돋이가 음악과 맞는지. node tools/test-palbong.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STOPS, ITEMS, TREES, PEAKS, SIGN, REST, CAVE, VIEW, TUNNEL, NOTES, SHOTS, SHORE_EYE, REST_EYE, MIRROR_EYE, SHORE_SEC, CAVE_SEC, VIEW_SEC, MIRROR_SEC, OUTSIDE, IN, LIGHT, EACH, DAWN, RISEN, OUT, SIT, edgeOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, lampsBy, dayOf, peakAt, squeeze } from '../src/palbong-rules.js';
+import { TRAIL, STOPS, ITEMS, TREES, PEAKS, SIGN, REST, CAVE, VIEW, TUNNEL, NOTES, SHOTS, SHORE_EYE, REST_EYE, MIRROR_EYE, SHORE_SEC, CAVE_SEC, VIEW_SEC, MIRROR_SEC, OUTSIDE, IN, LIGHT, EACH, DAWN, RISEN, OUT, SIT, WATER_Y, cutShore, edgeOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, lampsBy, dayOf, peakAt, squeeze } from '../src/palbong-rules.js';
 import { nearestOn, lengthOf, pointAt, canGaze } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], len = lengthOf(loop);
@@ -47,4 +47,10 @@ assert.equal(r.log.filter((ev) => ev.type === 'item').length, ITEMS.length); ass
 // 음악은 42초에 처음 커지고, 95~122초에 고요했다가 126초에 활짝 트이며 174초쯤 끝난다. 화면은 음악보다 1초 남짓 늦게 시작한다
 assert(lazy.open > 41 && lazy.open < 44.5, `하늘 ${lazy.open}`); assert(lazy.sun > 123.5 && lazy.sun < 126.5, `해돋이 ${lazy.sun}`); assert(w.finished && lazy.t < 173, `한 바퀴 ${lazy.t}초`);
 const v = (o) => waterAt(o.x, o.z).v; assert(v(REST) > 0.1 && v(VIEW) < v(REST) && waterAt(10, 0).v > 0.45);
+// 물가 자르기: 물 쪽은 남지 않고, 자른 끝은 물 높이에 맞닿으며, 마른 세모는 그대로다
+{
+  const tri = [0, 1, 0, 2, 1, 0, 0, 1, 2], c = Array(9).fill(0.5), wet = cutShore(tri, c, [-1, -1, -0.5]), dry = cutShore(tri, c, [1, 2, 3]), one = cutShore(tri, c, [1, -1, -1]), two = cutShore(tri, c, [1, 1, -1]);
+  assert.equal(wet.pos.length, 0); assert.deepEqual(dry.pos, tri); assert.equal(one.far.length, 3); assert.equal(two.far.length, 6);
+  for (const o of [one, two]) o.far.forEach((e, i) => { assert(e >= 0.12); if (e < 0.13) assert(Math.abs(o.pos[i * 3 + 1] - WATER_Y) < 0.05, '물가 끝이 물에 맞닿는다'); });
+}
 console.log('palbong ok');

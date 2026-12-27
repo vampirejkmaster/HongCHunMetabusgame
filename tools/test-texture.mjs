@@ -1,11 +1,11 @@
 // 코드로 그린 무늬: 늘 같은지, 이어 붙인 자리가 티 나지 않는지, 바탕색의 밝기를 바꾸지 않는지. node tools/test-texture.mjs
 import assert from 'node:assert/strict';
-import { GAIN, groundTile, pathTile, woodTile, plasterTile, roofTile, tileNoise } from '../src/texture-rules.js';
+import { GAIN, sandTile, groundTile, pathTile, woodTile, plasterTile, roofTile, tileNoise } from '../src/texture-rules.js';
 import { CLIFF, cliffStain, soilAt, TRAIL } from '../src/garyeong-rules.js';
 
 const f = tileNoise(3, 5, 7); for (let i = 0; i < 50; i++) { const u = i / 50; assert(Math.abs(f(0, u) - f(1, u)) < 1e-9 && Math.abs(f(u, 0) - f(u, 1)) < 1e-9, '양 끝이 이어진다'); }
 const linear = (b) => { const v = b / 255; return GAIN * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); };
-for (const [name, tile] of Object.entries({ 바닥: groundTile, 길: pathTile, 나뭇결: woodTile, 회벽: plasterTile })) {
+for (const [name, tile] of Object.entries({ 모래: sandTile, 바닥: groundTile, 길: pathTile, 나뭇결: woodTile, 회벽: plasterTile })) {
   const { w, h, data } = tile(); assert.equal(data.length, w * h * 4); assert.deepEqual(data, tile().data, '늘 같은 무늬');
   let sum = 0; for (let i = 0; i < data.length; i += 4) sum += linear(data[i + 1]); const mean = sum / (w * h); assert(mean > 0.85 && mean < 1.1, `${name} 평균 밝기 ${mean}`);
   // 이어지는 줄의 차이가 안쪽 이웃 줄의 차이보다 유난히 크지 않다
