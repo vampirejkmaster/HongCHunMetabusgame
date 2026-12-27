@@ -9,6 +9,7 @@ import { poolStalls } from './stall-pool.js';
 import { buildPriceBoard } from './price-board.js';
 import { createVisitors } from './market-visitors.js';
 import { PLAZA } from './solids.js';
+import { townModel } from './house.js';
 import { createDress, awningMesh, heaps, paved, tiledEave } from './market-dress.js';
 
 export const GMARKET = { x: 2400, z: 0 };
@@ -52,7 +53,7 @@ export function createGMarket(scene, createCharacter) {
   // 사무소(거래소): 공터 입구 왼쪽 컨테이너 부스
   const ox = -9, oz = 34.5;
   const office = new THREE.Group(); office.add(box(2.4, 2.4, 1.8, mat('#e8e2d0'), 0, 1.2, 0), box(2.6, 0.2, 2.0, mat('#3f7fbf'), 0, 2.5, 0), box(1.2, 0.8, 0.06, mat('#a9cbe0'), 0, 1.5, 0.92));
-  office.position.set(ox, 0, oz); root.add(office);
+  office.position.set(ox, 0, oz); root.add(office); for (const m of office.children) m.userData.plain = true;      // 품질 '보통'·'높음'에서는 규칙으로 지은 건물(town-rules.js)이 대신 선다
   tag('🛒 시장 거래소', new THREE.Vector3(ox, 3.5, oz));
 
   // 시세 게시판과 안내원: 공터 입구 오른쪽
@@ -91,6 +92,7 @@ export function createGMarket(scene, createCharacter) {
   // 품질 '보통'·'높음'의 모습: 보도블록, 줄무늬 차양, 가게 지붕의 기와 처마, 좌판 천막
   const plain = []; root.traverse((m) => { if (m.userData.plain) plain.push(m); });
   const covers = [], dress = createDress(root, 'gmarket', plain, (g) => {
+    const booth = townModel('gmoffice', false); booth.position.set(ox, 0, oz); g.add(booth);
     g.add(paved('#c4bdae', 11.4, 36, -4.5), paved('#d2c6ae', 34, 22, 25));
     for (const [side, z, color] of shades) { const a = awningMesh({ w: 3.7, back: [2.95, 0], front: [2.55, 1.35], stripes: 9 }, color); a.position.set(side * 7.9, 0, z); a.rotation.y = -side * Math.PI / 2; g.add(a); }
     for (const side of [-1, 1]) for (const [turn, deep] of [[-side, 1.1], [side, 0.8]]) { const e = tiledEave(35.4, deep, 0.5), h = new THREE.Group(); e.position.set(0, 4.45, deep / 2); h.add(e); h.position.set(side * 8.2, 0, -4); h.rotation.y = turn * Math.PI / 2; g.add(h); }

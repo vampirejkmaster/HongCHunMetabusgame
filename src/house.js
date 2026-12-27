@@ -22,11 +22,11 @@ export function houseLook(night, snow, dt) {
   light = light === null ? +night : Math.min(1, Math.max(0, light + (night ? dt : -dt) / 2)); cover.value = snow; for (const m of glasses) m.emissiveIntensity = light;
 }
 const TILE = { wall: plasterTile, stone: plasterTile, brick: plasterTile, wood: woodTile, door: woodTile, frame: woodTile, roof: roofTile, tin: roofTile }, DRY = ['wall', 'wood', 'door', 'glass', 'pane'];      // DRY: 눈이 쌓이지 않는 재료
-// colors: 재료 이름마다 색. 재질은 여러 채가 나눠 쓰므로 한 번만 만든다
-export function houseMats(colors) {
+// colors: 재료 이름마다 색. 재질은 여러 채가 나눠 쓰므로 한 번만 만든다. snow: 땅에 눈이 쌓이는 곳인지(장터 땅에는 쌓이지 않는다)
+export function houseMats(colors, snow = true) {
   const mats = Object.fromEntries(Object.entries(colors).map(([k, c]) => {
     const m = makeMat(c, { vertexColors: true }), tile = TILE[k]; if (tile) { m.map = tileTexture(tile); m.color.multiplyScalar(GAIN); }
-    return [k, DRY.includes(k) ? m : snowy(m, cover, ['roof', 'ridge', 'stone', 'frame'].includes(k) ? 1 : 0.3)];
+    return [k, !snow || DRY.includes(k) ? m : snowy(m, cover, ['roof', 'ridge', 'stone', 'frame'].includes(k) ? 1 : 0.3)];
   }));
   mats.glass.emissive.set('#ffc266'); mats.glass.emissiveIntensity = light ?? 0; glasses.push(mats.glass);
   return mats;
@@ -40,5 +40,5 @@ export function houseModel(built, mats) {
   }
   return g;
 }
-// 마을 건물 하나. id: school, coop, terminal, chicken, office
-export const townModel = (id) => houseModel(TOWN[id].build(), houseMats(TOWN[id].colors));
+// 마을 건물 하나. id: school, coop, terminal, chicken, office, estate, bzoffice(5일장 거래소), gmoffice(시장 거래소)
+export const townModel = (id, snow) => houseModel(TOWN[id].build(), houseMats(TOWN[id].colors, snow));

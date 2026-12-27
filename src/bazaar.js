@@ -7,6 +7,7 @@ import { ITEMS } from './items.js';
 import { SNACKS } from './snacks.js';
 import { buildPriceBoard } from './price-board.js';
 import { createVisitors } from './market-visitors.js';
+import { townModel } from './house.js';
 import { createDress, awningMesh, heaps } from './market-dress.js';
 
 export const BAZAAR = { x: 2000, z: 0, w: 24, d: 13 };         // 마당 가운데와 크기 (서버가 |x| > 3000 은 버려요)
@@ -70,6 +71,7 @@ function buildOffice() {
   g.add(box(1.2, 1.5, 0.08, mat('#6e5232'), -0.6, 0.75, 1.12));
   g.add(box(0.9, 0.8, 0.08, mat('#a9cbe0'), 0.85, 1.2, 1.12));
   g.add(box(0.12, 2.6, 0.12, WOOD_D, 2.1, 1.3, 1.2), box(1.5, 0.9, 0.06, mat('#3b5b46'), 2.1, 2.2, 1.2));   // 칠판 간판
+  for (const m of g.children) m.userData.plain = true;      // 품질 '보통'·'높음'에서는 규칙으로 지은 건물(town-rules.js)이 대신 선다
   return g;
 }
 
@@ -166,7 +168,7 @@ export function createBazaar(scene, createCharacter) {
   const dress = createDress(root, 'bazaar', plain, (g) => {
     for (const st of stalls) { const a = awningMesh(AWN, st.userData.awning); a.position.copy(st.position); a.rotation.copy(st.rotation); g.add(a); }
     for (const o of produce) g.add(box(0.62, 0.22, 0.6, WOOD_D, o.x, 0.97, o.z));
-    g.add(heaps(produce, CROP_COLOR));
+    g.add(heaps(produce, CROP_COLOR), place(townModel('bzoffice', false), OFFICE.x, OFFICE.z, 0));
   });
   let open = false, clock = 0;
 
