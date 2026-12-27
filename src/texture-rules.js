@@ -83,3 +83,13 @@ export function shoreTile(w = 128, h = 256) {
   const a = tileNoise(67, 5, 9), b = tileNoise(68, 26, 60), e = tileNoise(69, 4, 14);
   return canvas(w, h, (u, v) => { const side = Math.min(u, 1 - u) * 2, k = (0.86 + 0.16 * a(u, v) + 0.16 * b(u, v)) * (1 - 0.3 * ramp(0.36, 0.5, side)); return [k, k * 0.99, k * 0.96, ramp(0.05, 0.26, side + (e(u, v) - 0.5) * 0.24) * ramp(0, 0.12, side)]; }).out();
 }
+// 진달래 무더기: 다섯 꽃잎의 작은 꽃이 겹겹이 붙어 있다. 꽃 사이는 그늘지고 꽃 가운데는 짙다
+export function blossomTile(N = 128) {
+  const rand = random(97), a = tileNoise(74, 9, 9), c = canvas(N, N, (u, v) => { const k = 0.6 + 0.2 * a(u, v); return [k, k * 0.92, k * 0.95, 1]; });
+  for (let i = 0; i < 64; i++) {
+    const x = rand() * N, y = rand() * N, r = 5 + rand() * 2.5, turn = rand() * 6.28, k = 0.86 + rand() * 0.34;
+    for (let j = 0; j < 5; j++) { const t = turn + j * 1.2566; speck(c, x + Math.cos(t) * r * 0.62, y + Math.sin(t) * r * 0.62, r * 0.6, r * 0.42, t, [k, k, k], 0.9); }
+    speck(c, x, y, r * 0.26, r * 0.26, 0, [0.72, 0.5, 0.56], 0.85);
+  }
+  return c.out();
+}

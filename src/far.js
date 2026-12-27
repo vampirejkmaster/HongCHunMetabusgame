@@ -29,15 +29,15 @@ export function farLand(rows, tile = 5) {
   rows.flat().forEach(([x, , z, q], i) => { n.fromBufferAttribute(N, i); if (n.y < 0) n.negate(); c.set(q).multiplyScalar(0.62 + 0.6 * Math.max(0, n.dot(LIGHT))); col.push(c.r, c.g, c.b); uv.push(x / tile, z / tile); });
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
 }
-// 위에서 본 나무 한 그루: 몽글몽글한 잎 덩이. 위는 밝고 아래는 어둡다. detail: 1 성긴, 2 촘촘한. 돌려 놓으면 빛의 쪽이 어긋나므로 r 없이 쓴다
+// 위에서 본 나무 한 그루: 몽글몽글한 잎 덩이. 위는 밝고 아래는 어둡다. detail: 0 아주 성긴, 1 성긴, 2 촘촘한. 돌려 놓으면 빛의 쪽이 어긋나므로 r 없이 쓴다
 export function crownGeo(seed, detail) {
-  const src = new THREE.IcosahedronGeometry(1, detail), p = src.attributes.position, pos = [], col = [], uv = [], v = new THREE.Vector3();
+  const src = new THREE.IcosahedronGeometry(1, detail), p = src.attributes.position, pos = [], nor = [], col = [], uv = [], v = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
     if (Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < -0.2) continue;      // 보이지 않는 아래쪽
     for (let k = 0; k < 3; k++) {
       v.fromBufferAttribute(p, i + k).normalize(); const r = crownPush(v.x, v.y, v.z, seed), l = (0.42 + 0.34 * Math.max(0, v.y) + 0.42 * Math.max(0, v.dot(LIGHT))) * (0.35 + 0.7 * r);
-      pos.push(v.x * r, v.y * r, v.z * r); col.push(l * 1.04, l, l * 0.94); uv.push(v.x * 0.4 + v.y * 0.2 + seed * 0.17, v.z * 0.4 - v.y * 0.35);
+      pos.push(v.x * r, v.y * r, v.z * r); nor.push(v.x, v.y, v.z); col.push(l * 1.04, l, l * 0.94); uv.push(v.x * 0.4 + v.y * 0.2 + seed * 0.17, v.z * 0.4 - v.y * 0.35);
     }
   }
-  src.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
+  src.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
 }

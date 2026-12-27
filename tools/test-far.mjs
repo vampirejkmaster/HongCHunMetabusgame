@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { rangeRows, crownPush } from '../src/far-rules.js';
 import { NOIL, noilTile, lanes, woodHill, plotAt } from '../src/noil-rules.js';
-import { canopyTile, riverTile, shoreTile, GAIN } from '../src/texture-rules.js';
+import { canopyTile, riverTile, shoreTile, blossomTile, GAIN } from '../src/texture-rules.js';
 import { RIVER, FLOOR_Y, RIVER_Y, EYE, toLand, lobeOf, bankOf, toDisc } from '../src/geumhak-rules.js';
 
 const o = { d: 188, low: -40, crest: (az) => -21 + 4 * Math.sin(az * 5) }, rows = rangeRows(o); assert.deepEqual(rows, rangeRows(o), '늘 같은 산');
@@ -27,6 +27,6 @@ for (let j = 0; j < tile.h; j++) for (let i = 0; i < tile.w; i++) {
 }
 assert(shown > tile.w * tile.h * 0.1);
 const lin = (b) => { const v = b / 255; return GAIN * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); };
-for (const [name, f] of Object.entries({ 숲: canopyTile, 강물: riverTile, 모래톱: shoreTile })) { const { w, h, data } = f(); assert.deepEqual(data, f().data); let sum = 0; for (let i = 1; i < data.length; i += 4) sum += lin(data[i]); const m = sum / (w * h); assert(m > 0.75 && m < 1.15, `${name} 밝기 ${m}`); }
+for (const [name, f] of Object.entries({ 숲: canopyTile, 강물: riverTile, 모래톱: shoreTile, 진달래: blossomTile })) { const { w, h, data } = f(); assert.deepEqual(data, f().data); let sum = 0; for (let i = 1; i < data.length; i += 4) sum += lin(data[i]); const m = sum / (w * h); assert(m > 0.75 && m < 1.15, `${name} 밝기 ${m}`); }
 const shore = shoreTile(); for (let y = 0; y < shore.h; y++) assert(shore.data[y * shore.w * 4 + 3] < 40, '모래톱 가장자리는 사라진다');
 console.log('먼 풍경 시험 통과');

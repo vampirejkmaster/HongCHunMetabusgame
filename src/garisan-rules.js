@@ -36,6 +36,20 @@ export function groundY(x, z) {
 }
 export const liftAt = groundY;                       // 길은 산을 따라 오르내린다
 export const LAKE_Y = -42;
+// 멀리 겹겹이 선 산줄기의 능선 높이. az: 북쪽 0, 동쪽 +. 북서쪽(LAKE_AZ)은 호수가 보이게 dip 만큼 낮춘다
+const LAKE_AZ = -0.46;
+export const RANGES = [
+  { R: 112, y: -22, amp: 5, dip: 1, colors: ['#6c9a58', '#709e5c'] },
+  { R: 142, y: -14, amp: 5, dip: 1, colors: ['#6a9a70', '#6f9e74'] },
+  { R: 174, y: -7, amp: 5, dip: 1, colors: ['#74a28f', '#78a693'] },
+  { R: 206, y: -2, amp: 5, dip: 0.55, colors: ['#83abab', '#87aeae'] },
+  { R: 236, y: 5, amp: 5, dip: 0.12, colors: ['#97b9c5', '#9abcc8'] },
+  { R: 264, y: 12, amp: 5.5, dip: 0.05, colors: ['#aecbd9', '#b1cddb'] },
+].map((o, i) => ({ ...o, turn: i * 1.9 + 0.4 }));
+export function crestOf({ y, amp, dip, turn }, az) {
+  const m = dip * Math.exp(-(((az - LAKE_AZ) / 0.52) ** 2)), n = Math.sin(az * 5 + turn) + 0.6 * Math.sin(az * 11 + turn * 2) + 0.35 * Math.sin(az * 23 + turn * 3);
+  return (y + amp * n) * (1 - m) + (LAKE_Y - 6 + amp * 0.7 * n) * m;
+}
 
 export const SIGN = { x: -3.5, z: 28.5 };
 export const SPRING = { ...beside(WELL, -3.6) };                              // 바위틈 샘
