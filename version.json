@@ -1,5 +1,5 @@
 {
- "version": "7d633fdfc3",
+ "version": "22b5c29328",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -15,6 +15,8 @@
   "src/estate-rules.js",
   "src/estate-ui.js",
   "src/estate.js",
+  "src/far-rules.js",
+  "src/far.js",
   "src/farm-rules.js",
   "src/farm.js",
   "src/farmer.js",
@@ -73,6 +75,7 @@
   "src/nine-finale.js",
   "src/nine-walk.js",
   "src/nine-zone.js",
+  "src/noil-rules.js",
   "src/notices.js",
   "src/palbong-rules.js",
   "src/palbong.js",
