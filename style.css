@@ -675,9 +675,9 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-finale figure.was { opacity: 1; }
 .nine-finale figure.on { z-index: 1; }
 .nine-finale img { position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size); max-width: none; margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); }
-.nine-finale figure:is(.on, .was) img { animation: nf-pan 9s linear both; }
-.nine-finale figure:nth-of-type(even) img { animation-direction: reverse; }
-.nine-finale figure:last-of-type img { animation-duration: 28s; }
+.nine-finale figure:is(.on, .was) img { animation: nf-pan var(--pan) linear both; }
+.nine-finale figure:is(:nth-of-type(6), :nth-of-type(8)) img { animation-direction: reverse; }      /* 나머지는 주인공이 오른쪽에 있어 왼쪽에서 다가간다 */
+.nine-finale figure:last-of-type img { animation-timing-function: ease-out; }
 @keyframes nf-pan { from { transform: translate(var(--px), var(--py)); } to { transform: translate(calc(var(--px) * -1), calc(var(--py) * -1)); } }
 .nine-finale figcaption { position: absolute; left: max(20px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); font-size: 18px; font-weight: 700; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
 .nf-open { text-align: center; animation: nf-title 4.6s ease both; }

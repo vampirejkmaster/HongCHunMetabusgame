@@ -20,7 +20,7 @@ export function createNineFinale({ zones, isMuted, onEnd }) {
 
   function fit() {      // 그림은 정사각형이라 화면 밖으로 남는 쪽을 천천히 보여 준다
     const w = innerWidth, h = innerHeight, size = Math.max(w, h) * 1.06;
-    dlg.style.setProperty('--size', `${size}px`); dlg.style.setProperty('--px', `${(size - w) * 0.25}px`); dlg.style.setProperty('--py', `${(size - h) * 0.2}px`);
+    dlg.style.setProperty('--size', `${size}px`); dlg.style.setProperty('--pan', `${SHOWS + FADE}s`); dlg.style.setProperty('--px', `${(size - w) * 0.36}px`); dlg.style.setProperty('--py', `${(size - h) * 0.36}px`);
   }
   function open() {
     if (on) return;
