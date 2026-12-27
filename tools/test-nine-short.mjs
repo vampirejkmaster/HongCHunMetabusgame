@@ -7,11 +7,12 @@ import { lengthOf } from '../src/nine-walk.js';
 const PLAN = { miyakgol: [[0, 1, 2], [0, 2, 3, 4]], yongso: [[0, 2, 4], [0, 3, 4]], saldun: [[0, 1], [0, 2, 3, 4]], garyeong: [[0, 1], [0, 3]], sutasa: [[0, 1], [0, 2, 3]], sambong: [[0, 1], [0, 2, 3]], garisan: [[0, 1, 3], [0, 2, 4, 5]], geumhak: [[0, 3], [0, 3, 4, 5]], palbong: [[0, 4], [0, 4, 5]] };
 // 한 바퀴: 선 자리마다 머문 초, 앉아 있던 초, 일어난 일
 function run(w, tap) {
-  const r = { t: 0, stood: {}, rest: 0, log: [] }; let prev = w.at;
+  const r = { t: 0, stood: {}, rest: 0, log: [] }; let prev = w.at, cutAt = -9, saw = 0;
   for (; !w.finished && r.t < 400; r.t += 0.05) {
     if (tap && w.waiting) w.launch();
     const before = w.veil, out = w.update(0.05), a = w.at, cut = out.some((e) => e.type === 'cut'); for (const e of out) r.log.push({ ...e, t: r.t });
     if (cut) assert(before === 1 && w.veil === 1, '다 덮였을 때만 옮긴다'); else assert(Math.hypot(a.x - prev.x, a.z - prev.z) < 0.2, '그 밖에는 순간이동 없음');
+    if (cut) { cutAt = r.t; saw = w.view; } else if (r.t - cutAt < 0.8) assert(Math.cos(w.view - saw) > 0.9, `안개가 걷히는 동안 화면이 갑자기 돈다 ${r.t.toFixed(0)}초`);
     if (w.stood) { r.stood[w.stood.i] = (r.stood[w.stood.i] ?? 0) + 0.05; assert.equal(w.veil, 0, '멈춰 보는 동안에는 덮지 않는다'); }
     if (w.resting) { r.rest += 0.05; assert.equal(w.veil, 0, '할 일을 하는 동안에는 덮지 않는다'); }
     prev = a;

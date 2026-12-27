@@ -97,8 +97,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 약수를 뜨기 시작한 뒤 지난 시간
-// 명소만 보기: 간판 → 숲이 열리는 자리 → 약수 한 모금. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
-export const CUTS = [[14, VIEW.s - 7], [VIEW.s + 2, REST.s - 7], [REST.s + 2, lengthOf(LOOP) - 11]];
+// 명소만 보기: 간판 → 숲이 열리는 자리 → 약수 한 모금. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다. 닿자마자 볼거리를 바라보는 자리에 내린다
+export const CUTS = [[14, VIEW.s - 5.8], [VIEW.s + 2, REST.s - 7], [REST.s + 2, lengthOf(LOOP) - 11]];
 export const createWalk = (items, short) => makeWalk({
   loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);
