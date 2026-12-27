@@ -51,7 +51,7 @@ import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
-import { SKIP_AFTER, PHOTO_AT, zoomAt, showOver } from './fish-show-rules.js';
+import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
 import { createGear } from './fish-gear.js';
@@ -248,8 +248,8 @@ let catchShow = null;      // 잡은 물고기를 들어 보이는 중 { r, show
 const catchSkip = document.getElementById('catch-skip');
 function placeCamera(instant) {
   const p = player.root.position;
-  const near = catchShow ? zoomAt(catchShow.t) : 0, dist = camDist + (3 - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
-  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + 0.03 * near, p.z + Math.sin(camYaw) * 0.14 * near);
+  const near = catchShow ? zoomAt(catchShow.t) : 0, small = catchShow ? smallOf(catchShow.r.cm) : 0, dist = camDist + (3 - small - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
+  camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + (0.03 + 0.27 * small) * near, p.z + Math.sin(camYaw) * 0.14 * near);
   if (instant) camLook.copy(camGoal);
   else camLook.lerp(camGoal, 0.15);
   const cp = Math.cos(pitch);
