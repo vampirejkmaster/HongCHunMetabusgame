@@ -43,6 +43,8 @@ description: Use when 홍천 9경이나 다른 맵의 물·폭포·절벽·바�
 PYTHONPATH="$(pwd -W)" blender -b --factory-startup --python-use-system-env -P fish_build.py -- sogari
 blender -b --factory-startup sogari.blend -P fish_views.py -- sogari all
 python fish_sheet.py sogari
+# 여러 종을 만들 때: 작은 사진과 세 단계 시트 한 장
+bash run_all.sh small megi && python fish_sheet.py megi one
 ```
 
 ## 맵을 바꾸는 순서

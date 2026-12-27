@@ -4,7 +4,7 @@ import { loadGltf } from './gfx.js';
 import { FISH_FILES, showLength, flapAt } from './fish-show-rules.js';
 
 const ready = new Map(), loading = new Set();
-// 낚시터에 들어갔을 때 뒤에서 한 번만 받아 두고 계속 다시 쓴다
+// 입질이 왔을 때 그 어종만 뒤에서 한 번 받아 두고 계속 다시 쓴다
 export function loadFish(id) {
   if (!FISH_FILES[id] || ready.has(id) || loading.has(id)) return;
   loading.add(id);

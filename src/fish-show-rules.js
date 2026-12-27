@@ -1,5 +1,6 @@
 // 🐟 잡은 물고기를 들어 보이는 장면의 계산. THREE·화면을 쓰지 않는다 (시험: node tools/test-fish-show.mjs)
-export const FISH_FILES = { sogari: 'assets/models/fish_sogari.glb' };      // 3D 모형이 있는 어종. 없는 어종은 바로 카드가 나온다
+export const FISH_FILES = Object.fromEntries(['sogari', 'kkeokji', 'pirami', 'galgyeoni', 'kkuri', 'megi', 'moraemuji', 'ayu', 'shiri', 'trout', 'ginseng', 'goldginseng']
+  .map((id) => [id, `assets/models/fish_${id}.glb`]));      // 어종마다 3D 모형 하나. 모형을 아직 못 받았으면 바로 카드가 나온다
 export const SHOW_SEC = 3.4, SKIP_AFTER = 0.8, PHOTO_AT = 1.9;               // 장면 길이, 누르면 넘어가기 시작하는 때(릴을 누르던 손이 바로 넘기지 않게), 인증샷을 찍는 때
 const ease = (k) => { const s = Math.min(1, Math.max(0, k)); return s * s * (3 - 2 * s); };
 

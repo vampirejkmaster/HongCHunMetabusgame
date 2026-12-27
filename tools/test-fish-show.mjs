@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FISH_FILES, SHOW_SEC, SKIP_AFTER, PHOTO_AT, showLength, zoomAt, flapAt, showOver } from '../src/fish-show-rules.js';
 import { SPECIES } from '../src/fish-data.js';
 
+assert.deepEqual(Object.keys(FISH_FILES).sort(), Object.keys(SPECIES).sort(), '모든 어종에 모형이 있다');
 for (const [id, file] of Object.entries(FISH_FILES)) {
   assert.ok(SPECIES[id], id);
   const b = readFileSync(new URL('../' + file, import.meta.url)), g = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))), acc = (i) => g.accessors[i];
