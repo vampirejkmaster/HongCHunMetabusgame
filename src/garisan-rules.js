@@ -96,6 +96,16 @@ function viewYaw(s, act, resting) {
   if (s > FOOT.s - 7 && s < FOOT.s + 1.5) return toward(p, FALLS);
   return toward(p, pointAt(LOOP, s < REST.s ? Math.min(REST.s + 1, s + 9) : s + 9));
 }
+// 정상에서 호수까지 내려다보이는 북쪽 비탈의 숲. 품질 보통·높음에서만 그린다. 늘 같은 자리
+export const FOREST = (() => {
+  let s = 91; const rand = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, out = [];
+  for (let n = 0; n < 2600 && out.length < 520; n++) {
+    const x = (rand() - 0.5) * 190 - 10, z = -46 - rand() * 74, k = 2.1 + rand() * 1.7, y = hillOf(x, z);
+    if (y > -5 || y < LAKE_Y + 1 || out.some((t) => Math.hypot(x - t.x, z - t.z) < (k + t.k) * 0.62)) continue;
+    out.push({ x, y, z, k });
+  }
+  return out;
+})();
 // 물소리: 폭포 가까이에서 크고, 석간수 앞에서는 졸졸. x, z: 소리가 나는 쪽
 export function waterAt(x, z) {
   const near = (o, r) => Math.max(0, 1 - Math.hypot(x - o.x, z - o.z) / r), a = 0.6 * near(FALLS, 34) ** 1.6, b = 0.24 * near(SPRING, 12), o = a > b ? FALLS : SPRING;
