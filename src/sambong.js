@@ -6,6 +6,7 @@ import { makeSign } from './signs.js';
 import { LEAF, ROCKS, facets, pick, mean, softDot } from './garyeong.js';
 import { SB, TRAIL, STREAM, WATER_Y, HALF, VIEW, REST, SPRING, HOLES, PEAKS, SIGN, STOPS, ITEMS, TREES, SIP, GO, IN, FIZZ, LOOK_EYE, edgeOf, hillOf, groundY, liftAt, trailD, nearCamera, inGap, createWalk, waterAt, peakOf, viewShot, viewEye, lookOf, fizzOf, mirrorOf } from './sambong-rules.js';
 import { lengthOf, pointAt } from './nine-walk.js';
+import { dress } from './nine-dress.js';
 
 const FLOOR = ['#988650', '#9b8850', '#a08549', '#93884f', '#a07f48'], WOODS = ['#b98650', '#b47a4a', '#bd9256', '#9c8a58', '#a98450', '#8f8457'], RUST = ['#a8583a', '#b4663f', '#94503a'];
 function floor(rand) {
@@ -51,10 +52,11 @@ export const SAMBONG = {      // chime: bellAt 에 울리는 소리의 종류 (w
   act: { label: '💧 약수 한 모금', toast: '💧 톡 쏘는 약수예요. 샘 속을 가만히 들여다보세요' },
   again: '다시 찾아 주셔서 반가워요. 샘은 오늘도 쉬지 않고 솟고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {
-    const leaf = LEAF.autumn, rock = makeMat('#8b8a80'), moss = makeMat('#77804a'), wood = makeMat('#8a6240'), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }), dodeca = () => new THREE.DodecahedronGeometry(1, 0);
-    const loop = [...TRAIL, TRAIL[0]], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), free = (x, z, m) => trailD(x, z) > m && nearCamera(x, z) > m * 0.7 && Math.hypot(x - SPRING.x, z - SPRING.z) > 2.6;
-    add(floor(rand), painted(), 0, 0, 0, false); ribbon([...loop, loop[1]], 1.05, 0.06, makeMat('#c0a273'));
-    const flow = flowTexture(rand, '#74a9a6'); ribbon(STREAM, HALF + 0.8, WATER_Y, new THREE.MeshStandardMaterial({ map: flow, roughness: 0.18 }));
+    const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D;
+    const leaf = LEAF.autumn, rock = D.rock('#8b8a80'), moss = D.rock('#77804a'), wood = D.wood(makeMat('#8a6240')), painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), free = (x, z, m) => trailD(x, z) > m && nearCamera(x, z) > m * 0.7 && Math.hypot(x - SPRING.x, z - SPRING.z) > 2.6;
+    const land = floor(rand), soil = painted(); D.ground(land, soil, '#988850', '#9a7446', (x, y) => (y > 2 ? 0 : Math.min(1, Math.max(0, (y + 0.4) / 0.3)))); add(land, soil, 0, 0, 0, false); ribbon([...loop, loop[1]], 1.05, 0.06, D.path(makeMat('#c0a273')));
+    const flow = flowTexture(rand, '#74a9a6'); if (!amount) ribbon(STREAM, HALF + 0.8, WATER_Y, new THREE.MeshStandardMaterial({ map: flow, roughness: 0.18 }));
     // 세 봉우리: 안개에 묻혀 있다가 하나씩 드러난다
     const peaks = PEAKS.map((p, i) => { const mat = painted(); mat.transparent = true; mat.opacity = 0; mat.fog = false; return add(peakGeo(p, rand, i * 2.1 + 0.6), mat, p.x, -4, p.z, false); });
     // 안개: 빈터에 두껍게, 숲길에는 옅게
@@ -65,23 +67,25 @@ export const SAMBONG = {      // chime: bellAt 에 울리는 소리의 종류 (w
     });
     // 나무: 짙은 전나무, 황금빛 이깔나무, 단풍 든 활엽수
     const trees = TREES.map((t) => ({ ...t, y: groundY(t.x, t.z) - 0.3 })), of = (kind) => trees.filter((t) => t.kind === kind), cones = (list, layers) => list.flatMap((t) => layers.map(([r, h, y]) => ({ x: t.x, y: t.y + y * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.x + y })));
+    if (amount) { D.plant(of('fir'), 'pine', ['#3d6046'], '#6a4f3a', [0.95, 1.16]); D.plant(of('larch'), 'pine', ['#d9a23a'], '#6a4f3a', [0.74, 1.18]); D.plant(of('maple'), 'round', [leaf[1], leaf[2], '#c23f28'], '#6a4f3a'); } else {
     many(new THREE.CylinderGeometry(0.55, 1, 1, 6), makeMat('#6a4f3a'), trees.map((t) => ({ x: t.x, y: t.y + 3.4 * t.k, z: t.z, s: [0.27 * t.k, 6.8 * t.k, 0.27 * t.k], r: t.x })));
     many(new THREE.ConeGeometry(1, 1, 7), makeMat('#3d6046'), cones(of('fir'), [[2.2, 3.2, 4.8], [1.75, 3, 6.8], [1.25, 2.8, 8.7], [0.75, 2.4, 10.4]]));
     many(new THREE.ConeGeometry(1, 1, 7), makeMat('#d9a23a'), cones(of('larch'), [[1.7, 2.8, 5.6], [1.4, 2.7, 7.4], [1, 2.6, 9.2], [0.6, 2.4, 11]]));
     const maples = of('maple'); [leaf[1], leaf[2], '#c23f28'].forEach((c, k) => many(new THREE.IcosahedronGeometry(1, 1), makeMat(c), maples.filter((_, i) => i % 3 === k).flatMap((t) => [[0, 6.5, 0, 2.2], [1.3, 5.4, 0.5, 1.5], [-1, 5.7, -0.9, 1.6]].map(([dx, y, dz, r]) => ({ x: t.x + dx * t.k, y: t.y + y * t.k, z: t.z + dz * t.k, s: [r * t.k, r * 0.85 * t.k, r * t.k], r: t.z })))));
+    }
     // 개울의 돌, 이끼 바위, 덤불, 길가에 쌓인 낙엽
     const stones = [], mossy = [], ferns = [], fallen = [[], [], []], L = lengthOf(STREAM);
     for (let i = 0; i < 330; i++) { const p = pointAt(STREAM, 20 + rand() * (L - 60)), off = (rand() < 0.5 ? -1 : 1) * (HALF - 0.6 + rand() * 1.9), x = p.x + Math.cos(p.yaw) * off, z = p.z - Math.sin(p.yaw) * off, k = 0.18 + rand() ** 2 * 0.8; if (free(x, z, 1.4 + k)) stones.push({ x, y: groundY(x, z) + k * 0.2, z, s: [k * (0.8 + rand() * 0.5), k * 0.7, k], r: rand() * 6 }); }
     for (let i = 0; i < 520; i++) { const a = rand() * 6.283, r = 56 * Math.sqrt(rand()), x = Math.sin(a) * r - 8, z = Math.cos(a) * r - 2, k = 0.35 + rand() * 0.8; if (edgeOf(x, z) < 2 || !free(x, z, 1.5 + k)) continue; const o = { x, z, r: rand() * 6 }; if (i % 5 === 0) mossy.push({ ...o, y: groundY(x, z) + k * 0.2, s: [k, k * 0.7, k * 1.1] }); else ferns.push({ ...o, y: groundY(x, z) + 0.2, s: [0.34, 0.5, 0.34] }); }
     for (let i = 0; i < 900; i++) { const p = pointAt(loop, rand() * lengthOf(loop)), off = (rand() < 0.5 ? -1 : 1) * (0.7 + rand() * 3.4), x = p.x + Math.cos(p.yaw) * off, z = p.z - Math.sin(p.yaw) * off; if (edgeOf(x, z) > 2.2) fallen[i % 3].push({ x, y: 0.09, z, s: [0.13 + rand() * 0.08, 0.02, 0.1], r: rand() * 6 }); }
-    many(dodeca(), rock, stones); many(dodeca(), moss, mossy); many(new THREE.ConeGeometry(1, 1, 5), makeMat('#a58a45'), ferns, false);
+    many(D.stone(), rock, stones); many(D.stone(3), moss, mossy); if (amount) D.water({ flow: { line: STREAM, half: HALF, rocks: D.wet(stones, edgeOf) }, y: WATER_Y + 0.02, shallow: '#74a9a6', deep: '#3f7f7c' }); many(new THREE.ConeGeometry(1, 1, 5), makeMat('#a58a45'), ferns, false);
     ['#d08a35', '#bd5530', '#dcae48'].forEach((c, i) => many(new THREE.CylinderGeometry(1, 1, 1, 5), makeMat(c), fallen[i], false));
     // 약수터: 붉게 물든 돌로 두른 샘, 바닥의 세 구멍
     const { x: sx, z: sz, r: sr, y: sy } = SPRING, red = [[], [], []], disc = (r, y, mat, x = sx, z = sz) => add(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), mat, x, y, z, false);
     for (let ring = 0; ring < 3; ring++) for (let i = 0, n = 15 + ring * 5; i < n; i++) { const a = (i + ring * 0.5) / n * 6.2832, d = sr + 0.12 + ring * 0.42, k = 0.3 + rand() * 0.1; red[i % 3].push({ x: sx + Math.sin(a) * d, y: 0.19 - ring * 0.07, z: sz + Math.cos(a) * d, s: [k, 0.17 + rand() * 0.05, k * 0.85], r: a }); }
-    red.forEach((list, i) => many(dodeca(), makeMat(RUST[i]), list));
+    red.forEach((list, i) => many(D.stone(), D.rock(RUST[i]), list));
     disc(sr + 0.1, 0.1, makeMat('#8a5138')); for (const h of HOLES) { disc(0.2, 0.11, makeMat('#b0744c'), h.x, h.z); disc(0.12, 0.12, makeMat('#2b1c18'), h.x, h.z); }
-    const pebbles = []; for (let i = 0; i < 46; i++) { const a = rand() * 6.283, r = 0.25 + rand() * 0.9, x = sx + Math.sin(a) * r, z = sz + Math.cos(a) * r, k = 0.04 + rand() * 0.06; if (HOLES.every((h) => Math.hypot(h.x - x, h.z - z) > 0.2)) pebbles.push({ x, y: 0.12, z, s: [k, k * 0.6, k], r: a }); } many(dodeca(), makeMat('#c98a5c'), pebbles, false);
+    const pebbles = []; for (let i = 0; i < 46; i++) { const a = rand() * 6.283, r = 0.25 + rand() * 0.9, x = sx + Math.sin(a) * r, z = sz + Math.cos(a) * r, k = 0.04 + rand() * 0.06; if (HOLES.every((h) => Math.hypot(h.x - x, h.z - z) > 0.2)) pebbles.push({ x, y: 0.12, z, s: [k, k * 0.6, k], r: a }); } many(D.stone(), D.rock('#c98a5c'), pebbles, false);
     disc(sr + 0.05, sy, new THREE.MeshStandardMaterial({ color: '#9fcfcb', transparent: true, opacity: 0.3, roughness: 0.08, depthWrite: false })).renderOrder = 1;
     const mirror = disc(sr + 0.05, sy + 0.004, new THREE.MeshBasicMaterial({ map: mirrorTexture(rand), transparent: true, opacity: 0, depthWrite: false })); mirror.renderOrder = 2;
     // 거품과 물결
@@ -98,9 +102,9 @@ export const SAMBONG = {      // chime: bellAt 에 울리는 소리의 종류 (w
     // 입구 간판
     const turn = Math.atan2(TRAIL[0][0] - SIGN.x, TRAIL[0][1] - SIGN.z), sign = makeSign('삼봉약수 · 세 봉우리의 샘', { w: 7, h: 1.3, bg: '#8a4a2c' }); sign.position.set(SIGN.x, 2.8, SIGN.z); sign.rotation.y = turn; g.add(sign);
     add(new THREE.CylinderGeometry(0.12, 0.14, 2.9, 6), wood, SIGN.x - Math.sin(turn) * 0.16, 1.3, SIGN.z - Math.cos(turn) * 0.16);
-    let seen = 0;
+    let seen = 0; const flowing = D.done();
     return (dt, time, walk) => {
-      flow.offset.y -= dt * 0.18;
+      flowing(time); flow.offset.y -= dt * 0.18;
       seen = walk.stood?.i === 1 ? walk.stood.t : walk.read.has(2) ? (seen ? 9 : 0) : 0;      // 숲이 열리는 자리에 선 뒤로 안개가 걷힌다
       peaks.forEach((m, i) => { const k = peakOf(i, seen); m.visible = k > 0; m.material.opacity = k; });
       const clear = ease(0, 3.6, seen); fogs.forEach((m, i) => { const d = m.userData; m.position.set(d.x + Math.sin(time * 0.12 + i) * 2.2, d.y, d.z); m.material.opacity = d.o * (1 - (i < 12 ? 1 : 0.7) * clear); m.visible = m.material.opacity > 0.01; });
