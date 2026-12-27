@@ -1,6 +1,6 @@
 // 💦 홍천 9경 · 가령폭포: 숲에 숨은 폭포의 땅 모양·산책로·이야기·조각 자리. THREE·화면을 쓰지 않는다 (시험: node tools/test-garyeong.mjs)
 // 숲과 길은 게임을 위해 지어낸 것이고 실제 탐방로가 아니다. 좌표는 GR 을 가운데로 한 값, 폭포는 북쪽(-z)에 있고 개울이 남쪽으로 흐른다
-import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
+import { smooth, nearestOn, pointAt, lengthOf, makeWalk } from './nine-walk.js';
 import { cliffGrain, noise } from './rock-rules.js';
 
 export const GR = { x: 4600, z: 0 };
@@ -112,6 +112,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 눈을 감기 시작한 뒤 지난 시간
-export const createWalk = (items) => makeWalk({
-  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt,
+// 명소만 보기: 간판 → 폭포가 보이는 자리 → 눈 감고 듣기. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
+export const CUTS = [[14, VIEW.s - 7], [REST.s + 2, lengthOf(LOOP) - 11]];
+export const createWalk = (items, short) => makeWalk({
+  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);

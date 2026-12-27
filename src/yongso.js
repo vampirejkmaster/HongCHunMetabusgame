@@ -64,7 +64,7 @@ function cliffs(rand) {
 const cliffPush = (x, y, z) => { const h = cliffGrain(x, y, z); return [Math.sign(x - riverX(z)) * 0.8 * Math.max(0, 0.35 - h), 0, 0, Math.min(1.2, 1 + 0.4 * h)]; };
 
 export const YONGSO = {      // face: 앉아서 바라볼 쪽 · sit: 앉는 자세 · flow: 물소리의 물살
-  id: 'yongso', name: '용소계곡', button: '🏞️ 홍천 9경 용소계곡', at: YS, stops: STOPS, items: ITEMS, createWalk, waterAt, ground: groundY,
+  id: 'yongso', name: '용소계곡', button: '🏞️ 홍천 9경 용소계곡', at: YS, stops: STOPS, items: ITEMS, createWalk, short: { tells: 3, time: '약 1분' }, waterAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.16, face: FEET, sit: 'edge', music: './assets/music/yongso.mp3', flow: 2,
   // 협곡에서 물가 높이부터 하늘까지 올려다보기
   shot(w) { if (w?.stood?.i !== LOOK_AT) return null; const { k, pitch } = lookUp(w.stood.t); return { k, eye: { ...LOOK_EYE, yaw: Math.atan2(riverX(GORGE_Z - 9) - LOOK_EYE.x, GORGE_Z - 9 - LOOK_EYE.z), pitch, fov: 76 } }; },

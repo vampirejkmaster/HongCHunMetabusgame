@@ -1,6 +1,6 @@
 // 🍁 홍천 9경 · 가칠봉 삼봉약수: 가을 숲과 약수터의 모양·산책로·이야기·조각 자리. THREE·화면을 쓰지 않는다 (시험: node tools/test-sambong.mjs)
 // 길과 산의 배치는 게임을 위해 지어낸 것이고 실제 탐방로가 아니다. 좌표는 SB 를 가운데로 한 값, 개울은 약수터 옆에서 남쪽으로 흐른다
-import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
+import { smooth, nearestOn, pointAt, lengthOf, makeWalk } from './nine-walk.js';
 
 export const SB = { x: 5400, z: 0 };
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -97,6 +97,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 약수를 뜨기 시작한 뒤 지난 시간
-export const createWalk = (items) => makeWalk({
-  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt,
+// 명소만 보기: 간판 → 숲이 열리는 자리 → 약수 한 모금. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
+export const CUTS = [[14, VIEW.s - 7], [VIEW.s + 2, REST.s - 7], [REST.s + 2, lengthOf(LOOP) - 11]];
+export const createWalk = (items, short) => makeWalk({
+  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);

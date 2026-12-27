@@ -95,6 +95,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 발을 담근 뒤 지난 시간
-export const createWalk = (items) => makeWalk({
-  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: sOf([REST.x, REST.z]), wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt,
+// 명소만 보기: 간판 → 협곡 올려다보기 → 발 담그기 → 석탑. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
+export const CUTS = [[14, sOf(bank(W, GORGE_Z)) - 7], [sOf(bank(W, GORGE_Z)) + 2, sOf([REST.x, REST.z]) - 7], [sOf([REST.x, REST.z]) + 2, sOf(bank(E, 26)) - 7]];
+export const createWalk = (items, short) => makeWalk({
+  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: sOf([REST.x, REST.z]), wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);

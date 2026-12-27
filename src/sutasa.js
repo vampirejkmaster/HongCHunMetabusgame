@@ -33,7 +33,7 @@ function roofGeo(h, rand) {
 const bellGeo = () => new THREE.LatheGeometry([[0, 1.9], [0.42, 1.86], [0.62, 1.68], [0.7, 1.3], [0.76, 0.7], [0.78, 0.25], [0.8, 0], [0.7, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 20);
 
 export const SUTASA = {      // hush(walk): 음악이 잦아드는 정도 0~1 · bellAt: 종이 울리는 때 · sunAt: 해의 자리(사람에서 떨어진 거리)
-  id: 'sutasa', name: '공작산 수타사', button: '🔔 홍천 9경 수타사', at: ST, stops: STOPS, items: ITEMS, createWalk, waterAt, liftAt, ground: groundY,
+  id: 'sutasa', name: '공작산 수타사', button: '🔔 홍천 9경 수타사', at: ST, stops: STOPS, items: ITEMS, createWalk, short: { tells: 3, time: '약 1분 10초' }, waterAt, liftAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.16, face: BELL, sit: 'stand', music: './assets/music/sutasa.mp3', flow: 2, bellAt: STRIKE,
   hush: (w) => hushOf(w?.act ?? null),
   shot(w) {

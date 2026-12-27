@@ -1,6 +1,6 @@
 // 🌄 홍천 9경 · 팔봉산: 새벽 강가의 모양·산책로·이야기·조각 자리. THREE·화면을 쓰지 않는다 (시험: node tools/test-palbong.mjs)
 // 길과 봉우리 배치는 게임을 위해 지어낸 것이고 실제 등산로가 아니다. 좌표는 PB 를 가운데로 한 값, 북쪽(-z)에 여덟 봉우리가 서고 강이 그 앞을 감싸 돈다
-import { smooth, nearestOn, pointAt, makeWalk } from './nine-walk.js';
+import { smooth, nearestOn, pointAt, lengthOf, makeWalk } from './nine-walk.js';
 
 export const PB = { x: 6600, z: 0 };
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -119,6 +119,8 @@ export const TREES = (() => {
   return out;
 })();
 // 저절로 걷는 한 바퀴. act = 봉우리를 깨우기 시작한 뒤 지난 시간
-export const createWalk = (items) => makeWalk({
-  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt,
+// 명소만 보기: 간판 → 봉우리 깨우기와 해돋이 → 거울 강. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다
+export const CUTS = [[14, REST.s - 7], [MIRROR.s + 2, lengthOf(LOOP) - 11]];
+export const createWalk = (items, short) => makeWalk({
+  loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);

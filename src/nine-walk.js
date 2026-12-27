@@ -77,6 +77,7 @@ export function makeWalk(Z, items = []) {
         const was = fog; fog += dt;
         if (was < VEIL && fog >= VEIL) {      // 다 덮였을 때 옮긴다. 흘러가던 것(배)도 이때 제자리로
           s = Z.cuts[cut++][1]; out.push({ type: 'cut' });
+          while (Z.pauses[stops]?.s < s) stops++;      // 건너뛴 길에 있던 자리에는 서지 않는다
           const p = pointAt(Z.loop, s); if (act !== null) act = Z.after(act, 99, p.x, p.z);
           if (cut === Z.cuts.length) Z.items.forEach((_, i) => { if (!have.has(i)) { have.add(i); out.push({ type: 'item', i }); } });      // 건너뛴 길에 있던 조각도 담아 준다
         }

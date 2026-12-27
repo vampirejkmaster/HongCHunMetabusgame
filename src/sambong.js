@@ -40,7 +40,7 @@ function mirrorTexture(rand) {
 }
 
 export const SAMBONG = {      // chime: bellAt 에 울리는 소리의 종류 (walk-sound.js) · ownSeason: 달력의 계절과 상관없이 늘 가을
-  id: 'sambong', name: '가칠봉 삼봉약수', button: '🍁 홍천 9경 삼봉약수', at: SB, stops: STOPS, items: ITEMS, createWalk, waterAt, liftAt, ground: groundY,
+  id: 'sambong', name: '가칠봉 삼봉약수', button: '🍁 홍천 9경 삼봉약수', at: SB, stops: STOPS, items: ITEMS, createWalk, short: { tells: 3, time: '약 1분' }, waterAt, liftAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.14, face: SPRING, music: './assets/music/sambong.mp3', flow: 1.4, bellAt: FIZZ, chime: 'fizz', ownSeason: true,
   shot(w) {
     if (w?.stood?.i === 1) return { k: viewShot(w.stood.t), eye: viewEye(w.stood.t), talk: true };

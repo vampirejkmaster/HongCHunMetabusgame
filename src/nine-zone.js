@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { disposeModel, instanced } from './gfx.js';
 import { NINE_REWARD, canGaze } from './nine-walk.js';
 
-// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, short 명소만 보기가 있으면 { tells 그때 나오는 이야기 수 }, photo 실제 사진이 있으면 { src, name, credit 출처, on(walk) 보이는 때 }, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
+// zone: { name, at 가운데 자리, stops, items, createWalk, liftAt(x, z) 걷는 높이, again 다시 완주했을 때의 글, short 명소만 보기 { tells 그때 나오는 이야기 수, time 걸리는 시간 }, photo 실제 사진이 있으면 { src, name, credit 출처, on(walk) 보이는 때 }, build(kit) → 매 프레임 부를 함수(dt, time, walk) }
 // getRecord() → { done, items } · onItem(i) · onFinish() → 처음 완주면 true · onHome() · onHold(켬): 바라보기 버튼으로 멈추거나 다시 걸을 때 · finaleReady(): 아홉 곳을 다 걷고 완주 장면을 아직 안 봤는지 · onFinale(): 완주 장면을 튼다
 export function createNineZone({ zone, scene, season, toast, getRecord, onItem, onFinish, onHome, onHold, finaleReady, onFinale }) {
   const { name, at, stops, items } = zone;
@@ -14,7 +14,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   card.innerHTML = `<div class="nine-box"><div class="nine-stamp" aria-hidden="true">홍천 9경<b>${name}</b></div><h2>${name} 산책을 마쳤어요</h2><p class="nine-gain"></p><p class="nine-items"></p>`
     + '<button type="button" class="nine-end hidden" data-go="finale">✨ 완주 장면 보기</button><div class="catch-btns"><button type="button" class="primary" data-go="stay"></button><button type="button" data-go="home">마을로 돌아가기</button></div><small>실제로 가실 때는 홍천군 안내를 먼저 확인해 주세요.</small></div>';
   const lids = document.createElement('div'); lids.className = 'nine-lids hidden'; lids.setAttribute('aria-hidden', 'true');      // 눈꺼풀: zone.shut 이 있는 곳에서 눈을 감고 뜬다
-  const veil = document.createElement('div'); veil.className = 'nine-veil hidden'; veil.setAttribute('aria-hidden', 'true'); veil.style.background = zone.mood.sky;      // 명소만 보기에서 길을 건너뛸 때 덮는 안개
+  const veil = document.createElement('div'); veil.className = 'nine-veil hidden'; veil.setAttribute('aria-hidden', 'true');      // 명소만 보기에서 길을 건너뛸 때 덮는 안개
   const gaze = document.createElement('button'); gaze.type = 'button'; gaze.className = 'nine-gaze hidden';
   gaze.addEventListener('click', () => walk.hold(!walk.held));
   document.body.append(panel, gaze, lids, veil, card);
@@ -115,7 +115,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
       rings.forEach((m, i) => { m.visible = !walk.read.has(i); m.material.opacity = 0.5 + 0.3 * Math.sin(time * 2); });
       gems.forEach((m, i) => { m.rotation.y = time * 1.2; m.position.y = m.userData.y + 0.12 * Math.sin(time * 2 + i); });
       const shut = zone.shut?.(walk) ?? 0; lids.classList.toggle('hidden', !shut); if (shut) lids.style.setProperty('--shut', shut);
-      veil.classList.toggle('hidden', !walk.veil); veil.style.opacity = walk.veil;
+      veil.classList.toggle('hidden', !walk.veil); veil.style.opacity = walk.veil; if (walk.veil) veil.style.background = zone.mood.sky;      // 팔봉산은 새벽에서 아침으로 하늘빛이 바뀐다
       showGaze(shut); showPhoto();
       animate(dt, time, walk);
     },
