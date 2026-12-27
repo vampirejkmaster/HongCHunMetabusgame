@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { LEAF, GRASS, ROCKS, facets, pick, mean } from './garyeong.js';
-import { ST, TRAIL, STREAM, POOL, POND, WATER_Y, HALF, YARD, HALL, SIDE, LODGE, BELL, SWING, STONE, SIGN, STOPS, ITEMS, TREES, STRIKE, RISE, SWING_EYE, edgeOf, hillOf, groundY, liftAt, sagOf, trailD, nearCamera, createWalk, waterAt, hushOf, riseOf, ringOf, riseEye, swingShot } from './sutasa-rules.js';
+import { ST, TRAIL, STREAM, POOL, POND, WATER_Y, HALF, YARD, HALL, SIDE, LODGE, BELL, SWING, STONE, SIGN, STOPS, ITEMS, TREES, STRIKE, RISE, SWING_EYE, edgeOf, hillOf, groundY, liftAt, sagOf, trailD, nearCamera, createWalk, waterAt, hushOf, riseOf, ringOf, riseEye, swingShot, photoOn } from './sutasa-rules.js';
 import { nearestOn, lengthOf, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
 import { textured } from './texture.js';
@@ -40,6 +40,7 @@ export const SUTASA = {      // hush(walk): 음악이 잦아드는 정도 0~1 ·
     if (w?.stood?.i === 1) return { k: swingShot(w.stood.t), eye: SWING_EYE, talk: true };
     return { k: riseOf(w?.act ?? null), eye: riseEye(w?.act ?? RISE) };
   },
+  photo: { src: './assets/nine/sutasa-photo.webp', name: '홍천 수타사', credit: 'ⓒ한국관광콘텐츠랩-황성훈', on: (w) => photoOn(w.act) },
   mood: { sky: '#f1d9b6', light: 1.9, hemi: 1.05, sun: '#ffd39a', fogNear: 38, fogFar: 170, text: '🌇 늦은 오후 · 금빛 햇살' }, sunAt: [29, 25, 13],
   lights: { fog: false, rays: true },      // 비스듬히 드는 햇살 (gfx-rules.js 의 lightsNow)
   act: { label: '🔔 종 울리기', toast: '🔔 종소리가 사라질 때까지 들어 보세요' },

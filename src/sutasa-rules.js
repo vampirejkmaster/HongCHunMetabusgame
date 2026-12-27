@@ -68,6 +68,8 @@ const SIGN_AT = 1.5, SWING_SEC = 7, PAUSES = [{ s: SIGN_AT, sec: 2 }, { s: SWING
 
 // ---- 종 치기. act 는 1에서 시작하는 초. 음악(sutasa.mp3)이 1분 57초~2분 10초에 침묵할 때 종이 울리고, 다시 펼쳐질 때 떠오르도록 길이를 맞췄다 ----
 export const STRIKE = 1.9, RISE = 11.4, UP = 14.2, DOWN = 22.2, SIT = 23, WAIT = 5;      // 종이 울리는 때, 떠오르기 시작, 다 떠오른 때, 내려오기 시작, 다시 걷기까지, 버튼을 기다리는 시간
+// 실제 수타사 사진: 게임 속 절을 다 떠오른 채 5초 본 뒤에 나오고, 다시 걷기 시작하고 4초쯤 뒤에 사라진다
+export const photoOn = (t) => t !== null && t >= UP + 5.2 && t < SIT + 5.5;
 export const riseOf = (t) => (t === null ? 0 : ramp(RISE, UP, t) * (1 - ramp(DOWN, DOWN + 1.8, t)));
 export const hushOf = (t) => (t === null ? 0 : ramp(1, STRIKE, t) * (1 - ramp(RISE - 0.6, RISE + 0.6, t)));      // 음악이 잦아드는 정도
 // 빛의 고리가 종에서 퍼져 나간 거리
