@@ -966,7 +966,7 @@ function setSheet(name) {
   if (name === 'ticket') ticketUI.render();
   if (name === 'light') lightUI.render();
   if (name === 'todo') todo.render();
-  if (name === 'coop') shop.render();
+  if (name === 'coop') shop.open();
   document.body.classList.toggle('sheet-open', !!name);
   document.getElementById('fish-hud').style.visibility = name ? 'hidden' : '';     // 스타일 파일이 옛 것이어도 낚시 버튼이 창을 가리지 않게
   if (name === 'farm') { farmHint.textContent = '내 개인 농장의 밭 앞에 서면 아래에 할 일 버튼이 떠요.'; refreshFarmUI(); }
@@ -1676,13 +1676,14 @@ const QUEST_AT = {
   office: () => [gmarket.office.x, 2, gmarket.office.z], iceshop: () => [fest.shops.ice.x, 2, fest.shops.ice.z],
   hole: () => { const p = player.root.position, h = fest.nearestHole(p.x, p.z, Infinity) ?? p; return [h.x, 0.5, h.z + 1.4]; },
 };
+const CHEAP_TOOL = Math.min(...SHOP.filter((s) => s.tool).map((s) => s.price));
 function questState() {
-  const p = farm.state.plots[0], plot = farm.phase(0), need = needOf(plot, farm.state.items, farm.state.seeds);
+  const p = farm.state.plots[0], plot = farm.phase(0), need = needOf(plot, farm.state.items, farm.state.seeds, area === 'duchon' && trade.wallet.points >= CHEAP_TOOL);
   return {
     playing, riding, area, arriving: !!arriving, moving: !!target, busy: !!busy, weeding: weedI >= 0, sheet: sheetName,
-    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), who: gunchungUI._who(), tab: shop.tab,
+    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), who: gunchungUI._who(), tab: shop.tab, look: shop.look, sprinklerSeen: shop.sprinklerSeen,
     near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
-    need, broke: !!need && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
+    need, broke: !!need && need.id !== 'tool' && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
   };
 }
 const tutorial = createTutorial({

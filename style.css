@@ -204,6 +204,12 @@ html, body {
 .trow { display: flex; align-items: center; gap: 10px; background: var(--cream-dim); border-radius: 16px; padding: 8px 10px; margin-top: 6px; }
 .trow .emoji { font-size: 26px; }
 .shop-pic { flex: none; width: 60px; text-align: center; font-size: 34px; }
+.tool-look { background: var(--cream-dim); border-radius: 16px; padding: 10px 14px 12px; margin-top: 6px; text-align: center; word-break: keep-all; }
+.tool-look .shop-pic { display: inline-block; }
+.tool-look h3 { margin: 4px 0; font-size: 17px; }
+.tool-look em { background: var(--green); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-style: normal; }
+.tool-look p { margin: 4px 0 6px; font-size: 14px; }
+.tool-look ul { list-style: none; margin: 0 0 10px; padding: 0; font-size: 13px; line-height: 1.7; }
 .shop-pic img { display: block; }
 .trow > div:nth-child(2) { flex: 1; }
 .trow b { display: block; font-size: 15px; }
