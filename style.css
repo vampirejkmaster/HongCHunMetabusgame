@@ -216,6 +216,9 @@ html, body {
   border: 0; border-radius: 999px; background: var(--green); color: #fff; padding: 8px 12px; font: inherit; font-size: 13px; cursor: pointer; min-width: 40px;
 }
 button:disabled { opacity: .45; cursor: default; }
+.tabs.stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.tabs.stock button { border-radius: 14px; word-break: keep-all; }
+.tabs.stock small { display: block; font-weight: 400; }
 .sell-form { background: var(--cream-dim); border-radius: 16px; padding: 8px 12px 12px; margin-top: 6px; }
 .srow { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .srow span { flex: 1; font-size: 14px; }
