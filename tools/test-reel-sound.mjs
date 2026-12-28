@@ -1,7 +1,7 @@
 // node tools/test-reel-sound.mjs : 드랙음이 잰 특징(빠르기·길이·높이)에 맞는지, 줄 풀림이 제자리로 돌아오는지
 import assert from 'node:assert/strict';
 import { dragClick, dragGap, dragPower, reelTick, splashWave, hitWave, snapWave } from '../src/reel-sound-rules.js';
-import { stepRun, kickSec } from '../src/fishing-rules.js';
+import { stepRun, kickSec, RUN_MAX } from '../src/fishing-rules.js';
 import { random } from '../src/tree-rules.js';
 
 const sr = 48000, r = random(3), c = dragClick(sr, r), peak = (d) => d.reduce((a, v) => Math.max(a, Math.abs(v)), 0), part = (d, a, b) => peak(d.slice(sr * a, sr * b));
@@ -13,6 +13,10 @@ assert.ok(many(7650) > many(1500) * 10 && many(7650) > many(300) * 1.2 && many(7
 const mean = (p) => { let s = 0; for (let i = 0; i < 500; i++) s += dragGap(p, r); return s / 500; };
 assert.ok(Math.abs(mean(0) - 1 / 26) < 0.002 && Math.abs(mean(1) - 1 / 47) < 0.002, '1초에 26~47번');
 assert.equal(dragPower(0.2), 0); assert.equal(dragPower(1), 1);
-let run = 0; for (let i = 0; i < 60; i++) run = stepRun(run, 1 / 30, 1, 5); assert.equal(run, 5); for (let i = 0; i < 90; i++) run = stepRun(run, 1 / 30, 0, 5); assert.equal(run, 0);
+const run = { x: 0, z: 0 }, sea = () => true, pond = (x) => x < 3;
+for (let i = 0; i < 20; i++) stepRun(run, 1 / 30, 1, Math.PI / 2, sea); assert.ok(run.x > 4 && Math.abs(run.z) < 1e-9, '머리 둔 쪽으로 풀린다');
+for (let i = 0; i < 90; i++) stepRun(run, 1 / 30, 1, Math.PI / 2, sea); assert.ok(run.x <= RUN_MAX && !stepRun(run, 1 / 30, 1, Math.PI / 2, sea));
+for (let i = 0; i < 200; i++) stepRun(run, 1 / 30, 0, 0, sea); assert.equal(run.x, 0);
+for (let i = 0; i < 90; i++) { stepRun(run, 1 / 30, 1, Math.PI / 2, pond); assert.ok(pond(run.x), '땅에 오르지 않는다'); }
 assert.equal(kickSec(0.1), 0); assert.ok(kickSec(0.9) > kickSec(0.4));
 console.log('릴 소리 시험 통과');

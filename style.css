@@ -415,10 +415,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-hit.slam { font-size: 64px; animation: slam .6s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes slam { 0% { transform: translateX(-50%) scale(2.6) rotate(-9deg); opacity: 0; } 22% { transform: translateX(-50%) scale(.92) rotate(-5deg); opacity: 1; } 40%, 72% { transform: translateX(-50%) scale(1) rotate(-5deg); opacity: 1; } 100% { transform: translateX(-50%) scale(1.15) rotate(-5deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #fish-hit.slam { animation: none; } }
-#fish-msg { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); max-width: 86%; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--ink); background: rgba(255, 253, 242, .92); padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow); }
+#fish-msg { position: absolute; left: 50%; top: 176px; transform: translateX(-50%); max-width: 86%; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--ink); background: rgba(255, 253, 242, .92); padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow); }
 #fish-msg:empty { display: none; }
 #fish-msg.hot, #fish-msg.bad { background: #ffe1dc; color: #a32e26; }
-#fish-gauge { position: absolute; left: 50%; top: 188px; transform: translateX(-50%); width: min(300px, 80%); display: flex; flex-direction: column; gap: 5px; }
+#fish-gauge { position: absolute; left: 50%; top: 212px; transform: translateX(-50%); width: min(300px, 80%); display: flex; flex-direction: column; gap: 5px; }
 #fish-gauge.surge { animation: shake .12s infinite; }
 @keyframes shake { 0% { transform: translateX(-50%) translateX(-3px); } 100% { transform: translateX(-50%) translateX(3px); } }
 #fish-power { position: absolute; left: 50%; top: 188px; transform: translateX(-50%); width: min(300px, 80%); }

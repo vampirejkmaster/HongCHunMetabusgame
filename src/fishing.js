@@ -8,13 +8,13 @@ import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vi
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), distText = $('fish-prog').nextElementSibling, msg = $('fish-msg'), hit = $('fish-hit');
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
   let depth = 0;                    // 꽁꽁낚시: 찌를 내린 깊이 0~100
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, run = 0, kick = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
+  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, kick = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
 
   // ---- 장면 물건 ----
   const water = 0.06, group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -44,7 +44,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     drop.forEach((d, i) => { if (d.y >= water) { d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; } const r = d.y >= water ? d.r : 0; drops.setMatrixAt(i, dm.makeScale(r, r, r).setPosition(d.x, d.y, d.z)); });
     drops.instanceMatrix.needsUpdate = true;
   }
-  let ringT = 0;
+  let ringT = 0; const run = { x: 0, z: 0 };
 
   function setMsg(text, cls = '') { msg.textContent = text; msg.className = cls; }
   function showHud() { hud.classList.toggle('hidden', !place); }
@@ -55,7 +55,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
 
   function reset(keepMsg) {
     reelSound?.update({});
-    state = 'idle'; fl = null; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false; if (hunt) lair.end(hunt.won); hunt = null; run = kick = freeze = slamT = 0; wasPull = false; hit.classList.remove('slam'); drop.forEach((d) => { d.y = -1; });
+    state = 'idle'; fl = null; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false; if (hunt) lair.end(hunt.won); hunt = null; kick = freeze = slamT = run.x = run.z = 0; wasPull = false; hit.classList.remove('slam'); drop.forEach((d) => { d.y = -1; });
     group.visible = false; shadow.visible = false; chumBtn.classList.add('hidden'); pullBtn.classList.add('hidden'); hit.classList.add('hidden'); gauge.classList.add('hidden');
     btn.classList.remove('hot');
     if (place?.kind === 'ice') setBtn(CAST_ICON, '찌 내리기'); else setBtn(CAST_ICON, '캐스팅');
@@ -143,7 +143,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     reelSound?.hit(0.4 + 0.6 * fight.s); splash(tx, tz, 0.35 + 0.65 * fight.s);
     gauge.classList.remove('hidden');
     shadow.visible = hunt?.left !== 0; shadow.scale.setScalar(0.5 + roll.cm / 40);
-    setMsg('걸렸다! 누르고 있으면 감겨요. 세게 당기면 잠깐 놓으세요!');
+    setMsg('걸렸다! 꾹 눌러 감으세요!');
     setBtn(REEL_ICON, '회수', 'hot reeling'); vibrate([35, 40, 70]);
   }
 
@@ -181,9 +181,13 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     // 줄: 낚싯대 끝에서 찌까지(감기는 만큼 짧아짐)
     let bx = tx, bz = tz, by = water, sag = 0.12;
     if (state === 'fight') { const k = Math.min(0.92, fight.progress); const D = Math.hypot(tx - p.x, tz - p.z) || 1; bx = tx + (p.x - tx) * k * 0.9; bz = tz + (p.z - tz) * k * 0.9; sag = 0.03;
-      // 줄이 풀리면 고기가 멀어진다. 던진 자리보다 멀리는 가지 않아 건너편 땅에 오르지 않는다
-      run = stepRun(run, dt, power, place.kind === 'ice' ? 0 : D * k * 0.9); bx += (tx - p.x) / D * run; bz += (tz - p.z) / D * run;
-      if (power > 0 && !wasPull && t > 0 && fight.t > 0.2) { jolt = Math.max(jolt, 0.18 + 0.3 * power); splash(bx, bz, 0.25 + 0.5 * power); }
+      // 줄이 풀리면 고기가 옆으로 비스듬히 차고 나간다. 당길 때마다 쪽을 바꾸고, 물가에 막히면 돌아선다
+      if (place.kind !== 'ice') {
+        const away = Math.atan2((tx - p.x) / D, (tz - p.z) / D); if (power > 0 && !wasPull) { side = -side; head = away + side * 1.05; }
+        if (!stepRun(run, dt, power, head, (x, z) => isWater(bx + x, bz + z))) { side = -side; head = away + side * 1.3; }
+        bx += run.x; bz += run.z;
+      }
+      if (power > 0 && !wasPull && fight.t > 0.2) { jolt = Math.max(jolt, 0.18 + 0.3 * power); splash(bx, bz, 0.25 + 0.5 * power); }
       wasPull = power > 0; }
     if (fl) {                                            // 캐스팅: 릴에서 줄이 풀리며 포물선으로 날아가 물에 "퐁" 떨어져요
       if (fl.u < 1) {
@@ -263,7 +267,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       tens.style.width = `${Math.round(fight.tension * 100)}%`;
       tens.className = fight.tension > 0.75 ? 'danger' : '';
       gauge.classList.toggle('surge', sg || isWarning(fight));
-      setMsg(sg ? (power > 0 ? '⚠️ 드랙이 풀려요! 잠깐 놓으세요!' : '⚠️ 세게 당겨요! 잠깐 놓으세요!') : isWarning(fight) ? '👀 곧 세게 당겨요! 손 놓을 준비!' : fight.tension > 0.75 ? '줄이 팽팽해요, 잠깐 놓으세요' : '지금이에요! 꾹 눌러 감으세요', sg ? 'hot' : '');
+      setMsg(sg ? (power > 0 ? '⚠️ 드랙! 잠깐 놓으세요!' : '⚠️ 당겨요! 잠깐 놓으세요!') : isWarning(fight) ? '👀 곧 당겨요! 놓을 준비!' : fight.tension > 0.75 ? '줄이 팽팽해요, 잠깐 놓으세요' : '지금이에요! 꾹 눌러 감으세요', sg ? 'hot' : '');
       if (sg && t - vibeAt > 0.25) { vibeAt = t; vibrate(vibeMs(fight.s)); }                       // 큰 놈일수록 길게 진동
       // 물고기 그림자: 찌 아래에서 좌우로 요동 (surge 땐 크게)
       shadow.position.set(bx + Math.sin(t * (sg ? 14 : 5)) * (sg ? 0.5 : 0.2) * (0.5 + fight.s), water + 0.01, bz);

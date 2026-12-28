@@ -44,8 +44,18 @@ export function stepFight(f, dt, reeling) {
   else if (f.progress <= 0) f.status = 'lost';
   return f;
 }
-// 줄 풀림(보이는 것만 바뀌고 잡히는 셈에는 들어가지 않는다): 세게 당기는 동안 m초속으로 풀려 나갔다가 잠잠해지면 돌아온다. max: 풀릴 수 있는 만큼
-export const stepRun = (run, dt, pull, max) => Math.max(0, Math.min(max, run + (pull > 0 ? 1.5 + 6 * pull : -2.2) * dt));
+// 줄 풀림(보이는 것만 바뀌고 잡히는 셈에는 들어가지 않는다): 세게 당기는 동안 head 쪽으로 차고 나갔다가 잠잠해지면 끌려 돌아온다.
+// run: { x, z } 감기는 자리에서 벗어난 거리, ok(x, z): 그만큼 벗어나도 물속인지. 막혀서 더 못 가면 false
+export const RUN_MAX = 9;
+export function stepRun(run, dt, pull, head, ok) {
+  if (pull > 0) {
+    const v = (2 + 6.5 * pull) * dt, x = run.x + Math.sin(head) * v, z = run.z + Math.cos(head) * v;
+    if (Math.hypot(x, z) > RUN_MAX || !ok(x, z)) { settle(run, ok); return false; }
+    run.x = x; run.z = z; return true;
+  }
+  const d = Math.hypot(run.x, run.z), k = d > 0 ? Math.max(0, 1 - 2.6 * dt / d) : 0; run.x *= k; run.z *= k; settle(run, ok); return true;
+}
+function settle(run, ok) { for (let i = 0; i < 12 && !ok(run.x, run.z); i++) { run.x *= 0.7; run.z *= 0.7; } }      // 감기는 자리가 물가로 오면 벗어난 만큼을 줄인다
 // 걸리자마자 차고 나가는 시간(초). 작은 고기는 0
 export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
 // 휴대폰 진동: 당길 때 세기에 따라 길게

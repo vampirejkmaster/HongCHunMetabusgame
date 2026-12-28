@@ -1206,6 +1206,7 @@ const fishing = createFishing({
   onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
   getNight: () => (nightNow() ? 1 : 0), getWhere: () => zoneText(weather.season, gameHourNow()),
+  isWater: (x, z) => area !== 'fishing' || fr.inWater(x, z, -0.8),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
