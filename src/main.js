@@ -86,6 +86,7 @@ import { createSeedRing } from './seed-ring.js';
 import { createTitle } from './title.js';
 import { createTitleMusic } from './title-music.js';
 import { createSound, songFor } from './sound.js';
+import { createReelSound } from './reel-sound.js';
 import { solidsOf, step as walkStep, route } from './solids.js';
 import { createTutorial } from './tutorial.js';
 import { needOf, QUEST_WATER, QUEST_GROW_SEC } from './tutorial-steps.js';
@@ -231,7 +232,7 @@ let camYaw = Math.PI;                 // 좌우 각도
 let camPitch = CAMERA_VIEWS[0].pitch; // 위아래 각도 (클수록 위에서 내려다봄)
 let camDist = CAMERA_VIEWS[0].dist;   // 캐릭터와의 거리
 const camLook = new THREE.Vector3();
-const camGoal = new THREE.Vector3();
+const camGoal = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let jolt = 0;      // 낚시의 히트처럼 화면이 덜컥하는 세기 0~1
 // 군청 앞 버스 도착 연출: 'bus'(버스 기다림) → 'walk'(내려서 걸음) → 'turn'(평소 시점으로 돌아감) → null. 끝날 때까지 조작을 막아요
 let arriving = null, arriveT = 0;
 const HC_VIEW = { yaw: Math.PI, pitch: 0.5, dist: 38 };       // 군청 건물이 한눈에 보이게 멀리서
@@ -260,6 +261,7 @@ function placeCamera(instant) {
   const y = Math.max(camLook.y + Math.sin(pitch) * dist, groundH(x, z) + 1.2); // 땅속으로 안 들어가게
   camera.position.set(x, y, z);
   camera.lookAt(camLook);
+  if (jolt > 0) { const n = performance.now() / 1000, j = jolt * jolt * 0.32; camera.translateX(Math.sin(n * 71) * j); camera.translateY(Math.sin(n * 89 + 1) * j); camera.translateZ(-1.6 * j); }
   gazeCamera();
 }
 // 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기, 가령폭포)
@@ -1192,10 +1194,11 @@ function syncRelease() {
 }
 const tmpV = new THREE.Vector3();
 const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ season: weather.season, hour: gameHourNow() }), origin: FR });      // 강의 쏘가리
+const reelSound = createReelSound({ get live() { return sound.live; }, hush: (v) => sound.hush(v) });
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
   getGold: () => !!seatHole && seatHole === goldSeat,
-  scene, gear, toast, lair,
+  scene, gear, toast, lair, reelSound,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
   onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); player.fish('cast'); },
@@ -1203,6 +1206,7 @@ const fishing = createFishing({
   onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
   getNight: () => (nightNow() ? 1 : 0), getWhere: () => zoneText(weather.season, gameHourNow()),
+  isWater: (x, z) => area !== 'fishing' || fr.inWater(x, z, -0.8),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
@@ -1762,7 +1766,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); player.fish(fishing.pull); player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
@@ -1798,7 +1802,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
-  fishing, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
+  fishing, reelSound, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },

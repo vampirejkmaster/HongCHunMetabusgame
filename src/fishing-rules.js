@@ -1,6 +1,7 @@
 // 🎣 낚시 한 판의 규칙: 입질 기다리기 → 입질(짧은 시간 안에 누르기) → 릴링 줄다리기. THREE·DOM 을 쓰지 않는다.
-// 릴링: 버튼을 누르고 있는 동안 줄이 감기지만 줄 팽팽함(tension)이 오른다. 물고기가 세게 당길 때(surge) 계속 감으면 줄이 끊겨요.
-// → 당길 때는 잠깐 놓고, 잠잠해지면 다시 감는 줄다리기. 큰 놈일수록 세게, 자주 당겨요.
+// 릴링: 버튼을 누르고 있는 동안 줄이 감기지만 줄 팽팽함(tension)이 오른다. 팽팽함은 느슨(파랑)·안전(초록)·위험(빨강) 세 영역이다.
+// 고기가 차고 나갈 때(surge)는 놓아도 고기가 줄을 당겨 안전에 머물고, 계속 감으면 위험해진다. 쉴 때 놓으면 느슨해져 바늘이 빠진다.
+// → 당기면 놓고, 쉬면 감는 줄다리기. 큰 놈일수록 세게, 자주 당겨요.
 export const BITE_WINDOW = 1.6;     // 입질이 오고 이 시간 안에 릴을 눌러야 걸린다(초)
 
 export function createCast(biteSec, baitBite = 1, rand = Math.random) {
@@ -9,20 +10,27 @@ export function createCast(biteSec, baitBite = 1, rand = Math.random) {
 // 기다리는 중 매 프레임: 'wait' | 'bite' | 'miss'
 export function castPhase(c) { return c.t < c.biteAt ? 'wait' : c.t < c.biteAt + c.window ? 'bite' : 'miss'; }
 
+// 걸리자마자 차고 나가는 시간(초). 작은 고기는 0
+export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
+const away = (s) => 0.14 + 0.1 * s;                                         // 차고 나갈 때 놓으면 1초에 밀리는 거리. 걸린 직후 밀릴 만큼의 대부분은 미리 보태 둔다
 // strength: 0~1 (fish-data.strengthOf)
 export function createFight(strength, rand = Math.random) {
   const s = Math.min(1, Math.max(0, strength));
   return {
-    s, progress: 0.18, tension: 0.1, status: 'fight', t: 0,
-    surgeLeft: 0, nextSurge: 1.2 + rand() * 0.8, surge: 0, rand, over: 0,
+    s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.4, status: 'fight', t: 0, slack: 0,
+    surgeLeft: kickSec(s), nextSurge: 1.2 + rand() * 0.8, surge: s > 0.3 ? 0.45 + 0.5 * s : 0, rand, over: 0,
     rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
 export const SURGE_WARN = 0.8;      // 세게 당기기 전에 미리 알려 주는 시간(초): 이때 손을 놓을 준비를 해요
 export const SNAP_GRACE = 0.4;      // 줄이 가득 찬 뒤 이 시간 안에 놓으면 끊기지 않아요(초)
+export const SLACK = 0.2, DANGER = 0.75;                                    // 이보다 낮으면 느슨, 높으면 위험
+export const zoneOf = (f) => (f.tension < SLACK ? 'slack' : f.tension > DANGER ? 'danger' : 'safe');
+export const slackSec = (s) => 2.5 - 1.1 * s;                               // 느슨한 채 이만큼 지나면 도망간다(초). 작은 고기는 더 봐준다
+export const slackLeft = (f) => Math.max(0, slackSec(f.s) - f.slack);
 export const isWarning = (f) => f.surgeLeft <= 0 && f.nextSurge > 0 && f.nextSurge < SURGE_WARN;
-// dt초 지남, reeling: 릴 버튼을 누르는 중인지. status 가 'win' | 'snap'(줄 끊김) | 'lost'(놓침) 으로 바뀌면 끝
+// dt초 지남, reeling: 릴 버튼을 누르는 중인지. status 가 'win' | 'snap'(줄 끊김) | 'away'(느슨해서 도망) 으로 바뀌면 끝
 export function stepFight(f, dt, reeling) {
   if (f.status !== 'fight') return f;
   f.t += dt;
@@ -31,19 +39,35 @@ export function stepFight(f, dt, reeling) {
   else if (f.nextSurge <= 0) { f.surgeLeft = 0.6 + f.rand() * (0.5 + 0.6 * f.s); f.surge = 0.12 + 0.88 * f.s * (0.7 + 0.3 * f.rand()); }
   const surging = f.surgeLeft > 0;
   if (reeling) {
-    f.progress += f.rate * (surging ? 0.25 : 1) * dt;
-    f.tension += (0.22 + (surging ? f.surge * 1.0 : 0.06 * f.s)) * dt;
+    f.progress += f.rate * (surging ? 0.25 : 1) * (f.tension < SLACK ? 0.4 : 1) * dt;
+    f.tension += (surging ? 0.18 + 0.6 * f.surge : 0.12 + 0.04 * f.s) * dt;
   } else {
-    f.tension -= 0.9 * dt;
-    f.progress -= (surging ? 0.14 + 0.1 * f.s : 0.03) * dt;
+    const hold = 0.36 + 0.04 * f.s;                                          // 차고 나가는 고기가 스스로 당기는 팽팽함
+    if (!surging) f.tension -= 0.42 * dt;
+    else if (f.tension > hold) f.tension = Math.max(hold, f.tension - 0.9 * dt);
+    else f.tension = Math.min(hold, f.tension + (0.4 + f.surge) * dt);
+    f.progress -= (surging ? away(f.s) : 0.03) * dt;
   }
-  f.tension = Math.min(1, Math.max(0, f.tension));
+  f.progress = Math.max(0, f.progress); f.tension = Math.min(1, Math.max(0, f.tension));
   if (f.tension >= 1) { f.over += dt; if (f.over >= SNAP_GRACE) f.status = 'snap'; } else f.over = 0;
+  f.slack = f.tension < SLACK ? f.slack + dt : Math.max(0, f.slack - 0.5 * dt);
   if (f.status === 'snap') return f;
+  if (f.slack >= slackSec(f.s)) f.status = 'away';
   else if (f.progress >= 1) f.status = 'win';
-  else if (f.progress <= 0) f.status = 'lost';
   return f;
 }
+// 줄 풀림(보이는 것만 바뀌고 잡히는 셈에는 들어가지 않는다): 세게 당기는 동안 head 쪽으로 차고 나갔다가 잠잠해지면 끌려 돌아온다.
+// run: { x, z } 감기는 자리에서 벗어난 거리, ok(x, z): 그만큼 벗어나도 물속인지. 막혀서 더 못 가면 false
+export const RUN_MAX = 9;
+export function stepRun(run, dt, pull, head, ok) {
+  if (pull > 0) {
+    const v = (2 + 6.5 * pull) * dt, x = run.x + Math.sin(head) * v, z = run.z + Math.cos(head) * v;
+    if (Math.hypot(x, z) > RUN_MAX || !ok(x, z)) { settle(run, ok); return false; }
+    run.x = x; run.z = z; return true;
+  }
+  const d = Math.hypot(run.x, run.z), k = d > 0 ? Math.max(0, 1 - 2.6 * dt / d) : 0; run.x *= k; run.z *= k; settle(run, ok); return true;
+}
+function settle(run, ok) { for (let i = 0; i < 12 && !ok(run.x, run.z); i++) { run.x *= 0.7; run.z *= 0.7; } }      // 감기는 자리가 물가로 오면 벗어난 만큼을 줄인다
 // 휴대폰 진동: 당길 때 세기에 따라 길게
 export const vibeMs = (s) => Math.round(18 + 70 * s);
 
