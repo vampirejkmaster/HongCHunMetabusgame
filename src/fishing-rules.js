@@ -12,12 +12,12 @@ export function castPhase(c) { return c.t < c.biteAt ? 'wait' : c.t < c.biteAt +
 
 // 걸리자마자 차고 나가는 시간(초). 작은 고기는 0
 export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
-const away = (s) => 0.14 + 0.1 * s;                                         // 차고 나갈 때 놓으면 1초에 밀리는 거리. 걸린 직후 밀릴 만큼은 미리 보태 둔다
+const away = (s) => 0.14 + 0.1 * s;                                         // 차고 나갈 때 놓으면 1초에 밀리는 거리. 걸린 직후 밀릴 만큼의 대부분은 미리 보태 둔다
 // strength: 0~1 (fish-data.strengthOf)
 export function createFight(strength, rand = Math.random) {
   const s = Math.min(1, Math.max(0, strength));
   return {
-    s, progress: 0.18 + kickSec(s) * away(s), tension: 0.35, status: 'fight', t: 0, slack: 0,
+    s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.35, status: 'fight', t: 0, slack: 0,
     surgeLeft: kickSec(s), nextSurge: 1.2 + rand() * 0.8, surge: s > 0.3 ? 0.45 + 0.5 * s : 0, rand, over: 0,
     rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
@@ -40,10 +40,10 @@ export function stepFight(f, dt, reeling) {
   const surging = f.surgeLeft > 0;
   if (reeling) {
     f.progress += f.rate * (surging ? 0.25 : 1) * (f.tension < SLACK ? 0.4 : 1) * dt;
-    f.tension += (surging ? 0.18 + 0.55 * f.surge : 0.12 + 0.04 * f.s) * dt;
+    f.tension += (surging ? 0.18 + 0.6 * f.surge : 0.12 + 0.04 * f.s) * dt;
   } else {
     const hold = 0.36 + 0.04 * f.s;                                          // 차고 나가는 고기가 스스로 당기는 팽팽함
-    if (!surging) f.tension -= 0.45 * dt;
+    if (!surging) f.tension -= 0.42 * dt;
     else if (f.tension > hold) f.tension = Math.max(hold, f.tension - 0.9 * dt);
     else f.tension = Math.min(hold, f.tension + (0.4 + f.surge) * dt);
     f.progress -= (surging ? away(f.s) : 0.03) * dt;
