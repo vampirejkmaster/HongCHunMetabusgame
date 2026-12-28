@@ -5,6 +5,7 @@ import { paveTile } from '../src/texture-rules.js';
 
 for (const [id, { walk: [l, r, n, s], size }] of Object.entries(LAND)) {
   const at = around(id); assert.deepEqual(at, around(id), '늘 같은 자리'); assert(at.trees.length > 60 && at.tufts.length > 150, `${id}: ${at.trees.length}, ${at.tufts.length}`);
+  if (id === 'gmarket') assert(!at.trees.some((t) => Math.abs(t.x) < 18 && t.z > 38 && t.z < 58), '시장 남쪽 카메라 자리에 나무가 없다');
   for (const t of at.trees) { assert(t.x < l - 5 || t.x > r + 5 || t.z < n - 5 || t.z > s + 5, `${id}: 나무가 가깝다`); assert(Math.abs(t.x) < size[0] / 2 && Math.abs(t.z) < size[1] / 2, `${id}: 땅 밖의 나무`); assert(grassAt(id, t.x, t.z) > 0.9); }
   for (const [x, z] of [[0, 0], [0, 20], [0, 32]]) assert.equal(grassAt(id, x, z), 0, `${id}: 마당 가운데는 흙`);
 }

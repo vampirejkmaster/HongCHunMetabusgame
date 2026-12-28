@@ -108,7 +108,7 @@ export function createGMarket(scene, createCharacter) {
     visitors(dt, { x: near.x - GMARKET.x, z: near.z - GMARKET.z });
     for (const ch of vendors) if (ch.root.visible) ch.update(dt, 0);
     board.update(dt); master.update(dt, 0);
-    const lz = near.z - GMARKET.z; beam.visible = lz > gz || lz < gz - 9; gate.text = beam.visible ? GATE : '';      // 간판 바로 안쪽에 서면 카메라와 캐릭터 사이를 가리므로 잠깐 숨긴다
+    beam.visible = near.z - GMARKET.z > gz; gate.text = beam.visible ? GATE : '';      // 골목 안에서는 간판이 뒤따르는 카메라와 캐릭터 사이를 가리므로 숨긴다
     const close = Math.hypot(near.x - GMARKET.x - MASTER[0], near.z - GMARKET.z - MASTER[1]) < 6;
     if (close && !greet.text) master.wave();
     greet.text = close ? '어서 오시게. 내 눈은 못 속이지, 좋은 물건은 제값 쳐 주겠네!' : '';
