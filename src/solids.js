@@ -25,7 +25,7 @@ const chickenYard = CHICKEN_TABLES.flatMap(([x, z]) => [[x, z, 1.1, 1.1], [x, z 
 
 // 꽁꽁축제 시장(축제장 안 좌표): 가게 7곳과 가게마다 앞에 놓은 테이블. 가게와 의자는 모두 남쪽(+z)을 본다 (fest-market.js 와 함께 쓴다)
 export const FEST_SPLIT = 6.4;            // 얼음판 64m 의 왼쪽 60% 는 낚시, 오른쪽 40% 는 시장
-export const FEST_GEAR = [-10, -13], FEST_SIGN = [9, -13], FEST_GATE = [4.6, 25];
+export const FEST_GEAR = [-3.2, -13], FEST_SIGN = [9, -13], FEST_POSTER = [-3.2, -15.5];      // 낚시용품 매점 · 시장 간판 · 매점 뒤 축제 간판
 export const FEST_STALLS = [[16.8, -13], [24.2, -13], [10.2, -3.5], [17.2, -3.5], [24.2, -3.5], [10.2, 6], [17.2, 6]];
 export const FEST_TABLES = FEST_STALLS.flatMap(([x, z], stall) => [-1.6, 1.6].map((dx) => ({ x: x + dx, z: z + 3.6, stall })));
 
@@ -55,7 +55,7 @@ const STATIC = {
   ],
   festival: [
     ...rects(FE, [[...FEST_GEAR, 4.1, 1.8], ...FEST_STALLS.map((s) => [...s, 4.1, 1.8]), ...FEST_TABLES.map((t) => [t.x, t.z, 1.1, 2.6])]),      // 테이블과 두 의자는 한 네모로(길 찾기를 가볍게)
-    ...dots(FE, [[-6.15, 0, 0.2], [6.15, 0, 0.2]].map(([x, z, r]) => [FEST_GATE[0] + x, FEST_GATE[1] + z, r])),
+    ...dots(FE, [[-6.15, 0, 0.2], [6.15, 0, 0.2]].map(([x, z, r]) => [FEST_POSTER[0] + x, FEST_POSTER[1] + z, r])),
     ...dots(FE, [-4, 4].map((x) => [FEST_SIGN[0] + x, FEST_SIGN[1], 0.2])),
   ],
   duchon: [

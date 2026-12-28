@@ -1146,7 +1146,7 @@ function syncFishFocus() {
   document.body.classList.toggle('fish-focus', on);
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
   if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
-  if (area === 'festival') fest.gate.visible = !inFront(camera.position, player.root.position, fest.gate.getWorldPosition(hutAt), 0);      // 입구 포스터는 낚시하지 않을 때도 사람을 가리지 않게
+  if (area === 'festival') fest.gate.visible = !inFront(camera.position, player.root.position, fest.gate.getWorldPosition(hutAt), 0);      // 축제 간판은 낚시하지 않을 때도 사람을 가리지 않게
 }
 const wearBtn = document.getElementById('fish-wear');
 function syncWear() {
@@ -1547,7 +1547,7 @@ function enterFishArea(id) {
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
-  camDist = 20; camPitch = 0.55; viewIndex = 1;
+  camDist = 20; camPitch = area === 'festival' ? 0.36 : 0.55; viewIndex = 1;
   armed.clear(); fishUI.reset();
   mp.setRoom(area);     // 'fishing'(홍천강 세 구간 함께) / 'festival'(꽁꽁축제): 낚시터에서도 친구가 보인다
   showPlace(area === 'festival' ? '홍천강 꽁꽁축제' : fr.name);

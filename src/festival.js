@@ -5,14 +5,15 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { buildStall, createFestMarket } from './fest-market.js';
-import { FEST_GATE, FEST_GEAR } from './solids.js';
+import { FEST_GEAR, FEST_POSTER } from './solids.js';
 
 export const FEST = { cx: 1600, cz: 0 };
 export const FEST_BOUNDS = { minX: FEST.cx - 29, maxX: FEST.cx + 29, minZ: -22, maxZ: 30 };
-const GRID = { cols: 10, rows: 8, step: 3.4, x: -11.7, z: -0.3 };      // 10×8 = 80칸에서 매점 자리 6칸을 빼 74개
+const GRID = { cols: 6, rows: 5, dx: 5.8, dz: 5.3, x: -11.5, z: 3.4 };      // 6×5 = 30개, 자리마다 5.8m × 5.3m
 export const FEST_HOLES = Array.from({ length: GRID.cols * GRID.rows }, (_, i) => [
-  GRID.x + (i % GRID.cols - (GRID.cols - 1) / 2) * GRID.step, GRID.z + (Math.floor(i / GRID.cols) - (GRID.rows - 1) / 2) * GRID.step * 1.15,
-]).filter(([x, z]) => Math.abs(x - FEST_GEAR[0]) > 5 || Math.abs(z - FEST_GEAR[1]) > 4);
+  GRID.x + (i % GRID.cols - (GRID.cols - 1) / 2) * GRID.dx, GRID.z + (Math.floor(i / GRID.cols) - (GRID.rows - 1) / 2) * GRID.dz,
+]);
+export const FEST_SPAWN = [4.6, 17];      // 낚시터와 시장 사이 길: 왼쪽에 얼음구멍, 오른쪽에 시장이 보인다
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -55,27 +56,26 @@ export function createFestival(scene, createCharacter, player, gear) {
     holes.push({ x: FEST.cx + x, z: FEST.cz + z, lx: x, lz: z, npc: -1, i: holes.length });
   }
 
-  // 입구 아치(남쪽)와 매점 천막(북쪽)
-  const gate = new THREE.Group(); gate.position.set(FEST_GATE[0], 0, FEST_GATE[1]); root.add(gate);      // 카메라 앞을 가리면 main.js 가 통째로 숨긴다
-  const posts = [-1, 1].map((sx) => { const pt = box(0.3, 4.2, 0.3, mat('#6e5232'), sx * 5, 2.1, 0); gate.add(pt); return pt; });
-  const bar = box(10.6, 1.1, 0.25, mat('#2f78c0'), 0, 4.3, 0);
+  // 낚시용품 매점(북쪽)과 그 뒤에 높이 건 축제 간판
+  const gate = new THREE.Group(); gate.position.set(FEST_POSTER[0], 0, FEST_POSTER[1]); root.add(gate);      // 카메라 앞을 가리면 main.js 가 통째로 숨긴다
+  const posts = [-1, 1].map((sx) => { const pt = box(0.3, 6.6, 0.3, mat('#6e5232'), sx * 6.15, 3.3, 0); gate.add(pt); return pt; });
+  const bar = box(12.6, 1.1, 0.25, mat('#2f78c0'), 0, 6, 0);
   gate.add(bar);
   // 현수막: 축제 포스터(assets/images/festival-poster.jpg)를 원본 비율 그대로 크게 건다. 그림이 없으면 위의 파란 천이 그대로 보여요.
   new THREE.TextureLoader().load('./assets/images/festival-poster.jpg', (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
-    const w = 12, h = w * tex.image.height / tex.image.width, bottom = 2.6;   // 폭 12m, 높이는 그림 비율대로, 아래는 지나다닐 수 있게 2.6m 위
+    const w = 12, h = w * tex.image.height / tex.image.width, bottom = 5.2;   // 폭 12m, 높이는 그림 비율대로, 아래는 매점 간판을 가리지 않게 5.2m 위
     for (const side of [0, 1]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
       m.position.set(0, bottom + h / 2, side ? -0.16 : 0.16); m.rotation.y = side ? Math.PI : 0;
       gate.add(m);
     }
     gate.remove(bar);
-    posts.forEach((pt, i) => { pt.scale.y = (bottom + h) / 4.2; pt.position.y = (bottom + h) / 2; pt.position.x = (i ? 1 : -1) * 6.15; });
+    posts.forEach((pt) => { pt.scale.y = (bottom + h) / 6.6; pt.position.y = (bottom + h) / 2; });
   });
   const iceShop = buildStall('#3a7fc0'); iceShop.position.set(FEST_GEAR[0], 0, FEST_GEAR[1]); root.add(iceShop);
   for (let i = 0; i < 4; i++) iceShop.add(box(0.1, 1.3, 0.1, mat('#2f5d50'), -1.5 + i * 0.5, 1.3, 0.3));          // 걸려 있는 낚싯대
-  const gearSign = makeSign('매점', { w: 4.4, h: 1.3, bg: '#2f78c0' }); gearSign.position.set(0, 4.1, -0.1); iceShop.add(gearSign);
-  addTag('🧊 낚시용품', FEST_GEAR[0], 5.2, FEST_GEAR[1]).hut = iceShop;
+  const gearSign = makeSign('낚시용품 매점', { w: 4.4, h: 1.3, bg: '#2f78c0' }); gearSign.position.set(0, 4.1, -0.1); iceShop.add(gearSign);
   const market = createFestMarket(root, player, createCharacter, gear);
   const shops = { ice: { x: FEST.cx + FEST_GEAR[0], z: FEST.cz + FEST_GEAR[1] + 1.8 } };
 
@@ -123,7 +123,7 @@ export function createFestival(scene, createCharacter, player, gear) {
   return {
     root, holes, shops, npcs, gate, market, huts: [iceShop],
     get ground() { return ice; },
-    spawn: { x: FEST.cx + FEST_GATE[0], z: FEST.cz + 17 },      // 낚시터와 시장 사이 길: 왼쪽에 얼음구멍, 오른쪽에 시장이 보인다
+    spawn: { x: FEST.cx + FEST_SPAWN[0], z: FEST.cz + FEST_SPAWN[1] },
     walkable: (x, z) => x > FEST_BOUNDS.minX && x < FEST_BOUNDS.maxX && z > FEST_BOUNDS.minZ && z < FEST_BOUNDS.maxZ,
     // 가장 가까운 빈 구멍(내 자리에서 maxD 안). 없으면 null
     // NPC 낚시꾼이 한마디 한다(황금 송어 소식 같은 것)
@@ -175,7 +175,7 @@ export function createFestival(scene, createCharacter, player, gear) {
         const on = show && (!timed || t.until > clock) && Math.hypot(t.p.x - near.x, t.p.z - near.z) < (timed ? 26 : 45);
         if (t.el.textContent !== t.text) t.el.textContent = t.text;
         v.copy(t.p).project(camera);
-        const vis = on && t.text && t.hut?.visible !== false && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        const vis = on && t.text && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
         t.el.style.display = vis ? '' : 'none';
         if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
       }
