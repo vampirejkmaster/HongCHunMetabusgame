@@ -63,6 +63,10 @@ export function createSound() {
   }
   return {
     get song() { return cur; },
+    // 코드로 만든 소리(reel-sound.js)를 낼 곳. 꺼져 있거나 아직 못 여는 때는 null
+    get live() { return on && ctx?.state === 'running' ? { ctx, out } : null; },
+    // 음악을 v배로 줄여 둔다. 1 이면 되돌린다
+    hush(v) { if (!ctx) return; const t = ctx.currentTime; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(v, t, v < 1 ? 0.04 : 0.3); },
     // 소리를 켜 두었나(🔊). 끄면 효과음도 나지 않는다
     enable(v) { on = v; if (!v) stop(); },
     // 틀 음악을 정한다. null 이면 멈춘다

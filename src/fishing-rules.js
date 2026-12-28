@@ -44,6 +44,10 @@ export function stepFight(f, dt, reeling) {
   else if (f.progress <= 0) f.status = 'lost';
   return f;
 }
+// 줄 풀림(보이는 것만 바뀌고 잡히는 셈에는 들어가지 않는다): 세게 당기는 동안 m초속으로 풀려 나갔다가 잠잠해지면 돌아온다. max: 풀릴 수 있는 만큼
+export const stepRun = (run, dt, pull, max) => Math.max(0, Math.min(max, run + (pull > 0 ? 1.5 + 6 * pull : -2.2) * dt));
+// 걸리자마자 차고 나가는 시간(초). 작은 고기는 0
+export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
 // 휴대폰 진동: 당길 때 세기에 따라 길게
 export const vibeMs = (s) => Math.round(18 + 70 * s);
 

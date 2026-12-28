@@ -54,12 +54,14 @@ function buildTools() {
   toolMats ??= { wood: paint('#8a6440'), iron: paint('#9aa3ab'), dark: paint('#3b3b3b'), pole: paint('#2f5d50'), can: paint('#4f8f86') };
   const { wood, iron, dark, pole, can } = toolMats, part = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; return b; };
   const group = (...p) => { const g = new THREE.Group(); g.add(...p); g.visible = false; return g; };
-  const tip = new THREE.Object3D(); tip.position.y = 1.75;
-  return { tip, tools: {
+  // 낚싯대는 다섯 마디. 물고기가 당기면 끝으로 갈수록 휜다
+  const tip = new THREE.Object3D(), joints = Array.from({ length: 5 }, (_, i) => { const g = new THREE.Group(); g.position.y = i ? 0.33 : 0.105; g.add(part(0.03 - i * 0.003, 0.335, 0.03 - i * 0.003, pole, 0, 0.165, 0)); return g; });
+  joints.reduce((a, b) => { a.add(b); return b; }); joints[4].add(tip); tip.position.y = 0.325;
+  return { tip, joints, tools: {
     hoe: group(part(0.035, 1.22, 0.035, wood, 0, 0.19, 0), part(0.2, 0.05, 0.17, iron, 0, 0.785, 0.065)),
     shovel: group(part(0.035, 0.92, 0.035, wood, 0, 0.06, 0), part(0.18, 0.28, 0.03, iron, 0, 0.64, 0)),
     fork: group(part(0.035, 0.92, 0.035, wood, 0, 0.06, 0), part(0.22, 0.035, 0.035, iron, 0, 0.53, 0), ...[-0.095, 0, 0.095].map((x) => part(0.026, 0.25, 0.026, iron, x, 0.66, 0))),
-    rod: group(part(0.03, 0.34, 0.03, dark, 0, -0.05, 0), part(0.028, 1.65, 0.028, pole, 0, 0.93, 0), part(0.05, 0.05, 0.05, iron, 0, 0, 0.045), tip),
+    rod: group(part(0.03, 0.34, 0.03, dark, 0, -0.05, 0), joints[0], part(0.05, 0.05, 0.05, iron, 0, 0, 0.045)),
     can: group(part(0.03, 0.14, 0.03, can, 0, 0, 0), part(0.16, 0.18, 0.19, can, 0, 0, 0.125), part(0.03, 0.22, 0.03, can, 0, 0.19, 0.1)),
   } };
 }
@@ -92,6 +94,7 @@ export function createFarmer(who = 'man') {
   function showFace() { for (const [k, o] of Object.entries(faces)) o.visible = k === face; }
   function setFace(f, sec) { face = f; faceT = sec; showFace(); }
   function showTool() { if (!kit) return; const id = shot?.name === 'Water' ? 'can' : tool; for (const [k, o] of Object.entries(kit.tools)) o.visible = k === id; kit.tools.rod.scale.y = sitting ? 0.42 : 1; }   // 얼음 구멍 앞에서는 짧은 대
+  let bent = 0; const pullTo = new THREE.Vector3(), bendAxis = new THREE.Vector3(1, 0, 0);
   function hang(o) { o.position.set(0, 0, 0); o.scale.setScalar(1 / SIZE); grip.add(o); }
 
   function play(name, { once = false, rate = 1, fade = 0.18 } = {}) {
@@ -141,6 +144,12 @@ export function createFarmer(who = 'man') {
     wave() { emote(0); },
     // 낚시: 'cast'(던지기)와 'catch'(잡았다)는 한 번만, 'reel'·'fight'(물고기와 당기기)는 이어지는 동안, null 은 기다리기
     fish(s) { if (s === 'cast') act('Cast', { from: 0.5 }); else if (s === 'catch') { act('Catch'); setFace('Happy', 2.6); } else { if (s === 'fight' && stage !== 'fight') act('Hook'); stage = s; } },
+    // k: 휘는 정도 0~1, to: 고기가 있는 자리
+    bendRod(k, to) {
+      if (!kit || !model) return; bent += (k - bent) * 0.3; if (bent < 0.004) { if (bent) { bent = 0; for (const j of kit.joints) j.quaternion.identity(); } return; }
+      if (k) { const d = kit.tools.rod.worldToLocal(pullTo.copy(to)); bendAxis.set(d.z, 0, -d.x).normalize(); }
+      kit.joints.forEach((j, i) => j.quaternion.setFromAxisAngle(bendAxis, bent * (sitting ? 0.4 : 1) * (0.06 + 0.07 * i)));
+    },
     till(on) { tilling = !!on; old.till(on); },
     rodTip(out) { return model ? kit.tip.getWorldPosition(out) : old.rodTip(out); },
     setWaders(on) { wade = !!on; old.setWaders(on); if (waders) waders.visible = wade; },

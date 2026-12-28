@@ -412,6 +412,9 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-release.on { background: #3b8fc0; color: #fff; animation: fishpulse .8s infinite alternate; }
 #fish-release.hidden { display: none; }
 #fish-hit { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 0 6px #d9453a, 0 3px 0 #a32e26; animation: fishpulse .3s infinite alternate; }
+#fish-hit.slam { font-size: 64px; animation: slam .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes slam { 0% { transform: translateX(-50%) scale(2.6) rotate(-9deg); opacity: 0; } 22% { transform: translateX(-50%) scale(.92) rotate(-5deg); opacity: 1; } 40%, 72% { transform: translateX(-50%) scale(1) rotate(-5deg); opacity: 1; } 100% { transform: translateX(-50%) scale(1.15) rotate(-5deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #fish-hit.slam { animation: none; } }
 #fish-msg { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); max-width: 86%; text-align: center; font-size: 13.5px; font-weight: 700; color: var(--ink); background: rgba(255, 253, 242, .92); padding: 6px 12px; border-radius: 999px; box-shadow: var(--shadow); }
 #fish-msg:empty { display: none; }
 #fish-msg.hot, #fish-msg.bad { background: #ffe1dc; color: #a32e26; }
