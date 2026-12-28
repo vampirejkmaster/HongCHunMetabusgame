@@ -75,6 +75,8 @@ import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
 import { createVisit } from './visit.js';
+import { createTodo } from './todo.js';
+import { TODOS, TODO_REWARD, doneNow, donePast, cleanTodo } from './todo-rules.js';
 import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
 import { createResidence, BLOCK_MSG, TRANSFER_COST, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
@@ -181,7 +183,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
-  notify: (msg) => toast(msg, 2600), onSold: () => visit('sale'), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onSold: () => visit('sale'), onListed: (kind) => finishTodo(kind === 'fish' ? 'fish' : 'list'), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -951,7 +953,7 @@ const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), () => weather.season);
-const SHEETS = { light: document.getElementById('light-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { todo: document.getElementById('todo-panel'), light: document.getElementById('light-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
@@ -959,6 +961,7 @@ function setSheet(name) {
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
   if (name === 'ticket') ticketUI.render();
   if (name === 'light') lightUI.render();
+  if (name === 'todo') todo.render();
   if (name === 'coop') shop.render();
   document.body.classList.toggle('sheet-open', !!name);
   document.getElementById('fish-hud').style.visibility = name ? 'hidden' : '';     // 스타일 파일이 옛 것이어도 낚시 버튼이 창을 가리지 않게
@@ -985,6 +988,7 @@ function setSheet(name) {
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 document.getElementById('btn-light').addEventListener('click', () => toggleSheet('light'));
 document.getElementById('light-close').addEventListener('click', () => setSheet(null));
+document.getElementById('todo-close').addEventListener('click', () => setSheet(null));
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
 document.getElementById('trade-close').addEventListener('click', () => setSheet(null));
@@ -1675,14 +1679,70 @@ const tutorial = createTutorial({
     if (go === 'plot') { const v = farm.plots[0]; focusPlot = 0; setTarget(v.x, v.z + FIELD.d / 2 + 0.3); return; }
     const [x, , z] = QUEST_AT[go](); setTarget(x, z);
   },
-  onEnd(finished) {
-    farm.setCalm(false); saveAll(); save.write({ quest: 'done' });
+  onEnd(finished, sell) {
+    farm.setCalm(false); saveAll(); save.write({ quest: 'done' }); startTodo();
     if (finished) visit('done');
-    if (finished) toast('👋 궁금한 것은 위쪽 <b>?</b> 버튼을 눌러 보세요', 3600);
+    if (sell) goTodo('list');
+    else if (finished) toast('👋 궁금한 것은 위쪽 <b>?</b> 버튼을 눌러 보세요', 3600);
     if (resetNotice) { markResetNoticed(); setTimeout(() => toast('🔄 서비스를 새로 정비하면서 옛 기록이 초기화됐어요', 5000), 3800); }
   },
 });
 function startQuest() { visit('quest'); save.write({ quest: 'on' }); farm.setCalm(true); tutorial.start(); }
+
+// ---------- 첫 퀘스트 뒤 "다음 할 일" 7가지 (목록은 todo-rules.js) ----------
+// save.data.todo: 한 일 목록. 없으면 이 기능이 생기기 전부터 놀던 사람이라, 이미 해 본 일은 포인트 없이 채워 준다
+const todoState = () => ({ plots: farm.state.plots, owned: farm.owned, records: gear.records, nine: save.data.nine, sold: market.snapshot().seen.length > 0 });
+const todo = createTodo({
+  hud, body: document.getElementById('todo-body'), getDone: () => (save.data.todo ? cleanTodo(save.data.todo) : null),
+  onOpen: () => toggleSheet('todo'), onGo: (id) => goTodo(id),
+});
+function startTodo() { if (!save.data.todo) save.write({ todo: donePast(todoState()) }); todo.refresh(); }
+if (save.data.quest !== 'on' && residence.region) startTodo();
+function finishTodo(id) {
+  const done = save.data.todo && cleanTodo(save.data.todo);
+  if (!done || done.includes(id)) return;
+  done.push(id); trade.wallet.points += TODO_REWARD; saveAll(); save.write({ todo: done });
+  refreshHud(); todo.refresh(true); if (sheetName === 'todo') todo.render();
+  const { emoji, name } = TODOS.find((t) => t.id === id);
+  setTimeout(() => toast(done.length === TODOS.length ? `🎉 해 볼 일 ${TODOS.length}가지를 모두 해 봤어요! 이제 진짜 홍천 주민이에요 +${TODO_REWARD}P` : `✅ ${emoji} ${name} +${TODO_REWARD}P`, 3600), 1800);      // 판매·수확 같은 원래 알림을 먼저 보여 준다
+}
+setInterval(() => { if (playing && save.data.todo) doneNow(todoState()).forEach(finishTodo); }, 1000);
+// 데려다주기: 다른 곳이면 버스를 타고, 도착하면 가게 앞까지 걸어간다
+let todoGoal = null;      // { area, at() } 도착해서 걸어갈 자리
+function goTodo(id) {
+  if (riding || arriving) return;
+  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (busy) { toast('⏳ 하던 밭일을 마치고 가요', 1600); return; }
+  setSheet(null); stopAutoShop(); todoGoal = null;
+  if (area === 'fishing' || area === 'festival') fishing.reset();
+  if (id === 'nine') { travelNine(NINE_ZONES[0].id, true); return; }
+  if (id === 'trout') {
+    if (!gear.ready('ice').ok) todoGoal = { area: 'festival', at: () => fest.shops.ice };
+    if (area !== 'festival') travelFish('ice'); else if (!todoGoal) toast('🎣 빈 얼음구멍 옆에 앉아 낚시해 보세요', 2600);
+    return;
+  }
+  if (id === 'list' || id === 'paid' || id === 'fish') {
+    if (id !== 'paid') marketUI.openSell();
+    todoGoal = { area: 'gmarket', at: () => gmarket.office };
+    if (area !== 'gmarket') travelGMarket();
+    return;
+  }
+  const need = id === 'plant' && needOf(farm.phase(1), farm.state.items, farm.state.seeds);
+  if (id === 'plant' && !need) {
+    todoGoal = { area: 'myfarm', at: () => { focusPlot = 1; const v = farm.plots[1]; return { x: v.x, z: v.z + FIELD.d / 2 + 0.3 }; } };
+    if (area !== 'myfarm') travelMyFarm();
+    return;
+  }
+  if (need) toast(`🏪 재료(<b>${need.name}</b>)가 모자라요. 농협에서 먼저 사 와요`, 3200);
+  todoGoal = { area: 'duchon', at: () => (need ? places.entrances.coop : estate.entrance) };
+  if (area === 'myfarm') leaveMyFarm();
+  else if (area !== 'duchon') { if (area === 'gunchung') leaveGunchung(); boardTo(curFace); }
+}
+function walkTodo() {
+  if (!todoGoal || riding || !playing || area !== todoGoal.area) return;
+  const { x, z } = todoGoal.at(); todoGoal = null;
+  armed.clear(); standUp(); setTarget(x, z);      // 이미 그 앞에 서 있어도 창이 다시 열리게
+}
 
 // ---------- 첫 화면 ----------
 // 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
@@ -1822,7 +1882,7 @@ function frame() {
   if (area === 'hongcheon') hc.traffic.update(dt);
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
-  tutorial.tick();
+  tutorial.tick(); walkTodo();
   if (tutorial.step?.id === 'growing') farm.hurry(0, QUEST_GROW_SEC);
   requestAnimationFrame(frame);
 }
@@ -1838,7 +1898,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },
-  tutorial, questState, NINE, enterNine, finale, nineBook,
+  tutorial, questState, goTodo, NINE, enterNine, finale, nineBook,
   get cam() { return { yaw: camYaw, pitch: camPitch, dist: camDist }; },
   screenOf(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);
