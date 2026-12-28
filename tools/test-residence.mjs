@@ -48,8 +48,8 @@ const sav = sv.createSave(id); assert.deepEqual(sav.data, {}); sav.write({ point
 assert.equal(store['hc.save.oldid12345678'], '{"points":9999}');       // 옛 기록은 남아 있음
 assert.ok(`hc.save.v${sv.SAVE_VERSION}.${id}` in store);
 // 창 두 개: 나중에 연 창만 저장하고, 옛 창은 덮어쓰지 못한 채 알림을 받는다
-let taken = 0; const old = sv.createSave(id, () => { taken++; }); old.write({ points: 6 }); assert.equal(taken, 0);
-const fresh = sv.createSave(id); assert.equal(fresh.data.points, 6); fresh.write({ points: 7 }); old.write({ points: 1 });
+let taken = 0; const first = sv.createSave(id, () => { taken++; }); first.write({ points: 6 }); assert.equal(taken, 0);
+const fresh = sv.createSave(id); assert.equal(fresh.data.points, 6); fresh.write({ points: 7 }); first.write({ points: 1 });
 assert.equal(JSON.parse(store[`hc.save.v${sv.SAVE_VERSION}.${id}`]).points, 7); assert.equal(taken, 1);
 fresh.write({ points: 8 }); assert.equal(JSON.parse(store[`hc.save.v${sv.SAVE_VERSION}.${id}`]).points, 8);
 sv.markResetNoticed(); assert.equal(sv.hadOldVersion(), false);
