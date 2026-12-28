@@ -44,6 +44,7 @@
 | 장터 꾸미기(땅·천막·농산물 더미·둘레 나무) | `src/market-dress-rules.js` / `src/market-dress.js` |
 | 3D 물고기와 잡아서 들어 보이는 장면 | `src/fish-show-rules.js`, `src/fish-show.js`, `assets/models/fish_*.glb` (만드는 순서는 `3d-mapping` 스킬) |
 | 강 낚시터의 강 모양·돌·나무 자리 / 그림 | `src/fish-river-rules.js` / `src/fish-river.js` |
+| 강의 물자리(소·상목·여울·하목)와 헤엄치는 쏘가리 | `src/sogari-den-rules.js`(계산), `src/sogari-den.js`(화면) |
 | 9경 여러 곳이 함께 쓰는 꾸미기(가령폭포 밖 여덟 곳) | `src/nine-dress.js` |
 | 9경의 흐르는 물·물방울(9경, 강 낚시터, 장터, 면 마을) | `src/water-rules.js`, `src/water.js` |
 | 9경의 절벽·바위 결(9경, 강 낚시터, 장터, 면 마을) | `src/rock-rules.js`, `src/rock.js` |

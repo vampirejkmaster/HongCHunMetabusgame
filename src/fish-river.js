@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeSign } from './signs.js';
 import { makeMat, instanced } from './gfx.js';
+import { riffleAt, poolAt, ZONE } from './sogari-den-rules.js';
 import { REACH, X0, X1, midOf, halfOf, edgeOf, layout, riverGrid } from './fish-river-rules.js';
 import { waterAmount, flowWater } from './water.js';
 import { boulder, rockNormal } from './rock.js';
@@ -61,7 +62,7 @@ export function createFishRiver(scene) {
     clearContent(); drawn = key;
     reach = next; R = REACH[reach];
     const g = new THREE.Group(); content = g; root.add(g);
-    const at = layout(reach);
+    const at = layout(reach); spots = at.spots;
     if (detail) buildFine(g, at); else buildPlain(g, at);
     // 남쪽 둑 낚시 자리: 낚시터 매점(오두막)과 안내판
     const hx = -14, hz = zc(hx) + hwAt(hx) + 7;
@@ -74,10 +75,12 @@ export function createFishRiver(scene) {
     for (const sx of [-2.2, 2.2]) hut.add(box(0.12, 1.2, 0.12, mat('#6e5232'), sx, 3.05, 0.5));          // 간판 받침대
     hut.position.set(hx, 0, hz); g.add(hut);
     addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz);
+    // 물자리 이름표: 소·상목·여울·하목. 쏘가리를 가리지 않게 물가 쪽에 단다
+    at.spots.filter((d, i) => d.zone === 'pool' || at.spots.findIndex((o) => o.zone === d.zone) === i).forEach((d) => addTag(ZONE[d.zone], d.x - 3, 0.5, zc(d.x - 3) + 0.74 * hwAt(d.x - 3)));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
-  let shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
+  let spots = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
   // 띠 모양: 물가 선을 따라 z 가 from(x) 에서 to(x) 까지
   function strip(from, to, y) {
     const N = 120, pos = [], uv = [], idx = [];
@@ -93,9 +96,11 @@ export function createFishRiver(scene) {
     for (let i = 0; i < 26; i++) { c2.strokeStyle = `rgba(255,255,255,${0.15 + 0.2 * rand()})`; c2.lineWidth = 2; const y = rand() * 128, x = rand() * 128; c2.beginPath(); c2.moveTo(x, y); c2.quadraticCurveTo(x + 14, y - 5, x + 30, y); c2.stroke(); }
     waterTex = new THREE.CanvasTexture(cv); waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping; waterTex.colorSpace = THREE.SRGBColorSpace;
     const wg = strip((x) => zc(x) - hwAt(x), (x) => zc(x) + hwAt(x), 0.03), uv = wg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i >> 1) * 0.5, i % 2);
-    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.25, transparent: true, opacity: 0.93 })); water.userData.water = true; g.add(water);
+    const tint = []; for (let i = 0; i < uv.count; i++) { const x = wg.attributes.position.getX(i), f = riffleAt(reach, x), d = poolAt(reach, x); tint.push(1 + 0.3 * f - 0.4 * d, 1 + 0.22 * f - 0.28 * d, 1 + 0.18 * f - 0.18 * d); } wg.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));      // 여울은 밝고 소는 짙다
+    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: waterTex, vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.93 })); water.userData.water = true; g.add(water);
     for (const s of [-1, 1]) g.add(new THREE.Mesh(strip((x) => zc(x) + s * hwAt(x), (x) => zc(x) + s * (hwAt(x) + 1.2), 0.02), mat('#b8a57a', { side: THREE.DoubleSide })));
     g.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat('#9a978c'), at.rocks.map(stone)));
+    g.add(instanced(new THREE.BoxGeometry(1, 0.02, 0.07), mat('#eef6f6'), at.rocks.filter((o) => o.wet && riffleAt(reach, o.x) > 0.3).flatMap((o) => [-1, 0, 1].map((n) => ({ x: o.x + o.k + 0.7 + 0.5 * Math.abs(n), y: 0.05, z: o.z + n * (o.k * 0.6 + 0.12), s: [0.8 + o.k, 1, 1], r: -0.12 * n })))));      // 여울의 흰 물살
     g.add(instanced(new THREE.BoxGeometry(0.08, 1, 0.08), mat('#b9c07a'), at.reeds.map((o) => ({ x: o.x, y: 0.6, z: o.z, s: [1, o.h, 1], r: o.r }))));
     g.add(instanced(new THREE.BoxGeometry(0.3, 1.2, 0.3), mat('#6b4a2e'), at.trees.map((t) => ({ x: t.x, y: 0.6 * t.k, z: t.z, s: [t.k, t.k, t.k], r: t.r }))));
     g.add(instanced(new THREE.ConeGeometry(1, 1.5, 7), mat('#3f6b45'), at.trees.flatMap((t) => [0, 1, 2].map((n) => ({ x: t.x, y: (1.6 + n * 0.8) * t.k, z: t.z, s: [(1.3 - n * 0.3) * t.k, t.k, (1.3 - n * 0.3) * t.k], r: t.r })))));
@@ -107,7 +112,7 @@ export function createFishRiver(scene) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) + 6, e = edgeOf(R, x, z); c.copy(grass).lerp(dry, 0.75 * Math.max(0, patch(x / 95, z / 95) - 0.35)).lerp(dirt, 0.6 * Math.max(0, 1 - Math.max(0, e) / 6)); col.push(c.r, c.g, c.b); }
     land.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const ground = new THREE.Mesh(land, K.soil); ground.position.set(0, 0, 6); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
-    live = flowWater({ grid: riverGrid(R, at.rocks), y: 0.03, speed: 0.35 + R.flow * 1.3, shallow: R.water, deep: R.deep, rand: random(53) }); live.mesh.userData.water = true; g.add(live.mesh);
+    live = flowWater({ grid: riverGrid(reach, at.rocks), y: 0.03, speed: 0.35 + R.flow * 1.3, shallow: R.water, deep: R.deep, rand: random(53) }); live.mesh.userData.water = true; g.add(live.mesh);
     for (const s of [-1, 1]) { const m = new THREE.Mesh(strip((x) => zc(x) + s * (hwAt(x) - 1), (x) => zc(x) + s * (hwAt(x) + 2.6), 0.045), K.shore); m.receiveShadow = true; g.add(m); }
     const big = at.rocks.filter((o) => o.k > 0.75), small = at.rocks.filter((o) => o.k <= 0.75);
     g.add(instanced(boulder(3), K.rock, big.map(stone)), instanced(boulder(1), K.rock, [...small.map(stone), ...at.gravel.map((o) => ({ x: o.x, y: 0.05 + o.k * 0.2, z: o.z, s: [o.k * 1.3, o.k * 0.7, o.k], r: o.r }))]));
@@ -121,7 +126,7 @@ export function createFishRiver(scene) {
   return {
     root, show, inWater,
     get reach() { return reach; }, get name() { return R.name; },
-    get shop() { return shop; }, get spawn() { return spawn; },
+    get shop() { return shop; }, get spawn() { return spawn; }, get spots() { return spots; },
     get ground() { return content?.children.find((c) => c.userData.ground); },
     get water() { return content?.children.find((c) => c.userData.water); },
     // 걸을 수 있는 곳: 둑 안쪽, 물 밖

@@ -31,7 +31,7 @@ import { LAND_GRADES } from './estate-rules.js';
 import { createMyFarm, MF_BOUNDS, MF_SPAWN, MF_EXIT } from './myfarm.js';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
-import { createFishRiver, FR_BOUNDS } from './fish-river.js';
+import { createFishRiver, FR, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createNineZone } from './nine-zone.js';
 import { createNineBook } from './nine-book.js';
@@ -51,6 +51,8 @@ import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
+import { createSogariDens } from './sogari-den.js';
+import { zoneText } from './sogari-den-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
@@ -1189,17 +1191,18 @@ function syncRelease() {
   else if (goldSeat === null ? false : (Date.now() > goldNextMove || (goldSeat.npc < 0 && !goldSeat.mine))) moveGold(false);
 }
 const tmpV = new THREE.Vector3();
+const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ season: weather.season, hour: gameHourNow() }), origin: FR });      // 강의 쏘가리
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
   getGold: () => !!seatHole && seatHole === goldSeat,
-  scene, gear, toast,
+  scene, gear, toast, lair,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
   onCast: (x, z) => { const p = player.root.position; facing = Math.atan2(x - p.x, z - p.z); player.fish('cast'); },
   onSnap: () => saveAllSoon(),
   onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
-  getNight: () => (nightNow() ? 1 : 0),
+  getNight: () => (nightNow() ? 1 : 0), getWhere: () => zoneText(weather.season, gameHourNow()),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기
@@ -1504,7 +1507,7 @@ function placeFishProps() {
 function enterFishArea(id) {
   area = FISH_AREA[id];
   const spawn = area === 'festival' ? fest.spawn : (fr.show(id), fr.spawn);
-  if (area !== 'festival') placeFishProps();
+  if (area !== 'festival') { placeFishProps(); lair.load(); }
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
@@ -1759,7 +1762,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); player.fish(fishing.pull); waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
