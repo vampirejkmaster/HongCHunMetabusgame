@@ -75,10 +75,10 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
 export function createFishShop({ gear, body, titleEl, toast, onChange }) {
   let kind = 'river', cat = 'sogari';
   function show(k, c) { kind = k; cat = c || SHOP_CATS[k][0][0]; titleEl.textContent = k === 'river' ? '🎣 홍천강 낚시터 매점' : '🧊 꽁꽁축제 매점'; render(); }
-  function row(emoji, name, desc, priceText, label, fn, disabled) {
+  function row(id, emoji, name, desc, priceText, label, fn, disabled) {
     const r = el('div', 'trow'); r.append(el('span', 'emoji', emoji));
     const info = el('div'); info.style.flex = '1'; info.append(el('b', '', `${name} ${priceText}`), el('small', '', desc)); r.append(info);
-    const btns = el('div', 'btns'); const b = el('button', '', label); b.type = 'button'; b.disabled = !!disabled; b.onclick = fn; btns.append(b); r.append(btns);
+    const btns = el('div', 'btns'); const b = el('button', '', label); b.type = 'button'; b.dataset.gear = id; b.disabled = !!disabled; b.onclick = fn; btns.append(b); r.append(btns);
     return r;
   }
   function render() {
@@ -89,7 +89,7 @@ export function createFishShop({ gear, body, titleEl, toast, onChange }) {
       if (g.cat !== cat) continue;
       const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
       const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
-      rows.push(row(g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
+      rows.push(row(id, g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
     }
     body.replaceChildren(t, ...rows);
   }

@@ -36,6 +36,7 @@
 | 시설·먹거리·표 | `src/estate-rules.js`, `src/snacks.js`, `src/chicken.js`, `src/tickets.js` |
 | 입주·주소지 | `src/residence.js`, `src/regions.js` |
 | 첫 퀘스트 / 그 뒤 다음 할 일 7가지 | `src/tutorial-steps.js` / `src/todo-rules.js` (화면은 `src/tutorial.js`, `src/todo.js`) |
+| 다음 할 일의 따라 하기 안내(팔기·송어 잡기) 순서와 말 | `src/todo-steps.js` (화면은 `src/tutorial.js`, 시작은 `src/main.js`의 `startLesson`) |
 | 접속자 기록 / 관리자 페이지 | `src/visit.js`, `server/src/stats.js` / `server/src/admin.js` |
 | 규칙으로 짓는 건물 | 설계 `src/house-rules.js`(집)·`src/town-rules.js`(학교·농협·터미널·치킨집·군청·부동산·거래소), 모형 `src/house.js`, 쓰는 곳 `src/home.js`·`places.js`·`chicken.js`·`hongcheon.js`·`estate.js`·`bazaar.js`·`gmarket.js` |
 | 막히는 자리(건물·좌판) | `src/solids.js` (모형을 옮기면 여기도 같이) |

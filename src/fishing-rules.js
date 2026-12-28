@@ -14,10 +14,11 @@ export function castPhase(c) { return c.t < c.biteAt ? 'wait' : c.t < c.biteAt +
 export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
 const away = (s) => 0.14 + 0.1 * s;                                         // 차고 나갈 때 놓으면 1초에 밀리는 거리. 걸린 직후 밀릴 만큼의 대부분은 미리 보태 둔다
 // strength: 0~1 (fish-data.strengthOf)
-export function createFight(strength, rand = Math.random) {
+// easy: 처음 배우는 한 판. 줄이 끊기거나 바늘이 빠지지 않는다
+export function createFight(strength, rand = Math.random, easy = false) {
   const s = Math.min(1, Math.max(0, strength));
   return {
-    s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.4, status: 'fight', t: 0, slack: 0,
+    easy, s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.4, status: 'fight', t: 0, slack: 0,
     surgeLeft: kickSec(s), nextSurge: 1.2 + rand() * 0.8, surge: s > 0.3 ? 0.45 + 0.5 * s : 0, rand, over: 0,
     rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
@@ -49,8 +50,8 @@ export function stepFight(f, dt, reeling) {
     f.progress -= (surging ? away(f.s) : 0.03) * dt;
   }
   f.progress = Math.max(0, f.progress); f.tension = Math.min(1, Math.max(0, f.tension));
-  if (f.tension >= 1) { f.over += dt; if (f.over >= SNAP_GRACE) f.status = 'snap'; } else f.over = 0;
-  f.slack = f.tension < SLACK ? f.slack + dt : Math.max(0, f.slack - 0.5 * dt);
+  if (f.tension >= 1 && !f.easy) { f.over += dt; if (f.over >= SNAP_GRACE) f.status = 'snap'; } else f.over = 0;
+  f.slack = f.easy ? 0 : f.tension < SLACK ? f.slack + dt : Math.max(0, f.slack - 0.5 * dt);
   if (f.status === 'snap') return f;
   if (f.slack >= slackSec(f.s)) f.status = 'away';
   else if (f.progress >= 1) f.status = 'win';

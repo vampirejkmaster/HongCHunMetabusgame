@@ -8,7 +8,7 @@ import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vi
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getEasy = () => false, getGold = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), tens = $('fish-tens'), zones = [...gauge.querySelectorAll('.zones span')], distText = $('fish-dist'), msg = $('fish-msg'), hit = $('fish-hit');
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
@@ -135,8 +135,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   }
   function hook() {
     roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading(), gold: place.kind === 'ice' && getGold() });
-    if (Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
-    fight = createFight(strengthOf(roll.id, roll.cm, { ice: place.kind === 'ice' }));
+    if (!getEasy() && Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
+    fight = createFight(strengthOf(roll.id, roll.cm, { ice: place.kind === 'ice' }), Math.random, getEasy());
     state = 'fight';
     // 손맛: 잠깐 멈칫하고, 글자가 꽂히고, 물이 튀고, 큰 고기는 곧바로 차고 나간다
     hit.textContent = '히트!'; hit.classList.remove('hidden'); hit.classList.add('slam'); slamT = 0.6; freeze = 0.09; jolt = 0.45 + 0.55 * fight.s;
@@ -258,7 +258,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
         hit.textContent = '❗ HIT!'; hit.classList.remove('hidden'); setMsg(hunt?.left === 0 ? '쏘가리가 덮쳤다! 히트!' : '입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
       }
     } else if (state === 'bite') {
-      cast.t += dt;
+      if (!getEasy()) cast.t += dt;      // 처음 배울 때는 누를 때까지 기다려 준다
       if (castPhase(cast) === 'miss') { hit.classList.add('hidden'); finish('lost'); }
     } else if (state === 'fight') {
       stepFight(fight, dt, reeling);
@@ -293,6 +293,6 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     get pull() { return state === 'fight' ? 'fight' : state === 'wait' && reeling && place?.kind !== 'ice' ? 'reel' : null; },
     // 화면이 흔들리는 세기 0~1, 대가 휘는 정도 0~1, 고기가 있는 자리
     get jolt() { return jolt; }, get bend() { return state === 'fight' ? Math.min(1, 0.25 + 0.75 * Math.max(fight.tension, wasPull ? 0.55 + 0.45 * fight.s : 0)) : 0; }, get end() { return bobber.position; },
-    get busy() { return state === 'fight' || state === 'bite'; },
+    get busy() { return state === 'fight' || state === 'bite'; }, get charging() { return !!charge; }, get tight() { return state === 'fight' && fight.tension > 0.65; },
   };
 }
