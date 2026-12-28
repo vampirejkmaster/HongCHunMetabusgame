@@ -491,6 +491,8 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 
 /* 🏠 주소지 이전 창구(입주 신청) */
 .move-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.who-grid { grid-template-columns: 1fr 1fr; }
+.who-grid img { display: block; margin: 0 auto 4px; border-radius: 50%; background: #dfe9d2; }
 .move-btn { border: 2px solid #e8d49a; background: var(--cream-dim); border-radius: 12px; padding: 8px 4px; font: inherit; font-size: 14px; cursor: pointer; }
 .move-btn.sel { background: var(--green); color: #fff; border-color: #3a5c2a; }
 .move-detail { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
@@ -507,6 +509,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .id-head small { font-weight: 400; font-size: 11px; color: var(--ink-soft); }
 .id-body { display: flex; gap: 10px; align-items: center; }
 .id-photo { font-size: 40px; background: #fff; border: 2px solid #b7c8a5; border-radius: 8px; width: 56px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.id-photo img { width: 100%; }
 .id-foot { text-align: right; font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
 @keyframes wait-blink { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .wait-dots { animation: none; } }

@@ -1,5 +1,5 @@
 // 🏛️ 군청 창구 두 곳의 창: ① 📮 민원(접수·내 민원 내역) ② 🪧 5일장 좌판 신청(이번 회차 대여 현황). 서버와 주고받는 일은 market.js 가 맡아요.
-import { MYEON, myeonOf, TRANSFER_COST } from './residence.js';
+import { MYEON, myeonOf, TRANSFER_COST, WHO, faceImg } from './residence.js';
 import { STALL_MAX, STALL_PRICE, COMPLAINT_LEN, MARKET, fairRound, fairDateText } from './market-rules.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,7 +11,7 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
   let mode = 'stall', draft = '';
   // 입주 흐름: pick(고르기) → confirm(신중히 확인) → wait(접수 확인 중 5초) → count(카운트다운) → card(주민등록증·축하·이동 묻기) → done
   if (move) move.timing = { ...MOVE_TIMING, ...(move.timing || {}) };
-  let phase = 'pick', picked = null, count = 0, timers = [];
+  let phase = 'pick', picked = null, who = null, count = 0, timers = [];
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   const mounted = () => ({ mode });
 
@@ -49,8 +49,9 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
   function idCard(m) {
     const r = move.residence;
     return `<div class="id-card"><div class="id-head">주민등록증 <small>(게임 속 가상 카드)</small></div>
-      <div class="id-body"><div class="id-photo">🧑‍🌾</div><div>
+      <div class="id-body"><div class="id-photo"><img src="${faceImg(r.who)}" alt=""></div><div>
         <div>이름 <b>${esc(move.nickname())}</b></div>
+        <div>성별 <b>${WHO[r.who].name}</b></div>
         <div>주소 강원특별자치도 홍천군 <b>${esc(m.name)}</b></div>
         <div>번호 HC-${cardNo(m.id + r.at)}</div></div></div>
       <div class="id-foot">${dateText(r.at)} · 홍천군수 (가상)</div></div>`;
@@ -73,16 +74,17 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     }
     // pick / confirm
     const pm = picked ? myeonOf(picked) : null;
-    let html = `<div class="clerk-say">🧑‍💼 지낼 면을 골라 주세요. 철정리는 입주 대상이 아니에요.</div><div class="move-grid">` +
+    let html = `<div class="clerk-say">🧑‍💼 캐릭터와 지낼 면을 골라 주세요. 철정리는 입주 대상이 아니에요.</div><div class="move-grid who-grid" role="group" aria-label="캐릭터 고르기">` +
+      Object.entries(WHO).map(([id, w]) => `<button class="move-btn${who === id ? ' sel' : ''}" data-who="${id}" aria-pressed="${who === id}"><img src="${faceImg(id)}" alt="" width="64" height="64">${w.name} · ${w.nick}</button>`).join('') + `</div><div class="move-grid myeon-grid">` +
       MYEON.map((m) => `<button class="move-btn${picked === m.id ? ' sel' : ''}" data-pick="${m.id}">${esc(m.name)}</button>`).join('') + '</div>';
     html += pm ? `<div class="move-detail"><b>${esc(pm.name)}</b> · ${esc(pm.feature)}<br><small>📍 ${pm.spots.map(esc).join(' · ')}</small></div>
-      <button class="primary" data-act="apply">🏠 주소지 이전</button>` : '<p class="hint">면을 누르면 특징과 명소를 보여 드려요.</p>';
-    if (phase === 'confirm') html += `<div class="confirm-box" role="alertdialog"><p>한 번 선택한 면은 추후 변경 시 많은 비용이 듭니다.<br><b>신중히 선택해 주세요.</b></p>
+      ${who ? '<button class="primary" data-act="apply">🏠 주소지 이전</button>' : '<p class="hint">위에서 캐릭터도 골라 주세요.</p>'}` : '<p class="hint">면을 누르면 특징과 명소를 보여 드려요.</p>';
+    if (phase === 'confirm') html += `<div class="confirm-box" role="alertdialog"><p><b>${WHO[who].name}(${WHO[who].nick})</b> · <b>${esc(pm.name)}</b><br>캐릭터는 다시 바꿀 수 없고, 면은 추후 변경 시 많은 비용이 듭니다.<br><b>신중히 선택해 주세요.</b></p>
       <div class="btns2"><button class="primary" data-act="ok">확인</button><button data-act="cancel">취소</button></div></div>`;
     return html + '<p class="hint small">게임 속 가상 창구예요.</p>';
   }
   function start() {                                   // 확인을 누른 순간 입주를 저장해요(창을 닫아도 접수는 이어져요)
-    const r = move.residence.moveIn(picked);
+    const r = move.residence.moveIn(picked, who);
     if (!r.ok) { toast(r.msg, 2200); phase = 'pick'; return; }
     phase = 'wait'; count = 0;
     timers.push(setTimeout(() => {
@@ -109,7 +111,8 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     if (mode === 'move') {
       const a = b.dataset.act;
       if (b.dataset.pick) { if (phase === 'pick' || phase === 'confirm') { picked = b.dataset.pick; phase = 'pick'; } }
-      else if (a === 'apply' && picked) phase = 'confirm';
+      else if (b.dataset.who) { if (phase === 'pick' || phase === 'confirm') { who = b.dataset.who; phase = 'pick'; } }
+      else if (a === 'apply' && picked && who) phase = 'confirm';
       else if (a === 'cancel') phase = 'pick';                       // 취소 → 다시 면 고르기
       else if (a === 'ok') start();
       else if (a === 'transfer') toast(move.residence.transfer().msg, 2400);
@@ -124,5 +127,5 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     }
     render();
   });
-  return { render, show, mounted, _phase: () => phase, _picked: () => picked };
+  return { render, show, mounted, _phase: () => phase, _picked: () => picked, _who: () => who };
 }

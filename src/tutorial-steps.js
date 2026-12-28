@@ -29,9 +29,10 @@ export function nextStep(c) {
     if (c.phase === 'wait' || c.phase === 'count') return wait('issue', 3, '주민등록증을 만들고 있어요. 잠깐만 기다려 주세요');
     if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>확인</b>을 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
     if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
-    if (c.phase === 'confirm') return el('confirm', 3, '이 면이 마음에 들면 <b>확인</b>, 다시 고르려면 <b>취소</b>를 눌러요', '#gunchung-body .confirm-box .btns2');
-    if (c.picked) return el('apply', 3, '<b>🏠 주소지 이전</b>을 눌러 신청해요. 다른 면을 눌러 바꿔도 돼요', '#gunchung-body [data-act="apply"], #gunchung-body .move-grid');
-    return el('pick', 3, '한 달 동안 지낼 <b>면</b>을 하나 골라 눌러요', '#gunchung-body .move-grid');
+    if (c.phase === 'confirm') return el('confirm', 3, '캐릭터와 면이 맞으면 <b>확인</b>, 다시 고르려면 <b>취소</b>를 눌러요', '#gunchung-body .confirm-box .btns2');
+    if (!c.who) return el('who', 3, '게임에서 쓸 <b>캐릭터</b>를 골라 눌러요', '#gunchung-body .who-grid');
+    if (c.picked) return el('apply', 3, '<b>🏠 주소지 이전</b>을 눌러 신청해요. 캐릭터나 면을 다시 골라도 돼요', '#gunchung-body [data-act="apply"], #gunchung-body .move-grid');
+    return el('pick', 3, '한 달 동안 지낼 <b>면</b>을 하나 골라 눌러요', '#gunchung-body .myeon-grid');
   }
   if (!c.region) {
     if (c.arriving) return wait('arrive', 1, '🚌 홍천군청 앞에 도착했어요. 버스에서 내리고 있어요');

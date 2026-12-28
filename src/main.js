@@ -74,7 +74,7 @@ import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
 import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
-import { createResidence, BLOCK_MSG, TRANSFER_COST } from './residence.js';
+import { createResidence, BLOCK_MSG, TRANSFER_COST, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
@@ -151,16 +151,16 @@ let area = 'duchon';
 const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', 'gmarket', 'gunchung', 'myfarm', 'miyakgol'];
 const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK, palbong: PALBONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
-const player = createFarmer();
+const resetNotice = hadOldVersion();                    // 옛 버전 저장이 남아 있으면(=이번에 초기화됨) 안내를 한 번 보여 줘요
+const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
+const residence = createResidence(save);                // 입주한 면과 캐릭터(첫 접속 때 군청 ③ 창구에서 고름)
+const player = createFarmer(residence.who);
 scene.add(player.root);
 player.root.position.set(27, heightAt(27, 17), 17);
 
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
-const resetNotice = hadOldVersion();                    // 옛 버전 저장이 남아 있으면(=이번에 초기화됨) 안내를 한 번 보여 줘요
-const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
 const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); }, () => { if (area === 'myfarm' && playing) toast('🌿 밭에 잡초가 났어요! 잡초뽑기로 뽑지 않으면 수확 품질이 한 단계 내려가요', 4200); });
-const residence = createResidence(save);                // 입주한 면(첫 접속 때 군청 ③ 창구에서 고름)
 let curFace = residence.region || 'duchon';              // 지금 있는 면(모든 면이 두촌면 지도를 똑같이 써요)
 const curR = () => REGIONS.find((x) => x.id === curFace) || REGIONS.find((x) => x.id === 'duchon');
 const faceName = () => curR().name;
@@ -928,7 +928,7 @@ const chickenPanel = document.getElementById('chicken-panel');
 const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
 const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementById('gunchung-body'), document.getElementById('gunchung-title'), toast,
-  { residence, nickname: () => mp.name, goHome: (id) => goToResidence(id), onIssued: () => { saveAll(); } });
+  { residence, nickname: () => mp.name, goHome: (id) => goToResidence(id), onIssued: () => { saveAll(); player.setWho(residence.who); showEmoteFaces(); mp.rejoin(); } });
 const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
@@ -1019,7 +1019,7 @@ function moveHome(slot) {
 const mp = createMultiplayer({
   scene, getGround: () => groundH, onToast: toast,
   onStatus: (st) => { showMp(st); homes.set('me', mySlot, st.name); },
-  lot: () => mySlot, onLot: moveHome,
+  lot: () => mySlot, who: () => residence.who, onLot: moveHome,
   onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
   onHomeGone: (id) => { homes.remove(id); neighborFarms.drop(id); },
   onOpen: () => market.sync(), onMarket: (d) => market.onMessage(d),
@@ -1571,7 +1571,7 @@ function checkSpots() {
 // ---------- 인사: 기본·행복·놀람·슬픔 가운데 고른다 ----------
 const emoteMenu = document.getElementById('emote-menu');
 emoteMenu.append(...EMOTES.map((e, i) => {
-  const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img src="assets/images/emote-${e.id}.webp" alt="" width="56" height="56">${e.name}`;
+  const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<img alt="" width="56" height="56">${e.name}`;
   b.addEventListener('click', () => {
     emoteMenu.classList.add('hidden');
     if (busy) { toast('⏳ 밭을 다 갈고 나서 인사해요', 1400); return; }
@@ -1581,6 +1581,8 @@ emoteMenu.append(...EMOTES.map((e, i) => {
   });
   return b;
 }));
+function showEmoteFaces() { emoteMenu.querySelectorAll('img').forEach((im, i) => { im.src = faceImg(residence.who, EMOTES[i].id); }); }      // 단추 얼굴을 내 캐릭터로
+showEmoteFaces();
 addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#emote-menu, [data-action="wave"]')) emoteMenu.classList.add('hidden'); }, true);
 
 // ---------- 아래 메뉴 ----------
@@ -1632,7 +1634,7 @@ function questState() {
   const p = farm.state.plots[0], plot = farm.phase(0), need = needOf(plot, farm.state.items, farm.state.seeds);
   return {
     playing, riding, area, arriving: !!arriving, moving: !!target, busy: !!busy, weeding: weedI >= 0, sheet: sheetName,
-    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), tab: shop.tab,
+    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), who: gunchungUI._who(), tab: shop.tab,
     near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
     need, broke: !!need && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
   };

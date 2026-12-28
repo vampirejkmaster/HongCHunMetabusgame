@@ -1,10 +1,11 @@
 // 친구와 만나기: 같은 지역 방에 들어온 사람의 캐릭터를 내 화면에 보여준다.
 // 서버(server/)가 없거나 막혀 있어도 게임은 혼자 놀기로 그대로 동작한다.
-// 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 위치·방향뿐. 이메일·전화번호는 받지 않는다.
+// 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 캐릭터(남녀), 위치·방향뿐. 이메일·전화번호는 받지 않는다.
 import * as THREE from 'three';
 import { createFarmer } from './farmer.js';
 import { cleanName, autoName, NAME_MAX } from './names.js';
 import { getUserId } from './save.js';
+import { whoOf } from './residence.js';
 
 export const MP_CONFIG = {
   server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
@@ -25,7 +26,7 @@ const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // lot(): 내가 쓰던 집터 번호, onLot: 서버가 정해 준 번호, onHome/onHomeGone: 이웃 집 보이기·치우기
-export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, onLot, onHome, onHomeGone, onFarm, onMarket, onOpen }) {
+export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, who, onLot, onHome, onHomeGone, onFarm, onMarket, onOpen }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
   const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
@@ -48,7 +49,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
   }
   function addRemote(p) {
     if (!p || typeof p.id !== 'string' || remotes.has(p.id)) return;
-    const ch = createFarmer(); recolor(ch, p.id);
+    const ch = createFarmer(whoOf(p.who)); recolor(ch, p.id);
     const tag = document.createElement('div'); tag.className = 'tag player-tag'; tag.style.display = 'none';
     tag.textContent = cleanName(p.name) || '이웃';
     labels.appendChild(tag);
@@ -105,7 +106,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&who=${who ? who() : ''}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
@@ -160,6 +161,8 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, on
       if (r === room && ws && ws.readyState <= 1) return;
       room = r; myCh = null; stopped = false; tries = 0; clearRemotes(); connect();
     },
+    // 내 캐릭터가 바뀌면 같은 방에 다시 들어가 이웃에게 새 모습을 알린다
+    rejoin() { if (room && ws && !stopped) { clearRemotes(); connect(); } },
     sendPos(x, z, ry, sitting) { pos = { x, z, ry, s: sitting ? 1 : 0 }; sendPos(false); },
     // 내 밭 모습(글자 6개)이 바뀌었을 때만 보낸다
     sendFarm(str) {

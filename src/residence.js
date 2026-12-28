@@ -17,10 +17,14 @@ export const MYEON = [
   { id: 'bukbang', name: '북방면', feature: '벼·잣·약초·산채가 나는 북서쪽 마을', spots: ['매곡리 홍천온천', '성동리 강재구공원', '하화계리 중석기유적지'] },
   { id: 'nae', name: '내면', feature: '계방산·오대산 아래 고랭지 산악 마을', spots: ['삼봉자연휴양림', '내린천 모래소 유원지', '명개리 열목어 서식지'] },
 ];
+// 주민등록 때 고르는 캐릭터. 고르기가 생기기 전에 입주한 사람은 기록이 없어 남성이다
+export const WHO = { man: { name: '남성', nick: '홍이' }, woman: { name: '여성', nick: '청이' } };
+export const whoOf = (v) => (v === 'woman' ? 'woman' : 'man');
+export const faceImg = (who, emote = 'basic') => `assets/images/emote-${who === 'woman' ? 'woman-' : ''}${emote}.webp`;
 export const myeonOf = (id) => MYEON.find((m) => m.id === id) || null;
 export const isMyeon = (id) => !!myeonOf(id);
 
-// save: { data, write(patch) }. 저장 모양: save.data.residence = { region, at, history: [{ region, at }], v: 1 }
+// save: { data, write(patch) }. 저장 모양: save.data.residence = { region, who, at, history: [{ region, at }], v: 1 }
 // history 는 나중에 주소지 이전 기능을 붙일 때 이전 기록을 쌓는 자리예요.
 export function createResidence(save, now = () => Date.now()) {
   const raw = save.data.residence;
@@ -29,11 +33,13 @@ export function createResidence(save, now = () => Date.now()) {
     get region() { return rec ? rec.region : null; },
     get at() { return rec ? rec.at : 0; },
     get info() { return rec ? myeonOf(rec.region) : null; },
+    get who() { return whoOf(rec?.who); },
     // 아직 입주 전에만 성공해요. 이미 입주했으면 거절(이전은 추후 기능)
-    moveIn(id) {
+    moveIn(id, who) {
       if (rec) return { ok: false, msg: '이미 입주한 면이 있어요' };
       if (!isMyeon(id)) return { ok: false, msg: '입주할 수 없는 곳이에요' };
-      rec = { region: id, at: now(), history: [{ region: id, at: now() }], v: 1 };
+      if (!Object.hasOwn(WHO, who)) return { ok: false, msg: '캐릭터를 먼저 골라 주세요' };
+      rec = { region: id, who, at: now(), history: [{ region: id, at: now() }], v: 1 };
       save.write({ residence: rec });
       return { ok: true, msg: `${myeonOf(id).name} 입주 접수 완료` };
     },
