@@ -17,11 +17,10 @@ export const doneNow = (s) => [
   s.plots.slice(1).some((p) => p.crop) && 'plant',
   ICE_FISH.some((id) => s.records[id]) && 'trout',
   Object.values(s.nine ?? {}).some((r) => r?.done) && 'nine',
-  s.sold && 'list', s.sold && 'paid',
   s.owned > 2 && 'land',
 ].filter(Boolean);
-// 전부터 놀던 사람: 지금은 비어 있어도 거둔 적이 있는 밭은 심어 본 것으로 본다
-export const donePast = (s) => [...new Set([...doneNow(s), ...(s.plots.slice(1).some((p) => p.hv > 0 || p.lv > 0) ? ['plant'] : [])])];
+// 전부터 놀던 사람: 지금은 비어 있어도 거둔 적이 있는 밭은 심어 본 것으로(등급이 오르면 hv 는 0 이 되므로 lv 도 본다), 돈을 받은 적이 있으면 팔아 본 것으로 본다
+export const donePast = (s) => [...new Set([...doneNow(s), ...(s.plots.slice(1).some((p) => p.hv > 0 || p.lv > 0) ? ['plant'] : []), ...(s.sold ? ['list', 'paid'] : [])])];
 // 저장된 값에서 아는 할 일만 남긴다
 export const cleanTodo = (v) => TODOS.map((t) => t.id).filter((id) => Array.isArray(v) && v.includes(id));
 // 다음에 권할 일. 물고기 팔기는 송어를 잡은 뒤에 권한다. 다 했으면 null

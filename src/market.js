@@ -179,7 +179,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       if (!ack.includes(m.id)) ack.push(m.id);
       if (seen.includes(m.id) || !Number.isInteger(m.pts) || m.pts < 0) continue;
       seen.push(m.id); if (seen.length > 60) seen.shift();
-      wallet.points += m.pts; if (m.pts) onSold?.();
+      wallet.points += m.pts; if (m.pts) onSold?.(String(m.text ?? ''));
       notify(typeof m.text === 'string' ? m.text.slice(0, 80) : `🧺 +${m.pts}P`);
       onChange();
     }

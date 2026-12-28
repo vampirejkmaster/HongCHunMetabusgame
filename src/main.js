@@ -183,7 +183,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
-  notify: (msg) => toast(msg, 2600), onSold: () => visit('sale'), onListed: (kind) => finishTodo(kind === 'fish' ? 'fish' : 'list'), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onListed: (kind) => finishTodo(kind === 'fish' ? 'fish' : 'list'), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -1727,12 +1727,14 @@ function goTodo(id) {
     if (area !== 'gmarket') travelGMarket();
     return;
   }
-  const need = id === 'plant' && needOf(farm.phase(1), farm.state.items, farm.state.seeds);
-  if (id === 'plant' && !need) {
+  const noPlot = id === 'plant' && farm.owned < 2;      // 밭 1칸으로 시작했던 사람
+  const need = id === 'plant' && !noPlot && needOf(farm.phase(1), farm.state.items, farm.state.seeds);
+  if (id === 'plant' && !need && !noPlot) {
     todoGoal = { area: 'myfarm', at: () => { focusPlot = 1; const v = farm.plots[1]; return { x: v.x, z: v.z + FIELD.d / 2 + 0.3 }; } };
     if (area !== 'myfarm') travelMyFarm();
     return;
   }
+  if (noPlot) toast('🏢 밭이 하나뿐이에요. 부동산에서 밭을 먼저 사요', 3200);
   if (need) toast(`🏪 재료(<b>${need.name}</b>)가 모자라요. 농협에서 먼저 사 와요`, 3200);
   todoGoal = { area: 'duchon', at: () => (need ? places.entrances.coop : estate.entrance) };
   if (area === 'myfarm') leaveMyFarm();
