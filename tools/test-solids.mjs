@@ -43,7 +43,7 @@ const bz = solidsOf('bazaar');
 reach('5일장', bz, BZ_SPAWN, [{ x: 1991, z: 33 }, { x: 2005, z: 31.7 }, ...[0, 1, 2, 3].map((i) => ({ x: 2000 - 6.4 + i * 4.3, z: -1.6 }))], inside(BZ_BOUNDS));
 // 홍천 시장: 좌판이 다 차도
 const gm = solidsOf('gmarket', { stalls: PLAZA.map(() => true) });
-reach('홍천 시장', gm, GM_SPAWN, [{ x: 2391, z: 36.1 }, { x: 2404.2, z: 35.2 }, { x: 2400, z: -19 }], inside(GM_BOUNDS));
+reach('홍천 시장', gm, GM_SPAWN, [{ x: 2392.6, z: 16.6 }, { x: 2407.6, z: 16.8 }, { x: 2400, z: -19 }], inside(GM_BOUNDS));
 assert(!blocked(solidsOf('gmarket'), 2400 + PLAZA[0][0], PLAZA[0][1]), '빈 좌판 자리는 지나갈 수 있다');
 // 내 농장: 밭 10칸을 다 가져도 밭마다 앞에 설 수 있다
 const mf = solidsOf('myfarm', { fields: FIELD_SLOTS, compost: 5, mulch: 5 });
