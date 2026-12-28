@@ -74,7 +74,7 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     }
     // pick / confirm
     const pm = picked ? myeonOf(picked) : null;
-    let html = `<div class="clerk-say">🧑‍💼 캐릭터와 지낼 면을 골라 주세요. 철정리는 입주 대상이 아니에요.</div><div class="move-grid who-grid" role="group" aria-label="캐릭터 고르기">` +
+    let html = `<div class="clerk-say">🧑‍💼 캐릭터와 지낼 면을 골라 주세요.</div><div class="move-grid who-grid" role="group" aria-label="캐릭터 고르기">` +
       Object.entries(WHO).map(([id, w]) => `<button class="move-btn${who === id ? ' sel' : ''}" data-who="${id}" aria-pressed="${who === id}"><img src="${faceImg(id)}" alt="" width="64" height="64">${w.name} · ${w.nick}</button>`).join('') + `</div><div class="move-grid myeon-grid">` +
       MYEON.map((m) => `<button class="move-btn${picked === m.id ? ' sel' : ''}" data-pick="${m.id}">${esc(m.name)}</button>`).join('') + '</div>';
     html += pm ? `<div class="move-detail"><b>${esc(pm.name)}</b> · ${esc(pm.feature)}<br><small>📍 ${pm.spots.map(esc).join(' · ')}</small></div>

@@ -33,7 +33,7 @@ export function createTicketUI(tickets, body, toast, onBoard, currentId) {
   function render() {
     body.replaceChildren();
     const here = currentId();
-    REGIONS.filter((r) => r.id !== here).forEach((r) => {
+    REGIONS.filter((r) => r.id !== here && !r.hidden).forEach((r) => {
       const row = document.createElement('div'); row.className = 'trow';
       const info = document.createElement('div'); info.style.flex = '1';
       const n = document.createElement('b'); n.textContent = `🚌 ${r.name}`;
