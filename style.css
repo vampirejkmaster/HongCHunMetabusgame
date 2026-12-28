@@ -408,6 +408,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 @keyframes fishpulse { to { transform: scale(1.07); } }
 #fish-water { position: absolute; left: 50%; top: 274px; transform: translateX(-50%); width: min(300px, 80%); aspect-ratio: 300 / 250; border-radius: 18px; border: 3px solid var(--cream); box-shadow: var(--shadow); background: #3b8fc0; }
 #fish-water.hidden { display: none; }
+@media (max-height: 480px) { #fish-water { top: auto; bottom: 10px; width: 210px; } }      /* 휴대폰을 눕혀도 찌가 다 보이게 */
 #fish-release { position: absolute; right: 12px; top: 112px; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; background: rgba(255, 253, 242, .92); color: var(--ink); box-shadow: var(--shadow); white-space: nowrap; }
 #fish-release.on { background: #3b8fc0; color: #fff; animation: fishpulse .8s infinite alternate; }
 #fish-release.hidden { display: none; }
@@ -450,6 +451,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .catch-btns button { border: 0; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; background: var(--cream-dim); color: var(--ink); cursor: pointer; }
 .catch-btns .primary { background: var(--green); color: #fff; }
 .catch-btns .hidden { display: none; }
+@media (max-height: 480px) { #catch-card .catch-box { width: min(560px, 94vw); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 8px 12px; } #catch-card canvas { max-height: 46vh; } }      /* 휴대폰을 눕혀도 버튼까지 다 보이게 */
 .fish-pick { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .fish-pick button { text-align: left; border: 0; border-radius: 14px; padding: 9px 12px; font: inherit; background: var(--cream-dim); color: var(--ink); cursor: pointer; }
 .fish-pick button b { display: block; font-size: 14px; } .fish-pick button small { color: var(--ink-soft); font-size: 11.5px; }
@@ -634,6 +636,21 @@ body:has(#fish-hud:not(.hidden)) #todo-pill { top: calc(max(10px, env(safe-area-
 @media (prefers-reduced-motion: reduce) { #todo-pill.pop { animation: none; } }
 #todo-body .trow.ok { opacity: .6; }
 #todo-body small { word-break: keep-all; }
+/* 따라 하기: 다음 할 일(todo-steps.js) */
+#quest[data-guide] { z-index: 31; }      /* 잡은 물고기 카드보다 위 */
+#quest:not([data-guide]) .q-btns { display: none; }
+.q-say p small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-soft); }
+.q-btns { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 4px; }
+.q-btns button { pointer-events: auto; min-height: 44px; padding: 6px 16px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.q-btns .q-next { border-radius: 999px; background: var(--green); color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; padding: 6px 26px; }
+.q-btns [hidden] { display: none; }
+#quest:is([data-kind="hold"], [data-kind="watch"]) .q-shade { background: none; }
+#quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 46px); }
+#quest[data-step="fight"] .q-say { top: 534px; }      /* 위쪽의 느슨·안전·위험 막대를 가리지 않게 물속 창 아래로 */
+@media (max-height: 600px) { #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 10px; transform: none; width: min(250px, 30%); top: calc(max(10px, env(safe-area-inset-top)) + 46px); } }
+@media (max-height: 480px) { #quest[data-guide] .q-done { width: min(560px, calc(100% - 32px)); padding: 14px 22px; } #quest[data-guide] .q-done .q-tip { display: none; } }
+body:has(#quest[data-guide]:not(.hidden)) #fish-msg { display: none; }
+body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; }      /* 창에서 살 수 없는 까닭 같은 말은 보이게 */
 .todo-go { flex: none; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .todo-go.next { background: var(--green); color: #fff; }
 

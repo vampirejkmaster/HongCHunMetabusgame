@@ -1,6 +1,7 @@
 // 첫 퀘스트가 끝난 뒤의 "다음 할 일" 7가지. 게임의 큰 흐름(팔기, 다시 심기, 낚시, 9경, 땅 넓히기)을 한 번씩 해 보게 한다. DOM·THREE 를 쓰지 않는다 (시험: node tools/test-todo.mjs)
 // 막지 않는다: 순서는 권하는 것일 뿐이고, 어느 것이든 먼저 해도 채워진다
 export const TODO_REWARD = 10;
+export const GUIDED = ['list', 'trout', 'fish'];      // 도착한 뒤에도 한 단계씩 알려 주는 일(todo-steps.js). 다 한 뒤에도 다시 배울 수 있다
 export const TODOS = [
   { id: 'list', emoji: '🧺', name: '수확물 시장에 내놓기', how: '홍천 시장 거래소에서 거둔 작물을 골라 팔기 가격을 정해요' },
   { id: 'plant', emoji: '🌱', name: '두 번째 밭에도 심기', how: '작물은 5분이면 자라요. 팔리는 동안 옆 밭도 일궈요' },
@@ -23,5 +24,5 @@ export const doneNow = (s) => [
 export const donePast = (s) => [...new Set([...doneNow(s), ...(s.plots.slice(1).some((p) => p.hv > 0 || p.lv > 0) ? ['plant'] : []), ...(s.sold ? ['list', 'paid'] : [])])];
 // 저장된 값에서 아는 할 일만 남긴다
 export const cleanTodo = (v) => TODOS.map((t) => t.id).filter((id) => Array.isArray(v) && v.includes(id));
-// 다음에 권할 일. 물고기 팔기는 송어를 잡은 뒤에 권한다. 다 했으면 null
-export const nextTodo = (done) => TODOS.find((t) => !done.includes(t.id) && (t.id !== 'fish' || done.includes('trout'))) ?? null;
+// 다음에 권할 일. 직접 고른 일(pick)이 있으면 그것부터. 물고기 팔기는 송어를 잡은 뒤에 권한다. 다 했으면 null
+export const nextTodo = (done, pick) => TODOS.find((t) => t.id === pick && !done.includes(pick)) ?? TODOS.find((t) => !done.includes(t.id) && (t.id !== 'fish' || done.includes('trout'))) ?? null;
