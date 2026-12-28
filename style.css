@@ -472,6 +472,16 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-power.vert span { writing-mode: vertical-rl; line-height: 26px; }
 body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-best { display: none; }
 
+/* 낚시 집중 화면: 줄을 던진 동안에는 시계, 소리, 안내 글, 줄 막대와 낚시 버튼만 남긴다 */
+.fish-focus #hud > :not(#weather-pill, #btn-sound), .fish-focus #fish-best, .fish-focus #fish-pad, .fish-focus #fish-wear, .fish-focus #act-btn { visibility: hidden; }
+.fish-focus #weather-pill { top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 66px); }
+.fish-focus #weather-pill span { display: none; }
+.fish-focus #btn-sound { right: 10px; }
+.fish-focus #fish-msg { left: 10px; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 42px); transform: none; width: fit-content; max-width: 100%; margin: 0 auto; word-break: keep-all; }
+.fish-focus #fish-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
+.fish-focus .toast { bottom: max(12px, env(safe-area-inset-bottom)); }      /* 메뉴가 비운 자리. 버튼과 깊이 막대 아래 */
+.fish-focus #fish-release { top: calc(max(10px, env(safe-area-inset-top)) + 138px); }
+
 #fish-btn svg { display: block; }
 #fish-btn.reeling .reel-handle { transform-box: view-box; transform-origin: 38px 36px; animation: reelspin .45s linear infinite; }
 @keyframes reelspin { to { transform: rotate(360deg); } }

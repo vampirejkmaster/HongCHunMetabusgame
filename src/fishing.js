@@ -64,7 +64,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   function syncSide() {
     const waiting = state === 'wait' || state === 'bite';
     pullBtn.classList.toggle('hidden', !waiting);
-    chumBtn.classList.toggle('hidden', !(waiting && place?.kind === 'river'));
+    chumBtn.classList.toggle('hidden', !(waiting && place?.kind === 'river' && gear.owned.chum > 0));
     chumBtn.querySelector('small').textContent = `떡밥 ${gear.owned.chum}`;
   }
   function chum() {
@@ -102,11 +102,11 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     fl = null;
     if (place.kind !== 'ice') { rodTip(tip); fl = { u: 0, dur: Math.min(1.5, 0.55 + Math.hypot(x - tip.x, z - tip.z) * 0.035), sx: tip.x, sy: tip.y, sz: tip.z, splash: false }; }
     if (place.kind === 'ice') {
-      setBtn(REEL_ICON, '감기'); setMsg('찌를 내렸어요. 입질이 오면 바로 누르세요! (누르고 있으면 찌가 올라와요)');
+      setBtn(REEL_ICON, '감기'); setMsg('입질이 오면 바로 누르세요!');
       powerBar.classList.add('vert'); powerBar.classList.remove('hidden'); setPower(depth / 100);
     }
-    else { setBtn(REEL_ICON, '릴링'); setMsg('가만히 두면 스테이 · 톡 누르면 짧게, 꾹 누르면 계속 감아요'); }
-    toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}로 던졌어요`, 1800);
+    else { setBtn(REEL_ICON, '릴링'); setMsg('톡 누르면 짧게, 꾹 누르면 계속 감아요'); }
+    toast(`🎣 ${METHODS[method].name}${bait ? ` · ${bait === 'icebait' ? '송어 미끼' : BAITS[bait].name}` : ''}로 던졌어요${place.kind === 'ice' ? ' · 누르고 있으면 찌가 올라와요' : ''}`, place.kind === 'ice' ? 2600 : 1800);
     return true;
   }
   // 버튼: 던지기 / 감기
@@ -141,7 +141,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     // 손맛: 잠깐 멈칫하고, 글자가 꽂히고, 물이 튀고, 큰 고기는 곧바로 차고 나간다
     hit.textContent = '히트!'; hit.classList.remove('hidden'); hit.classList.add('slam'); slamT = 0.6; freeze = 0.09; jolt = 0.45 + 0.55 * fight.s;
     reelSound?.hit(0.4 + 0.6 * fight.s); splash(tx, tz, 0.35 + 0.65 * fight.s);
-    gauge.classList.remove('hidden');
+    gauge.classList.remove('hidden'); powerBar.classList.add('hidden');
     shadow.visible = hunt?.left !== 0; shadow.scale.setScalar(0.5 + roll.cm / 40);
     setMsg('걸렸다! 꾹 눌러 감으세요!');
     setBtn(REEL_ICON, '회수', 'hot reeling'); vibrate([35, 40, 70]);
@@ -248,7 +248,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       const dist = Math.hypot(p.x - tx, p.z - tz);
       if (river) {
         const dm = Math.round(dist);
-        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어 ${dm}m · 쏘가리: ${getWhere()}` : `찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
+        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어 ${dm}m · ${getWhere()}` : `찌 ${dm}m · 스테이 또는 릴링`); }
         if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
       }
       const ph = castPhase(cast);

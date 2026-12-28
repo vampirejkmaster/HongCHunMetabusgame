@@ -84,7 +84,7 @@ export function createFestival(scene, createCharacter) {
   const gearSign = makeSign('매점', { w: 4.4, h: 1.3, bg: '#2f78c0' }); gearSign.position.set(0, 4.1, -0.1); iceShop.add(gearSign);
   const foodSign = makeSign('먹거리', { w: 4.4, h: 1.3, bg: '#d9534f' }); foodSign.position.set(0, 4.1, -0.1); foodShop.add(foodSign);
   for (const sh of [iceShop, foodShop]) for (const sx of [-2, 2]) sh.add(box(0.1, 1.5, 0.1, mat('#6e5232'), sx, 3.5, -0.8));   // 간판 받침대
-  addTag('🧊 낚시용품', -9, 5.2, -13); addTag('🍢 먹거리', 9, 5.2, -13);
+  addTag('🧊 낚시용품', -9, 5.2, -13).hut = iceShop; addTag('🍢 먹거리', 9, 5.2, -13).hut = foodShop;
   const shops = { ice: { x: FEST.cx - 9, z: FEST.cz - 11.2 }, food: { x: FEST.cx + 9, z: FEST.cz - 11.2 } };
 
   // 낚시꾼 NPC 10명: 모두 두꺼운 패딩을 입고 곁에 난로를 두고 앉아 있다.
@@ -129,7 +129,7 @@ export function createFestival(scene, createCharacter) {
   const free = (h) => h.npc < 0;
   let clock = 0;
   return {
-    root, holes, shops, npcs,
+    root, holes, shops, npcs, huts: [iceShop, foodShop],
     get ground() { return ice; },
     spawn: { x: FEST.cx, z: FEST.cz + 21 },
     walkable: (x, z) => x > FEST_BOUNDS.minX && x < FEST_BOUNDS.maxX && z > FEST_BOUNDS.minZ && z < FEST_BOUNDS.maxZ,
@@ -183,7 +183,7 @@ export function createFestival(scene, createCharacter) {
         const on = show && (!timed || t.until > clock) && Math.hypot(t.p.x - near.x, t.p.z - near.z) < (timed ? 26 : 45);
         if (t.el.textContent !== t.text) t.el.textContent = t.text;
         v.copy(t.p).project(camera);
-        const vis = on && t.text && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        const vis = on && t.text && t.hut?.visible !== false && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
         t.el.style.display = vis ? '' : 'none';
         if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
       }
