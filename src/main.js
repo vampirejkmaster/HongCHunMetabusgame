@@ -1323,7 +1323,7 @@ function enterGMarket() {
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.position.set(GM_SPAWN.x, 0, GM_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
-  camDist = 17; camPitch = 0.6; viewIndex = 1;
+  camDist = 22; camPitch = 0.42; viewIndex = 1;      // 도착하자마자 입구 간판·거래소·시세 안내가 한눈에 보이게
   armed.clear(); mp.setRoom(roomFor(area)); syncBazaar();
   showPlace('홍천 시장');
   document.getElementById('minimap-wrap').classList.add('hidden');

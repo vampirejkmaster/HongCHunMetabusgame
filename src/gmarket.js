@@ -1,5 +1,5 @@
 // 🛒 홍천 시장: 5일장이 서지 않는 날 🧺 장터 버튼이 데려가는 곳(x=2400). 모든 면 사람이 모이는 천장 없는 노천 시장이에요.
-// 골목 양쪽 가게(수산물·과일·정육…)에는 가게에 맞는 상품이 진열돼 있고, 남쪽 입구 앞 공터에는 거래소가 있어요.
+// 골목 양쪽 가게(수산물·과일·정육…)에는 가게에 맞는 상품이 진열돼 있고, 골목 어귀에는 입구 간판과 거래소·시세 안내가 있어요. 버스에서 내리는 공터 남쪽은 앞이 트이게 비워 둬요.
 // 거래소에서 물건을 내놓으면 공터에 그 사람의 좌판이 생겨요. 5일장 마당(bazaar.js)과 같은 거래 장부·창을 써요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
 import { makeMat, disposeModel } from './gfx.js';
@@ -50,20 +50,25 @@ export function createGMarket(scene, createCharacter) {
     });
   }
 
-  // 사무소(거래소): 공터 입구 왼쪽 컨테이너 부스
-  const ox = -9, oz = 34.5;
+  // 사무소(거래소): 골목 어귀 왼쪽 컨테이너 부스
+  const ox = -7.4, oz = 15;
   const office = new THREE.Group(); office.add(box(2.4, 2.4, 1.8, mat('#e8e2d0'), 0, 1.2, 0), box(2.6, 0.2, 2.0, mat('#3f7fbf'), 0, 2.5, 0), box(1.2, 0.8, 0.06, mat('#a9cbe0'), 0, 1.5, 0.92));
   office.position.set(ox, 0, oz); root.add(office); for (const m of office.children) m.userData.plain = true;      // 품질 '보통'·'높음'에서는 규칙으로 지은 건물(town-rules.js)이 대신 선다
-  tag('🛒 시장 거래소', new THREE.Vector3(ox, 3.5, oz));
+  tag('🛒 시장 거래소', new THREE.Vector3(ox, 3.5, oz)).far = true;
+  // 거래소 앞의 중년 장인. 가까이 가면 손을 흔들며 말을 건다
+  const master = createCharacter({ shirt: '#4a5a52', hat: false, hair: '#8f8a82', scale: 1.05, artisan: true }), MASTER = [ox + 1.65, oz + 0.8];
+  master.root.position.set(MASTER[0], 0, MASTER[1]); root.add(master.root);
+  const greet = tag('', new THREE.Vector3(MASTER[0], 2.6, MASTER[1]), 'tag speech talk');
 
-  // 시세 게시판과 안내원: 공터 입구 오른쪽
-  const board = buildPriceBoard(createCharacter, 'general', 4.2, 33); root.add(board.group);
-  tag('📋 시세 안내', board.tagPos).always = true;
+  // 시세 게시판과 안내원: 골목 어귀 오른쪽
+  const board = buildPriceBoard(createCharacter, 'general', 7.6, 14.6); root.add(board.group);
+  tag('📋 시세 안내', board.tagPos).far = true;
 
-  // 입구 아치 간판
-  for (const sx of [-1, 1]) root.add(box(0.3, 5.6, 0.3, mat('#b8453d'), sx * 5.6, 2.8, 37.5));
-  root.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5.6, 37.5), box(10, 0.9, 0.34, mat('#f4efe2'), 0, 5.6, 37.5));
-  const gate = tag('🛒 홍천 시장 · 오늘도 열렸어요', new THREE.Vector3(0, 6.6, 37.5)); gate.always = true;
+  // 입구 아치 간판: 골목이 시작되는 자리
+  const gz = 14;
+  for (const sx of [-1, 1]) root.add(box(0.3, 5.6, 0.3, mat('#b8453d'), sx * 5.6, 2.8, gz));
+  const beam = new THREE.Group(); beam.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5.6, gz), box(10, 0.9, 0.34, mat('#f4efe2'), 0, 5.6, gz)); root.add(beam);
+  const GATE = '🛒 홍천 시장 · 오늘도 열렸어요', gate = tag(GATE, new THREE.Vector3(0, 6.6, gz)); gate.far = true;
 
   // 공터 좌판 12곳: 거래소에서 물건을 내놓은 사람마다 하나씩 생기고, 다 팔리면 사라져요
   const vendors = [], sellers = [];
@@ -102,7 +107,11 @@ export function createGMarket(scene, createCharacter) {
     clock += dt;
     visitors(dt, { x: near.x - GMARKET.x, z: near.z - GMARKET.z });
     for (const ch of vendors) if (ch.root.visible) ch.update(dt, 0);
-    board.update(dt);
+    board.update(dt); master.update(dt, 0);
+    const lz = near.z - GMARKET.z; beam.visible = lz > gz || lz < gz - 9; gate.text = beam.visible ? GATE : '';      // 간판 바로 안쪽에 서면 카메라와 캐릭터 사이를 가리므로 잠깐 숨긴다
+    const close = Math.hypot(near.x - GMARKET.x - MASTER[0], near.z - GMARKET.z - MASTER[1]) < 6;
+    if (close && !greet.text) master.wave();
+    greet.text = close ? '어서 오시게. 내 눈은 못 속이지, 좋은 물건은 제값 쳐 주겠네!' : '';
     for (const s of shoppers) {
       const p = s.ch.root.position; p.z += s.dir * s.speed * dt;
       if (p.z > 33 || p.z < -19) { s.dir = -s.dir; p.z = Math.max(-19, Math.min(33, p.z)); }
@@ -136,7 +145,7 @@ export function createGMarket(scene, createCharacter) {
   function updateLabels(camera, show, near) {
     for (const t of tags) {
       const p = v.set(GMARKET.x + t.pos.x, t.pos.y, GMARKET.z + t.pos.z);
-      const dist = Math.hypot(p.x - near.x, p.z - near.z), wanted = show && dist < (t.always ? 16 : 14);
+      const dist = Math.hypot(p.x - near.x, p.z - near.z), wanted = show && dist < (t.far ? 26 : t.always ? 16 : 14);
       if (t.el.textContent !== t.text) t.el.textContent = t.text;
       p.project(camera);
       const vis = wanted && t.text && p.z < 1 && Math.abs(p.x) < 1.1 && Math.abs(p.y) < 1.1;
