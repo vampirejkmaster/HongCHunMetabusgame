@@ -219,7 +219,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       const dist = Math.hypot(p.x - tx, p.z - tz);
       if (river) {
         const dm = Math.round(dist);
-        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어까지 ${dm}m · 쏘가리는 ${getWhere()}` : `찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
+        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어 ${dm}m · 쏘가리: ${getWhere()}` : `찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
         if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
       }
       const ph = castPhase(cast);

@@ -75,8 +75,8 @@ export function createFishRiver(scene) {
     for (const sx of [-2.2, 2.2]) hut.add(box(0.12, 1.2, 0.12, mat('#6e5232'), sx, 3.05, 0.5));          // 간판 받침대
     hut.position.set(hx, 0, hz); g.add(hut);
     addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz);
-    // 물자리 이름표: 소·상목·여울·하목. 쏘가리를 가리지 않게 건너편 쪽에 단다
-    at.spots.filter((d, i) => d.zone === 'pool' || at.spots.findIndex((o) => o.zone === d.zone) === i).forEach((d) => addTag(ZONE[d.zone], d.x, 0.6, zc(d.x) - 0.45 * hwAt(d.x)));
+    // 물자리 이름표: 소·상목·여울·하목. 쏘가리를 가리지 않게 물가 쪽에 단다
+    at.spots.filter((d, i) => d.zone === 'pool' || at.spots.findIndex((o) => o.zone === d.zone) === i).forEach((d) => addTag(ZONE[d.zone], d.x - 3, 0.5, zc(d.x - 3) + 0.74 * hwAt(d.x - 3)));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
