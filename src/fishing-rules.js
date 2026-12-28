@@ -79,3 +79,6 @@ export function releaseInfo(now) {
   const HOUR = 3600000, inHour = now % HOUR;
   return { no: Math.floor(now / HOUR), active: inHour < RELEASE_MS, msLeft: Math.max(0, RELEASE_MS - inHour), msToNext: HOUR - inHour };
 }
+
+// 건물이 농부보다 카메라 쪽에 있나(반폭 half 만큼 여유). 그러면 낚시하는 동안 화면 앞을 가린다
+export const inFront = (cam, who, it, half = 2.5) => { const dx = who.x - cam.x, dz = who.z - cam.z, d = Math.hypot(dx, dz); return (it.x - cam.x) * dx + (it.z - cam.z) * dz < (d + half) * d; };

@@ -1,11 +1,13 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
 for (const id of fishIds()) assert(ITEMS[id]?.kind === 'fish' && ITEMS[id].live, `${id} 는 창고 카드(items.js)가 필요`);
+// 낚시하는 동안 치우는 매점: 농부보다 카메라 쪽이면(옆으로 비켜 있어도) 가린다. 농부 너머에 있으면 둔다
+{ const cam = { x: 0, z: 20 }, who = { x: 0, z: 0 }; assert(inFront(cam, who, { x: 0, z: 10 }) && inFront(cam, who, { x: -9, z: 8 }) && inFront(cam, who, { x: 0, z: 30 })); assert(!inFront(cam, who, { x: 0, z: -8 }) && !inFront(cam, who, { x: 9, z: -6 })); }
 // 시드 난수로 반복 시험
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const tally = (spot, method, bait, n = 4000) => { const r = seeded(7), c = {}; for (let i = 0; i < n; i++) { const x = rollCatch(spot, method, bait, r); c[x.id] = (c[x.id] || 0) + 1; assert(x.cm >= SPECIES[x.id].min && x.cm <= SPECIES[x.id].max); } return c; };

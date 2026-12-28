@@ -53,6 +53,7 @@ import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText } from './sogari-den-rules.js';
+import { inFront } from './fishing-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
@@ -141,7 +142,7 @@ const syncLights = () => { Object.assign(lightOn, lightsNow(lightPick, gameHourN
 const lights = createLights({ renderer, scene, camera, sun, hemi, on: lightOn });
 const lightUI = createLightUI(document.getElementById('light-body'), LIGHTS, lightOn, lightPick, () => { syncLights(); try { localStorage.setItem('hc.lights.v2', JSON.stringify(lightPick)); } catch {} });
 
-const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { document.getElementById('weather-pill').textContent = t; } });
+const weather = createWeather({ scene, camera, hemi, sun, onText: (t) => { const [clock, ...rest] = t.split(' · '), more = document.createElement('span'); more.textContent = rest.map((r) => ` · ${r}`).join(''); document.getElementById('weather-pill').replaceChildren(clock, more); } });      // 낚시하는 동안에는 시계만 남긴다
 const world = buildWorld(scene);
 const hc = createHongcheon(scene);
 const cl = createChulleong(scene);
@@ -1121,6 +1122,13 @@ function leaveWater() {
   for (let i = 0; i < 80 && fr.inWater(p.x, p.z, 0.6); i++) p.z += sgn * 0.3;
   return true;
 }
+// 낚시 집중 화면: 줄을 던져서 잡은 장면이 끝날 때까지 낚시와 상관없는 버튼과 글, 화면 앞을 가리는 매점을 치운다(style.css 의 .fish-focus)
+const hutAt = new THREE.Vector3();
+function syncFishFocus() {
+  const on = playing && (fishing.active || !!catchShow);
+  document.body.classList.toggle('fish-focus', on);
+  for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
+}
 const wearBtn = document.getElementById('fish-wear');
 function syncWear() {
   const show = playing && area === 'fishing' && gear.owned.waders > 0 && !sheetName;
@@ -1774,7 +1782,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); player.fish(fishing.pull); player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); syncFishFocus(); player.fish(fishing.pull); player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게

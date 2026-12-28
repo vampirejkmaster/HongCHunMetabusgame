@@ -50,9 +50,9 @@ export function createFishRiver(scene) {
     tags.forEach((t) => t.el.remove()); tags = [];
     content = null;
   }
-  function addTag(text, lx, y, lz) {
+  function addTag(text, lx, y, lz, hut) {
     const el = document.createElement('div'); el.className = 'tag sign'; el.textContent = text; el.style.display = 'none'; labelsEl.appendChild(el);
-    tags.push({ el, p: new THREE.Vector3(FR.cx + lx, y, FR.cz + lz) });
+    tags.push({ el, p: new THREE.Vector3(FR.cx + lx, y, FR.cz + lz), hut });
   }
 
   // detail: 그래픽 품질에 맞춘 세밀함. 0 이면 간단한 그림
@@ -73,14 +73,14 @@ export function createFishRiver(scene) {
     hut.add(box(1.8, 0.8, 0.6, detail ? kit.plank : mat('#9a7448'), 0, 0.4, 2.1));      // 계산대
     const sign = makeSign('민물전문낚시점', { w: 5, h: 1.2, bg: '#2f6f4f' }); sign.position.set(0, 3.6, 0.5); hut.add(sign);
     for (const sx of [-2.2, 2.2]) hut.add(box(0.12, 1.2, 0.12, mat('#6e5232'), sx, 3.05, 0.5));          // 간판 받침대
-    hut.position.set(hx, 0, hz); g.add(hut);
-    addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz);
+    hut.position.set(hx, 0, hz); g.add(hut); huts = [hut];
+    addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz, hut);
     // 물자리 이름표: 소·상목·여울·하목. 쏘가리를 가리지 않게 물가 쪽에 단다
     at.spots.filter((d, i) => d.zone === 'pool' || at.spots.findIndex((o) => o.zone === d.zone) === i).forEach((d) => addTag(ZONE[d.zone], d.x - 3, 0.5, zc(d.x - 3) + 0.74 * hwAt(d.x - 3)));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
-  let spots = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
+  let huts = [], spots = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
   // 띠 모양: 물가 선을 따라 z 가 from(x) 에서 to(x) 까지
   function strip(from, to, y) {
     const N = 120, pos = [], uv = [], idx = [];
@@ -125,6 +125,7 @@ export function createFishRiver(scene) {
   const v = new THREE.Vector3();
   return {
     root, show, inWater,
+    get huts() { return huts; },
     get reach() { return reach; }, get name() { return R.name; },
     get shop() { return shop; }, get spawn() { return spawn; }, get spots() { return spots; },
     get ground() { return content?.children.find((c) => c.userData.ground); },
@@ -140,7 +141,7 @@ export function createFishRiver(scene) {
     updateLabels(camera, show) {
       for (const t of tags) {
         v.copy(t.p).project(camera);
-        const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        const vis = show && t.hut?.visible !== false && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
         t.el.style.display = vis ? '' : 'none';
         if (vis) t.el.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
       }
