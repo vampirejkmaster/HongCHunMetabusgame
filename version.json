@@ -1,5 +1,5 @@
 {
- "version": "2e74c5e4b7",
+ "version": "755a59a7cc",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -20,6 +20,7 @@
   "src/farm-rules.js",
   "src/farm.js",
   "src/farmer.js",
+  "src/fest-market.js",
   "src/festival.js",
   "src/fish-card.js",
   "src/fish-data.js",
