@@ -32,7 +32,7 @@ const HTML = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta n
 main{max-width:720px;margin:0 auto;padding:20px 16px 48px}h1{font-size:21px;margin:0 0 16px}h2{font-size:17px;margin:28px 0 8px}
 .hidden{display:none!important}label{display:block;font-weight:700;margin-bottom:6px}input,button{font:inherit;min-height:46px;border-radius:12px;padding:8px 14px}
 input{width:100%;border:2px solid #a98d62;background:#fff}button{border:0;background:#3f7f3a;color:#fff;font-weight:700;cursor:pointer}form button{width:100%;margin-top:10px}
-:is(button,input,a):focus-visible{outline:3px solid #2f7d8a;outline-offset:2px}#msg{min-height:24px;color:#a32e26;font-weight:700}
+:is(button,input,a):focus-visible{outline:3px solid #2f7d8a;outline-offset:2px}#msg:empty{margin:0}#msg{color:#a32e26;font-weight:700}
 .big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.big div{background:#fffaf0;border-radius:14px;padding:12px 8px;text-align:center}.big b{display:block;font-size:28px;line-height:1.2}.big span{font-size:14px;color:#5e5847}
 .wide{overflow-x:auto;background:#fffaf0;border-radius:14px}table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid #e6dfcc}th{font-size:13px;color:#5e5847}th:first-child,td:first-child{text-align:left}
 td button{min-height:36px;padding:4px 10px;background:#e8e1cc;color:#2f2a20}td button[aria-pressed=true]{background:#2f7d8a;color:#fff}small,.note{font-size:14px;color:#5e5847}.top{display:flex;justify-content:space-between;align-items:center;gap:8px}.top h1{margin:0}a{color:#1f5f6a}

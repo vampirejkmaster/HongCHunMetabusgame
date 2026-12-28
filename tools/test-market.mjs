@@ -160,7 +160,8 @@ assert.deepEqual([[99, 0], [20, 90], [20, 190], [99, 150], [10, 300]].map(([q, s
   m.onMessage({ t: 'mk-res', rid: op.rid, ok: false, msg: '내놓을 수 없는 물건이에요' });
   assert.equal(warehouse(farm)[0].qty, 10, '거절되면 돌려받는다');
   // 새로고침: pending 이 저장돼 있다가 다시 접속하면 같은 rid 로 다시 보낸다
-  const m2 = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
+  let sales = 0;
+  const m2 = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onSold: () => { sales++; }, onChange() {} });
   m2.setVenue('general');
   m2.restore(snap); sent.length = 0; m2.sync();
   await new Promise((r) => setTimeout(r, 50));
@@ -176,7 +177,7 @@ assert.deepEqual([[99, 0], [20, 90], [20, 190], [99, 150], [10, 300]].map(([q, s
   assert.equal(m2.buy('x1', 1).ok, true); m2.onMessage({ t: 'mk-res', rid: m2.pending.at(-1).rid, ok: false, msg: '이미 팔린 물건이에요' });
   assert.equal(wallet.points, 30, '못 사면 포인트 환불');
   // 우편: 같은 우편은 한 번만
-  m2.onMessage({ t: 'mk-mail', mail: [{ id: 'm1', pts: 24, text: '팔렸어요' }] }); m2.onMessage({ t: 'mk-mail', mail: [{ id: 'm1', pts: 24, text: '팔렸어요' }] });
+  m2.onMessage({ t: 'mk-mail', mail: [{ id: 'm1', pts: 24, text: '팔렸어요' }] }); m2.onMessage({ t: 'mk-mail', mail: [{ id: 'm1', pts: 24, text: '팔렸어요' }] }); assert.equal(sales, 1, '같은 우편은 한 번만 판매로 센다');
   assert.equal(wallet.points, 54);
   // 닫힌 시간·연결 안 됨
   room = 'hongcheon'; assert.equal(m2.list('potato', 2, 1, 10).ok, false);
