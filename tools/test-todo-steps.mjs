@@ -1,6 +1,6 @@
 // node tools/test-todo-steps.mjs : 다음 할 일 따라 하기의 순서 (팔기, 송어 잡기)와 처음 배우는 낚시
 import assert from 'node:assert/strict';
-import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL } from '../src/todo-steps.js';
+import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL, landStep, LAND_TOTAL } from '../src/todo-steps.js';
 import { createFight, stepFight } from '../src/fishing-rules.js';
 
 const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kind, kind); assert.ok(s.n >= 1 && s.n <= total); if (['el', 'hold'].includes(kind)) assert.ok(s.sel); return s; };
@@ -27,6 +27,15 @@ const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kin
   c.seated = true; on('cast', 'el'); c.charging = true; on('drop', 'hold'); c.charging = false;
   c.fish = 'wait'; on('wait', 'watch'); c.fish = 'bite'; on('bite', 'hold'); c.fish = 'fight'; assert.match(on('fight', 'hold').text, /꾹/); c.surge = true; assert.match(on('fight', 'hold').text, /떼요/);
   c.fish = 'idle'; c.show = true; assert.equal(troutStep(c), null); c.show = false; c.card = true; on('keep', 'el'); c.card = false; c.kept = true; on('done', 'done');
+}
+{ // 밭 사기
+  const c = { playing: true, area: 'duchon', canBuy: true, tab: 'board', qty: 1, cost: 100, points: 150, more: 10 }, ack = new Set();
+  const on = (id, kind) => is(landStep(c, ack), id, kind, LAND_TOTAL);
+  c.moving = true; on('estate-walk', 'wait'); c.moving = false; on('estate', 'spot'); c.sheet = 'estate'; on('land-tab', 'el'); c.tab = 'buy';
+  assert.ok(on('shape', 'el').next); ack.add('shape'); assert.ok(on('count', 'el').next); ack.add('count'); on('land-buy', 'el');
+  c.qty = 2; c.cost = 300; assert.equal(on('count', 'el').next, false, '모자라면 줄이게 한다'); c.qty = 1; c.cost = 100; on('land-buy', 'el');
+  c.bought = true; c.canBuy = false; on('estate-close', 'el'); c.sheet = null; on('farm', 'el'); c.area = 'myfarm'; on('newplot', 'spot'); c.near = true; on('done', 'done');
+  c.bought = false; assert.equal(landStep(c, ack).kind, 'quit'); c.riding = true; assert.equal(landStep(c, ack), null);
 }
 // 처음 배우는 한 판: 계속 감기만 해도, 계속 놓고만 있어도 끊기거나 빠지지 않는다. 보통 판은 그대로다
 const run = (reeling, easy) => { const f = createFight(0.9, () => 0.5, easy); for (let i = 0; i < 60 * 60 && f.status === 'fight'; i++) stepFight(f, 1 / 60, reeling); return f.status; };
