@@ -9,7 +9,7 @@ import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
 
-export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold }) {
+export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold, onListed }) {
   let pending = [];      // { rid, t:'mk-list'|'mk-buy'|'mk-cancel', ... }
   let seen = [];         // 이미 정산한 우편 번호 (같은 우편을 두 번 받지 않게)
   let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], sold = {}, venue = 'fair';
@@ -162,7 +162,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       return;
     }
     if (op.t === 'mk-list') {
-      if (!d.ok) { farm.giveItem(op.id, op.grade, op.qty); notify(`🧺 ${d.msg}`); } else notify(`🧺 ${ITEMS[op.id].name} ${op.qty}개를 장터에 내놓았어요`);
+      if (!d.ok) { farm.giveItem(op.id, op.grade, op.qty); notify(`🧺 ${d.msg}`); } else { notify(`🧺 ${ITEMS[op.id].name} ${op.qty}개를 장터에 내놓았어요`); onListed?.(ITEMS[op.id].kind); }
     } else if (op.t === 'mk-buy') {
       if (d.ok && d.got) {
         farm.giveItem(d.got.id, d.got.grade, d.got.qty);
@@ -179,7 +179,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       if (!ack.includes(m.id)) ack.push(m.id);
       if (seen.includes(m.id) || !Number.isInteger(m.pts) || m.pts < 0) continue;
       seen.push(m.id); if (seen.length > 60) seen.shift();
-      wallet.points += m.pts; if (m.pts) onSold?.();
+      wallet.points += m.pts; if (m.pts) onSold?.(String(m.text ?? ''));
       notify(typeof m.text === 'string' ? m.text.slice(0, 80) : `🧺 +${m.pts}P`);
       onChange();
     }

@@ -3,7 +3,7 @@ import { nextStep, QUEST_TOTAL } from './tutorial-steps.js';
 
 const GAME_KEYS = /^(Arrow|Key[WASD]$)/;
 const PAD = 6;
-// state(): 지금 상태 · place(go): 그 자리의 화면 좌표 [x, y] · go(name): 그곳으로 가기 · onEnd(done): 끝났을 때
+// state(): 지금 상태 · place(go): 그 자리의 화면 좌표 [x, y] · go(name): 그곳으로 가기 · onEnd(done, sell): 끝났을 때. sell 은 팔러 가기를 골랐는지
 export function createTutorial({ state, place, go, onEnd }) {
   const root = document.createElement('div');
   root.id = 'quest'; root.className = 'hidden';
@@ -11,12 +11,13 @@ export function createTutorial({ state, place, go, onEnd }) {
     + '<button type="button" class="q-spot">👆 여기를 누르세요</button>'
     + '<div class="q-say" role="status"><small></small><p></p></div>'
     + '<div class="q-done" role="dialog" aria-modal="true" aria-labelledby="q-done-title"><h2 id="q-done-title">🎉 첫 수확 성공!</h2><p>이제 홍천 농부가 되셨어요.</p>'
-    + '<ul><li>📦 <b>창고</b>에서 거둔 작물을 볼 수 있어요</li><li>🧺 <b>장터</b>에서 작물을 팔아 포인트를 벌어요</li><li>🌱 남은 씨앗을 심어 땅을 기름지게 키워 보세요</li></ul>'
-    + '<button type="button" class="intro-go">자유롭게 시작하기</button></div>';
+    + '<p class="q-goal"><b>이제 할 일</b>심고, 팔고, 낚고, 걸으며<br>홍천에서 해 볼 일 7가지를 채워 보세요!</p>'
+    + '<p class="q-tip">화면 왼쪽 위 <b>다음 할 일</b>을 누르면 그곳으로 데려다줘요.</p>'
+    + '<button type="button" class="intro-go">🧺 첫 수확물 팔러 가기</button><button type="button" class="q-later">혼자 둘러볼게요</button></div>';
   document.body.appendChild(root);
   const shades = [...root.querySelectorAll('.q-shade')], ring = root.querySelector('.q-ring'), spotBtn = root.querySelector('.q-spot');
   const say = root.querySelector('.q-say'), sayN = say.querySelector('small'), sayT = say.querySelector('p');
-  const done = root.querySelector('.q-done'), doneBtn = done.querySelector('button');
+  const done = root.querySelector('.q-done'), [doneBtn, laterBtn] = done.querySelectorAll('button');
   let on = false, step = null, open = [];          // open: 지금 누를 수 있는 요소들
 
   const focusables = () => open.flatMap((e) => (e.matches('button') ? [e] : [...e.querySelectorAll('button')])).filter((b) => !b.disabled);
@@ -40,7 +41,7 @@ export function createTutorial({ state, place, go, onEnd }) {
   function enter(s) {
     sayN.textContent = `📜 첫 퀘스트 ${s.n}/${QUEST_TOTAL}`;
     root.dataset.kind = s.kind;
-    if (s.kind === 'done') { open = [doneBtn]; doneBtn.focus(); }
+    if (s.kind === 'done') { open = [doneBtn, laterBtn]; doneBtn.focus(); }
     else if (s.kind === 'spot') { open = [spotBtn]; spotBtn.focus({ preventScroll: true }); }
     else open = [];
   }
@@ -84,12 +85,13 @@ export function createTutorial({ state, place, go, onEnd }) {
     e.stopImmediatePropagation();
   }
   spotBtn.addEventListener('click', () => { if (step?.kind === 'spot') go(step.go); });
-  doneBtn.addEventListener('click', () => end(true));
-  function end(finished) {
+  doneBtn.addEventListener('click', () => end(true, true));
+  laterBtn.addEventListener('click', () => end(true));
+  function end(finished, sell) {
     if (!on) return;
     on = false; step = null; open = [];
     root.classList.add('hidden'); removeEventListener('keydown', onKey, true);
-    onEnd(finished);
+    onEnd(finished, sell);
   }
   return {
     get on() { return on; },

@@ -74,5 +74,5 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
     else if (d.cancel) say(market.cancel(d.cancel));
     render();
   });
-  return { render };
+  return { render, openSell() { tab = 'sell'; } };
 }
