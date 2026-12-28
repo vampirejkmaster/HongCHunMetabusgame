@@ -13,9 +13,9 @@ export function eatPose(kind, t) {
   return { lift: t >= EAT_SEC.chicken ? 0 : ramp(0, 0.3, p) * (1 - ramp(0.68, 0.98, p)), sip: 0 };
 }
 
-// opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기)
+// opts: shirt(윗옷 색), hat(밀짚모자 쓰기, 기본 true), hair(머리카락 색, 없으면 안 그림), beard(수염 색), scale(몸 크기), artisan(헌팅캡·돋보기안경·콧수염·가죽 앞치마·장부)
 export function createCharacter(opts = {}) {
-  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null, suit = false, longHair = false } = opts;
+  const { shirt = '#d9774a', hat = true, hair = null, beard = null, scale = 1, padded = false, hood = null, suit = false, longHair = false, artisan = false } = opts;
   const root = new THREE.Group();   // 위치·방향
   const body = new THREE.Group();   // 걸을 때 통통 튀는 부분
   root.add(body);
@@ -121,6 +121,23 @@ export function createCharacter(opts = {}) {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), mat(beard));
     b.position.set(0, 1.4, 0.2); b.scale.set(1, 0.9, 0.6);
     top.add(b);
+  }
+
+  if (artisan) {   // 거래소 장인: 오래 일한 중년 상인
+    const part = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, mat(color)); m.position.set(x, y, z); top.add(m); return m; };
+    const leather = '#7a4b2a', gray = '#8f8a82';
+    part(new THREE.CylinderGeometry(0.375, 0.39, 0.62, 12, 1, true, -1.15, 2.3), leather, 0, 0.88, 0).material.side = THREE.DoubleSide;      // 앞치마
+    part(new THREE.BoxGeometry(0.26, 0.13, 0.03), '#5f3a20', 0, 0.8, 0.385);                                                             // 앞주머니
+    for (const s of [-1, 1]) {
+      part(new THREE.BoxGeometry(0.05, 0.26, 0.04), leather, s * 0.2, 1.26, 0.26).rotation.x = -0.5;                                     // 어깨끈
+      part(new THREE.TorusGeometry(0.075, 0.013, 6, 16), '#c9a24a', s * 0.11, 1.65, 0.325);                                             // 금테 돋보기안경
+      const m = part(new THREE.CapsuleGeometry(0.035, 0.1, 3, 6), gray, s * 0.065, 1.53, 0.31); m.rotation.z = s * 1.25;                 // 콧수염
+      part(new THREE.SphereGeometry(0.07, 8, 6), gray, s * 0.3, 1.62, 0.05).scale.set(0.5, 1.3, 1);                                      // 희끗한 옆머리
+    }
+    part(new THREE.BoxGeometry(0.08, 0.013, 0.013), '#c9a24a', 0, 1.66, 0.335);
+    part(new THREE.SphereGeometry(0.37, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), '#5a4a3a', 0, 1.77, -0.01).scale.y = 0.55;             // 헌팅캡
+    part(new THREE.CylinderGeometry(0.27, 0.27, 0.035, 14), '#4a3c2e', 0, 1.78, 0.2);
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.22), mat('#8f2f2b')); book.position.set(-0.05, -0.36, 0.06); arms[0].add(book);      // 옆구리에 낀 장부
   }
 
   // 웨이더(가슴까지 오는 방수 바지): 입으면 다리·가슴에 올리브색 덧옷이 보여요

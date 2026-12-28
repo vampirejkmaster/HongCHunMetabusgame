@@ -7,7 +7,7 @@ import { solidsOf } from '../src/solids.js';
 const WANT = {
   school: { at: ['duchon', -5, 11.3], door: [0, 1.86], wall: 1.7, top: 4.9 }, coop: { at: ['duchon', 27, 14], door: [2.3, 2], wall: 2, top: 3.5 },
   terminal: { at: ['duchon', 27, 21], door: [0.9, 1.9], wall: 1.5, top: 3.8 }, chicken: { at: ['duchon', 22, 3.2], door: [0.3, 2.2], wall: 2.3, top: 4.8 }, office: { at: ['hongcheon', 400, -6], door: [0, 2.3], wall: 4, top: 8.3 },
-  estate: { at: ['duchon', 27, 33], door: [1.9, 2.15], wall: 1.8, top: 4.6 }, bzoffice: { at: ['bazaar', 1991, 31], door: [-0.7, 1.6], wall: 1.1, top: 3.3 }, gmoffice: { at: ['gmarket', 2391, 34.5], door: [0.74, 1.76], wall: 0.9, top: 3 },
+  estate: { at: ['duchon', 27, 33], door: [1.9, 2.15], wall: 1.8, top: 4.6 }, bzoffice: { at: ['bazaar', 1991, 31], door: [-0.7, 1.6], wall: 1.1, top: 3.3 }, gmoffice: { at: ['gmarket', 2392.6, 15], door: [0.74, 1.76], wall: 0.9, top: 3 },
 };
 assert.deepEqual(Object.keys(TOWN).sort(), Object.keys(WANT).sort());
 for (const [id, { at: [area, x, z], door, wall, top }] of Object.entries(WANT)) {

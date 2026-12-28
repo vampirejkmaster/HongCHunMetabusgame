@@ -17,7 +17,8 @@ export function around(id) {
   const rand = random(id.length * 13 + 5), { walk, size } = LAND[id], trees = [], tufts = [];
   for (let i = 0; i < 4000 && trees.length < 90; i++) { const x = (rand() - 0.5) * 120, z = 12 + (rand() - 0.5) * 120, e = out(walk, x, z); if (e < 10 || e > 34 || Math.abs(z) > size[1] / 2 - 4 || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 3.4)) continue; trees.push({ x, z, k: 1 + rand(), r: rand() * 6, round: rand() < 0.45 }); }
   for (let i = 0; i < 6000 && tufts.length < 260; i++) { const x = (rand() - 0.5) * 80, z = 12 + (rand() - 0.5) * 90, g = grassAt(id, x, z); if (g < 0.5 || out(walk, x, z) > 9) continue; tufts.push({ x, z, h: 0.16 + rand() * 0.24, r: rand() * 6 }); }
-  return { trees, tufts };
+  const clear = (t) => id !== 'gmarket' || Math.abs(t.x) > 18 || t.z < 0 || t.z > 58;      // 시장 남쪽 끝에 서면 카메라가 z 53 까지 물러난다. 그 자리의 나무만 뺀다
+  return { trees: trees.filter(clear), tufts };
 }
 // 줄무늬 천막 천: 가로 w, 뒤(높은 쪽) [y, z] 에서 앞(낮은 쪽) [y, z] 으로 늘어지고, 앞에는 물결 모양 자락이 달린다 → { pos, tone(줄무늬 0·1), index }
 export function awning({ w, back, front, stripes = 7 }) {
