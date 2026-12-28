@@ -17,7 +17,7 @@ const away = (s) => 0.14 + 0.1 * s;                                         // �
 export function createFight(strength, rand = Math.random) {
   const s = Math.min(1, Math.max(0, strength));
   return {
-    s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.35, status: 'fight', t: 0, slack: 0,
+    s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.4, status: 'fight', t: 0, slack: 0,
     surgeLeft: kickSec(s), nextSurge: 1.2 + rand() * 0.8, surge: s > 0.3 ? 0.45 + 0.5 * s : 0, rand, over: 0,
     rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
