@@ -20,13 +20,20 @@ export function getUserId() {
   }
   return id;
 }
-export function createSave(id) {
+// 창을 두 개 켜면 옛 창이 자기 기록으로 덮어써서 새 창에서 얻은 것이 사라진다. 나중에 연 창만 저장하고, 옛 창은 onTaken 으로 알린다
+export const TAB_KEY = 'hc.tab';
+export function createSave(id, onTaken = () => {}) {
+  const tab = newId();
+  try { localStorage.setItem(TAB_KEY, tab); } catch {}
+  const mine = () => { try { return (localStorage.getItem(TAB_KEY) ?? tab) === tab; } catch { return true; } };
   const key = `hc.save.v${SAVE_VERSION}.${id}`;
   let data = {};
   try { const d = JSON.parse(localStorage.getItem(key) || '{}'); if (d && typeof d === 'object') data = d; } catch {}
   return {
     data,
+    check() { if (!mine()) onTaken(); },
     write(patch) {
+      if (!mine()) { onTaken(); return; }
       Object.assign(data, patch);
       try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* 저장 공간이 없으면 그냥 넘어감 */ }
     },

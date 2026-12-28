@@ -79,7 +79,7 @@ import { createTodo } from './todo.js';
 import { TODOS, TODO_REWARD, doneNow, donePast, cleanTodo, nextTodo } from './todo-rules.js';
 import { ITEMS } from './items.js';
 import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL } from './todo-steps.js';
-import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
+import { createSave, TAB_KEY, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
 import { createResidence, BLOCK_MSG, TRANSFER_COST, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
 import { createTickets, createTicketUI } from './tickets.js';
@@ -158,7 +158,8 @@ const FLAT_AREAS = ['hongcheon', 'chulleong', 'fishing', 'festival', 'bazaar', '
 const HILLY = { yongso: YONGSO, saldun: SALDUN, garyeong: GARYEONG, sutasa: SUTASA, sambong: SAMBONG, garisan: GARISAN, geumhak: GEUMHAK, palbong: PALBONG };      // 땅이 평평하지 않은 9경
 const groundH = (x, z) => (HILLY[area] ? HILLY[area].ground(x - HILLY[area].at.x, z - HILLY[area].at.z) : FLAT_AREAS.includes(area) ? 0 : heightAt(x, z));
 const resetNotice = hadOldVersion();                    // 옛 버전 저장이 남아 있으면(=이번에 초기화됨) 안내를 한 번 보여 줘요
-const save = createSave(getUserId());                 // 내 농장 기록은 아이디별로 이 브라우저에 저장
+const save = createSave(getUserId(), () => location.replace('paused.html'));      // 내 농장 기록은 아이디별로 이 브라우저에 저장. 다른 창에서 게임을 열면 이 창은 멈춘다
+addEventListener('storage', (e) => { if (e.key === TAB_KEY) save.check(); });
 const residence = createResidence(save);                // 입주한 면과 캐릭터(첫 접속 때 군청 ③ 창구에서 고름)
 const player = createFarmer(residence.who);
 scene.add(player.root);
@@ -1249,6 +1250,7 @@ const fishing = createFishing({
 let pendingCard = null;
 // 잡은 물고기를 들어 보이는 장면(3D 모형이 있는 어종만). 카드는 끝날 때 한 번만 나온다
 function landFish(r) {
+  if (!r.gold) { farm.giveItem(r.id, r.grade, 1); saveAll(); }      // 잡자마자 창고에 넣는다. 카드가 뜬 채 나가도 사라지지 않게
   if (sitting) player.sit(false);      // 얼음 구멍 앞에서는 잠깐 일어나 들어 보이고, 끝나면 다시 앉는다
   player.fish('catch'); const show = startFishShow(player, r, strengthOf(r.id, r.cm));
   if (!show) { if (sitting) player.sit(true); showCatch(r); return; }
@@ -1289,21 +1291,33 @@ function showCatch(r) {
   document.getElementById('catch-keep').classList.toggle('hidden', r.gold);
   document.getElementById('catch-release').classList.toggle('hidden', r.gold);
   document.getElementById('catch-close').classList.toggle('hidden', !r.gold);
+  askRelease(false);
   if (rec.isNew) rec.save();
   refreshBest(); catchCard.classList.remove('hidden');
   saveAllSoon();
 }
+// 놓아주기는 한 번 더 묻는다. 낚시 버튼과 겹치는 오른쪽에는 '아니요'를 두어, 감던 손으로 계속 두드려도 물고기가 남는다
+let asking = false;
+function askRelease(on) {
+  asking = on;
+  document.getElementById('catch-keep').textContent = on ? '네, 놓아줄게요' : '📦 창고에 넣기';
+  document.getElementById('catch-release').textContent = on ? '아니요, 넣을래요' : '🐟 놓아주기';
+  document.getElementById('catch-save').style.visibility = on ? 'hidden' : '';      // 자리는 남겨 둔다. 두 버튼이 움직이면 이어서 두드린 손이 다른 버튼을 누른다
+  const note = document.getElementById('catch-note');
+  note.style.height = on ? `${note.offsetHeight}px` : '';
+  if (on) note.innerHTML = '<div><b>정말 놓아줄까요?</b></div><div>놓아주면 창고에서 빠지고 팔 수 없어요</div>';
+}
 function closeCatch(keep) {
   if (pendingCard && !pendingCard.taken) {
     const { r } = pendingCard;
-    if (keep) { farm.giveItem(r.id, r.grade, 1); toast(`📦 ${SPECIES[r.id].name} 1마리를 창고에 넣었어요`, 2000); }
-    else toast('🐟 놓아줬어요. 또 만나요!', 1800);
+    if (keep) toast(`📦 ${SPECIES[r.id].name} 1마리를 창고에 넣었어요`, 2000);
+    else if (farm.takeItem(r.id, r.grade, 1)) toast('🐟 놓아줬어요. 또 만나요!', 1800);
   }
   if (lesson) lesson.kept = true;
   pendingCard = null; catchCard.classList.add('hidden'); saveAllSoon();
 }
-document.getElementById('catch-keep').addEventListener('click', () => closeCatch(true));
-document.getElementById('catch-release').addEventListener('click', () => closeCatch(false));
+document.getElementById('catch-keep').addEventListener('click', () => closeCatch(!asking));
+document.getElementById('catch-release').addEventListener('click', () => { if (asking) closeCatch(true); else askRelease(true); });
 document.getElementById('catch-close').addEventListener('click', () => closeCatch(true));
 document.getElementById('catch-save').addEventListener('click', async () => {
   if (!pendingCard) return;

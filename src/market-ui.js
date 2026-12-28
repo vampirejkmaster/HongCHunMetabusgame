@@ -45,7 +45,7 @@ export function createMarketUI(market, wallet, bodyEl, toast) {
     } else {
       html += `<div class="sell-form">
         <p class="hint">창고에서 내놓을 물건</p>
-        <div class="tabs">${stock.length ? stock.map((e) => `<button data-pick="${e.id}|${e.grade}" data-kind="${ITEMS[e.id].kind}" class="${pick && pick.id === e.id && pick.grade === e.grade ? 'on' : ''}">${ITEMS[e.id].emoji}${gradeName(e.grade)} ${e.qty}</button>`).join('') : '<span class="hint">창고에 팔 물건이 없어요</span>'}</div>
+        <div class="tabs stock">${stock.length ? stock.map((e) => `<button data-pick="${e.id}|${e.grade}" data-kind="${ITEMS[e.id].kind}" class="${pick && pick.id === e.id && pick.grade === e.grade ? 'on' : ''}">${ITEMS[e.id].emoji} ${ITEMS[e.id].name}<small>${gradeName(e.grade)} · ${e.qty}${ITEMS[e.id].kind === 'fish' ? '마리' : '개'}</small></button>`).join('') : '<span class="hint">창고에 팔 물건이 없어요</span>'}</div>
         ${pick ? `<p class="hint">${venue === 'fair' ? '5일장 시세' : '일반 시장 시세'} <b>${merchantPrice(pick.id, pick.grade, venue)}P</b> · ${ITEMS[pick.id].name} ${gradeName(pick.grade)} (떠돌이 상인은 이 값까지만 사 가요${ITEMS[pick.id].kind === 'crop' ? '. 품질이 좋을수록 값이 올라요' : ''})</p>
         <div class="srow qty"><span>개수</span><button data-q="-10" aria-label="10개 빼기">−10</button><button data-q="-1" aria-label="1개 빼기">−</button><b>${qty}</b><button data-q="1" aria-label="1개 더하기">＋</button><button data-q="10" aria-label="10개 더하기">＋10</button></div>
         <div class="srow price"><span>개당 가격</span><button data-p="-1">−</button><b>${price}P</b><button data-p="1">＋</button></div>
