@@ -25,6 +25,8 @@ c.riding = true; assert.equal(step(), null); c.riding = false;
 c.area = 'duchon'; c.sheet = null; is('coop', 'spot');
 c.sheet = 'coop'; is('tab', 'el'); c.tab = 'fert';
 is('buy-compost', 'el'); f.items.compost++; is('buy-mulch', 'el'); f.items.mulch++;
+is('tab', 'el'); c.tab = 'tool'; is('look-tool', 'el'); c.look = 'hoe'; is('buy-tool', 'el'); f.items.hoe++; c.look = null;
+is('look-sprinkler', 'el'); c.look = 'sprinkler'; c.sprinklerSeen = true; is('sprinkler-read', 'el'); c.look = null;
 is('coop-close', 'el'); c.sheet = null; is('farm', 'el');
 c.area = 'myfarm'; is('plot', 'spot'); c.near = true;
 is('till', 'el'); c.busy = true; is('tilling', 'wait'); c.busy = false; R.till(f, 0, now);
@@ -48,4 +50,7 @@ assert.equal(nextStep({ ...base, area: 'gunchung', sheet: 'gunchung', phase: 'pi
 assert.equal(nextStep({ ...base, playing: false }), null);
 assert.equal(needOf('mulched', { compost: 0, mulch: 0 }, { corn: 0 }).id, 'seed:corn');
 assert.equal(needOf('growing', { compost: 0, mulch: 0 }, { corn: 0 }), null);
+const full = { compost: 1, mulch: 1, hoe: 0, fork: 0, shovel: 0 };
+assert.equal(needOf('wild', full, { corn: 5 }).id, 'tool'); assert.equal(needOf('wild', full, { corn: 5 }, false), null);      // 농기구는 살 수 있을 때만 권하고 막지 않는다
+assert.equal(needOf('cleared', full, { corn: 5 }), null); assert.equal(needOf('wild', { ...full, shovel: 1 }, { corn: 5 }), null);
 console.log('tutorial ok');

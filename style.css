@@ -204,7 +204,15 @@ html, body {
 .trow { display: flex; align-items: center; gap: 10px; background: var(--cream-dim); border-radius: 16px; padding: 8px 10px; margin-top: 6px; }
 .trow .emoji { font-size: 26px; }
 .shop-pic { flex: none; width: 60px; text-align: center; font-size: 34px; }
-.shop-pic img { display: block; }
+.tool-look { background: var(--cream-dim); border-radius: 16px; padding: 10px 14px 12px; margin-top: 6px; text-align: center; word-break: keep-all; }
+.tool-look .shop-pic { display: inline-block; }
+.tool-look h3 { margin: 4px 0; font-size: 17px; }
+.tool-look em { background: var(--green); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-style: normal; }
+.tool-look p { margin: 4px 0 6px; font-size: 14px; }
+.tool-look ul { list-style: none; margin: 0 0 10px; padding: 0; font-size: 13px; line-height: 1.7; }
+.tool-look .btns2 { position: sticky; bottom: 0; background: var(--cream-dim); padding: 6px 0; margin: 0; }      /* 눕힌 화면에서 설명을 읽는 동안에도 버튼이 보이게 */
+@media (max-height: 480px) { .tool-look { padding: 2px 12px 4px; } .tool-look .shop-pic { display: none; } .tool-look h3 { margin: 0; font-size: 15px; } .tool-look p { margin: 0; font-size: 12.5px; } .tool-look ul { margin: 0; font-size: 12px; line-height: 1.5; } .tool-look .btns2 { padding: 3px 0; } }
+.shop-pic img { display: block; margin: 0 auto; }
 .trow > div:nth-child(2) { flex: 1; }
 .trow b { display: block; font-size: 15px; }
 .menu-row { min-height: 44px; cursor: pointer; }

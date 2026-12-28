@@ -5,10 +5,12 @@ export const QUEST_WATER = 5;        // 물은 5번(품질 '상'이 되는 횟�
 export const QUEST_GROW_SEC = 10;    // 물을 다 주면 첫 작물만 이 시간 뒤에 익는다
 
 // 밭 단계에 맞춰 아직 모자란 재료 하나. 없으면 null
-export function needOf(phase, items, seeds) {
+// canTool: 농협이 있는 마을에 있고 가장 싼 농기구를 살 포인트가 있을 때만 농기구를 권한다. 맨손으로도 갈 수 있어서 그 밖에는 막지 않는다
+export function needOf(phase, items, seeds, canTool = true) {
   const before = (...list) => list.includes(phase);
   if (before('wild', 'cleared') && !items.compost) return { id: 'compost', tab: 'fert', name: '퇴비' };
   if (before('wild', 'cleared', 'composting', 'composted') && !items.mulch) return { id: 'mulch', tab: 'fert', name: '멀칭 비닐' };
+  if (canTool && phase === 'wild' && !items.hoe && !items.fork && !items.shovel) return { id: 'tool', tab: 'tool', name: '농기구' };
   if (before('wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched') && !Object.values(seeds).some((n) => n > 0)) return { id: 'seed:corn', tab: 'seed', name: '옥수수씨앗' };
   return null;
 }
@@ -43,9 +45,14 @@ export function nextStep(c) {
   if (c.area === 'duchon') {
     if (c.need) {
       if (c.sheet !== 'coop') return spot('coop', 5, '농사 재료를 사러 <b>농협</b>에 가요', 'coop');
-      if (c.tab !== c.need.tab) return el('tab', 5, `<b>${c.need.tab === 'fert' ? '비료' : '씨앗'}</b> 칸을 눌러요`, `#shop-body [data-tab="${c.need.tab}"]`);
+      if (c.tab !== c.need.tab) return el('tab', 5, c.need.id === 'tool' ? '이번에는 밭을 갈 농기구를 사요. <b>도구</b> 칸을 눌러요' : `<b>${c.need.tab === 'fert' ? '비료' : '씨앗'}</b> 칸을 눌러요`, `#shop-body [data-tab="${c.need.tab}"]`);
+      if (c.need.id === 'tool') return c.look ? el('buy-tool', 5, '설명을 읽고 <b>사기</b>를 눌러요. 다른 농기구도 보려면 <b>다른 도구 보기</b>를 눌러요', '#shop-body .tool-look')
+        : el('look-tool', 5, '맨손으로 밭을 갈면 10초, 농기구가 있으면 4초예요. 궁금한 농기구의 <b>설명 보기</b>를 눌러요', '#shop-body [data-tool]');
       return el(`buy-${c.need.id}`, 5, `<b>${c.need.name}</b> 옆의 <b>사기</b>를 눌러요`, `#shop-body [data-buy="${c.need.id}"]`);
     }
+    if (c.sheet === 'coop' && c.look === 'sprinkler') return el('sprinkler-read', 5, '물을 저절로 주는 <b>스프링쿨러</b>예요. 지금은 구경만 하고, 나중에 포인트를 모아 사요. 다 읽었으면 <b>알겠어요</b>를 눌러요', '#shop-body .tool-look');
+    if (c.sheet === 'coop' && !c.sprinklerSeen) return c.tab !== 'tool' ? el('tab', 5, '하나만 더 알아봐요. <b>도구</b> 칸을 눌러요', '#shop-body [data-tab="tool"]')
+      : el('look-sprinkler', 5, '좋아요! 하나만 더 알아봐요. <b>스프링쿨러</b>의 <b>설명 보기</b>를 눌러요', '#shop-body [data-look="sprinkler"]');
     if (c.sheet === 'coop') return el('coop-close', 5, '재료를 다 샀어요. <b>✕</b>를 눌러 창을 닫아요', '#coop-close');
     return el('farm', 6, '<b>🌱 재배</b>를 누르면 내 농장으로 가요', '.bottom-menu [data-action="farm"]');
   }

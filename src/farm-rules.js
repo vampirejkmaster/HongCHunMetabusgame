@@ -80,8 +80,8 @@ export const SHOP = [
   ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice, cat: 'seed' })),
   { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3, cat: 'tool' },
   { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2, cat: 'tool' },
-  { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: SPRK_PRICE, sprinkler: true, cat: 'tool' },
   { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1, cat: 'tool' },
+  { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: SPRK_PRICE, sprinkler: true, cat: 'tool' },
 ];
 // 종묘사 탭 (구매 창을 갈래별로 나눈다)
 export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', name: '💩 비료' }, { id: 'tool', name: '⛏️ 도구' }];
