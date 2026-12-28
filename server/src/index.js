@@ -55,6 +55,8 @@ export class Room extends DurableObject {
     const pid = await publicId(secret);
     const name = cleanName(u.searchParams.get('name') || '') || autoName(secret);
 
+    const who = u.searchParams.get('who') === 'woman' ? 'woman' : 'man';
+
     const ip = req.headers.get('CF-Connecting-IP') || '';          // 연결 중에만 들고 있고 저장하지 않는다
     const now = Date.now();
     const others = [];
@@ -97,9 +99,9 @@ export class Room extends DurableObject {
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ room, led, pid, name, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    server.serializeAttachment({ room, led, pid, name, who, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has && a.ch === ch)
-      .map((a) => ({ id: a.pid, name: a.name, lot: a.lot, ch: a.ch, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
+      .map((a) => ({ id: a.pid, name: a.name, who: a.who, lot: a.lot, ch: a.ch, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
     server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, ch, players }));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -128,7 +130,7 @@ export class Room extends DurableObject {
       const wasB = a.has && inBazaar(a.x), nowB = inBazaar(x);
       // 5일장 마당에 들어오고 나갈 때: 다른 채널 사람들을 서로 보이게/안 보이게 한다
       const foreign = !wasB && !nowB ? [] : this.ctx.getWebSockets().filter((w) => w !== ws).map((w) => [w, w.deserializeAttachment()]).filter(([, o]) => o && !o.gone && o.has && o.ch !== a.ch && inBazaar(o.x));
-      const info = (o) => ({ id: o.pid, name: o.name, lot: o.lot, ch: o.ch, x: o.x, z: o.z, ry: o.ry, s: o.s || 0, farm: o.farm || '' });
+      const info = (o) => ({ id: o.pid, name: o.name, who: o.who, lot: o.lot, ch: o.ch, x: o.x, z: o.z, ry: o.ry, s: o.s || 0, farm: o.farm || '' });
       Object.assign(a, { x, z, ry, s, has: true, last: now });
       ws.serializeAttachment(a);
       if (!wasB && nowB) for (const [w, o] of foreign) { ws.send(JSON.stringify({ t: 'join', p: info(o) })); if (!first) try { w.send(JSON.stringify({ t: 'join', p: info(a) })); } catch {} }

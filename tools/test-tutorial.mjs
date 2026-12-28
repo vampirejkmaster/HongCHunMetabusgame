@@ -4,7 +4,7 @@ import * as R from '../src/farm-rules.js';
 import { nextStep, needOf, QUEST_TOTAL, QUEST_WATER } from '../src/tutorial-steps.js';
 
 const f = R.newFarm(); let now = 1000;
-const c = { playing: true, area: 'hongcheon', arriving: true, region: null, sheet: null, phase: 'pick', picked: null, tab: 'seed', near: false };
+const c = { playing: true, area: 'hongcheon', arriving: true, region: null, sheet: null, phase: 'pick', picked: null, who: null, tab: 'seed', near: false };
 const calm = () => 0.99;
 const step = () => {
   const p = f.plots[0]; c.plot = R.phaseOf(p, now); c.water = p.crop?.water ?? 0; c.weedy = R.weedy(p, now); c.need = needOf(c.plot, f.items, f.seeds);
@@ -15,7 +15,8 @@ const is = (id, kind) => { const s = step(); assert.equal(s?.id, id); if (kind) 
 is('arrive', 'wait'); c.arriving = false;
 is('gate', 'spot'); c.moving = true; is('gate-walk', 'wait'); c.moving = false;
 c.area = 'gunchung'; is('desk', 'spot');
-c.sheet = 'gunchung'; is('pick', 'el');
+c.sheet = 'gunchung'; is('who', 'el');
+c.who = 'woman'; is('pick', 'el');
 c.picked = 'nam'; is('apply', 'el');
 c.phase = 'confirm'; is('confirm', 'el');
 c.region = 'nam'; c.phase = 'wait'; is('issue', 'wait'); c.phase = 'count'; is('issue', 'wait');

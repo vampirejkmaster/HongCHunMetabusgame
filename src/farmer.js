@@ -74,27 +74,40 @@ export function createFarmer(who = 'man') {
   let shot = null, face = 'Basic', faceT = 0, lift = 0, showing = false;          // shot: 한 번만 하는 동작 { name, left }
   const q = new THREE.Quaternion(), r = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 
-  load(who).then((g) => {
-    if (gone) return;
+  function wear() { const want = who; load(want).then((g) => {
+    if (gone || want !== who) return;
+    if (model) undress();
     model = cloneRig(g.scene); model.scale.setScalar(SIZE);
     clips = new Map(g.animations.map((c) => [c.name, c])); mixer = new THREE.AnimationMixer(model);
     model.traverse((o) => { if (o.name.startsWith('Face')) faces[o.name.slice(4)] = o; if (o.name === 'Waders') waders = o; });
     grip = model.getObjectByName('gripR'); left = model.getObjectByName('gripL'); kit = buildTools(); for (const t of Object.values(kit.tools)) grip.add(t);
+    const mine = kit;
     loadTools().then((src) => {
-      if (gone) return;
+      if (gone || mine !== kit) return;
       for (const id of ['hoe', 'fork', 'shovel']) { const t = kit.tools[id]; t.children.forEach((o) => o.geometry.dispose()); t.clear(); t.add(src.getObjectByName(id).clone()); }
     }).catch(() => { /* 간단한 모양으로 계속한다 */ });
     if (held) hang(held);
-    if (band) model.getObjectByName('head').add(band);
+    if (band) hangBand();
     paintShirt(); showFace(); showTool(); waders.visible = wade;
     oldBody.visible = false; root.add(model); update(0, 0);
-  }).catch(() => { /* 전에 쓰던 캐릭터로 계속한다 */ });
+  }).catch(() => { /* 지금 모습 그대로 계속한다 */ }); }
+  wear();
+  // 입고 있던 모형을 벗는다. 나눠 쓰는 모양·그림은 남기고 이 사람 것만 지운다. 손에 든 것(held)과 띠는 새 모형이 이어받는다
+  function undress() {
+    mixer.stopAllAction(); if (held) grip.remove(held); band?.removeFromParent();
+    root.remove(model); freeModel(); now = null; shot = null; faces = {}; bent = 0;
+  }
+  function freeModel() {
+    model?.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); if (o.material.userData.mine) o.material.dispose(); } });
+    if (kit) for (const t of Object.values(kit.tools)) t.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); });
+  }
 
   function paintShirt() { if (shirt) model.traverse((o) => { if (o.isMesh && o.material.name === 'Shirt') { o.material = o.material.clone(); o.material.color.set(shirt); o.material.userData.mine = true; } }); }
   function showFace() { for (const [k, o] of Object.entries(faces)) o.visible = k === face; }
   function setFace(f, sec) { face = f; faceT = sec; showFace(); }
   function showTool() { if (!kit) return; const id = shot?.name === 'Water' ? 'can' : tool; for (const [k, o] of Object.entries(kit.tools)) o.visible = k === id; kit.tools.rod.scale.y = sitting ? 0.42 : 1; }   // 얼음 구멍 앞에서는 짧은 대
   let bent = 0; const pullTo = new THREE.Vector3(), bendAxis = new THREE.Vector3(1, 0, 0);
+  function hangBand() { band.scale.setScalar(who === 'woman' ? 0.92 : 1); model.getObjectByName('head').add(band); }      // 여성은 모자가 조금 작다
   function hang(o) { o.position.set(0, 0, 0); o.scale.setScalar(1 / SIZE); grip.add(o); }
 
   function play(name, { once = false, rate = 1, fade = 0.18 } = {}) {
@@ -142,6 +155,8 @@ export function createFarmer(who = 'man') {
   return {
     root, update, eat, emote, act,
     wave() { emote(0); },
+    // 남녀 바꾸기(군청에서 주민등록할 때)
+    setWho(w) { if (w !== who) { who = w; wear(); } },
     // 낚시: 'cast'(던지기)와 'catch'(잡았다)는 한 번만, 'reel'·'fight'(물고기와 당기기)는 이어지는 동안, null 은 기다리기
     fish(s) { if (s === 'cast') act('Cast', { from: 0.5 }); else if (s === 'catch') { act('Catch'); setFace('Happy', 2.6); } else { if (s === 'fight' && stage !== 'fight') act('Hook'); stage = s; } },
     // k: 휘는 정도 0~1, to: 고기가 있는 자리
@@ -160,7 +175,7 @@ export function createFarmer(who = 'man') {
     bow(sec = 1.6) { if (model) act('Bow', { rate: 2.2 / Math.max(1.4, sec) }); else old.bow(sec); },
     holdBow(on) { hold = !!on; old.holdBow(on); },
     setShirt(c) { shirt = c; old.root.traverse((o) => { if (o.isMesh && o.material.color?.getHexString() === 'd9774a') { o.material = o.material.clone(); o.material.color.set(c); } }); if (model) paintShirt(); },
-    wearBand() { if (band) return; band = buildBand(); model?.getObjectByName('head').add(band); },
+    wearBand() { if (band) return; band = buildBand(); if (model) hangBand(); },
     get ready() { return !!model; },
     // 잡은 물고기 들어 보이기: 켜 둔 동안 'Catch' 의 치켜든 자세에 머문다. leftHand: 왼손 자리
     present(on) { showing = on; if (on) setFace('Happy', 4); else if (now) now.paused = false; },
@@ -169,8 +184,7 @@ export function createFarmer(who = 'man') {
     dispose() {
       gone = true; mixer?.stopAllAction(); if (model) root.remove(model);
       root.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-      model?.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.dispose(); if (o.material.userData.mine) o.material.dispose(); } });
-      if (kit) for (const t of Object.values(kit.tools)) t.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose(); });
+      freeModel();
     },
   };
 }
