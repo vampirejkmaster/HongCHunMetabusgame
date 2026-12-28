@@ -82,3 +82,5 @@ export function releaseInfo(now) {
 
 // 건물이 농부보다 카메라 쪽에 있나(반폭 half 만큼 여유). 그러면 낚시하는 동안 화면 앞을 가린다
 export const inFront = (cam, who, it, half = 2.5) => { const dx = who.x - cam.x, dz = who.z - cam.z, d = Math.hypot(dx, dz); return (it.x - cam.x) * dx + (it.z - cam.z) * dz < (d + half) * d; };
+// 카메라에서 사람을 보는 줄이 가게(it)의 몸통을 지나는지: 옆으로 half, 높이 high 안
+export const covers = (cam, who, it, half = 3, high = 4.8) => { const dx = who.x - cam.x, dz = who.z - cam.z, d = Math.hypot(dx, dz), along = ((it.x - cam.x) * dx + (it.z - cam.z) * dz) / d, side = Math.abs((it.x - cam.x) * dz - (it.z - cam.z) * dx) / d; return along > 0 && along < d - 0.5 && side < half && cam.y + (who.y + 1 - cam.y) * Math.min(1, (along + 1) / d) < high; };

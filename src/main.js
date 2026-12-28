@@ -53,7 +53,7 @@ import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText } from './sogari-den-rules.js';
-import { inFront } from './fishing-rules.js';
+import { covers, inFront } from './fishing-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
@@ -197,7 +197,7 @@ const myfarm = createMyFarm(scene);
 const estate = createEstate(scene, createCharacter);
 applyFaceNames();
 const fr = createFishRiver(scene);                       // 홍천강 낚시터(하류·중류·상류)
-const fest = createFestival(scene, createCharacter);     // 꽁꽁축제 얼음낚시터
+const fest = createFestival(scene, createCharacter, player, gear);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
@@ -511,22 +511,23 @@ function sitAtHole(h) {
   seatHole = h; h.mine = true; sitting = true; player.sit(true); player.setTool?.('rod');
   toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 찌가 내려가요', 3000);
 }
-// 치킨집 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다
-let tableView = null;
-function sitAtTable(i) {
-  const { seat } = chickenShop.tables[i];
+// 두촌치킨이나 꽁꽁축제 시장의 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다
+let tableView = null, tableShop = null;      // 앉기 전 화면 · 앉은 가게의 메뉴(두촌치킨이면 null)
+const seatedAt = () => [chickenShop, fest.market].find((d) => d.seated);      // 지역이 먼저 바뀐 뒤 일어나는 때가 있어 area 로 고르지 않는다
+function sitAtTable(shop, i) {
+  const { seat } = shop.tables[i];
   if (mp.seatTaken(seat.x, seat.z)) { toast('🪑 다른 분이 앉아 있어요. 옆 테이블에 앉아 주세요', 1800); return; }
   cancelTarget(); keys.clear();
   player.root.position.set(seat.x, groundH(seat.x, seat.z), seat.z);
-  facing = chickenShop.facing; player.root.rotation.y = facing;
-  sitting = true; player.sit(true); chickenShop.sit(i);
+  facing = shop.facing; player.root.rotation.y = facing;
+  sitting = true; player.sit(true); shop.sit(i); tableShop = shop.shopOf?.(i) ?? null;
   tableView = { yaw: camYaw, pitch: camPitch, dist: camDist };
   camYaw = facing + Math.PI + 0.6; camPitch = 0.42; camDist = 5.5;
   setSheet('chicken');
 }
 function leaveTable() {
-  if (!chickenShop.seated) return;
-  chickenShop.leave(); if (sheetName === 'chicken') setSheet(null);
+  const shop = seatedAt(); if (!shop) return;
+  shop.leave(); if (sheetName === 'chicken') setSheet(null);
   camYaw = tableView.yaw; camPitch = tableView.pitch; camDist = tableView.dist;
 }
 function standUp() { if (!sitting) return; sitting = false; player.sit(false); leaveTable(); if (seatHole) { seatHole.mine = false; seatHole = null; fishing.reset(); } }
@@ -614,7 +615,7 @@ function updatePlayer(dt) {
     player.root.rotation.y += diff * Math.min(1, dt * 8);
     player.update(dt, 0); return;
   }
-  if (chickenShop.busy) { cancelTarget(); keys.clear(); player.update(dt, 0); return; }      // 먹는 동안에는 앉아 있는다
+  if (seatedAt()?.busy) { cancelTarget(); keys.clear(); player.update(dt, 0); return; }      // 먹는 동안에는 앉아 있는다
   if (sitting) { if (keys.size || stickOn() || target) standUp(); else { player.update(dt, 0); return; } }
 
   // 밭 칸 가까이 왔으면 하려던 일을 한다
@@ -836,10 +837,18 @@ function arrive(i, kind) {
   else if (ph === 'mulched' && !seedChoice()) needShop('씨앗이');
 }
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
+// 두촌치킨과 꽁꽁축제 시장의 테이블에서 할 일
+function tableAction(tables) {
+  const dining = seatedAt();
+  if (dining) return dining.busy || sheetName === 'chicken' ? null : [`${tableShop?.menu[0].emoji ?? '🍗'} 더 주문하기`, () => setSheet('chicken')];
+  const table = seatHole ? -1 : tables.near(player.root.position);
+  return table >= 0 ? ['🪑 자리에 앉기', () => sitAtTable(tables, table)] : null;
+}
 function currentAction() {
   if (area === 'bazaar') return [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
   if (area === 'gmarket') return [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
   if (NINE[area]) return NINE[area].walk?.waiting ? [NINE[area].zone.act.label, nineAct] : ['📖 홍천 9경 수첩', () => nineBook.open()];
+  if (area === 'festival') return tableAction(fest.market);
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -887,9 +896,7 @@ function currentAction() {
   }
   const chair = homes.spot('chair');
   const p = player.root.position;
-  if (chickenShop.seated) return chickenShop.busy || sheetName === 'chicken' ? null : ['🍗 더 주문하기', () => setSheet('chicken')];
-  const table = area === 'duchon' ? chickenShop.near(p) : -1;
-  if (table >= 0) return ['🪑 자리에 앉기', () => sitAtTable(table)];
+  if (area === 'duchon') { const t = tableAction(chickenShop); if (t || chickenShop.seated) return t; }
   if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
   if (area === 'myfarm' && Math.hypot(p.x - MF_EXIT.x, p.z - MF_EXIT.z) < 4) return [`🏡 ${faceName()}으로 돌아가기`, leaveMyFarm];
@@ -909,7 +916,7 @@ function updateAction(dt) {
   }
   // 도구는 밭에 가서 갈아야 할 때만 손에 든다
   const at = playing && area === 'myfarm' ? nearPlot() : -1;
-  player.setTool(area === 'fishing' || area === 'festival' ? 'rod' : at >= 0 && farm.phase(at) === 'wild' ? farm.bestTool() : null);
+  player.setTool(seatedAt() ? null : area === 'fishing' || area === 'festival' ? 'rod' : at >= 0 && farm.phase(at) === 'wild' ? farm.bestTool() : null);
   player.till(!!busy);
   action = playing ? currentAction() : null;
   actBtn.classList.toggle('hidden', !action);
@@ -933,7 +940,7 @@ const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementByI
 const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
-const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, (id) => { refreshHud(); saveAllSoon(); setSheet(null); chickenShop.serve(id); });
+const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, (id) => { refreshHud(); saveAllSoon(); setSheet(null); seatedAt()?.serve(id); });
 chickenUI.restore(save.data.meals);
 const shopBody = document.getElementById('shop-body');
 const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); saveAllSoon(); }, () => weather.season);
@@ -964,7 +971,11 @@ function setSheet(name) {
   if (name === 'price') { priceUI.show(market.venue); market.refresh(); }
   if (name === 'gunchung') { gunchungUI.render(); market.refresh(); }
   if (name === 'warehouse') warehouseUI.render();
-  if (name === 'chicken') chickenUI.render();
+  if (name === 'chicken') {
+    chickenUI.render(tableShop);
+    document.getElementById('chicken-title').textContent = tableShop?.title ?? '🍗 두촌치킨';
+    document.getElementById('chicken-note').hidden = !!tableShop;
+  }
   if (name === 'estate') { mp.ledger(true); estateUI.render(); market.refresh(); }   // 부동산 장부는 장터 방에 있어서 마을에서는 장부 전용 연결을 잠깐 연다
   if (name === 'snack') snackUI.render();
   if (name === 'fish') fishUI.render();
@@ -1128,6 +1139,8 @@ function syncFishFocus() {
   const on = playing && (fishing.active || !!catchShow);
   document.body.classList.toggle('fish-focus', on);
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
+  if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
+  if (area === 'festival') fest.gate.visible = !inFront(camera.position, player.root.position, fest.gate.getWorldPosition(hutAt), 0);      // 입구 포스터는 낚시하지 않을 때도 사람을 가리지 않게
 }
 const wearBtn = document.getElementById('fish-wear');
 function syncWear() {
@@ -1142,7 +1155,7 @@ function syncWear() {
 const sitBtn = document.getElementById('fish-sit');
 function syncSit() {
   const p = player.root.position;
-  const show = playing && area === 'festival' && !sheetName && (seatHole || fest.nearestHole(p.x, p.z, 3.6));
+  const show = playing && area === 'festival' && !sheetName && !seatedAt() && (seatHole || fest.nearestHole(p.x, p.z, 3.6));
   sitBtn.classList.toggle('hidden', !show);
   const t = seatHole ? '일어나기' : '자리 앉기';
   const sm = sitBtn.querySelector('small'); if (sm.textContent !== t) sm.textContent = t;
@@ -1528,7 +1541,7 @@ function enterFishArea(id) {
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; standUp(); elders.reset(); nearElders = false;
   player.root.position.set(spawn.x, 0, spawn.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;   // 북쪽(강·얼음판)을 바라본다
-  camDist = area === 'festival' ? 24 : 20; camPitch = 0.55; viewIndex = 1;
+  camDist = 20; camPitch = 0.55; viewIndex = 1;
   armed.clear(); fishUI.reset();
   mp.setRoom(area);     // 'fishing'(홍천강 세 구간 함께) / 'festival'(꽁꽁축제): 낚시터에서도 친구가 보인다
   showPlace(area === 'festival' ? '홍천강 꽁꽁축제' : fr.name);
@@ -1539,7 +1552,7 @@ function enterFishArea(id) {
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
-  toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 얼음구멍 가까이 가서 구멍을 눌러 던져 보세요 · 매점에서 낚싯대를 사요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
+  toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
@@ -1563,7 +1576,6 @@ for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ ar
 bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
-SPOTS.push({ area: 'festival', get x() { return fest.shops.food.x; }, get z() { return fest.shops.food.z; }, r: 2.2, open: () => { toast('🍢 먹거리 매점이에요. 따끈한 걸 드셔 보세요', 1800); fishShop.show('ice', 'food'); setSheet('fishshop'); } });
 const armed = new Set();
 function checkSpots() {
   const p = player.root.position;
@@ -1791,7 +1803,7 @@ function frame() {
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
-  chickenShop.update(dt, camera);
+  chickenShop.update(dt, camera); fest.market.update(dt, camera);
   chickenShop.updateLabels(camera, playing && area === 'duchon');
   estate.updateLabels(camera, playing && area === 'duchon', player.root.position);
   bazaar.updateLabels(camera, playing && area === 'bazaar', player.root.position);

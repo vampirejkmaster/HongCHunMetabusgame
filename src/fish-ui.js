@@ -1,6 +1,6 @@
 // 🎣 낚시 창들: 낚시터 고르기(장소) · 장비 고르기 · 어종 기록, 그리고 낚시터 매점.
 import { SPOTS, SPECIES, METHODS, BAITS, fishIds } from './fish-data.js';
-import { GEAR, SHOP_CATS, FOODS } from './fish-gear.js';
+import { GEAR, SHOP_CATS } from './fish-gear.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -71,7 +71,7 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
   return { render, reset() { step = 'root'; } };
 }
 
-// 낚시터 매점: 칸(쏘가리/견지/낚시용품/먹거리)별로 보여 줘요
+// 낚시터 매점: 칸(쏘가리/견지/낚시용품)별로 보여 줘요
 export function createFishShop({ gear, body, titleEl, toast, onChange }) {
   let kind = 'river', cat = 'sogari';
   function show(k, c) { kind = k; cat = c || SHOP_CATS[k][0][0]; titleEl.textContent = k === 'river' ? '🎣 홍천강 낚시터 매점' : '🧊 꽁꽁축제 매점'; render(); }
@@ -85,15 +85,11 @@ export function createFishShop({ gear, body, titleEl, toast, onChange }) {
     const t = el('div', 'tabs');
     for (const [k, n] of SHOP_CATS[kind]) { const b = el('button', k === cat ? 'on' : '', n); b.type = 'button'; b.onclick = () => { cat = k; render(); }; t.append(b); }
     const rows = [];
-    if (cat === 'food') {
-      for (const f of FOODS) rows.push(row(f.emoji, f.name, `${f.desc} · 먹은 횟수 ${gear.eaten[f.id]}`, `${f.price}P`, '사 먹기', () => { const r = gear.eat(f.id); toast(r.msg, 2400); if (r.ok) onChange(); render(); }));
-    } else {
-      for (const [id, g] of Object.entries(GEAR)) {
-        if (g.cat !== cat) continue;
-        const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
-        const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
-        rows.push(row(g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
-      }
+    for (const [id, g] of Object.entries(GEAR)) {
+      if (g.cat !== cat) continue;
+      const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
+      const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
+      rows.push(row(g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
     }
     body.replaceChildren(t, ...rows);
   }

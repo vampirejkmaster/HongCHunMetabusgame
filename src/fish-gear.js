@@ -16,9 +16,9 @@ export const GEAR = {
 };
 export const SHOP_CATS = {
   river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시'], ['chum', '🍚 떡밥'], ['wear', '🥾 웨이더·헤드랜턴']],
-  ice: [['ice', '🧊 낚시용품'], ['food', '🍢 먹거리']],
+  ice: [['ice', '🧊 낚시용품']],
 };
-// 꽁꽁축제 먹거리: 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
+// 꽁꽁축제 먹거리: 하나가 시장의 가게 하나다(fest-market.js). 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
 export const FOODS = [
   { id: 'troutgrill', name: '송어구이', emoji: '🐟', price: 12, desc: '숯불에 노릇노릇' },
   { id: 'troutsashimi', name: '송어회', emoji: '🍣', price: 15, desc: '쫄깃한 송어회' },
@@ -53,7 +53,7 @@ export function createGear(wallet) {
     if (!f) return { ok: false, msg: '그런 음식은 없어요' };
     if (wallet.points < f.price) return { ok: false, msg: `포인트가 모자라요 (${f.price}P 필요)` };
     wallet.points -= f.price; eaten[id]++;
-    return { ok: true, msg: `${f.emoji} ${f.name} 냠냠! 몸이 따뜻해져요 (-${f.price}P)` };
+    return { ok: true, msg: `${f.emoji} ${f.name} 나왔어요! (-${f.price}P)` };
   }
   // 지금 쓸 수 있는 낚시 방법(장비가 있어야 하고 미끼가 필요한 것은 미끼도 있어야 한다)
   const hasBait = (m) => (m === 'kyunji' ? owned.worm + owned.maggot > 0 : m === 'ice' ? owned.icebait > 0 : true);
