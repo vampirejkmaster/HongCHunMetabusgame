@@ -9,7 +9,7 @@ import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
 
-export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) {
+export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold }) {
   let pending = [];      // { rid, t:'mk-list'|'mk-buy'|'mk-cancel', ... }
   let seen = [];         // 이미 정산한 우편 번호 (같은 우편을 두 번 받지 않게)
   let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], sold = {}, venue = 'fair';
@@ -179,7 +179,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange }) 
       if (!ack.includes(m.id)) ack.push(m.id);
       if (seen.includes(m.id) || !Number.isInteger(m.pts) || m.pts < 0) continue;
       seen.push(m.id); if (seen.length > 60) seen.shift();
-      wallet.points += m.pts;
+      wallet.points += m.pts; if (m.pts) onSold?.();
       notify(typeof m.text === 'string' ? m.text.slice(0, 80) : `🧺 +${m.pts}P`);
       onChange();
     }

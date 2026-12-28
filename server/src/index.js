@@ -1,9 +1,11 @@
-// 홍천 마을 "무전기 중계소": 같은 지역 방에 들어온 사람끼리 위치·이름만 전달한다. 저장하는 것은 집터 번호(겉 아이디 → 자리, 마지막 접속 시각)뿐이다.
+// 홍천 마을 "무전기 중계소": 같은 지역 방에 들어온 사람끼리 위치·이름만 전달한다. 저장하는 것은 집터 번호(겉 아이디 → 자리, 마지막 접속 시각), 장터 장부, 접속자 기록(stats.js)이다.
 import { DurableObject } from 'cloudflare:workers';
 import { cleanName, autoName } from './names.js';
 import { assignLot } from './lots.js';
 import * as MK from './market.js';
 import { pickChannel, inBazaar } from './channels.js';
+import * as ST from './stats.js';
+import { adminPage, checkPassword } from './admin.js';
 
 const VILLAGES = ['duchon', 'hwachon', 'naechon', 'seoseok', 'yeonggwimi', 'nam', 'seo', 'bukbang', 'nae'];   // 면 id (src/regions.js)
 // 방 이름: 면마다 마을 방 v-<면>, 모두 모이는 장터 market, 홍천읍·낚시터. 옛 이름 duchon 은 장터와 같은 저장소를 쓴다(장부를 옮기지 않으려고)
@@ -23,14 +25,37 @@ const FARM_RE = /^[0-~]{6}$/;                                      // 밭 6칸 =
 const NAME_GAP_MS = 2000;                                          // 이름 바꾸기 최소 간격
 const MK_GAP_MS = 250;                                             // 장터 요청 최소 간격
 
-async function publicId(secret) {                                  // 비밀 아이디는 저장·전달하지 않고, 해시 앞부분만 "겉 아이디"로 쓴다
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hc:' + secret));
+async function publicId(secret, salt = 'hc:') {                                  // 비밀 아이디는 저장·전달하지 않고, 해시 앞부분만 "겉 아이디"로 쓴다
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + secret));
   return [...new Uint8Array(buf)].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+const shortBody = async (req, max) => { const n = Number(req.headers.get('Content-Length')); return n > 0 && n <= max ? req.text() : ''; };      // 길이를 안 밝히거나 긴 것은 읽지 않는다
+// 접속자 기록: 게임이 보내는 한 낱말. 진짜 게임 주소에서 온 것만 센다 (시험용: --var STATS_ORIGIN:http://localhost:8080)
+async function visit(req, env) {
+  const origin = req.headers.get('Origin') || '';
+  if (origin !== 'https://vampirejkmaster.github.io' && origin !== env.STATS_ORIGIN) return new Response('origin not allowed', { status: 403 });
+  const text = await shortBody(req, 200);
+  let d; try { d = JSON.parse(text); } catch { d = null; }
+  if (!/^[a-z0-9]{8,24}$/.test(typeof d?.id === 'string' ? d.id : '') || typeof d.ev !== 'string') return new Response('bad visit', { status: 400 });
+  await statsRoom(env).visit(await publicId(d.id, 'stats:'), d.ev);      // 게임 속 이웃에게 보이는 겉 아이디와 이어지지 않게 다른 번호를 쓴다
+  return new Response(null, { status: 204 });
+}
+async function adminData(req, env) {
+  const text = await shortBody(req, 1000);
+  let d; try { d = JSON.parse(text); } catch { d = null; }
+  const bad = await checkPassword(d?.pw, env.ADMIN_PASSWORD, req.headers.get('CF-Connecting-IP') || '', Date.now());
+  if (bad) return new Response(null, { status: bad });
+  return Response.json(await statsRoom(env).stats(typeof d.day === 'string' ? d.day : ''), { headers: { 'Cache-Control': 'no-store' } });
+}
+const statsRoom = (env) => env.ROOMS.get(env.ROOMS.idFromName('stats'));      // 방 이름 목록에 없어 게임에서는 들어갈 수 없는 저장소
 
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === '/visit' && req.method === 'POST') return visit(req, env);
+    if (u.pathname === '/admin' && req.method === 'GET') return adminPage();
+    if (u.pathname === '/admin/data' && req.method === 'POST') return adminData(req, env);
     const m = u.pathname.match(/^\/room\/([a-z-]+)$/);
     if (!m) return new Response('hongcheon rooms ok', { status: 200 });
     if (!ROOM_IDS.has(m[1])) return new Response('no such room', { status: 404 });
@@ -47,6 +72,9 @@ export class Room extends DurableObject {
     // 연결 유지용 ping 은 서버를 깨우지 않고 바로 답한다 (사용량 절약)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+
+  visit(dev, ev) { ST.record(this.ctx.storage.kv, dev, ev, Date.now()); }
+  stats(day) { return ST.report(this.ctx.storage.kv, Date.now(), day); }
 
   async fetch(req) {
     const u = new URL(req.url);
