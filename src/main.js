@@ -1063,7 +1063,7 @@ const grid = document.getElementById('region-grid');
 let playing = false;
 
 const regionBtns = [];
-REGIONS.forEach((r) => {
+REGIONS.filter((r) => !r.hidden).forEach((r) => {
   const b = document.createElement('button');
   b.textContent = r.label || r.name;
   b.addEventListener('click', () => {
