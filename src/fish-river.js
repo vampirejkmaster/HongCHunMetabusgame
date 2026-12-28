@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeSign } from './signs.js';
 import { makeMat, instanced } from './gfx.js';
-import { riffleAt, poolAt } from './sogari-den-rules.js';
+import { riffleAt, poolAt, ZONE } from './sogari-den-rules.js';
 import { REACH, X0, X1, midOf, halfOf, edgeOf, layout, riverGrid } from './fish-river-rules.js';
 import { waterAmount, flowWater } from './water.js';
 import { boulder, rockNormal } from './rock.js';
@@ -75,6 +75,8 @@ export function createFishRiver(scene) {
     for (const sx of [-2.2, 2.2]) hut.add(box(0.12, 1.2, 0.12, mat('#6e5232'), sx, 3.05, 0.5));          // 간판 받침대
     hut.position.set(hx, 0, hz); g.add(hut);
     addTag(`🎣 ${R.name} 매점`, hx, 5.4, hz);
+    // 물자리 이름표: 소·상목·여울·하목. 쏘가리를 가리지 않게 건너편 쪽에 단다
+    at.spots.filter((d, i) => d.zone === 'pool' || at.spots.findIndex((o) => o.zone === d.zone) === i).forEach((d) => addTag(ZONE[d.zone], d.x, 0.6, zc(d.x) - 0.45 * hwAt(d.x)));
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
@@ -98,6 +100,7 @@ export function createFishRiver(scene) {
     const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: waterTex, vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.93 })); water.userData.water = true; g.add(water);
     for (const s of [-1, 1]) g.add(new THREE.Mesh(strip((x) => zc(x) + s * hwAt(x), (x) => zc(x) + s * (hwAt(x) + 1.2), 0.02), mat('#b8a57a', { side: THREE.DoubleSide })));
     g.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat('#9a978c'), at.rocks.map(stone)));
+    g.add(instanced(new THREE.BoxGeometry(1, 0.02, 0.07), mat('#eef6f6'), at.rocks.filter((o) => o.wet && riffleAt(reach, o.x) > 0.3).flatMap((o) => [-1, 0, 1].map((n) => ({ x: o.x + o.k + 0.7 + 0.5 * Math.abs(n), y: 0.05, z: o.z + n * (o.k * 0.6 + 0.12), s: [0.8 + o.k, 1, 1], r: -0.12 * n })))));      // 여울의 흰 물살
     g.add(instanced(new THREE.BoxGeometry(0.08, 1, 0.08), mat('#b9c07a'), at.reeds.map((o) => ({ x: o.x, y: 0.6, z: o.z, s: [1, o.h, 1], r: o.r }))));
     g.add(instanced(new THREE.BoxGeometry(0.3, 1.2, 0.3), mat('#6b4a2e'), at.trees.map((t) => ({ x: t.x, y: 0.6 * t.k, z: t.z, s: [t.k, t.k, t.k], r: t.r }))));
     g.add(instanced(new THREE.ConeGeometry(1, 1.5, 7), mat('#3f6b45'), at.trees.flatMap((t) => [0, 1, 2].map((n) => ({ x: t.x, y: (1.6 + n * 0.8) * t.k, z: t.z, s: [(1.3 - n * 0.3) * t.k, t.k, (1.3 - n * 0.3) * t.k], r: t.r })))));

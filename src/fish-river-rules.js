@@ -33,7 +33,7 @@ export function riverGrid(id, rocks) {
   const nx = 170, nz = Math.round(R.hw * 1.7), white = Math.min(1, 0.35 + R.flow), pos = [], flow = [], index = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
     const x = X0 + (X1 - X0) * i / nx, z = midOf(R, x) + halfOf(R, x) * (2 * j / nz - 1), f = at(x, z), wavy = R.flow * 0.6 * Math.max(0, noise(x * 0.07, 5, z * 0.16) - 0.45), fast = riffleAt(id, x), slow = poolAt(id, x), v = 1 + 0.9 * fast - 0.55 * slow, a = i * (nz + 1) + j;
-    pos.push(x, z); flow.push(f.vx * v, f.vz * v, Math.min(1, (f.foam * white + wavy * f.deep) * (1 - 0.6 * slow) + fast * (0.16 + 0.2 * noise(x * 0.4, 9, z * 0.7))), f.deep * (1 - 0.6 * fast) * (0.75 + 0.25 * slow)); if (i < nx && j < nz) index.push(a, a + 1, a + nz + 1, a + nz + 1, a + 1, a + nz + 2);
+    pos.push(x, z); flow.push(f.vx * v, f.vz * v, Math.min(1, (f.foam * white + wavy * f.deep) * (1 - 0.6 * slow) + fast * (0.02 + 0.17 * noise(x * 0.4, 9, z * 0.7))), f.deep * (1 - 0.6 * fast) * (0.75 + 0.25 * slow)); if (i < nx && j < nz) index.push(a, a + 1, a + nz + 1, a + nz + 1, a + 1, a + nz + 2);
   }
   return { pos, flow, index };
 }
