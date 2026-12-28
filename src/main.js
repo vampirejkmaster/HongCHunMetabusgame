@@ -1170,7 +1170,7 @@ const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-
 const relNow = () => releaseInfo(Date.now());
 let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
-const waterView = createUnderwater(document.getElementById('fish-water'));
+const waterView = createUnderwater(document.getElementById('fish-water'), renderer, () => Math.min(1, sun.intensity / 1.6));
 function syncRelease() {
   const on = playing && area === 'festival';
   releaseEl.classList.toggle('hidden', !on);
@@ -1522,6 +1522,7 @@ function enterFishArea(id) {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
+  if (area === 'festival') waterView.load();
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
