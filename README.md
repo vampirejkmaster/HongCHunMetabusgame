@@ -108,6 +108,8 @@
 ## 출처
 - 지형 높낮이: 국토교통부 국토지리정보원 수치표고모델(DEM, 공개 90m)
 - 수타사 사진(`assets/nine/sutasa-photo.webp`): 한국관광공사가 2025년 공공누리 제1유형으로 개방한 「홍천 수타사」(촬영 황성훈, 사진번호 caIFhM), 한국관광콘텐츠랩 https://conlab.visitkorea.or.kr . 파일 형식만 바꾸었고 사진 속 기관 표시는 그대로 둠
+- 가리산 사진(`assets/nine/garisan-photo.webp`): 「가리산_00040」(박정병, 2014년), 한국저작권위원회 공유마당 https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=11048499 , 이용허락 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/deed.ko . 가로세로 비율에 맞게 자르고 크기와 파일 형식을 바꿈
+- 팔봉산 사진(`assets/nine/palbong-photo.webp`): 「팔봉산_00012」(박정병, 2014년), 한국저작권위원회 공유마당 https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=11052879 , 이용허락 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/deed.ko . 가로세로 비율에 맞게 자르고 크기와 파일 형식을 바꿈
 
 ## 다음 단계 후보
 - 수확 시간·품질별 가격 정하기, 개인 창고

@@ -11,7 +11,7 @@ import { farRange } from './far.js';
 import { noise, cliffGrain, pillarPush } from './rock-rules.js';
 import { repaint, textured } from './texture.js';
 import { sandTile } from './texture-rules.js';
-import { PB, TRAIL, REST, SIGN, STOPS, ITEMS, TREES, SHOTS, PEAKS, NOTES, RIVER, TUNNEL, cutShore, WATER_Y, DECK, IN, OUT, SUN_AZ, REST_EYE, edgeOf, halfOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, dayOf, lampsBy, peakAt, squeeze } from './palbong-rules.js';
+import { PB, TRAIL, REST, SIGN, STOPS, ITEMS, TREES, SHOTS, PEAKS, NOTES, RIVER, TUNNEL, cutShore, WATER_Y, DECK, IN, OUT, SUN_AZ, REST_EYE, edgeOf, halfOf, groundY, liftAt, trailD, nearCamera, clearOf, createWalk, waterAt, lookOf, dayOf, lampsBy, peakAt, squeeze, photoOn } from './palbong-rules.js';
 
 const FLOOR = ['#6f9a55', '#7aa55c', '#66904f', '#82a862', '#8aa35c'], SAND = ['#dccba0', '#d3c094', '#e4d4ac'];
 // 세모마다 세 점의 높이를 보고 남길 것만 추린다
@@ -80,6 +80,7 @@ export const PALBONG = {      // onTap(walk, at, x, y): 봉우리를 누르면 t
   get mood() { return MOODS[step]; }, sunAt: [24, 15, 12],
   lights: { fog: false, rays: false },      // 물안개는 여기서 직접 그린다 (gfx-rules.js 의 lightsNow)
   act: { label: '🔔 여덟 봉우리 깨우기', toast: '🔔 봉우리를 하나씩 눌러 불을 켜 보세요' },
+  photo: { src: './assets/nine/palbong-photo.webp', name: '홍천 팔봉산', credit: '박정병 · 공유마당 · CC BY 4.0', on: (w) => photoOn(w.act) },
   again: '다시 와 주셔서 반가워요. 여덟 봉우리는 오늘도 강가에서 아침을 기다리고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {
     step = 0; lit = new Set(); rang = [];
