@@ -148,6 +148,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
   const v = new THREE.Vector3();
   return {
     get id() { return id; },
+    get server() { return server; },
     get name() { return name; },
     get enabled() { return !!server; },
     // 그 자리에 다른 사람이 앉아 있는가

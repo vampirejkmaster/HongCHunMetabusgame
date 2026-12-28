@@ -74,6 +74,7 @@ import { playBusRide } from './busride.js';
 import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
+import { createVisit } from './visit.js';
 import { createSave, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
 import { createResidence, BLOCK_MSG, TRANSFER_COST, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
@@ -180,7 +181,7 @@ if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.fl
 trade.restore(save.data.listings);
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
-  notify: (msg) => toast(msg, 2600), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onSold: () => visit('sale'), onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -1026,6 +1027,7 @@ const mp = createMultiplayer({
   onOpen: () => market.sync(), onMarket: (d) => market.onMessage(d),
   onFarm: (id, slot, look) => { if (validSlot(slot) && slot !== mySlot && typeof look === 'string') neighborFarms.set(id, slot, look); },
 });
+const visit = createVisit(mp.server, mp.id);      // 접속자 수 세기 (관리자만 본다)
 homes.set('me', mySlot, mp.name);
 showMp({ status: mp.enabled ? 'connecting' : 'solo', count: 1, name: mp.name });
 mpPill.addEventListener('click', () => { nameInput.value = mp.name; toggleSheet('name'); });
@@ -1663,11 +1665,12 @@ const tutorial = createTutorial({
   },
   onEnd(finished) {
     farm.setCalm(false); saveAll(); save.write({ quest: 'done' });
+    if (finished) visit('done');
     if (finished) toast('👋 궁금한 것은 위쪽 <b>?</b> 버튼을 눌러 보세요', 3600);
     if (resetNotice) { markResetNoticed(); setTimeout(() => toast('🔄 서비스를 새로 정비하면서 옛 기록이 초기화됐어요', 5000), 3800); }
   },
 });
-function startQuest() { save.write({ quest: 'on' }); farm.setCalm(true); tutorial.start(); }
+function startQuest() { visit('quest'); save.write({ quest: 'on' }); farm.setCalm(true); tutorial.start(); }
 
 // ---------- 첫 화면 ----------
 // 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
@@ -1692,6 +1695,7 @@ let titleSong = null;        // 첫 화면 음악. 첫 화면부터 버스 장�
 let introSeen = false;
 try { introSeen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ introSeen = true; }
 inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 열었으면 안내를 먼저 보여 준다
+  visit(residence.region || save.data.quest ? 'back' : 'open');      // 이미 놀던 기기는 '처음'으로 세지 않는다
   const ride = !introSeen;
   const startEl = document.getElementById('intro-start');
   regionScreen.classList.add('hidden');

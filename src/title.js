@@ -39,7 +39,7 @@ const DIALOGS = `
 <dialog data-dlg="guide" aria-labelledby="td-gd"><h2 id="td-gd">📖 게임 방법</h2><ul>
 <li><b>이동</b> 땅을 누르거나 방향키·왼쪽 아래 조이스틱</li><li><b>시점</b> 화면을 끌어서 돌리기, 두 손가락·휠로 확대</li>
 <li><b>농사</b> 🌱 재배 → 밭 갈기 → 퇴비 → 멀칭 → 심기 → 물 5~6번 → 수확</li><li><b>재료</b> 농협 종묘사에서 사기</li><li><b>팔기</b> 🧺 장터</li></ul>
-<p>처음이면 첫 수확까지 하나씩 알려 드려요.</p><button type="button" class="x">닫기</button></dialog>`;
+<p>처음이면 첫 수확까지 하나씩 알려 드려요.</p><p>더 좋은 게임을 만들려고 접속 수와 진행 단계를 이름 없이 세고 있어요.</p><button type="button" class="x">닫기</button></dialog>`;
 
 // sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
 export function createTitle({ host, onStart, sound, quality, gameUrl }) {
