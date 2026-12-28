@@ -44,9 +44,10 @@ async function visit(req, env) {
 async function adminData(req, env) {
   const text = await shortBody(req, 1000);
   let d; try { d = JSON.parse(text); } catch { d = null; }
-  const bad = await checkPassword(d?.pw, env.ADMIN_PASSWORD, req.headers.get('CF-Connecting-IP') || '', Date.now());
-  if (bad) return new Response(null, { status: bad });
-  return Response.json(await statsRoom(env).stats(typeof d.day === 'string' ? d.day : ''), { headers: { 'Cache-Control': 'no-store' } });
+  const ip = req.headers.get('CF-Connecting-IP') || '', net = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // IPv6 는 한 집이 주소를 수없이 바꿀 수 있어 앞부분으로 묶는다
+  const r = await statsRoom(env).admin(d?.pw, await publicId(net, 'ip:'), typeof d?.day === 'string' ? d.day : '');
+  if (r.bad) return new Response(null, { status: r.bad });
+  return Response.json(r, { headers: { 'Cache-Control': 'no-store' } });
 }
 const statsRoom = (env) => env.ROOMS.get(env.ROOMS.idFromName('stats'));      // 방 이름 목록에 없어 게임에서는 들어갈 수 없는 저장소
 
@@ -74,7 +75,10 @@ export class Room extends DurableObject {
   }
 
   visit(dev, ev) { ST.record(this.ctx.storage.kv, dev, ev, Date.now()); }
-  stats(day) { return ST.report(this.ctx.storage.kv, Date.now(), day); }
+  async admin(pw, who, day) {
+    const kv = this.ctx.storage.kv, now = Date.now(), bad = await checkPassword(kv, pw, this.env.ADMIN_PASSWORD, who, now);
+    return bad ? { bad } : ST.report(kv, now, day);
+  }
 
   async fetch(req) {
     const u = new URL(req.url);

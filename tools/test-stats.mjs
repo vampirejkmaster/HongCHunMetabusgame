@@ -23,10 +23,10 @@ assert.equal(see(T + H, '2026-12-28').log.length, 2); assert.equal(see(T, "x' OR
 record(kv, 'dddd44', 'open', T + 95 * D); assert.equal(see(T, '2026-12-28').log.length, 0, '90일 지난 로그는 지운다'); assert.equal(see(T).days.length, 3, '날짜별 수는 남는다');
 const full = store(); for (let i = 0; i < DAY_MAX + 5; i++) record(full, 'x' + i, 'open', T); assert.equal(report(full, T).total, DAY_MAX);
 
-const PW = 'test-only-비밀번호-1234', go = (p, real = PW, ip = 'a', at = 0) => checkPassword(p, real, ip, at);
+const lock = store(), PW = 'test-only-비밀번호-1234', go = (p, real = PW, ip = 'a', at = 0) => checkPassword(lock, p, real, ip, at);
 assert.equal(await go(PW), 0); assert.equal(await go('x'), 401); assert.equal(await go(undefined), 401);
-for (const real of [undefined, '', 'short']) assert.equal(await checkPassword(real, real, 'a', 0), 503, '비밀번호가 없거나 짧으면 아무도 못 연다');
-for (let i = 0; i < 10; i++) await go('x', PW, 'b');
-assert.equal(await go(PW, PW, 'b'), 429); assert.equal(await go(PW, PW, 'a'), 0, '다른 곳은 막지 않는다'); assert.equal(await go(PW, PW, 'b', 700000), 0, '10분 뒤 풀린다');
+for (const real of [undefined, '', 'short']) assert.equal(await checkPassword(lock, real, real, 'a', 0), 503, '비밀번호가 없거나 짧으면 아무도 못 연다');
+const many = await Promise.all(Array.from({ length: 30 }, () => go('x', PW, 'b'))); assert.equal(many.filter((x) => x === 401).length, 10, '한꺼번에 보내도 10번까지만 견준다');
+assert.equal(await go(PW, PW, 'b'), 429); assert.equal(await go(PW, PW, 'a'), 0, '다른 곳은 막지 않는다'); assert.equal(await go(PW, PW, 'b', 700000), 0, '10분 뒤 풀린다'); assert.equal(lock.m.size, 0, '지난 기록은 남지 않는다');
 assert.equal(visitUrl('wss://a.b'), 'https://a.b/visit'); assert.equal(visitUrl('ws://localhost:1'), 'http://localhost:1/visit'); assert.equal(visitUrl(''), '');
 console.log('접속자 기록 시험 통과');

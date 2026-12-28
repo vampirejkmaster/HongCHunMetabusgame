@@ -3,19 +3,20 @@
 export const GAME = 'https://vampirejkmaster.github.io/HongCHunMetabusgame/';
 export const PASS_MIN = 12;
 const MAX_FAILS = 10, LOCK_MS = 600000;
-const fails = new Map();      // 인터넷 주소 → 틀린 횟수. 메모리에만 두고 저장하지 않는다
 
 const digest = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
 // 0 맞음 · 401 틀림 · 429 너무 많이 틀림 · 503 비밀번호를 아직 안 정했거나 너무 짧음
-export async function checkPassword(given, real, ip, now) {
+// 틀린 횟수는 기록 저장소 한 곳(kv 의 f:<who>)에서 센다. 서버가 여러 대로 나뉘어도 제한이 풀리지 않는다. who 는 인터넷 주소를 알아볼 수 없게 바꾼 값
+export async function checkPassword(kv, given, real, who, now) {
   if (typeof real !== 'string' || real.length < PASS_MIN) return 503;
-  const f = fails.get(ip);
-  if (f && now - f.at > LOCK_MS) fails.delete(ip); else if (f?.n >= MAX_FAILS) return 429;
+  for (const [k, f] of [...kv.list({ prefix: 'f:' })]) if (now - f.at > LOCK_MS) kv.delete(k);
+  const key = 'f:' + who, n = kv.get(key)?.n ?? 0;
+  if (n >= MAX_FAILS) return 429;
+  kv.put(key, { n: n + 1, at: now });      // 견주기 전에 먼저 센다. 한꺼번에 여러 번 보내도 제한을 넘지 못한다
   const [a, b] = (await Promise.all([digest(String(given ?? '')), digest(real)])).map((x) => new Uint8Array(x));
   let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];      // 걸린 시간으로 짐작하지 못하게 끝까지 견준다
-  if (!diff) { fails.delete(ip); return 0; }
-  if (fails.size > 1000) fails.clear();
-  fails.set(ip, { n: (fails.get(ip)?.n ?? 0) + 1, at: now }); return 401;
+  if (diff) return 401;
+  kv.delete(key); return 0;
 }
 
 export function adminPage() {
