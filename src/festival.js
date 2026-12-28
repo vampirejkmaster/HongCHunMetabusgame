@@ -1,13 +1,18 @@
-// 🧊 홍천강 꽁꽁축제 낚시터 장면: 얼음 위에 바둑판처럼 얼음구멍이 뚫려 있고, 구멍마다 낚시를 할 수 있어요.
+// 🧊 홍천강 꽁꽁축제 낚시터 장면: 얼음판 왼쪽 60%는 바둑판 얼음구멍(낚시), 오른쪽 40%는 맛거리 시장(fest-market.js)이에요.
 // 별도 마당(x=1600)에 코드로 그린 모형이에요(실제 축제장과 같지 않아요). 계절과 상관없이 늘 열려요.
 // 이웃 낚시꾼 10명은 가상 인물이고, 가끔 "잡았다!" 하고 외쳐요. 마스코트·로고는 쓰지 않았어요.
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
+import { buildStall, createFestMarket } from './fest-market.js';
+import { FEST_GATE, FEST_GEAR } from './solids.js';
 
 export const FEST = { cx: 1600, cz: 0 };
 export const FEST_BOUNDS = { minX: FEST.cx - 29, maxX: FEST.cx + 29, minZ: -22, maxZ: 30 };
-export const GRID = { cols: 12, rows: 7, step: 3.4 };           // 구멍 12×7 = 84개
+const GRID = { cols: 10, rows: 8, step: 3.4, x: -11.7, z: -0.3 };      // 10×8 = 80칸에서 매점 자리 6칸을 빼 74개
+export const FEST_HOLES = Array.from({ length: GRID.cols * GRID.rows }, (_, i) => [
+  GRID.x + (i % GRID.cols - (GRID.cols - 1) / 2) * GRID.step, GRID.z + (Math.floor(i / GRID.cols) - (GRID.rows - 1) / 2) * GRID.step * 1.15,
+]).filter(([x, z]) => Math.abs(x - FEST_GEAR[0]) > 5 || Math.abs(z - FEST_GEAR[1]) > 4);
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; return b; };
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -19,7 +24,7 @@ const LOOKS = [
 ];
 const CHEERS = ['🐟 잡았다!', '🐟 앗, 입질이다!', '🎉 한 마리!', '😆 큰 놈이에요!', '🧊 오늘 잘 물어요'];
 
-export function createFestival(scene, createCharacter) {
+export function createFestival(scene, createCharacter, player, gear) {
   const root = new THREE.Group(); root.position.set(FEST.cx, 0, FEST.cz); scene.add(root);
   const rand = seeded(2026);
   const labelsEl = document.getElementById('labels');
@@ -43,8 +48,7 @@ export function createFestival(scene, createCharacter) {
   // 얼음구멍 바둑판
   const holes = [];
   const holeM = mat('#2a4a63'), rimM = mat('#bcd8ea');
-  for (let r = 0; r < GRID.rows; r++) for (let c = 0; c < GRID.cols; c++) {
-    const x = (c - (GRID.cols - 1) / 2) * GRID.step, z = (r - (GRID.rows - 1) / 2) * GRID.step * 1.15 - 2;
+  for (const [x, z] of FEST_HOLES) {
     const rim = new THREE.Mesh(new THREE.CircleGeometry(0.55, 14), rimM); rim.rotation.x = -Math.PI / 2; rim.position.set(x, 0.015, z);
     const hole = new THREE.Mesh(new THREE.CircleGeometry(0.38, 14), holeM); hole.rotation.x = -Math.PI / 2; hole.position.set(x, 0.025, z);
     root.add(rim, hole);
@@ -52,40 +56,28 @@ export function createFestival(scene, createCharacter) {
   }
 
   // 입구 아치(남쪽)와 매점 천막(북쪽)
-  const archZ = 25;
-  const posts = [-1, 1].map((sx) => { const pt = box(0.3, 4.2, 0.3, mat('#6e5232'), sx * 5, 2.1, archZ); root.add(pt); return pt; });
-  const bar = box(10.6, 1.1, 0.25, mat('#2f78c0'), 0, 4.3, archZ);
-  root.add(bar);
+  const gate = new THREE.Group(); gate.position.set(FEST_GATE[0], 0, FEST_GATE[1]); root.add(gate);      // 카메라 앞을 가리면 main.js 가 통째로 숨긴다
+  const posts = [-1, 1].map((sx) => { const pt = box(0.3, 4.2, 0.3, mat('#6e5232'), sx * 5, 2.1, 0); gate.add(pt); return pt; });
+  const bar = box(10.6, 1.1, 0.25, mat('#2f78c0'), 0, 4.3, 0);
+  gate.add(bar);
   // 현수막: 축제 포스터(assets/images/festival-poster.jpg)를 원본 비율 그대로 크게 건다. 그림이 없으면 위의 파란 천이 그대로 보여요.
   new THREE.TextureLoader().load('./assets/images/festival-poster.jpg', (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     const w = 12, h = w * tex.image.height / tex.image.width, bottom = 2.6;   // 폭 12m, 높이는 그림 비율대로, 아래는 지나다닐 수 있게 2.6m 위
     for (const side of [0, 1]) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-      m.position.set(0, bottom + h / 2, archZ + (side ? -0.16 : 0.16)); m.rotation.y = side ? Math.PI : 0;
-      root.add(m);
+      m.position.set(0, bottom + h / 2, side ? -0.16 : 0.16); m.rotation.y = side ? Math.PI : 0;
+      gate.add(m);
     }
-    root.remove(bar);
+    gate.remove(bar);
     posts.forEach((pt, i) => { pt.scale.y = (bottom + h) / 4.2; pt.position.y = (bottom + h) / 2; pt.position.x = (i ? 1 : -1) * 6.15; });
   });
-  function stall(color, x, z) {
-    const g = new THREE.Group();
-    g.add(box(4, 0.9, 1.6, mat('#9a7448'), 0, 0.45, 0), box(4.1, 0.06, 1.7, mat('#f4efe2'), 0, 0.93, 0));
-    for (const sx of [-2, 2]) { g.add(box(0.1, 2.9, 0.1, mat('#6e5232'), sx, 1.45, -0.8)); g.add(box(0.1, 2.4, 0.1, mat('#6e5232'), sx, 1.2, 0.9)); }
-    for (let i = 0; i < 8; i++) { const s = box(0.52, 0.07, 2.4, mat(i % 2 ? '#f7f3ea' : color), -1.82 + i * 0.52, 2.65, 0.05); s.rotation.x = 0.2; g.add(s); }
-    g.add(box(4.1, 1.6, 0.06, mat(color), 0, 1.8, -0.88));
-    g.position.set(x, 0, z); root.add(g); return g;
-  }
-  const iceShop = stall('#3a7fc0', -9, -13), foodShop = stall('#d9534f', 9, -13);
+  const iceShop = buildStall('#3a7fc0'); iceShop.position.set(FEST_GEAR[0], 0, FEST_GEAR[1]); root.add(iceShop);
   for (let i = 0; i < 4; i++) iceShop.add(box(0.1, 1.3, 0.1, mat('#2f5d50'), -1.5 + i * 0.5, 1.3, 0.3));          // 걸려 있는 낚싯대
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.4, 10), mat('#8d9299')); pot.position.set(-0.8, 1.1, 0.1); foodShop.add(pot);
-  const grill = box(1.4, 0.15, 0.7, mat('#3d3d3d'), 0.9, 1.0, 0.1); foodShop.add(grill);
-  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 5), mat('#d9a07a')); f.scale.set(1.8, 0.7, 0.8); f.position.set(0.5 + i * 0.4, 1.12, 0.1); foodShop.add(f); }   // 구이
   const gearSign = makeSign('매점', { w: 4.4, h: 1.3, bg: '#2f78c0' }); gearSign.position.set(0, 4.1, -0.1); iceShop.add(gearSign);
-  const foodSign = makeSign('먹거리', { w: 4.4, h: 1.3, bg: '#d9534f' }); foodSign.position.set(0, 4.1, -0.1); foodShop.add(foodSign);
-  for (const sh of [iceShop, foodShop]) for (const sx of [-2, 2]) sh.add(box(0.1, 1.5, 0.1, mat('#6e5232'), sx, 3.5, -0.8));   // 간판 받침대
-  addTag('🧊 낚시용품', -9, 5.2, -13).hut = iceShop; addTag('🍢 먹거리', 9, 5.2, -13).hut = foodShop;
-  const shops = { ice: { x: FEST.cx - 9, z: FEST.cz - 11.2 }, food: { x: FEST.cx + 9, z: FEST.cz - 11.2 } };
+  addTag('🧊 낚시용품', FEST_GEAR[0], 5.2, FEST_GEAR[1]).hut = iceShop;
+  const market = createFestMarket(root, player, createCharacter, gear);
+  const shops = { ice: { x: FEST.cx + FEST_GEAR[0], z: FEST.cz + FEST_GEAR[1] + 1.8 } };
 
   // 낚시꾼 NPC 10명: 모두 두꺼운 패딩을 입고 곁에 난로를 두고 앉아 있다.
   // 가끔 "잘 안나오네…" 하며 일어나 다른 자리로 옮기고, 세 명은 아이들과 함께 와서 오손도손 앉아 있다.
@@ -106,7 +98,7 @@ export function createFestival(scene, createCharacter) {
   const npcs = [], taken = new Set();
   const seatOf = (h, side) => ({ x: h.lx, z: h.lz + 1.2 * side });
   for (let k = 0; k < LOOKS.length; k++) {
-    let hi; do { hi = Math.floor(rand() * holes.length); } while (taken.has(hi) || holes[hi].lz > 6);
+    let hi; do { hi = Math.floor(rand() * holes.length); } while (taken.has(hi) || holes[hi].lz > 10);
     taken.add(hi); holes[hi].npc = k;
     const look = { ...LOOKS[k], padded: true, hood: LOOKS[k].hat ? null : ['#c0453a', '#3a6fb0', '#4f9a6a', '#7a5fa0'][k % 4] };
     const h = holes[hi], ch = createCharacter(look);
@@ -129,9 +121,9 @@ export function createFestival(scene, createCharacter) {
   const free = (h) => h.npc < 0;
   let clock = 0;
   return {
-    root, holes, shops, npcs, huts: [iceShop, foodShop],
+    root, holes, shops, npcs, gate, market, huts: [iceShop],
     get ground() { return ice; },
-    spawn: { x: FEST.cx, z: FEST.cz + 21 },
+    spawn: { x: FEST.cx + FEST_GATE[0], z: FEST.cz + 17 },      // 낚시터와 시장 사이 길: 왼쪽에 얼음구멍, 오른쪽에 시장이 보인다
     walkable: (x, z) => x > FEST_BOUNDS.minX && x < FEST_BOUNDS.maxX && z > FEST_BOUNDS.minZ && z < FEST_BOUNDS.maxZ,
     // 가장 가까운 빈 구멍(내 자리에서 maxD 안). 없으면 null
     // NPC 낚시꾼이 한마디 한다(황금 송어 소식 같은 것)
@@ -162,7 +154,7 @@ export function createFestival(scene, createCharacter) {
           } else if (n.state === 'say') {
             n.wait -= dt;
             if (n.wait <= 0) {
-              const cands = holes.filter((h) => h.npc < 0 && !h.mine && h.lz <= 6 && Math.hypot(h.lx - n.hole.lx, h.lz - n.hole.lz) > 4);
+              const cands = holes.filter((h) => h.npc < 0 && !h.mine && h.lz <= 10 && Math.hypot(h.lx - n.hole.lx, h.lz - n.hole.lz) > 4);
               if (!cands.length) { n.state = 'sit'; n.stuck = 40; }
               else { const nh = cands[Math.floor(Math.random() * cands.length)]; n.hole.npc = -1; nh.npc = n.k; n.hole = nh; n.tgt = seatOf(nh, n.side); n.ch.sit(false); n.state = 'rise'; n.wait = 0.5; }
             }

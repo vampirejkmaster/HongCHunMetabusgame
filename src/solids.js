@@ -23,6 +23,12 @@ export const CHICKEN_AT = { x: 22, z: 3.2, rot: E }, CHICKEN_SEAT = -1;
 export const CHICKEN_TABLES = [[-3.4, 6.6], [3.2, 6.6], [-3.4, 10], [3.2, 10]];
 const chickenYard = CHICKEN_TABLES.flatMap(([x, z]) => [[x, z, 1.1, 1.1], [x, z + CHICKEN_SEAT, 0.7, 0.7], [x, z + 1, 0.5, 0.5]]);   // 테이블, 의자, 맞은편 둥근 의자
 
+// 꽁꽁축제 시장(축제장 안 좌표): 가게 7곳과 가게마다 앞에 놓은 테이블. 가게와 의자는 모두 남쪽(+z)을 본다 (fest-market.js 와 함께 쓴다)
+export const FEST_SPLIT = 6.4;            // 얼음판 64m 의 왼쪽 60% 는 낚시, 오른쪽 40% 는 시장
+export const FEST_GEAR = [-10, -13], FEST_SIGN = [9, -13], FEST_GATE = [4.6, 25];
+export const FEST_STALLS = [[16.8, -13], [24.2, -13], [10.2, -3.5], [17.2, -3.5], [24.2, -3.5], [10.2, 6], [17.2, 6]];
+export const FEST_TABLES = FEST_STALLS.flatMap(([x, z], stall) => [-1.6, 1.6].map((dx) => ({ x: x + dx, z: z + 3.6, stall })));
+
 const STATIC = {
   hongcheon: [
     ...rects(HC, [[0, -6, 30, 8], [-20, 13, 9, 0.5], [20, 13, 9, 0.5], [7, 9, 2.8, 0.4, -0.25], ...[-16.4, -9.6, 9.6, 16.4].map((x) => [x, 13, 1.2, 1.2])]),   // 군청, 담장, 게시판, 정문 기둥
@@ -47,7 +53,11 @@ const STATIC = {
     ...rects(MF, [[8.5, -21, 5, 3.6], [-8.95, -21.45, 2, 2]]),                                    // 헛간, 장독대
     ...dots(MF, [[-10.2, 5, 2.4], [10.6, 1, 0.3], [-11.2, 12.5, 0.3], [11.2, 12.5, 0.3]]),       // 연못, 허수아비, 나무
   ],
-  festival: [...rects(FE, [[-9, -13, 4.1, 1.8], [9, -13, 4.1, 1.8]]), ...dots(FE, [[-6.15, 25, 0.2], [6.15, 25, 0.2]])],
+  festival: [
+    ...rects(FE, [[...FEST_GEAR, 4.1, 1.8], ...FEST_STALLS.map((s) => [...s, 4.1, 1.8]), ...FEST_TABLES.map((t) => [t.x, t.z, 1.1, 2.6])]),      // 테이블과 두 의자는 한 네모로(길 찾기를 가볍게)
+    ...dots(FE, [[-6.15, 0, 0.2], [6.15, 0, 0.2]].map(([x, z, r]) => [FEST_GATE[0] + x, FEST_GATE[1] + z, r])),
+    ...dots(FE, [-4, 4].map((x) => [FEST_SIGN[0] + x, FEST_SIGN[1], 0.2])),
+  ],
   duchon: [
     ...rects({ x: -5, z: 11.3, rot: 0.15 }, [[0, 0, 10, 3.4], [-4.6, 6, 0.1, 2.1], [4.6, 6, 0.1, 2.1]]),   // 학교, 골대
     ...rects({ x: 27, z: 14, rot: E }, [[0, 0, 7, 4], [-2.7, 2.8, 1.2, 1.2]]),                    // 농협, 포대
