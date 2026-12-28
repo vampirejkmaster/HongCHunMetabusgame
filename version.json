@@ -1,5 +1,5 @@
 {
- "version": "b831d31075",
+ "version": "3124e5ff88",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -124,6 +124,7 @@
   "src/title-music.js",
   "src/title.js",
   "src/todo-rules.js",
+  "src/todo-steps.js",
   "src/todo.js",
   "src/town-rules.js",
   "src/trade.js",
