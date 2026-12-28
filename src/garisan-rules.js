@@ -134,9 +134,14 @@ export const TREES = (() => {
   }
   return out;
 })();
+// 실제 사진: 게임 속 바위 봉우리를 5초 본 뒤 나오고, 다시 걷고 4초쯤 뒤 사라진다
+export function photoOn(w) {
+  if (w.stood) return w.stood.i === 1 && w.stood.t >= 6.9;
+  const { s } = nearestOn(LOOP, w.at.x, w.at.z); return w.act === null && !w.veil && s > VIEW.s - 0.01 && s < VIEW.s + 7;
+}
 // 저절로 걷는 한 바퀴. act = 숨을 들이쉬기 시작한 뒤 지난 시간
 // 명소만 보기: 간판 → 바위 봉우리 → 정상 → 용소폭포. 사이의 길 [떠나는 s, 닿는 s] 은 안개로 덮고 건너뛴다. 닿자마자 볼거리를 바라보는 자리에 내린다
-export const CUTS = [[14, VIEW.s - 4.9], [VIEW.s + 2, REST.s - 6], [REST.s + 2, FOOT.s - 6.5]];
+export const CUTS = [[14, VIEW.s - 4.9], [VIEW.s + 7, REST.s - 6], [REST.s + 2, FOOT.s - 6.5]];
 export const createWalk = (items, short) => makeWalk({
   loop: LOOP, stops: STOPS, items: ITEMS, pauses: PAUSES, restAt: REST.s, wait: WAIT, sit: SIT, view: viewYaw, after: (t, dt) => t + dt, ...(short && { cuts: CUTS }),
 }, items);

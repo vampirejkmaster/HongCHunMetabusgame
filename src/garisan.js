@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
 import { LEAF, ROCKS, facets, pick, mean, softDot, streakTexture } from './garyeong.js';
-import { GA, TRAIL, VIEW, WELL, REST, FOOT, CRAGS, FALLS, POOL, HALF, STREAM, LAKE_Y, RANGES, FOREST, crestOf, SIGN, SPRING, STONE, STOPS, ITEMS, TREES, SHOTS, edgeOf, groundY, liftAt, waterY, trailD, nearCamera, openTo, clearOf, createWalk, waterAt, lookOf, lookEye } from './garisan-rules.js';
+import { GA, TRAIL, VIEW, WELL, REST, FOOT, CRAGS, FALLS, POOL, HALF, STREAM, LAKE_Y, RANGES, FOREST, crestOf, SIGN, SPRING, STONE, STOPS, ITEMS, TREES, SHOTS, edgeOf, groundY, liftAt, waterY, trailD, nearCamera, openTo, clearOf, createWalk, waterAt, lookOf, lookEye, photoOn } from './garisan-rules.js';
 import { lengthOf, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
 import { pillarPush, noise } from './rock-rules.js';
@@ -58,6 +58,7 @@ export const GARISAN = {      // ownSeason: 달력의 계절과 상관없이 늘
   mood: { sky: '#bfe0f0', light: 1.8, hemi: 1.35, sun: '#fff1d6', fogNear: 60, fogFar: 260, text: '🌸 맑은 봄날 · 높은 하늘' }, sunAt: [-19, 28, 13],
   lights: { fog: false, rays: false },      // 탁 트인 맑은 낮 (gfx-rules.js 의 lightsNow)
   act: { label: '🌬️ 크게 숨 쉬기', toast: '🌬️ 천천히 들이쉬고, 길게 내쉬어 보세요' },
+  photo: { src: './assets/nine/garisan-photo.webp', name: '홍천 가리산', credit: '박정병 · 공유마당 · CC BY 4.0', on: photoOn },
   again: '다시 올라와 주셔서 반가워요. 산은 오늘도 같은 자리에서 멀리 보고 있었습니다.',
   build({ g, rand, add, many, ribbon, flowTexture }) {
     const loop = [...TRAIL, TRAIL[0]], D = dress({ g, many, loop }), { amount } = D;

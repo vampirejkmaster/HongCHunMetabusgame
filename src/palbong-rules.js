@@ -87,6 +87,7 @@ export const lookOf = (t) => (t === null ? 0 : ramp(1, IN, t) * (1 - ramp(OUT, O
 export const lampsBy = (t) => (t === null ? 0 : Math.min(8, Math.max(0, Math.floor((t - LIGHT) / EACH + 1e-6) + 1)));      // 저절로 켜진 불의 수
 export const dayOf = (t) => (t === null ? 0 : ramp(DAWN, RISEN, t));            // 0 푸른 새벽 ~ 1 아침
 export const NOTES = [349.23, 392, 440, 523.25, 587.33, 698.46, 783.99, 880];      // 봉우리마다 한 음: 파 솔 라 도 레 파 솔 라. 곡이 바장조라 어느 순서로 눌러도 어울린다
+export const photoOn = (t) => t !== null && t >= RISEN + 5.2 && t < SIT + 4.5;      // 실제 사진: 해가 다 뜬 모습을 5초 본 뒤 나오고, 다시 걷고 4초쯤 뒤 사라진다
 export const SUN_AZ = 0.075;
 // 누른 자리에서 가장 가까운 봉우리. at(i) → 화면에 보이는 봉우리 가운데 [x, y], reach: 이만큼 안이면 누른 것으로 친다
 export function peakAt(at, x, y, reach) { let best = -1, d = reach; for (let i = 0; i < 8; i++) { const [px, py] = at(i), n = Math.hypot(px - x, (py - y) * 0.5); if (n < d) { d = n; best = i; } } return best; }

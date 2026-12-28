@@ -1,6 +1,6 @@
 // 명소만 보기: 아홉 곳 모두 짧게 걷고, 도장·조각은 똑같이 받고, 들르는 명소에서는 전체 산책과 똑같이 머무는지. node tools/test-nine-short.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { lengthOf } from '../src/nine-walk.js';
 
 // 구역마다 [멈춰 서는 차례 번호들, 나오는 이야기들]
@@ -33,5 +33,20 @@ for (const [id, [stops, tells]] of Object.entries(PLAN)) {
     for (const e of told) { const next = r.log.find((o) => o.t > e.t && o.type !== 'item'); assert(next.t - e.t > 8, `${id} 글을 읽을 시간 ${e.i}: ${(next.t - e.t).toFixed(1)}초`); }
     if (!tap) { assert(Math.abs(r.t - (m * 60 + +(s ?? 0))) <= 8, `${id} 수첩에 적은 시간과 다름 ${r.t.toFixed(0)}초`); console.log(`${id} ${r.t.toFixed(0)}초 (전체 ${full.t.toFixed(0)}초)`); }
   }
+}
+// 가리산·팔봉산의 실제 사진: 두 산책 모두 풍경을 5초 넘게 본 뒤 한 번만 이어서 나오고, 안개나 다음 볼거리와 겹치지 않는다
+for (const [id, stop] of [['garisan', 1], ['palbong', null]]) {
+  const Z = await import(`../src/${id}-rules.js`), on = stop === null ? (w) => Z.photoOn(w.act) : Z.photoOn;
+  for (const short of [false, true]) for (const tap of [true, false]) {
+    const w = Z.createWalk([], short); let full = 0, sec = 0, times = 0, was = false;
+    for (let t = 0; !w.finished && t < 400; t += 0.05) {
+      if (tap && w.waiting) w.launch(); w.update(0.05); const now = on(w), s = w.stood;
+      if (stop === null ? w.act >= Z.RISEN && w.act < Z.OUT : s?.i === stop && Z.SHOTS[stop](s.t).k > 0.999) full += now || times ? 0 : 0.05;
+      if (now) { sec += 0.05; if (!was) times++; assert.equal(w.veil, 0, `${id} 사진이 안개와 겹친다`); assert(!s || s.i === stop, `${id} 다음 볼거리와 겹친다`); }
+      was = now;
+    }
+    assert.equal(times, 1, `${id} 사진이 나온 횟수`); assert(full > 5 && sec > 6 && sec < 12, `${id} 풍경 ${full.toFixed(1)}초, 사진 ${sec.toFixed(1)}초`); if (!tap) console.log(`${id} 사진 ${sec.toFixed(1)}초${short ? ' (명소만 보기)' : ''}`);
+  }
+  assert(existsSync(new URL(`../assets/nine/${id}-photo.webp`, import.meta.url)), `${id} 사진 파일`);
 }
 console.log('명소만 보기 시험 통과');
