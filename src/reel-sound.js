@@ -16,8 +16,8 @@ export function createReelSound(sound) {
     hit: one('hit'), splash: one('splash'), snap: one('snap'), tight: one('tight'), loose: one('loose'),
     // 매 프레임. drag: 줄이 풀리는 세기 0~1(없으면 null), reel: 감는 중, tension: 줄 팽팽함 0~1
     update({ drag = null, reel = false, tension = 0 }) {
+      if ((drag !== null) !== hushed) { hushed = drag !== null; sound.hush(hushed ? 0.45 : 1); }      // 드랙이 울 때는 음악이 물러난다. 소리를 꺼 둔 사이에 끝나도 되돌린다
       const L = sound.live; if (!L) return;
-      if ((drag !== null) !== hushed) { hushed = drag !== null; sound.hush(hushed ? 0.45 : 1); }      // 드랙이 울 때는 음악이 물러난다
       if (drag === null && !reel) return;
       const B = bank(L.ctx), now = L.ctx.currentTime;
       if (drag !== null) for (dragAt = Math.max(dragAt, now); dragAt < now + AHEAD; dragAt += dragGap(drag, rand)) shot(L, B.drag[Math.floor(rand() * 4)], dragAt, VOL.drag * (0.55 + 0.45 * drag) * (0.82 + 0.36 * rand()), 0.97 + 0.06 * drag);
