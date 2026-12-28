@@ -25,5 +25,9 @@ export function splashWave(sr, rand) {
 }
 // 히트: 대가 확 휘는 '훅' 소리와 낮은 '쿵'
 export function hitWave(sr, rand) { const air = level(hiss(sr, 0.4, rand, 5, 0.05, 0.02), 0.45), boom = tones(sr, 0.4, [[150, 0.8, 0.07], [92, 0.7, 0.1], [1900, 0.3, 0.004]], 0.002); return level(boom.map((v, i) => v + (air[i] ?? 0))); }
+// 경고음: 줄이 위험하면 높은 '삑', 느슨하면 낮은 '뚜'
+export const tightBeep = (sr) => level(tones(sr, 0.14, [[1480, 1, 0.03], [2960, 0.3, 0.02]], 0.004));
+export const looseBeep = (sr) => level(tones(sr, 0.2, [[520, 1, 0.045], [1040, 0.4, 0.03]], 0.006));
+export const BEEP_GAP = 0.32;
 // 줄이 끊어지는 '탁'
 export const snapWave = (sr, rand) => { const air = hiss(sr, 0.18, rand, 1.4, 0.012, 0.0005); return level(tones(sr, 0.18, [[1250, 0.8, 0.02], [2600, 0.6, 0.012], [410, 0.5, 0.04]], 0.0005).map((v, i) => v + air[i])); };

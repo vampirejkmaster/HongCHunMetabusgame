@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, BITE_WINDOW } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -32,8 +32,8 @@ assert(strengthOf('sogari', 55) > strengthOf('sogari', 25) && Math.abs(strengthO
 // 줄다리기: 요령(당길 땐 놓기)을 쓰면 이기고, 계속 감으면 큰 놈에게 줄이 끊긴다
 function play(strength, strategy, seed) {
   const f = createFight(strength, seeded(seed)); const dt = 1 / 30;
-  for (let i = 0; i < 30 * 60 && f.status === 'fight'; i++) {
-    const reeling = strategy === 'always' ? true : strategy === 'never' ? false : strategy === 'smart' ? (!isSurging(f) && f.tension < 0.75) || (f.tension < 0.3) : Math.random() < 0.5;
+  for (let i = 0; i < 30 * 240 && f.status === 'fight'; i++) {
+    const reeling = strategy === 'always' ? true : strategy === 'never' ? false : strategy === 'smart' ? !isSurging(f) && f.tension < 0.7 : Math.random() < 0.5;
     stepFight(f, dt, reeling);
   }
   return f;
@@ -42,11 +42,15 @@ for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) 
   let smart = 0, always = 0, never = 0; const N = 200;
   for (let i = 1; i <= N; i++) { if (play(s, 'smart', i).status === 'win') smart++; if (play(s, 'always', i).status === 'win') always++; if (play(s, 'never', i).status === 'win') never++; }
   console.log(name, `요령 ${smart}/${N}, 계속 감기 ${always}/${N}, 안 감기 ${never}/${N}`);
-  assert(smart >= N * (name.startsWith('큰') ? 0.3 : 0.85), `${name}: 요령대로 하면 이길 수 있다`);
-  assert.equal(never, 0, '안 감으면 놓친다');
+  assert(smart >= N * 0.9, `${name}: 요령대로 하면 이길 수 있다`);
+  assert.equal(never, 0, '안 감으면 놓친다'); assert.equal(play(s, 'never', 3).status, 'away', '느슨하면 도망간다');
   if (s >= 0.5) assert(always <= N * 0.2, `${name}: 계속 감기만 하면 줄이 끊긴다`);
 }
 { const f = createFight(0.9, seeded(5)); for (let i = 0; i < 300 && f.status === 'fight'; i++) stepFight(f, 1 / 30, true); assert(['snap', 'win'].includes(f.status)); stepFight(f, 1, false); }
+{ // 영역: 차고 나갈 때 놓으면 안전에 머물고, 쉴 때 놓으면 느슨해져 정한 시간 뒤 도망간다
+  const f = createFight(0.8, seeded(2)); f.surgeLeft = 5; f.surge = 0.8; f.tension = 0.05; for (let i = 0; i < 60; i++) stepFight(f, 1 / 30, false); assert.equal(zoneOf(f), 'safe');
+  const g = createFight(0.8, seeded(2)); g.surgeLeft = 0; g.nextSurge = 99; g.tension = 0; let n = 0; while (g.status === 'fight') { stepFight(g, 1 / 30, false); n++; } assert.equal(g.status, 'away'); assert(Math.abs(n / 30 - slackSec(0.8)) < 0.1);
+  assert(slackSec(0.05) > slackSec(0.9)); assert.equal(zoneOf({ tension: 0.9 }), 'danger'); assert.equal(zoneOf({ tension: 0.1 }), 'slack'); }
 console.log('fishing OK');
 
 // ---- 장비·기록 ----
