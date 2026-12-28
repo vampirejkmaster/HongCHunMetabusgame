@@ -9,6 +9,7 @@ import { groundTile } from './texture-rules.js';
 import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt } from './underwater-rules.js';
 
 const W = 300, H = 250, FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
+const luck = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };      // 늘 같은 자리에 흩뿌린다
 const time = { value: 0 }, light = { value: 1 };
 
 // 물 밑에 어른거리는 빛그물을 위쪽을 보는 면에 얹는다. bend: 꼭짓점을 움직이는 셰이더 조각
@@ -30,19 +31,19 @@ const shine = (fragment, extra = {}) => new THREE.ShaderMaterial({ transparent: 
 
 function build() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, WIDE / TALL, 0.5, 14), add = (o, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); scene.add(o); return o; };
-  camera.position.z = DIST; scene.fog = new THREE.Fog('#2f8199', DIST + 0.3, DIST + 5.2);
+  camera.position.z = DIST; scene.fog = new THREE.Fog('#2f8199', DIST + 0.3, DIST + 4.3);
   const sky = add(new THREE.HemisphereLight('#d8f6ff', '#2c5a52', 1.7)), sun = add(new THREE.DirectionalLight('#fff6df', 2.1), 0.6, 4, 2.2);
   // 물: 위는 밝은 옥빛, 아래로 갈수록 깊은 청록
   add(new THREE.Mesh(new THREE.PlaneGeometry(9, 7), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { uLight: light }, vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float uLight; varying vec2 q; void main(){ vec3 c = mix(vec3(.03, .13, .17), vec3(.05, .24, .32), smoothstep(.18, .5, q.y)); c = mix(c, vec3(.22, .56, .62), smoothstep(.42, .82, q.y)); c += vec3(.12, .2, .18) * smoothstep(.34, 0., abs(q.x - .5)) * q.y; gl_FragColor = vec4(c * uLight, 1.);\n#include <colorspace_fragment>\n}' })), 0, 0, -5).renderOrder = -1;
   // 바닥: 자갈 섞인 모래펄과 바위
-  const floor = new THREE.PlaneGeometry(8, 6, 40, 24).rotateX(-Math.PI / 2), fp = floor.attributes.position;
+  const floor = new THREE.PlaneGeometry(8, 8, 40, 32).rotateX(-Math.PI / 2), fp = floor.attributes.position;
   for (let i = 0; i < fp.count; i++) fp.setY(i, 0.26 * (noise(fp.getX(i) * 0.9 + 5, fp.getZ(i) * 0.9 + 5, 2) - 0.5) + 0.05 * noise(fp.getX(i) * 5, fp.getZ(i) * 5, 7));
-  floor.computeVertexNormals(); add(new THREE.Mesh(groundUv(floor, 1.1), wet(textured(new THREE.MeshStandardMaterial({ color: '#8f8a6c', roughness: 1 }), groundTile), { net: 0.42 })), 0, FLOOR_Y, -2.4);
+  floor.computeVertexNormals(); add(new THREE.Mesh(groundUv(floor, 1.1), wet(textured(new THREE.MeshStandardMaterial({ color: '#8f8a6c', roughness: 1 }), groundTile), { net: 0.42 })), 0, FLOOR_Y, -2);
   const stone = () => wet(new THREE.MeshStandardMaterial({ color: '#7d8a83', vertexColors: true, roughness: 0.95, normalMap: rockNormal() }), { net: 0.45 }), big = boulder(3), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const rocks = new THREE.InstancedMesh(big, stone(), 7), pebbles = new THREE.InstancedMesh(boulder(1), stone(), 46), color = new THREE.Color();
   [[-1.32, 0.02, -0.5, 0.36], [-0.95, -0.03, -0.95, 0.24], [1.25, 0.02, -0.75, 0.42], [1.7, 0.1, -1.7, 0.6], [-2.1, 0.12, -2.1, 0.72], [0.45, 0, -2.5, 0.42], [0.86, -0.04, -0.3, 0.13]].forEach(([x, y, z, r], i) => { rocks.setMatrixAt(i, m.compose(new THREE.Vector3(x, FLOOR_Y + y, z), q.setFromEuler(e.set(i, i * 2.1, 0)), new THREE.Vector3(r, r * 0.68, r * 0.85))); });
-  for (let i = 0; i < 46; i++) { const u = (i * 0.618) % 1, v = (i * 0.382 + 0.17) % 1, r = 0.025 + 0.05 * ((i * 0.731) % 1); pebbles.setMatrixAt(i, m.compose(new THREE.Vector3((u - 0.5) * 4.4, FLOOR_Y + 0.02, 0.35 - v * 3), q.setFromEuler(e.set(i, i, i)), new THREE.Vector3(r * 1.3, r * 0.7, r))); pebbles.setColorAt(i, color.set(['#c9c2a6', '#a9a08a', '#8d9690', '#b7a98c'][i % 4])); }
+  for (let i = 0; i < 46; i++) { const u = luck(i, 1), v = luck(i, 2), r = 0.02 + 0.055 * luck(i, 3) ** 2; pebbles.setMatrixAt(i, m.compose(new THREE.Vector3((u - 0.5) * 4.4, FLOOR_Y + 0.02, 0.5 - v * 3), q.setFromEuler(e.set(i, i, i)), new THREE.Vector3(r * 1.3, r * 0.7, r))); pebbles.setColorAt(i, color.set(['#c9c2a6', '#a9a08a', '#8d9690', '#b7a98c'][i % 4])); }
   add(rocks); add(pebbles); rocks.frustumCulled = pebbles.frustumCulled = false;
   // 물풀: 밑동은 박혀 있고 끝이 일렁인다
   const blade = new THREE.PlaneGeometry(0.07, 1, 1, 6).translate(0, 0.5, 0), bp = blade.attributes.position; for (let i = 0; i < bp.count; i++) bp.setX(i, bp.getX(i) * (1 - 0.85 * bp.getY(i) ** 2));
@@ -50,10 +51,16 @@ function build() {
   for (let i = 0; i < 34; i++) { const [cx, cz] = [[-1.12, -0.3], [1.42, -0.35], [-0.55, -1.9], [1.0, -1.6], [-1.9, -1.3]][i % 5], a = i * 2.4, r = 0.03 + 0.14 * ((i * 0.37) % 1), k = 0.34 + 0.34 * ((i * 0.618) % 1); weeds.setMatrixAt(i, m.compose(new THREE.Vector3(cx + Math.cos(a) * r, FLOOR_Y - 0.03, cz + Math.sin(a) * r), q.setFromEuler(e.set(0, a, 0)), new THREE.Vector3(1, k, 1))); weeds.setColorAt(i, color.set(['#5c8f4a', '#477a43', '#7aa352'][i % 3])); }
   weeds.frustumCulled = false; add(weeds);
   // 얼음: 앞을 잘라 두께가 보인다. 밑면은 울퉁불퉁하고 위에는 눈이 쌓였다
-  const iceMat = new THREE.MeshStandardMaterial({ color: '#bfe3ee', emissive: '#5fa9c0', emissiveIntensity: 0.4, roughness: 0.25, flatShading: true }), snowMat = new THREE.MeshStandardMaterial({ color: '#f7fbff', emissive: '#dcecf5', emissiveIntensity: 0.35, roughness: 1 });
+  const pale = new THREE.Color('#e4f8fb'), iceMat = new THREE.MeshStandardMaterial({ color: '#d4eef5', emissive: '#ffffff', emissiveIntensity: 0.4, roughness: 0.25, flatShading: true, vertexColors: true }), snowMat = new THREE.MeshStandardMaterial({ color: '#f7fbff', emissive: '#dcecf5', emissiveIntensity: 0.35, roughness: 1 });
+  iceMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;'); };
   const slab = (x0, x1, z0, z1) => {
-    const g = new THREE.BoxGeometry(x1 - x0, 0.2, z1 - z0, Math.ceil((x1 - x0) * 5), 1, Math.ceil((z1 - z0) * 4)).translate((x0 + x1) / 2, 0.1, (z0 + z1) / 2), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.05) p.setY(i, -0.07 * noise(p.getX(i) * 3 + 11, p.getZ(i) * 3 + 11, 4));
+    const g = new THREE.BoxGeometry(x1 - x0, 0.2, z1 - z0, Math.ceil((x1 - x0) * 6), 1, Math.ceil((z1 - z0) * 5)).translate((x0 + x1) / 2, 0.1, (z0 + z1) / 2), p = g.attributes.position, tint = [], n = (i, f, k) => noise(p.getX(i) * f + 11, p.getZ(i) * f + 11, k);
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < 0.05) p.setY(i, -0.13 * n(i, 2.6, 4));
+      // 구멍 가까이와 얇은 곳은 빛이 비쳐 밝고, 두꺼운 곳은 깊은 푸른색
+      const c = Math.min(1, 0.15 + 0.9 * n(i, 2.6, 4) ** 1.5 + 0.5 * n(i, 7, 6) - 0.25 + 0.9 * Math.exp(-Math.hypot(p.getX(i), p.getZ(i) + 0.2) * 1.6)); color.set('#3d8ca6').lerp(pale, Math.max(0, c)); tint.push(color.r, color.g, color.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
     g.computeVertexNormals(); add(new THREE.Mesh(g, iceMat), 0, ICE_Y); add(new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.2, z1 - z0), snowMat), (x0 + x1) / 2, ICE_Y + 0.27, (z0 + z1) / 2);
   };
   slab(-3.2, -HOLE, -4, 0.05); slab(HOLE, 3.2, -4, 0.05); slab(-HOLE, HOLE, -4, -0.5);
@@ -61,7 +68,7 @@ function build() {
   const ray = (z, power) => add(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.4), shine(`uniform float power; void main(){ float d = 1. - q.y, x = (q.x - .5) * 3.2 / mix(.24, 1.15, d); float s = .62 + .2 * sin(x * 9. + uTime * .5) + .18 * sin(x * 21. - uTime * .8); gl_FragColor = vec4(vec3(.72, 1., .96) * smoothstep(1., .25, abs(x)) * s * pow(1. - d, 1.3) * power * uLight, 1.); }`, { power: { value: power } })), 0, ICE_Y - 1.18, z);
   ray(-0.45, 0.4); ray(0.12, 0.13);
   // 떠다니는 티끌과 물방울
-  const dust = new THREE.BufferGeometry(); dust.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 70 }, (_, i) => [((i * 0.618) % 1 - 0.5) * 3.6, FLOOR_Y + ((i * 0.382) % 1) * 1.9, 0.5 - ((i * 0.731) % 1) * 2.4]).flat(), 3));
+  const dust = new THREE.BufferGeometry(); dust.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 70 }, (_, i) => [(luck(i, 4) - 0.5) * 3.6, FLOOR_Y + luck(i, 5) * 1.9, 0.5 - luck(i, 6) * 2.4]).flat(), 3));
   const motes = add(new THREE.Points(dust, new THREE.PointsMaterial({ color: '#d8fff4', size: 0.014, transparent: true, opacity: 0.45, depthWrite: false })));
   const bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshPhongMaterial({ color: '#bfeaf2', emissive: '#4d98a8', specular: '#ffffff', shininess: 90, transparent: true, opacity: 0.5, depthWrite: false }), BUBBLES); bubbles.frustumCulled = false; add(bubbles);
   // 찌, 줄, 바늘과 미끼
