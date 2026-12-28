@@ -1,6 +1,7 @@
 // 📖 홍천 9경 탐험 수첩: 도장 9칸과 자연 조각 27칸. 다녀온 곳의 이야기를 다시 읽고 바로 떠난다
 // zones: 구역 목록(nine-zone.js 의 zone) · getRecord(id) → { done, items } · onGo(id, short): 그곳으로 떠난다 (short: 명소만 보기)
 // seen(): 완주 장면을 봤는지 · onFinale(): 완주 장면을 튼다
+// home(): 산책하다 열었으면 마을로 돌아가는 버튼의 글자, 아니면 빈 글 · onHome(): 마을로 돌아간다
 import { FINALE_REWARD, picOf } from './nine-finale.js';
 
 export function countOf(zones, getRecord) {
@@ -8,7 +9,7 @@ export function countOf(zones, getRecord) {
   return { done: recs.filter((r) => r.done).length, of: zones.length, items, all, gold: items === all };
 }
 
-export function createNineBook({ zones, getRecord, onGo, seen, onFinale }) {
+export function createNineBook({ zones, getRecord, onGo, seen, onFinale, home, onHome }) {
   const button = document.createElement('button'); button.type = 'button'; button.className = 'region-btn open nine-btn';
   const dlg = document.createElement('dialog'); dlg.className = 'nine-book'; dlg.setAttribute('aria-labelledby', 'nine-book-title'); document.body.append(dlg);
   const emoji = (z) => z.button.split(' ')[0];
@@ -21,6 +22,7 @@ export function createNineBook({ zones, getRecord, onGo, seen, onFinale }) {
       <p class="nb-sum">도장 <b>${c.done}/${c.of}</b> · 자연 조각 <b>${c.items}/${c.all}</b>${c.gold ? ' · ✨ 모두 모았어요' : ''}</p>
       <div class="nb-grid">${zones.map((z) => { const r = getRecord(z.id); return `<button type="button" data-zone="${z.id}" class="${r.done ? 'done' : ''}" aria-label="${z.name}, ${r.done ? '도장 받음' : '아직 도장 없음'}, 자연 조각 ${r.items.length}개"><span class="nb-stamp">${emoji(z)}</span><b>${z.name}</b><span class="nb-items">${pieces(z, r)}</span></button>`; }).join('')}</div>
       ${c.done < c.of ? '' : seen() ? '<div class="nb-end"><button type="button" data-card="0">🖼️ 엽서집</button><button type="button" data-finale>✨ 완주 장면 다시 보기</button></div>' : `<button type="button" class="nb-go nb-first" data-finale>✨ 완주 장면 보기 · +${FINALE_REWARD}P</button>`}
+      ${home() ? `<button type="button" class="nb-go nb-short" data-home>${home()}</button>` : ''}
       <small>실제로 가실 때는 방문 전에 홍천군 안내를 확인해 주세요.</small>`;
     dlg.scrollTop = 0; dlg.querySelector(focusId ? `[data-zone="${focusId}"]` : '[data-zone]').focus({ preventScroll: true });
   }
@@ -50,10 +52,12 @@ export function createNineBook({ zones, getRecord, onGo, seen, onFinale }) {
     else if (b?.dataset.zone) page(b.dataset.zone);
     else if (b?.dataset.card) { const step = b.getAttribute('aria-label'); cards(+b.dataset.card); dlg.querySelector(step ? `[aria-label="${step}"]` : '[aria-label="다음 엽서"]').focus({ preventScroll: true }); }
     else if (b?.matches('[data-finale]')) { dlg.close(); onFinale(); }
+    else if (b?.matches('[data-home]')) { dlg.close(); onHome(); }
     else if (b?.dataset.back !== undefined) cover(b.dataset.back);
     else if (b?.dataset.go) { dlg.close(); onGo(b.dataset.go, b.dataset.short !== undefined); }
   });
-  button.addEventListener('click', () => { dlg.showModal(); cover(); });
+  const open = () => { if (!dlg.open) dlg.showModal(); cover(); };
+  button.addEventListener('click', open);
   refresh();
-  return { button, refresh };
+  return { button, refresh, open, get on() { return dlg.open; } };
 }
