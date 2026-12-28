@@ -2,7 +2,7 @@
 import { makeFlow } from './water-rules.js';
 import { random } from './tree-rules.js';
 import { noise } from './rock-rules.js';
-import { densOf, denRocks } from './sogari-den-rules.js';
+import { spotsOf, rocksWith, riffleAt, poolAt } from './sogari-den-rules.js';
 
 // 구간마다 강 모양과 분위기. A·k: 굽이, hw: 강폭의 절반, flow: 물살
 export const REACH = {
@@ -22,17 +22,18 @@ export function layout(id) {
   const reeds = Array.from({ length: R.reeds }, () => { const x = along(5); return { x, z: midOf(R, x) + side() * (halfOf(R, x) + 0.5 + rand() * 1.8), h: 1 + rand() * 0.8, r: rand() * 6 }; });
   const trees = Array.from({ length: R.pines * 2 + 40 }, (_, i) => { const x = along(5), far = i >= R.pines * 2; return { x, z: midOf(R, x) - halfOf(R, x) - (far ? 24 + rand() * 24 : 4 + rand() ** 1.5 * 20), k: 1 + rand() * 1.2, round: !far && i % 3 === 2, r: rand() * 6 }; });
   const gravel = Array.from({ length: 220 }, () => { const x = along(5); return { x, z: midOf(R, x) + side() * (halfOf(R, x) + rand() * 1.8), k: 0.07 + rand() ** 2 * 0.24, r: rand() * 6 }; });
-  const dens = densOf(id, (x) => midOf(R, x), (x) => halfOf(R, x));      // 쏘가리가 숨는 돌틈
-  return { rocks: [...rocks, ...denRocks(dens)], reeds, trees, gravel, dens };
+  const mid = (x) => midOf(R, x), half = (x) => halfOf(R, x), spots = spotsOf(id, mid, half);      // 쏘가리 자리
+  return { rocks: rocksWith(id, rocks, spots, mid, half), reeds, trees, gravel, spots };
 }
-// 강을 덮는 그물 (water.js 의 flowWater 가 쓴다): 물가 선에 꼭 맞고, 자리마다 흐름·거품·깊이가 있다
-export function riverGrid(R, rocks) {
+// 강을 덮는 그물 (water.js 의 flowWater 가 쓴다): 물가 선에 꼭 맞고, 자리마다 흐름·거품·깊이가 있다. 여울은 얕고 빠르고 희며, 소는 깊고 느리다
+export function riverGrid(id, rocks) {
+  const R = REACH[id];
   const line = Array.from({ length: 96 }, (_, i) => { const x = X0 + (X1 - X0) * i / 95; return [x, midOf(R, x)]; });
   const lean = (x) => 1 / Math.hypot(1, R.A * R.k * Math.cos(R.k * x)), at = makeFlow({ line, half: (x) => halfOf(R, x) * lean(x), rocks: rocks.filter((o) => o.wet).map((o) => ({ x: o.x, z: o.z, r: o.k })), shelf: R.hw * 0.45 });
   const nx = 170, nz = Math.round(R.hw * 1.7), white = Math.min(1, 0.35 + R.flow), pos = [], flow = [], index = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
-    const x = X0 + (X1 - X0) * i / nx, z = midOf(R, x) + halfOf(R, x) * (2 * j / nz - 1), f = at(x, z), riffle = R.flow * 0.6 * Math.max(0, noise(x * 0.07, 5, z * 0.16) - 0.45), a = i * (nz + 1) + j;
-    pos.push(x, z); flow.push(f.vx, f.vz, Math.min(1, f.foam * white + riffle * f.deep), f.deep); if (i < nx && j < nz) index.push(a, a + 1, a + nz + 1, a + nz + 1, a + 1, a + nz + 2);
+    const x = X0 + (X1 - X0) * i / nx, z = midOf(R, x) + halfOf(R, x) * (2 * j / nz - 1), f = at(x, z), wavy = R.flow * 0.6 * Math.max(0, noise(x * 0.07, 5, z * 0.16) - 0.45), fast = riffleAt(id, x), slow = poolAt(id, x), v = 1 + 0.9 * fast - 0.55 * slow, a = i * (nz + 1) + j;
+    pos.push(x, z); flow.push(f.vx * v, f.vz * v, Math.min(1, (f.foam * white + wavy * f.deep) * (1 - 0.6 * slow) + fast * (0.16 + 0.2 * noise(x * 0.4, 9, z * 0.7))), f.deep * (1 - 0.6 * fast) * (0.75 + 0.25 * slow)); if (i < nx && j < nz) index.push(a, a + 1, a + nz + 1, a + nz + 1, a + 1, a + nz + 2);
   }
   return { pos, flow, index };
 }

@@ -1,20 +1,26 @@
-// node tools/test-sogari-den.mjs : 쏘가리 돌틈 자리, 헤엄치는 길, 덮치는 시간
+// node tools/test-sogari-den.mjs : 소·상목·여울·하목의 물, 계절과 시각에 따른 쏘가리 자리, 덮치는 시간
 import assert from 'node:assert/strict';
-import { REACH, midOf, edgeOf, layout } from '../src/fish-river-rules.js';
-import { loopAt, nearestDen, strikeSec, leapAt, followAt, LOOP, LEAP_SEC, DEN_PASS } from '../src/sogari-den-rules.js';
+import { REACH, edgeOf, layout, riverGrid } from '../src/fish-river-rules.js';
+import { swimAt, nearest, strikeSec, leapAt, followAt, LEAP_SEC, riffleAt, poolAt, placesNow, zonesAt, phaseOf, zoneText, COUNT } from '../src/sogari-den-rules.js';
 
 for (const id of Object.keys(REACH)) {
-  const R = REACH[id], { dens, rocks } = layout(id);
-  assert.ok(dens.length >= 3 && dens.length <= 5, id);
-  for (const d of dens) {
-    assert.ok(edgeOf(R, d.x, d.z) < -LOOP - 1 && Math.abs(d.x) < 40, `${id} 물속이고 낚시 자리에서 보인다`);
-    assert.ok(d.z >= midOf(R, d.x), `${id} 낚시하는 쪽 물이다`);
-    const own = rocks.slice(-dens.length * 4);
-    for (let t = 0; t < 40; t += 0.1) { const p = loopAt(d, t); assert.ok(own.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.k * 1.05), `${id} 은신처 돌을 뚫지 않는다`); assert.ok(Math.abs(Math.hypot(p.dx, p.dz) - 1) < 1e-9); }
-    assert.ok(dens.every((o) => o === d || Math.hypot(o.x - d.x, o.z - d.z) > DEN_PASS * 2), '돌틈끼리 떨어져 있다');
+  const R = REACH[id], { spots, rocks } = layout(id), wet = rocks.filter((o) => o.wet);
+  for (const d of spots) {
+    if (d.zone === 'riffle') assert.ok(riffleAt(id, d.x) > 0.9, `${id} 여울`);
+    if (d.zone === 'pool') assert.ok(poolAt(id, d.x) > 0.9 && riffleAt(id, d.x) === 0, `${id} 소`);
+    if (d.zone === 'head' || d.zone === 'tail') assert.ok(riffleAt(id, d.x) < 0.5 && poolAt(id, d.x) < 0.5, `${id} ${d.zone} 는 여울과 소 사이`);
+    for (let t = 0; t < 60; t += 0.1) { const p = swimAt(d, t); assert.ok(edgeOf(R, p.x, p.z) < -1.2, `${id} 물속`); assert.ok(wet.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > o.k * 0.95), `${id} ${d.zone} 돌을 뚫지 않는다`); }
   }
-  assert.equal(nearestDen(dens, dens[1].x, dens[1].z).i, 1); assert.notEqual(nearestDen(dens, dens[1].x, dens[1].z, (i) => i === 1).i, 1); assert.equal(nearestDen(dens, 0, 0, () => true), null);
+  // 물: 여울은 소보다 빠르고 희고 얕다
+  const { pos, flow } = riverGrid(id, rocks), mean = (x0, k) => { let s = 0, n = 0; for (let i = 0; i < pos.length / 2; i++) if (Math.abs(pos[i * 2] - x0) < 3) { s += k < 0 ? Math.hypot(flow[i * 4], flow[i * 4 + 1]) : flow[i * 4 + k]; n++; } return s / n; };
+  assert.ok(mean(4, -1) > mean(-23, -1) * 2 && mean(4, 2) > mean(-23, 2) && mean(4, 3) < mean(-23, 3), `${id} 여울과 소의 물`);
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) for (let h = 0; h < 24; h++) {
+    const at = placesNow(id, spots, season, h); assert.ok(at.length > 0 && at.length <= COUNT[id] && new Set(at).size === at.length);
+    assert.ok(at.every((i) => zonesAt(season, h).includes(spots[i].zone)), `${id} ${season} ${h}시`);
+  }
 }
-assert.ok(strikeSec(0) >= 0.4 && strikeSec(100) <= 1.1);
-assert.equal(leapAt(-1), 0); assert.equal(leapAt(LEAP_SEC), 0); assert.ok(leapAt(LEAP_SEC / 2) > 0.99); assert.ok(followAt(1) > 0.7 && followAt(1) < 1 && followAt(2) === 0, '따라오지만 닿지 않는다');
-console.log('쏘가리 돌틈 시험 통과');
+assert.deepEqual([3, 4, 7, 17, 20].map(phaseOf), ['night', 'dawn', 'day', 'dusk', 'night']);
+assert.deepEqual(zonesAt('summer', 12), ['pool']); assert.ok(zonesAt('summer', 22).includes('riffle')); assert.deepEqual(zonesAt('winter', 22), ['pool']); assert.equal(zonesAt('autumn', 18)[0], 'head'); assert.equal(zoneText('summer', 12), '소의 돌틈');
+assert.equal(nearest([null, { x: 5, z: 0 }, { x: 1, z: 0 }], 0, 0).i, 2); assert.equal(nearest([null], 0, 0), null);
+assert.ok(strikeSec(0) >= 0.4 && strikeSec(100) <= 1.1); assert.equal(leapAt(-1), 0); assert.equal(leapAt(LEAP_SEC), 0); assert.ok(followAt(1) > 0.7 && followAt(1) < 1 && followAt(2) === 0, '따라오지만 닿지 않는다');
+console.log('쏘가리 자리 시험 통과');

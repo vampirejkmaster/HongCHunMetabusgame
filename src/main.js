@@ -31,7 +31,7 @@ import { LAND_GRADES } from './estate-rules.js';
 import { createMyFarm, MF_BOUNDS, MF_SPAWN, MF_EXIT } from './myfarm.js';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
-import { createFishRiver, FR_BOUNDS } from './fish-river.js';
+import { createFishRiver, FR, FR_BOUNDS } from './fish-river.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createNineZone } from './nine-zone.js';
 import { createNineBook } from './nine-book.js';
@@ -52,6 +52,7 @@ import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
+import { zoneText } from './sogari-den-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
@@ -1190,7 +1191,7 @@ function syncRelease() {
   else if (goldSeat === null ? false : (Date.now() > goldNextMove || (goldSeat.npc < 0 && !goldSeat.mine))) moveGold(false);
 }
 const tmpV = new THREE.Vector3();
-const lair = createSogariDens(scene, { getDens: () => fr.dens, origin: FR });      // 강 돌틈의 쏘가리
+const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ season: weather.season, hour: gameHourNow() }), origin: FR });      // 강의 쏘가리
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
   getGold: () => !!seatHole && seatHole === goldSeat,
@@ -1201,7 +1202,7 @@ const fishing = createFishing({
   onSnap: () => saveAllSoon(),
   onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
-  getNight: () => (nightNow() ? 1 : 0),
+  getNight: () => (nightNow() ? 1 : 0), getWhere: () => zoneText(weather.season, gameHourNow()),
   isWading: () => area === 'fishing' && fr.inWater(player.root.position.x, player.root.position.z),
 });
 { // 오른쪽 아래 버튼: 꾹 누르는 동안 감기

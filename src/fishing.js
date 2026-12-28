@@ -7,7 +7,7 @@ import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vi
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getGold = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), prog = $('fish-prog'), tens = $('fish-tens'), msg = $('fish-msg'), hit = $('fish-hit');
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
@@ -83,7 +83,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     cast = createCast(METHODS[method].biteSec, bait ? BAITS[bait]?.bite ?? 1 : 1);
     state = 'wait'; t = 0;
     const lure = !!lures[method]; bobber.visible = !lure; for (const k in lures) lures[k].visible = k === method;
-    // 루어는 던질 때 무엇이 물지 미리 정한다(확률은 같다). 쏘가리면 돌틈 옆을 지날 때 튀어나와 문다
+    // 루어는 던질 때 무엇이 물지 미리 정한다(확률은 같다). 쏘가리면 그 옆을 지날 때 튀어나와 문다
     if (lure && lair) { roll = rollCatch(place.id, method, bait, undefined, { wade: isWading() }); hunt = { sogari: roll.id === 'sogari', met: new Set(), left: -1, won: false }; }
     group.visible = true; bobber.position.set(x, water, z);
     burst = 0; lastDist = -1;
@@ -219,14 +219,14 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       const dist = Math.hypot(p.x - tx, p.z - tz);
       if (river) {
         const dm = Math.round(dist);
-        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어까지 ${dm}m · 돌틈 옆으로 감아 보세요` : `찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
+        if (dm !== lastDist) { lastDist = dm; setMsg(lure ? `루어까지 ${dm}m · 쏘가리는 ${getWhere()}` : `찌까지 ${dm}m · 가만히 두면 스테이, 눌러서 릴링`); }
         if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
       }
       const ph = castPhase(cast);
       if (ph === 'bite') {
         state = 'bite'; roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading(), gold: place.kind === 'ice' && getGold() });
         onBite?.(roll.id); cast.window = biteWindowOf(roll.id);
-        hit.classList.remove('hidden'); setMsg(hunt?.left === 0 ? '쏘가리가 튀어나와 물었다! 지금 히트!' : '입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
+        hit.classList.remove('hidden'); setMsg(hunt?.left === 0 ? '쏘가리가 덮쳤다! 히트!' : '입질이다! 지금 히트!', 'hot'); setBtn('❗', '히트', 'hot'); vibrate([30, 30, 30]);
       }
     } else if (state === 'bite') {
       cast.t += dt;
