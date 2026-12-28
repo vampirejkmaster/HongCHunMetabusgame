@@ -838,7 +838,7 @@ function arrive(i, kind) {
 function currentAction() {
   if (area === 'bazaar') return [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
   if (area === 'gmarket') return [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
-  if (NINE[area]) return NINE[area].walk?.waiting ? [NINE[area].zone.act.label, nineAct] : [`🏡 ${faceName()}으로 돌아가기`, leaveNine];
+  if (NINE[area]) return NINE[area].walk?.waiting ? [NINE[area].zone.act.label, nineAct] : ['📖 홍천 9경 수첩', () => nineBook.open()];
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
     if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
@@ -1375,10 +1375,11 @@ const finale = createNineFinale({
   },
 });
 if (finaleSeen()) player.wearBand();
-const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id, short) => travelNine(id, short), seen: finaleSeen, onFinale: () => finale.open() });
+const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id, short) => travelNine(id, short), seen: finaleSeen, onFinale: () => finale.open(),
+  home: () => (playing && NINE[area] ? `🏡 ${faceName()}으로 돌아가기` : ''), onHome: () => leaveNine() });
 grid.appendChild(nineBook.button);
 const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign(createNineZone({
-  zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(),
+  zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(), onBook: () => nineBook.open(),
   finaleReady: () => !finaleSeen() && NINE_ZONES.every((z) => nineRecord(z.id).done), onFinale: () => finale.open(),
   onHold(on) { const s = NINE[zone.id].sound; if (on) heldAt = s.at; else s.back(heldAt); },      // 바라보는 동안에도 음악은 흐르고, 다시 걸으면 멈췄던 자리로 돌아간다
   onItem: (i) => saveNine(zone.id, { items: [...new Set([...nineRecord(zone.id).items, i])] }),
@@ -1389,7 +1390,7 @@ const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign
     return true;
   },
 }), { zone, sound: createWalkSound(zone.music, zone.flow) })]));
-// 산책하는 동안은 버튼을 모두 숨기고 전체 화면으로 본다. 화면을 누르면 나가기와 소리 버튼이 4초 동안 나온다
+// 산책하는 동안은 버튼을 모두 숨기고 전체 화면으로 본다. 화면을 누르면 수첩과 소리 버튼이 4초 동안 나온다
 let peekTimer = 0;
 function peekWalk() {
   document.body.classList.add('nine-peek'); clearTimeout(peekTimer);
@@ -1406,8 +1407,9 @@ function setFull(on) {              // 아이폰 사파리처럼 전체 화면�
 }
 function travelNine(id, short) {
   if (riding) return;
+  const from = playing && NINE[area]; if (from) from.closeCard();      // 9경에서 수첩을 열면 마을을 거치지 않고 다음 곳으로 바로 간다
   riding = true; setFull(true); if (!muted) NINE[id].sound.prime();
-  playBusRide(faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id, short); });
+  playBusRide(from ? from.zone.name : faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id, short); });
 }
 function enterNine(id, short) {
   const { zone, sound } = NINE[id], start = zone.stops[0];
@@ -1422,8 +1424,8 @@ function enterNine(id, short) {
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
-  NINE[id].show(short); playing = true; placeCamera(true); sound.rewind();
-  toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 나가기 버튼이 나와요', 5000);
+  NINE[id].show(short); paused = false; playing = true; placeCamera(true); sound.rewind();
+  toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 수첩 버튼이 나와요', 5000);
 }
 function leaveNine() {
   if (riding) return;
@@ -1431,9 +1433,12 @@ function leaveNine() {
   playBusRide(NINE[area].zone.name, faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
 }
 function nineAct() { NINE[area].walk.launch(); toast(NINE[area].zone.act.toast, 3600); }
+let paused = false, pausedAt = 0;      // 수첩이나 완주 장면을 보는 동안 산책은 그 자리에 멈추고, 돌아오면 음악도 그 자리로 돌아간다
 function walkNine(dt) {
   const p = player.root.position, { zone } = NINE[area];
-  if (!riding) NINE[area].update(dt);
+  const away = nineBook.on || finale.on, { sound: song9, walk: w9 } = NINE[area];
+  if (away !== paused && !riding) { paused = away; if (away) pausedAt = song9.at; else if (!w9.held && !w9.finished) song9.back(pausedAt); }
+  if (!riding && !away) NINE[area].update(dt);
   const w = NINE[area].walk, a = w.at, still = riding || w.resting || w.standing || w.finished;
   const pose = zone.pose?.(w.act) ?? zone.sit ?? 'floor'; sitting = w.resting && pose !== 'stand'; player.sit(sitting, pose);      // 샘 앞이나 너래바위에서는 물가에, 평상에는 걸터앉았다가 눕는다. 종 앞에서는 선다
   player.root.visible = gazeNow() < 0.45;                        // 눈 속에서 볼 때는 내 모자가 가리지 않게
@@ -1706,7 +1711,7 @@ try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불�
 let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
 function syncBgm() {
   if (playing) { titleSong?.end(); titleSong = null; }
-  titleSong?.set(!muted && !document.hidden);
+  titleSong?.set(!finale.on && !muted && !document.hidden);      // 마을에 들어가기 전에도 완주 장면을 볼 수 있다
   const at = NINE[area] ? area : '';
   if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
   bgmAt = at;

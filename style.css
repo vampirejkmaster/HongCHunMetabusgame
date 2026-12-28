@@ -656,7 +656,7 @@ body:has(#quest:not(.hidden)) #scene { pointer-events: none; }   /* 밝은 틈�
 .nine-book .nb-short { margin-top: 8px; border: 2px solid #2f7d8a; background: #fbf7ec; color: #1f5f6a; }
 .nb-same { margin: 8px 0 0; font-size: 13px; }
 .nine-book > small { display: block; margin-top: 12px; font-size: 12px; color: #6b675b; }
-/* 산책하는 동안: 버튼과 이름표를 숨기고 이야기 글만. 화면을 누르면(nine-peek) 나가기와 소리 버튼이 잠깐 나온다 */
+/* 산책하는 동안: 버튼과 이름표를 숨기고 이야기 글만. 화면을 누르면(nine-peek) 수첩과 소리 버튼이 잠깐 나온다 */
 .nine-walk #hud, .nine-walk #labels, .nine-walk #act-btn { visibility: hidden; }
 .nine-walk #act-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 200px); }
 /* 명소 앞에서만 나오는 바라보기 버튼. 멈춰 두면 풍경을 가리지 않게 옅어진다 */
