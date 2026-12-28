@@ -3,20 +3,21 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 const three = new URL('../vendor/three.module.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c);`));
-const { FEST, FEST_BOUNDS, FEST_HOLES } = await import('../src/festival.js');
+const { FEST, FEST_BOUNDS, FEST_HOLES, FEST_SPAWN } = await import('../src/festival.js');
 const { DRINKS, buildBite, buildDish } = await import('../src/fest-market.js');
 const { FOODS } = await import('../src/fish-gear.js');
 const { covers } = await import('../src/fishing-rules.js');
 const { BITES } = await import('../src/character.js');
-const { CHICKEN_SEAT, FEST_GATE, FEST_GEAR, FEST_SPLIT, FEST_STALLS, FEST_TABLES, blocked, route, solidsOf } = await import('../src/solids.js');
+const { CHICKEN_SEAT, FEST_GEAR, FEST_SPLIT, FEST_STALLS, FEST_TABLES, blocked, route, solidsOf } = await import('../src/solids.js');
 
 const solids = solidsOf('festival'), at = (x, z) => ({ x: FEST.cx + x, z: FEST.cz + z });
 const ok = (x, z) => x >= FEST_BOUNDS.minX && x <= FEST_BOUNDS.maxX && z >= FEST_BOUNDS.minZ && z <= FEST_BOUNDS.maxZ;
-const spawn = at(FEST_GATE[0], 17); assert(!blocked(solids, spawn.x, spawn.z), '시작하는 자리');
+const spawn = at(...FEST_SPAWN); assert(!blocked(solids, spawn.x, spawn.z), '시작하는 자리');
 const reach = (from, to, what) => { const e = route(solids, from, to, ok).at(-1); assert(Math.hypot(e.x - to.x, e.z - to.z) < 0.3, what); };
 
-// 구멍은 84개에서 10개 줄인 74개. 모두 왼쪽에 있고, 앉는 자리가 막히지 않는다
-assert.equal(FEST_HOLES.length, 74);
+// 구멍은 30개이고 서로 5m 넘게 떨어져 있다. 모두 왼쪽에 있고, 앉는 자리가 막히지 않는다
+assert.equal(FEST_HOLES.length, 30);
+FEST_HOLES.forEach(([x, z], i) => FEST_HOLES.forEach(([a, b], j) => assert(i === j || Math.hypot(x - a, z - b) > 5)));
 for (const [x, z] of FEST_HOLES) { const s = at(x, z + 1.2); assert(x < FEST_SPLIT && ok(s.x, s.z) && !blocked(solids, s.x, s.z), `구멍 ${x},${z}`); reach(spawn, s, `구멍 ${x},${z}`); }
 reach(spawn, at(FEST_GEAR[0], FEST_GEAR[1] + 1.8), '낚시용품 매점');
 // 음식 하나에 가게 하나, 가게마다 테이블. 모두 오른쪽에 있고 걸어가서 앉았다가 나올 수 있다
