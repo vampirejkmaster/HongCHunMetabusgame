@@ -26,7 +26,7 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
       html += canBuy() <= 0 ? `<p class="hint">밭을 모두 가지고 있어요. (${out() ? `내놓은 밭 ${out()}개를 합쳐 ` : ''}최대 ${PLOT_COUNT}개)</p>`
         : `<p class="hint">밭 하나에 씨앗 하나를 심어 ${yieldOf(YIELD, true)}개(제철 ${yieldOf(YIELD, false)}개)를 거둬요. 밭이 늘수록 값이 100P씩 올라요. (다음 밭 ${plotPrice(farm.owned + out() + 1)}P)</p>${out() ? `<p class="hint small">게시판에 내놓은 내 밭 ${out()}개도 밭 수에 넣어 값을 매겨요.</p>` : ''}
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
-        <button class="primary" data-buy ${wallet.points < cost() ? 'disabled' : ''}>밭 ${qty}개 사기 (${cost()}P)</button>`;
+        <button class="primary" data-buy ${wallet.points < cost() ? 'disabled' : ''}>밭 ${qty}개 사기 (${cost()}P)</button>${wallet.points < cost() ? `<p class="hint">💰 <b>${cost() - wallet.points}P</b>가 더 필요해요. 작물이나 물고기를 시장에 팔면 모을 수 있어요</p>` : ''}`;
     } else if (tab === 'board') {
       if (!market.connected()) html += '<p class="hint">🔌 게시판은 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
       const rows = market.lands.filter((l) => !l.mine);
@@ -67,5 +67,5 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
     else if (d.landcancel) toast(market.landCancel(d.landcancel).msg, 2200);
     render();
   });
-  return { render };
+  return { render, openBuy() { tab = 'buy'; qty = 1; }, get state() { return { tab, qty, cost: cost(), canBuy: canBuy() > 0 }; } };
 }

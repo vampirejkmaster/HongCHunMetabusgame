@@ -1,7 +1,7 @@
 // 첫 퀘스트가 끝난 뒤의 "다음 할 일" 7가지. 게임의 큰 흐름(팔기, 다시 심기, 낚시, 9경, 땅 넓히기)을 한 번씩 해 보게 한다. DOM·THREE 를 쓰지 않는다 (시험: node tools/test-todo.mjs)
 // 막지 않는다: 순서는 권하는 것일 뿐이고, 어느 것이든 먼저 해도 채워진다
 export const TODO_REWARD = 10;
-export const GUIDED = ['list', 'trout', 'fish'];      // 도착한 뒤에도 한 단계씩 알려 주는 일(todo-steps.js). 다 한 뒤에도 다시 배울 수 있다
+export const GUIDED = ['list', 'trout', 'fish', 'land'];      // 도착한 뒤에도 한 단계씩 알려 주는 일(todo-steps.js). 다 한 뒤에도 다시 배울 수 있다
 export const TODOS = [
   { id: 'list', emoji: '🧺', name: '수확물 시장에 내놓기', how: '홍천 시장 거래소에서 거둔 작물을 골라 팔기 가격을 정해요' },
   { id: 'plant', emoji: '🌱', name: '두 번째 밭에도 심기', how: '작물은 5분이면 자라요. 팔리는 동안 옆 밭도 일궈요' },
