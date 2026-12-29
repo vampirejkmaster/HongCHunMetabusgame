@@ -127,7 +127,8 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     tilesAt(v.moved * 0.35).forEach((x, i) => { S.grounds[i].position.x = x; S.grounds[i].children[0].position.y = -0.75 * (1 - stony); }); S.bed.material.color.copy(SAND).lerp(GRAVEL, stony);
     const y = lureY(depthNow) + (v.down ? 0 : 0.012 * Math.sin(t * 3)), x = v.stuck ? 0.03 * Math.sin(t * 34) : 0; v.hookY = y;
     stepHunter(h, v, dt, t); wag.value = h.wag; size += (lengthOf(v.cm) - size) * Math.min(1, dt * 6);
-    const shown = v.state === 'wait' ? null : hunterMesh(v.fishId), lure = S.lures[v.lure];
+    if (v.state !== 'wait' || h.x >= 2.3) h.came = false; else if (v.lured >= 0) h.came = true;      // 돌아가는 쏘가리는 창을 나갈 때까지 보인다
+    const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.3 && (v.lured >= 0 || h.came) ? hunterMesh('sogari') : null, lure = S.lures[v.lure];
     for (const f of S.fish.values()) f.visible = f === shown;
     if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); }
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);

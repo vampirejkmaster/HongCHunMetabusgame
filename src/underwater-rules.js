@@ -42,6 +42,11 @@ export function stepHunter(h, v, dt, t) {
     hook.x = h.x; hook.y = h.y; h.float = Math.max(h.float, h.y + 0.02); beat = v.surge ? 24 : 11; sway = 0.12 * Math.sin(t * 21) * (v.tremble ? 1.6 : wild);      // 차고 나가기 직전에 몸을 부르르 떤다
   } else if (v.state === 'bite') {
     h.x = near(h.x, 0, dt * 12); h.y = near(h.y, hy, dt * 12); h.pitch = near(h.pitch, -0.25, dt * 8); beat = 26; sway = 0.18 * Math.sin(t * 30); hook.y = h.y + 0.03 * Math.sin(t * 30);
+  } else if (v.kind === 'river') {
+    // 이끌려 온 쏘가리: 접근 → 관찰 → 호기심. 아무도 없으면 창 밖으로 나간다
+    const n = v.lured, gone = n < 0, poke = n === 2 ? Math.max(0, Math.sin(t * 4)) : 0, x = gone ? 2.6 : [0.85, 0.6, 0.3][n] - 0.17 * poke;
+    h.x = near(h.x, x, dt * (n === 2 ? 7 : 1.6)); h.y = near(h.y, hy + (gone ? 0.3 : n === 1 ? 0.12 * Math.sin(t * 1.3) : 0), dt * 3);
+    h.yaw = turn(h.yaw, gone ? 0 : Math.PI, dt * 5); h.pitch = near(h.pitch, 0, dt * 3); beat = 5 + 9 * poke;
   } else {
     const a = v.approach;
     if (a <= 0.25) { h.x -= 0.34 * dt; if (h.x < -2.9) h.x = 1.9; h.y = near(h.y, 0.15 + 0.25 * Math.sin(t * 0.7), dt * 0.8); h.yaw = turn(h.yaw, Math.PI, dt * 3); h.pitch = near(h.pitch, 0.12 * Math.cos(t * 0.7), dt * 2); }

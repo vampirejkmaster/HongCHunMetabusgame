@@ -8,6 +8,7 @@ import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures } from './lure.js';
 import { DIVE_SPOTS, JERK, SNAG, newDive, stepDive, snagChance } from './lure-rules.js';
+import { LURED, luredStage } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -92,7 +93,25 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   function jerk() {
     if (state === 'bite') { hook(); return true; }
     if (!dive || state !== 'wait' || (fl && fl.u < 1) || stuck > 0 || t - jerkAt < JERK.gap) return false;
-    jerkAt = t; dive.hop = JERK.sec; cast.pulled = true; ringT += 0.3; vibrate(12); reelSound?.jerk(); return true;
+    jerkAt = t; dive.hop = JERK.sec; cast.pulled = true; ringT += 0.3; vibrate(12); reelSound?.jerk(); tempt(); return true;
+  }
+  // 저킹에 가까운 쏘가리가 이끌린다. 물지 않을 쏘가리는 한 번 왔다가 돌아가면 이번에는 다시 오지 않는다
+  let pace = 1;      // 입질 시계의 지금 빠르기
+  const toBite = () => (cast.biteAt - cast.t) / pace;
+  function tempt() {
+    if (!hunt || hunt.left > 0 || hunt.gone) return;
+    if (hunt.lured) { hunt.lured.calm = 0; return; }
+    if (toBite() < LURED.least + (hunt.sogari ? 0 : 1)) return;
+    const i = lair.lure(tx, tz); if (i >= 0) hunt.lured = { i, stage: 0, gone: 0, calm: 0 };
+  }
+  const SAY = ['🐟 쏘가리가 다가와요', '👀 쏘가리가 루어를 지켜봐요', '❗ 쏘가리가 호기심을 보여요! 준비하세요'];
+  function stepLured(dt) {
+    const l = hunt.lured; if (!l) return; l.gone += dt; l.calm += dt;
+    const left = hunt.sogari ? toBite() : Math.min(LURED.visit - l.gone, toBite() - 1);      // 다른 고기가 물 때는 그 1초 전에 돌아가, 쏘가리가 문 것으로 헷갈리지 않게
+    if (left <= 0 && !hunt.sogari) { lair.leave(l.i); hunt.lured = null; hunt.gone = true; toast('🐟 쏘가리가 구경만 하고 돌아갔어요', 1600); return; }
+    l.stage = luredStage(l.stage, l.gone, Math.max(0, left));
+    if (l.calm > LURED.bored && l.stage < 2) { lair.leave(l.i); hunt.lured = null; toast('🐟 쏘가리가 흥미를 잃었어요. 저킹해 보세요', 1600); return; }
+    if (!lair.stage(l.i, l.stage)) hunt.lured = null;      // 놀라 달아났다. 알림은 이미 나온다
   }
   // 돌에 걸렸다. 결과는 걸리는 순간 정해, 자리를 떠서 피할 수 없다
   function snag() {
@@ -288,15 +307,15 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (hunt && !(fl && fl.u < 1)) {
         if (hunt.left > 0) { hunt.left = Math.max(0, hunt.left - dt); cast.t = hunt.left ? Math.min(cast.t, cast.biteAt - 0.001) : cast.biteAt; if (!hunt.left) ringT += 1; }      // 덮치는 중: 닿는 순간이 입질
         else {
-          const i = retrieving ? lair.pass(tx, tz) : -1, h = hunt.sogari ? lair.hunter(tx, tz) : null;
-          if (h && (i >= 0 || cast.biteAt - cast.t <= h.sec * mult)) { hunt.left = h.sec; lair.strike(h.i, h.sec); cast.t = Math.min(cast.t, cast.biteAt - 0.001); }
+          pace = mult; stepLured(dt); const i = retrieving ? lair.pass(tx, tz) : -1, h = hunt.sogari ? lair.hunter(tx, tz) : null;
+          if (h && (i >= 0 || cast.biteAt - cast.t <= h.sec * mult)) { const n = hunt.lured?.i ?? h.i; hunt.left = h.sec; hunt.lured = null; lair.strike(n, h.sec); cast.t = Math.min(cast.t, cast.biteAt - 0.001); }
           else if (i >= 0 && !hunt.met.has(i)) { hunt.met.add(i); lair.follow(i); }
         }
       }
       const dist = Math.hypot(p.x - tx, p.z - tz);
       if (river) {
-        const dm = Math.round(dist), low = dive?.down && dist >= SNAG.near ? (dive.stony ? 2 : 1) : 0, key = dm + low * 1000;
-        if (key !== lastDist) { lastDist = key; if (low) setMsg(low === 2 ? '⚠️ 돌바닥이에요! 저킹으로 띄우세요' : `모래 바닥에 닿았어요 · 루어 ${dm}m`, low === 2 ? 'hot' : ''); else setMsg(lure ? `루어 ${dm}m · ${getWhere()}` : `찌 ${dm}m · 스테이 또는 릴링`); }
+        const dm = Math.round(dist), low = dive?.down && dist >= SNAG.near ? (dive.stony ? 2 : 1) : 0, warn = low === 2 && dive.rest > 1, look = !warn && hunt?.lured ? hunt.lured.stage : -1, key = look >= 0 ? -10 - look : dm + low * 1000;
+        if (key !== lastDist) { lastDist = key; if (look >= 0) setMsg(SAY[look], look === 2 ? 'hot' : ''); else if (low) setMsg(low === 2 ? '⚠️ 돌바닥이에요! 저킹으로 띄우세요' : `모래 바닥에 닿았어요 · 루어 ${dm}m`, low === 2 ? 'hot' : ''); else setMsg(lure ? `루어 ${dm}m · ${getWhere()}` : `찌 ${dm}m · 스테이 또는 릴링`); }
         if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
       }
       const ph = castPhase(cast);
@@ -330,7 +349,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   // 물속 장면 그리기용 정보 (꽁꽁낚시와 중류의 루어낚시)
   function view() {
     // 무엇이 물지는 던질 때 정해지지만, 물기 전에는 알려 주지 않는다
-    if (dive) return { on: state !== 'idle' && !(fl && fl.u < 1 && state === 'wait'), kind: 'river', state, d: dive.d, bed: dive.bed, stony: !!dive.stony, down: dive.down, touches: dive.touches, moved: dive.moved, hop: dive.hop > 0, stuck: stuck > 0, reeling: reeling || burst > 0, lure: method, dir: side, depth: 100, approach: 0, fishId: state === 'wait' ? null : roll?.id ?? null, cm: state === 'wait' ? 0 : roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, kick: kick(), tremble: state === 'fight' && isTrembling(fight), s: fight ? fight.s : 0 };
+    if (dive) return { on: state !== 'idle' && !(fl && fl.u < 1 && state === 'wait'), kind: 'river', state, d: dive.d, bed: dive.bed, stony: !!dive.stony, down: dive.down, touches: dive.touches, moved: dive.moved, hop: dive.hop > 0, stuck: stuck > 0, reeling: reeling || burst > 0, lure: method, lured: hunt?.left > 0 ? 2 : hunt?.lured?.stage ?? -1, dir: side, depth: 100, approach: 0, fishId: state === 'wait' ? null : roll?.id ?? null, cm: state === 'wait' ? 0 : roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, kick: kick(), tremble: state === 'fight' && isTrembling(fight), s: fight ? fight.s : 0 };
     const on = place?.kind === 'ice' && (state === 'wait' || state === 'bite' || state === 'fight');
     return { on, state, depth, dir: side, approach: cast && cast.biteAt ? Math.min(1, cast.t / cast.biteAt) : 0, fishId: roll?.id ?? null, cm: roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, kick: kick(), tremble: state === 'fight' && isTrembling(fight), s: fight ? fight.s : 0 };
   }
