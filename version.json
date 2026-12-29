@@ -1,5 +1,5 @@
 {
- "version": "217150cc41",
+ "version": "fa6015b070",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -19,6 +19,8 @@
   "src/far-rules.js",
   "src/far.js",
   "src/farm-rules.js",
+  "src/farm-scenery-rules.js",
+  "src/farm-scenery.js",
   "src/farm.js",
   "src/farmer.js",
   "src/fest-market.js",
