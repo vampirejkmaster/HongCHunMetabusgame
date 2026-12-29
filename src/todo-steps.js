@@ -54,8 +54,8 @@ export function troutStep(c) {
   if (c.area !== 'festival') return QUIT;
   if (c.fish === 'fight') return { id: 'fight', n: 6, kind: 'hold', sel: '#fish-btn', text: c.surge || c.tight ? '✋ 물고기가 당겨요! <b>손을 떼요</b>' : '👇 버튼을 <b>꾹</b> 눌러 감아요. 물고기가 올라와요<small>막대가 초록 칸에 있으면 잘하는 거예요</small>' };
   if (c.fish === 'bite') return { id: 'bite', n: 5, kind: 'hold', sel: '#fish-btn', text: '❗ 물고기가 물었어요! <b>히트</b> 버튼을 눌러요' };
-  if (c.fish === 'wait') return { id: 'wait', n: 5, kind: 'watch', text: '🤫 물고기가 올 때까지 <b>기다려요</b><small>빨간 찌를 보고 있어요. 아직 누르지 않아요</small>' };
-  if (c.charging) return { id: 'drop', n: 4, kind: 'hold', sel: '#fish-btn', text: '좋아요, 찌가 내려가요! 막대가 반쯤 차면 <b>손을 떼요</b>' };
+  if (c.fish === 'wait') return { id: 'wait', n: 5, kind: 'watch', text: '🤫 물고기가 올 때까지 <b>기다려요</b><small>빨간 찌가 톡톡 흔들려도 아직! <b>쑥 들어가면</b> 눌러요</small>' };
+  if (c.charging) return { id: 'drop', n: 4, kind: 'hold', sel: '#fish-btn', text: '좋아요, 미끼가 내려가요! 막대가 반쯤 차면 <b>손을 떼요</b>' };
   if (c.need) {
     if (c.broke) return QUIT;
     if (c.sheet !== 'fishshop') return spot(c, 'shop', 1, '낚시하려면 <b>낚싯대</b>와 <b>미끼</b>가 있어야 해요. 매점으로 가요', 'iceshop');
@@ -64,5 +64,5 @@ export function troutStep(c) {
   }
   if (c.sheet === 'fishshop') return el('shop-close', 2, '다 샀어요! <b>✕</b>를 눌러 창을 닫아요', '#fishshop-close');
   if (!c.seated) return c.near && !c.moving ? el('sit', 3, '구멍 앞에 왔어요. <b>자리 앉기</b>를 눌러요', '#fish-sit') : spot(c, 'hole', 2, '얼음에 뚫린 <b>빈 구멍</b> 앞으로 가요', 'hole');
-  return el('cast', 4, '<b>찌 내리기</b>를 <b>꾹</b> 눌러요. 아직 손을 떼지 말아요!<small>누르는 동안 찌가 물속으로 내려가요</small>', '#fish-btn');
+  return el('cast', 4, '<b>미끼 내리기</b>를 <b>꾹</b> 눌러요. 아직 손을 떼지 말아요!<small>누르는 동안 미끼가 물속으로 내려가요</small>', '#fish-btn');
 }

@@ -1,4 +1,4 @@
-// 🧊 꽁꽁낚시 물속 장면: 얼음구멍 아래를 옆에서 본 작은 3D 장면. 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
+// 🧊 꽁꽁낚시 물속 장면: 얼음구멍 아래를 옆에서 본 작은 3D 장면(화면 왼쪽 아래). 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
 // 게임 화면을 그리기 바로 전에 같은 렌더러로 화면 구석에 그려 창(#fish-water)으로 옮긴다. 그 자리는 곧 게임 화면이 덮는다
 import * as THREE from 'three';
 import { loadFish, fishModel } from './fish-show.js';
@@ -8,7 +8,7 @@ import { textured, groundUv } from './texture.js';
 import { groundTile } from './texture-rules.js';
 import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt } from './underwater-rules.js';
 
-const W = 300, H = 250, FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
+const W = 176, H = 210, FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
 const luck = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };      // 늘 같은 자리에 흩뿌린다
 const time = { value: 0 }, light = { value: 1 };
 
@@ -108,7 +108,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     S.motes.position.set(0.06 * Math.sin(t * 0.3), 0.05 * Math.sin(t * 0.23), 0);
     if ((breath -= dt) < 0) { breath = v.state === 'fight' && v.surge ? 0.05 : 0.45 + Math.random() * 0.5; if (v.state === 'fight') bubble(h.x + (Math.random() - 0.5) * 0.3, h.y, 0.012 + Math.random() * 0.024); else bubble((Math.random() - 0.5) * 2.4, FLOOR_Y + 0.05, 0.01 + Math.random() * 0.018); }
     bub.forEach((b, i) => { b.y += (0.3 + b.r * 6) * dt; b.x += Math.sin(t * 3 + i) * 0.03 * dt; const r = b.y < ICE_Y - 0.06 || (Math.abs(b.x) < HOLE && b.y < ICE_Y + 0.15) ? b.r : 0; S.bubbles.setMatrixAt(i, m.compose(p.set(b.x, b.y, b.z), q.identity(), s.setScalar(r))); }); S.bubbles.instanceMatrix.needsUpdate = true;
-    S.float.position.set(h.hook.x * 0.35, h.float, 0); S.float.rotation.z = -h.hook.x * 0.5; S.hook.position.set(h.hook.x, h.hook.y, 0); S.bait.visible = v.state === 'wait'; S.hook.visible = v.state !== 'fight';
+    S.float.position.set(h.fx, h.float, 0); S.float.rotation.z = h.tilt; S.hook.position.set(h.hook.x, h.hook.y, 0); S.bait.visible = v.state === 'wait'; S.hook.visible = v.state !== 'fight';
     string(S.upper, 0, 1.4, S.float.position.x, h.float); string(S.lower, S.float.position.x, h.float, h.hook.x, h.hook.y);
   }
   function draw(v) {
@@ -118,10 +118,10 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, w, high); renderer.setScissor(0, 0, w, high);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.drawImage(el, 0, el.height - H * k * pr, W * k * pr, H * k * pr, 0, 0, W, H);
     // 깊이 눈금
-    const at = (d) => H / 2 - depthY(d) * 100; ctx.shadowColor = 'rgba(8, 40, 52, .8)'; ctx.shadowBlur = 3; ctx.fillStyle = '#fff'; ctx.font = '700 10px sans-serif'; ctx.textAlign = 'right';
-    for (const d of [0, 50, 100]) { ctx.fillRect(W - 26, at(d), 12, 1.5); ctx.fillText(String(d), W - 30, at(d) + 4); }
-    ctx.fillRect(W - 21, at(0), 2, at(100) - at(0)); ctx.fillStyle = '#f6d860'; ctx.beginPath(); ctx.arc(W - 20, at(v.depth), 4.5, 0, 7); ctx.fill();
-    if (v.fishId === 'goldginseng' && v.state !== 'wait') { ctx.fillStyle = '#ffe27a'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('✨ 황금인삼송어!', 10, H - 10); }
+    const at = (d) => H / 2 - depthY(d) * H / TALL; ctx.shadowColor = 'rgba(8, 40, 52, .8)'; ctx.shadowBlur = 3; ctx.fillStyle = '#fff'; ctx.font = '700 10px sans-serif'; ctx.textAlign = 'left';
+    for (const d of [0, 50, 100]) { ctx.fillRect(8, at(d), 12, 1.5); ctx.fillText(d === 100 ? '100cm' : String(d), 24, at(d) + 4); }
+    ctx.fillRect(13, at(0), 2, at(100) - at(0)); ctx.fillStyle = '#f6d860'; ctx.beginPath(); ctx.arc(14, at(v.depth), 4.5, 0, 7); ctx.fill();
+    if (v.fishId === 'goldginseng' && v.state !== 'wait') { ctx.fillStyle = '#ffe27a'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('✨ 황금인삼송어!', 24, H - 8); }
     ctx.shadowBlur = 0;
   }
   return {
@@ -132,7 +132,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
       if (!S) this.load();
       if (v.state !== last) { if (v.state === 'wait') h = newHunter(); if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
       if ((wait += dt) < FRAME) return;      // 1초에 30장 남짓이면 충분하다
-      pose(v, Math.min(wait, 0.05)); draw(v); wait = 0;
+      pose(v, Math.min(wait, 0.15)); draw(v); wait = 0;
     },
   };
 }

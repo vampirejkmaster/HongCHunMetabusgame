@@ -417,9 +417,9 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-btn.hot { background: #d9453a; box-shadow: 0 5px 0 #a32e26, var(--shadow); animation: fishpulse .5s infinite alternate; }
 #fish-btn:active { transform: translateY(3px); }
 @keyframes fishpulse { to { transform: scale(1.07); } }
-#fish-water { position: absolute; left: 50%; top: 274px; transform: translateX(-50%); width: min(300px, 80%); aspect-ratio: 300 / 250; border-radius: 18px; border: 3px solid var(--cream); box-shadow: var(--shadow); background: #3b8fc0; }
+#fish-water { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px); width: 160px; aspect-ratio: 176 / 210; border-radius: 18px; border: 3px solid var(--cream); box-shadow: var(--shadow); background: #3b8fc0; }
 #fish-water.hidden { display: none; }
-@media (max-height: 480px) { #fish-water { top: auto; bottom: 10px; width: 210px; } }      /* 휴대폰을 눕혀도 찌가 다 보이게 */
+@media (max-height: 480px) { #fish-water { bottom: 10px; width: 176px; } }
 #fish-release { position: absolute; right: 12px; top: 112px; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; background: rgba(255, 253, 242, .92); color: var(--ink); box-shadow: var(--shadow); white-space: nowrap; }
 #fish-release.on { background: #3b8fc0; color: #fff; animation: fishpulse .8s infinite alternate; }
 #fish-release.hidden { display: none; }
@@ -494,6 +494,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .fish-focus #fish-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
 .fish-focus .toast { bottom: max(12px, env(safe-area-inset-bottom)); }      /* 메뉴가 비운 자리. 버튼과 깊이 막대 아래 */
 .fish-focus #fish-release { top: calc(max(10px, env(safe-area-inset-top)) + 138px); }
+@media (max-height: 480px) { .fish-focus #fish-release { top: max(10px, env(safe-area-inset-top)); right: 64px; } }      /* 눕히면 깊이 막대와 거두기 버튼을 피해 소리 버튼 옆으로 */
 
 #fish-btn svg { display: block; }
 #fish-btn.reeling .reel-handle { transform-box: view-box; transform-origin: 38px 36px; animation: reelspin .45s linear infinite; }
@@ -657,7 +658,7 @@ body:has(#fish-hud:not(.hidden)) #todo-pill { top: calc(max(10px, env(safe-area-
 .q-btns [hidden] { display: none; }
 #quest:is([data-kind="hold"], [data-kind="watch"]) .q-shade { background: none; }
 #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 46px); }
-#quest[data-step="fight"] .q-say { top: 534px; }      /* 위쪽의 느슨·안전·위험 막대를 가리지 않게 물속 창 아래로 */
+#quest[data-step="fight"] .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 176px); }      /* 느슨·안전·위험 막대와 방류 알림 아래, 구멍과 물속 창 위 */
 @media (max-height: 600px) { #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 10px; transform: none; width: min(250px, 30%); top: calc(max(10px, env(safe-area-inset-top)) + 46px); } }
 @media (max-height: 480px) { #quest[data-guide] .q-done { width: min(560px, calc(100% - 32px)); padding: 14px 22px; } #quest[data-guide] .q-done .q-tip { display: none; } }
 body:has(#quest[data-guide]:not(.hidden)) #fish-msg { display: none; }
