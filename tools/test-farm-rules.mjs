@@ -292,6 +292,18 @@ console.log('farm rules OK');
   R.expire(g, 1 + R.SPRK_SEC); assert.deepEqual(g.sprk, [null, null, null, null, null], '10일 뒤 사라짐');
   const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
 }
+// 썩었는지의 판단(단추·이름표)이 실제 수확 결과와 같다: 스프링쿨러 켜짐·꺼짐·익은 뒤 꺼짐
+for (const water of [9, 10]) for (const [name, on, off] of [['꺼짐', false, false], ['켜짐', true, false], ['익은 뒤 꺼짐', true, true]]) {
+  const g = R.newFarm(), ripe = 40 + R.SPROUT_SEC + R.growSecOf('potato'), end = ripe + 10; g.items.compost = g.items.mulch = 1; g.seeds.potato = 1;
+  R.till(g, 0, 0); R.spreadCompost(g, 0, 0); layQ(g, 0, 20); plantQ(g, 0, 'potato', 40);
+  for (let k = 0; k < water; k++) assert(R.water(g, 0, 41 + k));
+  if (on) g.sprk[0] = end - R.SPRK_SEC;                // end 에 꺼진다
+  const at = off ? end : end - 1, want = water === 10 && (!on || off);
+  if (off) assert.equal(R.rotten(g, 0, end - 1), false, '꺼지기 전에는 썩지 않았다');
+  assert.equal(R.rotten(g, 0, at), want, `물 ${water}번, ${name}`);
+  assert.equal(R.harvest(g, 0, at, () => 0.99).rotten === true, want, `수확 결과도 같다: 물 ${water}번, ${name}`);
+  assert.equal(R.rotten(g, 0, at), false, '빈 밭');
+}
 // ---- 멀칭 유지 · 동물 파손(멀칭 직후부터 10%) · 멀칭 고치기 · 3일 초기화 · 잡초 10% ----
 {
   assert.equal(R.WEED_DAYS, 3); assert.equal(R.WEED_CHANCE, 0.1); assert.equal(R.WEED_TIME, 2); assert.equal(R.WEED_MISS, 0.35); assert.equal(R.MULCH_HIT_CHANCE, 0.1);

@@ -85,7 +85,7 @@ import { createGear, GEAR, FOODS } from '../src/fish-gear.js';
   w.points = 0; assert.equal(g.buy('worm').ok, false);
   assert.equal(g.ready('ice').ok, false); w.points = 50; g.buy('icerod'); assert.equal(g.ready('ice').ok, false, '미끼 필요'); g.buy('icebait'); assert.equal(g.ready('ice').method, 'ice');
   assert.equal(g.useBait('ice'), 'icebait'); assert.equal(g.owned.icebait, 9);
-  assert.equal(g.onSnap('kyunji', () => 0), false); assert.equal(g.onSnap('minnow', () => 0.5), false); assert.equal(g.onSnap('minnow', () => 0.1), true); assert.equal(g.owned.minnow, 0);
+  assert.equal(g.onSnap('kyunji', null, () => 0), false); assert.equal(g.onSnap('minnow', 'tiger', () => 0.5), false); assert.equal(g.onSnap('minnow', 'tiger', () => 0.1), true); assert.equal(g.owned.minnow, 0);
   const r1 = g.record('sogari', 31.2); assert(r1.isNew); r1.save(); assert(!g.record('sogari', 30).isNew); assert(g.record('sogari', 31.3).isNew);
   const h = createGear({ points: 0 }); h.restore(JSON.parse(JSON.stringify(g.snapshot()))); assert.deepEqual(h.snapshot(), g.snapshot());
   h.restore({ owned: { minnow: -4, kyunji: 'x' }, records: { 'A<b>': { cm: 5 }, sogari: { cm: 999 }, megi: { cm: 40.04 } }, method: 'zz' });

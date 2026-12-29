@@ -289,7 +289,7 @@ export function createFarm(scene, onChange, onWeeds) {
     mulched: () => '🌱 심기 가능',
     planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
     growing: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
-    ripe: (p) => (p.crop.water >= R.ROT_WATER ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
+    ripe: (p, t, sp, rot) => (rot ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
   };
 
   // 🌟 황금빛 땅이 된 밭을 5초 동안 금빛으로 반짝이게 한다
@@ -337,7 +337,7 @@ export function createFarm(scene, onChange, onWeeds) {
       // 심지 않고 손대지 않으면 게임 시간 3일 뒤 밭이 초기화된다 (게임 하루 = 실제 48분)
       const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / R.WEED_DAYS)))}일 남음`;
       const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv + 1]}까지 ${R.landGoal(p)}`;
-      const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
+      const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t), R.rotten(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
       if (v.label.textContent !== text) v.label.textContent = text;
       v.label.classList.toggle('ripe', ph === 'ripe');
     }
@@ -374,6 +374,7 @@ export function createFarm(scene, onChange, onWeeds) {
     pullWeeds: act((i, taps) => R.pullWeeds(state, i, now(), taps)),
     weedy: (i) => R.weedy(state.plots[i], now()),
     sprinklerOn: (i) => R.sprinklerOn(state, i, now()),
+    rotten: (i) => R.rotten(state, i, now()),
     buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },
     harvest: act((i) => R.harvest(state, i, now(), luck)),
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }

@@ -1,8 +1,19 @@
 // 🎣 낚시 창들: 낚시터 고르기(장소) · 장비 고르기 · 어종 기록, 그리고 낚시터 매점.
 import { SPOTS, SPECIES, METHODS, BAITS, fishIds } from './fish-data.js';
 import { GEAR, SHOP_CATS } from './fish-gear.js';
+import { LURE_COLORS, lurePic } from './lure-colors.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+// 루어 하나의 색들: 그림·이름·가진 개수가 보이는 버튼을 나란히. cta: 버튼 아래 글(매점의 값), on: 고른 색
+function colorRow(gear, id, onPick, { cta, on } = {}) {
+  const box = el('div', 'lure-colors');
+  for (const c of LURE_COLORS[id]) {
+    const n = gear.colors[id][c.id], b = el('button', on === c.id ? 'on' : !cta && !n ? 'none' : ''), pic = el('img');
+    b.type = 'button'; b.dataset.gear = id; b.dataset.color = c.id; if (!cta) b.setAttribute('aria-pressed', on === c.id); pic.src = lurePic(id, c.id); pic.alt = ''; b.onclick = () => onPick(c.id);
+    b.append(pic, el('b', '', c.name), el('small', '', n ? `${n}개 있음` : '없음')); if (cta) b.append(el('span', 'buy', cta)); box.append(b);
+  }
+  return box;
+}
 
 export function createFishUI({ homeName, gear, body, toast, travel, getArea, onChange }) {
   let tab = 'place', step = 'root';
@@ -42,6 +53,7 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
       const sub = m === 'kyunji' ? `견지대 ${owned ? '있음' : '없음'} · 지렁이 ${gear.owned.worm} · 구더기 ${gear.owned.maggot}` : m === 'ice' ? `얼음낚싯대 ${owned ? '있음' : '없음'} · 송어 미끼 ${gear.owned.icebait}개` : `${owned ? `${have(m)}개 있음` : '없음 (매점에서 사요)'}`;
       const b = pickBtn(`${cur && owned ? '✅ ' : ''}${METHODS[m].name}`, sub, () => { if (owned && m !== 'ice') { gear.method = m; onChange(); render(); } else if (!owned) toast('매점에서 먼저 사야 해요', 1800); });
       box.append(b);
+      if (gear.colors[m] && owned) box.append(colorRow(gear, m, (c) => { if (gear.pickColor(m, c)) { onChange(); render(); } else toast('이 색은 매점에서 먼저 사야 해요', 1800); }, { on: gear.color[m] }));
     }
     if (list.includes('kyunji')) {
       const b = pickBtn(`견지 미끼: ${BAITS[gear.bait].name}`, '눌러서 지렁이 ↔ 구더기 바꾸기 (지렁이는 큰 고기, 구더기는 빠른 입질)', () => { gear.bait = gear.bait === 'worm' ? 'maggot' : 'worm'; onChange(); render(); });
@@ -87,6 +99,10 @@ export function createFishShop({ gear, body, titleEl, toast, onChange }) {
     const rows = [];
     for (const [id, g] of Object.entries(GEAR)) {
       if (g.cat !== cat) continue;
+      if (gear.colors[id]) {
+        const r = el('div', 'trow lure-row');
+        r.append(el('b', '', `${g.name} · 색은 모양만 달라요`), colorRow(gear, id, (c) => { const got = gear.buy(id, c); toast(got.msg, 2200); if (got.ok) onChange(); render(); }, { cta: `${g.price}P 사기` }), el('small', '', g.desc)); rows.push(r); continue;
+      }
       const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
       const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
       rows.push(row(id, g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
