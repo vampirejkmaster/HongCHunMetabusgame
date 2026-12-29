@@ -463,7 +463,7 @@ function tapFishing() {
   const q = player.root.position;
   if (area === 'fishing') {
     const wh = raycaster.intersectObjects([fr.water], false)[0];
-    if (wh && !canWade()) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
+    if (wh && !gear.wadersOn) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
   }
   const gh = raycaster.intersectObjects([area === 'fishing' ? fr.ground : fest.ground], false)[0];
   if (!gh) return;
@@ -472,7 +472,7 @@ function tapFishing() {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
     if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { if (hole.npc >= 0) toast('🧊 다른 낚시꾼이 앉은 자리예요', 1800); else if (Math.hypot(hole.x - q.x, hole.z - q.z) > 3.6) toast('🧊 구멍 가까이 가서 눌러 주세요', 1800); else sitAtHole(hole); return; }
     if (!fest.walkable(p.x, p.z)) return;
-  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(canWade() || !fr.inWater(p.x, p.z, 0.5) ? '🌲 그쪽으로는 더 갈 수 없어요' : gear.wadersOn ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강을 걸어서 건널 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
+  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(canWade() || !fr.inWater(p.x, p.z, 0.5) ? '🌲 그쪽으로는 더 갈 수 없어요' : gear.wadersOn ? NO_LAMP : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강을 걸어서 건널 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
   cancelTarget(); setTarget(p.x, p.z);
 }
 function aimRiver(x, z) {
@@ -659,6 +659,7 @@ function updatePlayer(dt) {
     if (area === 'fishing') {
       // 강 속으로는 못 들어간다: 막히면 그대로 서 있고, 한쪽 축으로만 막히면 미끄러지듯 따라 걷는다
       const wd = canWade();
+      if (!wd && gear.wadersOn && fr.inWater(nx, nz, 0.5) && performance.now() - lampToldAt > 6000) { lampToldAt = performance.now(); toast(NO_LAMP, 3200); }
       if (!fr.walkable(nx, nz, wd)) { if (fr.walkable(nx, p.z, wd)) nz = p.z; else if (fr.walkable(p.x, nz, wd)) nx = p.x; else { nx = p.x; nz = p.z; cancelTarget(); } }
     } else if (BOUNDS[area]) {
       const b = BOUNDS[area];
@@ -1137,6 +1138,8 @@ function boardTo(id) {
 // ---------- 낚시 ----------
 // 밤(게임 시간 19~6시)엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
 const nightNow = () => isNightNow();   // 게임 시간 19~6시 (실제 48분 = 게임 하루)
+const NO_LAMP = '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요. 매점에서 사거나 아침 6시까지 기다려요 (던지기는 캐스팅 버튼)';
+let lampToldAt = -Infinity;      // 조이스틱으로 물가에 막혔을 때 이 글을 마지막으로 보여 준 때
 const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
 // 웨이더를 벗었거나 밤에 헤드랜턴이 없는데 물속이면, 가까운 물가로 내보낸다
 function leaveWater() {
