@@ -1,4 +1,4 @@
-// 🧊 물속 창(화면 왼쪽 아래)의 작은 3D 장면 둘: 꽁꽁낚시의 얼음구멍 아래, 중류의 가라앉는 루어. 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
+// 🧊 물속 창(화면 왼쪽 아래)의 작은 3D 장면 둘: 꽁꽁낚시의 얼음구멍 아래, 강의 가라앉는 루어. 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
 // 게임 화면을 그리기 바로 전에 같은 렌더러로 화면 구석에 그려 창(#fish-water)으로 옮긴다. 그 자리는 곧 게임 화면이 덮는다
 import * as THREE from 'three';
 import { loadFish, fishModel } from './fish-show.js';
@@ -88,7 +88,7 @@ function buildIce() {
   const glow = add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), shine('void main(){ float r = length((q - .5) * 2.); gl_FragColor = vec4(vec3(1., .78, .25) * pow(max(0., 1. - r), 2.) * (.55 + .15 * sin(uTime * 4.)), 1.); }')));
   return Object.assign(S, { float, upper: thread(), lower: thread(), hook, bait, glow, iceMat, snowMat, school: null });
 }
-// 중류의 강바닥. 루어는 가운데 있고 바닥이 흘러간다. 바닥 한 장을 거울처럼 이어 끝이 없다
+// 강바닥. 루어는 가운데 있고 바닥이 흘러간다. 바닥 한 장을 거울처럼 이어 끝이 없다
 const PUFFS = 20;
 function buildRiver() {
   const S = build(), { add, ray } = S; ray(-0.6, 0.22, -0.3); ray(-1.2, 0.16, 0.7);

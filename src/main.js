@@ -50,7 +50,6 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
-import { DIVE_SPOTS } from './lure-rules.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText, LAMP } from './sogari-den-rules.js';
@@ -1593,7 +1592,7 @@ function enterFishArea(id) {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  if (area === 'festival') waterView.load('ice'); else if (DIVE_SPOTS.includes(id)) waterView.load('river');
+  if (area === 'festival') waterView.load('ice'); else waterView.load('river');
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });

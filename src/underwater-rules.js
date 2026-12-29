@@ -21,7 +21,7 @@ export function floatAt(v, t) {
   return { y: rest - 0.09 * peck, tilt: 0.12 * peck, x: 0, power: 0.3 + 0.35 * peck };
 }
 
-// 강(중류)의 루어 창: 물 위 0 ~ 바닥 1 을 창의 높이로. 바닥은 늘 창 아래에 있고, 눈금의 숫자가 그 자리 수심에 맞춰 바뀐다
+// 강의 루어 창: 물 위 0 ~ 바닥 1 을 창의 높이로. 바닥은 늘 창 아래에 있고, 눈금의 숫자가 그 자리 수심에 맞춰 바뀐다
 export const SURFACE = 0.92, LURE_LOW = FLOOR_Y + 0.13;
 export const lureY = (k) => SURFACE - 0.04 + (LURE_LOW - SURFACE + 0.04) * Math.min(1, Math.max(0, k));
 // 옆으로 끝없이 이어지는 바닥 두 장(하나는 거울에 비친 모양)의 자리. s: 지나온 길

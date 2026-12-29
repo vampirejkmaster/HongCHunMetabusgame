@@ -90,7 +90,7 @@ export function fleeAt(from, to, u, midOf, halfOf) {
   const e = 1 - (1 - u) ** 1.6, side = (p) => (p.z - midOf(p.x)) / halfOf(p.x), x = from.x + (to.x - from.x) * e;
   return { x, z: midOf(x) + (side(from) + (side(to) - side(from)) * e) * halfOf(x) };
 }
-// 저킹에 이끌린 쏘가리(중류): 접근 0 → 관찰 1 → 호기심 2 → (덮치기). reach: 알아채는 거리(m), bored: 저킹이 없으면 이만큼 뒤 흥미를 잃는다(초), visit: 물지 않을 쏘가리가 머무는 시간, least: 입질까지 이보다 짧으면 바로 덮친다, clear: 다른 고기가 물 때 쏘가리는 이만큼 앞서 돌아간다, notice: 가라앉는 루어를 이번에 물 고기가 알아채는 때(입질 전 초)
+// 저킹에 이끌린 쏘가리: 접근 0 → 관찰 1 → 호기심 2 → (덮치기). reach: 알아채는 거리(m), bored: 저킹이 없으면 이만큼 뒤 흥미를 잃는다(초), visit: 물지 않을 쏘가리가 머무는 시간, least: 입질까지 이보다 짧으면 바로 덮친다, clear: 다른 고기가 물 때 쏘가리는 이만큼 앞서 돌아간다, notice: 가라앉는 루어를 이번에 물 고기가 알아채는 때(입질 전 초)
 export const LURED = { reach: 9, bored: 6, visit: 6.5, least: 1.5, clear: 2.5, notice: 4, gap: [2.4, 1.9, 0.9], speed: 3.5 };
 // 단계는 입질까지 남은 시간에 맞춰 나눌 뿐, 입질 시각은 바꾸지 않는다. now: 지금 단계, gone: 이끌린 뒤 흐른 초, left: 덮치거나 돌아가기까지 남은 초. 한 번에 한 단계씩만 오른다
 export function luredStage(now, gone, left) {
