@@ -79,6 +79,7 @@ export const nodAt = (t) => 0.1 * Math.sin(t * 16);
 export const closeIn = (tension) => 0.04 * Math.min(1, Math.max(0, (tension - 0.35) / 0.5));
 // 드랙: 힘센 고기는 차고 나가기 0.3초 전에 대 끝이 떨린다. 터지면 0.04초 멈춘 뒤 고기 쪽으로 쏠린다
 export const isTrembling = (f) => f.s > 0.3 && f.surgeLeft <= 0 && f.nextSurge > 0 && f.nextSurge < 0.3;
+export const turnsSide = (surging, was, t) => surging && !was && t > 0.2;      // 얼음낚시: 차고 나가기 시작할 때마다 쪽을 바꾼다. 히트 직후의 첫 돌진은 그대로 간다
 export const DRAG_STOP = 0.04;
 export const lungeAt = (t) => (t < DRAG_STOP ? 0 : Math.max(0, 1 - (t - DRAG_STOP) / 0.5));
 export const vibeMs = (s) => Math.round(18 + 70 * s);

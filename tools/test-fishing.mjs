@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt, closeIn, isTrembling, DRAG_STOP, lungeAt } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -30,6 +30,9 @@ assert(strengthOf('sogari', 55) > strengthOf('sogari', 25) && Math.abs(strengthO
 // 입질 시간표
 { const c = createCast([4, 10], 1, () => 0.5); assert.equal(c.biteAt, 7); c.t = 6.9; assert.equal(castPhase(c), 'wait'); c.t = 7.1; assert.equal(castPhase(c), 'bite'); c.t = 7 + BITE_WINDOW + 0.01; assert.equal(castPhase(c), 'miss');
   assert(createCast([3, 8], 0.7, () => 0).biteAt < createCast([3, 8], 1, () => 0).biteAt, '구더기는 빨리 문다'); }
+
+// 얼음낚시: 약한 송어도 차고 나갈 때마다 쪽이 바뀌고, 히트 직후에는 뒤집히지 않는다
+for (const s of [0.15, 0.6]) { const f = createFight(s, seeded(5), true); let was = false, turns = 0, starts = 0, early = 0; for (let i = 0; i < 300; i++) { stepFight(f, 1 / 30, false); const on = isSurging(f); if (on && !was) starts++; if (turnsSide(on, was, f.t)) { turns++; if (f.t < 0.5) early++; } was = on; } assert(turns >= 2 && early === 0 && starts - turns <= 1, `방향 바꾸기 ${turns}/${starts}`); }
 
 // 줄다리기: 요령(당길 땐 놓기)을 쓰면 이기고, 계속 감으면 큰 놈에게 줄이 끊긴다
 function play(strength, strategy, seed) {

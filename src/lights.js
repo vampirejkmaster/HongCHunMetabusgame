@@ -149,7 +149,20 @@ export function createLights({ renderer, scene, camera, sun, hemi, on }) {
     m.glow.value = 0.55; m.rim.value = on.rim ? 0.25 + 0.75 * day : 0; m.mist.value = on.fog ? mist.power : 0; m.vignette.value = on.vignette ? 0.42 : 0; m.grade.value = on.grade ? 1 : 0;
     draw(mixMat, null);
   }
-  return { render };
+  // 불 하나를 켜기 전에 그 불이 든 셰이더를 한 장면에 하나씩 미리 만든다(한꺼번에 만들면 몇 초 멈춘다). 지금 보이는 것만 만든다.
+  // 돌려주는 함수를 장면마다 부른다. true 면 다 됐다
+  function warm(light) {
+    const seen = new Set(), left = [], info = renderer.info;
+    scene.traverseVisible((o) => { if (!o.material) return; for (const m of [o.material].flat()) { const key = `${m.uuid} ${!!o.isInstancedMesh} ${!!o.receiveShadow}`; if (!seen.has(key)) { seen.add(key); left.push(o); } } });
+    return () => {
+      const post = on.rim || on.rays || on.bloom || on.fog || on.vignette || on.grade, n = info.programs.length;
+      if (!left.length) return info.programs.every((p) => p.isReady());
+      if (post) { fit(); renderer.setRenderTarget(full); }      // 그릴 때와 같은 곳에 맞춰야 같은 셰이더가 나온다
+      light.visible = true; while (left.length && info.programs.length === n) renderer.compile(left.pop(), camera, scene);
+      light.visible = false; renderer.setRenderTarget(null); return false;
+    };
+  }
+  return { render, warm };
 }
 
 // 켜고 끄는 목록. list: LIGHTS, on: 지금 켜진 것, picked: 직접 고른 값(비면 자동), onChange: 바꾼 뒤(적용·저장)
