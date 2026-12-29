@@ -1150,6 +1150,7 @@ function syncFishFocus() {
   const on = playing && (fishing.active || !!catchShow);
   document.body.classList.toggle('fish-focus', on);
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
+  if (area === 'fishing') fr.clearTrees(camera.position, player.root.position);
   if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
   // 잡은 순간에는 카메라와 사람 사이의 낚시꾼과 짐, 다가간 카메라에 바짝 붙은 것을 숨긴다
   if (area === 'festival') for (const n of fest.npcs) for (const o of [n.ch.root, n.bucket, n.stove, ...n.kids.map((c) => c.ch.root)]) { o.getWorldPosition(hutAt); o.visible = !catchShow || !(covers(camera.position, player.root.position, hutAt, 1.3, 99) || Math.hypot(hutAt.x - camera.position.x, hutAt.z - camera.position.z) < 1.5); }
