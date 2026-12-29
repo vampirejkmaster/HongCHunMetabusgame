@@ -1964,6 +1964,7 @@ function frame() {
   } else {
     updateNine(dt);
     idleSpin += dt * 0.08;
+    lifted = 0; if (camera.view?.enabled) camera.clearViewOffset();
     camera.position.set(Math.sin(idleSpin) * 30, 18, Math.cos(idleSpin) * 30);
     camera.lookAt(0, 0, 0);
     player.update(dt, 0);
