@@ -518,7 +518,7 @@ function sitAtHole(h) {
   facing = Math.PI; player.root.rotation.y = Math.PI;              // NPC처럼 구멍을 바라보고 앉는다
   if (seatHole) seatHole.mine = false;
   seatHole = h; h.mine = true; sitting = true; player.sit(true); player.setTool?.('rod');
-  holeView ??= { yaw: camYaw, pitch: camPitch, dist: camDist }; camYaw = facing + 0.6; camPitch = 0.62; camDist = 5.8;      // 구멍의 찌가 보이게 어깨너머로 다가간다
+  holeView ??= { yaw: camYaw, pitch: camPitch, dist: camDist }; camYaw = facing + 0.95; camPitch = 0.66; camDist = 5.8;      // 구멍의 찌가 보이게 어깨너머로 다가간다
   toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 미끼가 내려가요', 3000);
 }
 // 두촌치킨이나 꽁꽁축제 시장의 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다

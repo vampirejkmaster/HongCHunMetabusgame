@@ -132,7 +132,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
       if (!S) this.load();
       if (v.state !== last) { if (v.state === 'wait') h = newHunter(); if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
       if ((wait += dt) < FRAME) return;      // 1초에 30장 남짓이면 충분하다
-      pose(v, Math.min(wait, 0.05)); draw(v); wait = 0;
+      pose(v, Math.min(wait, 0.15)); draw(v); wait = 0;
     },
   };
 }
