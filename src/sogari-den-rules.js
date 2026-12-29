@@ -64,6 +64,8 @@ export const REACH_OUT = 12;                                                    
 export const strikeSec = (dist) => Math.min(1.1, Math.max(0.4, dist / 11));      // 덮치는 데 걸리는 시간
 export const AWAY_SEC = 45;                                                      // 잡힌 자리는 이만큼 비어 있다
 // ---- 놀라서 달아나기: 걷는 사람의 인기척, 밤에 이어서 비추는 헤드랜턴 ----
+export const LAMP = { color: '#ff5a3c', power: 175 };                             // 헤드랜턴 빛. 처음의 흰빛(700)에서 두 단계(반의 반) 낮췄다
+export const FLEE = { gap: 12, speed: 7 };                                       // 있던 곳과 사람에게서 이만큼(m) 떨어진 자리로, 초속 이만큼으로 달아난다
 export const HEAR = { water: 7, land: 5 };                                       // 걷는 소리가 들리는 거리(m). 가만히 있으면 안 들린다
 export const hears = (dist, wet, moving) => moving && dist < (wet ? HEAR.water : HEAR.land);
 export const BEAM = { reach: 16, half: 0.5, sec: 2 };                            // 랜턴이 밝게 닿는 거리와 반각(라디안), 이만큼 이어서 비추면 달아난다
@@ -78,12 +80,12 @@ export const WARY = { sec: 5, mult: 0.95, near: 12 };                           
 export function refugeOf(spots, taken, from, who) {
   let best = -1, low = Infinity;
   spots.forEach((d, i) => {
-    if (d.zone !== 'riffle' || taken.includes(d) || Math.hypot(d.x - from.x, d.z - from.z) < 12 || Math.hypot(d.x - who.x, d.z - who.z) < 12) return;
+    if (d.zone !== 'riffle' || taken.includes(d) || Math.hypot(d.x - from.x, d.z - from.z) < FLEE.gap || Math.hypot(d.x - who.x, d.z - who.z) < FLEE.gap) return;
     const past = (who.x - from.x) * (d.x - who.x) > 0, cost = Math.abs(d.x - from.x) + (past ? 200 : 0); if (cost < low) { low = cost; best = i; }
   });
   return best;
 }
-export const fleeSec = (far) => Math.max(1.2, far / 7);
+export const fleeSec = (far) => Math.max(1.2, far / FLEE.speed);
 // 달아나는 길 u 0~1: 확 튀어 나갔다가 느려진다. 강굽이를 따라가 땅 위로 지나가지 않는다
 export function fleeAt(from, to, u, midOf, halfOf) {
   const e = 1 - (1 - u) ** 1.6, side = (p) => (p.z - midOf(p.x)) / halfOf(p.x), x = from.x + (to.x - from.x) * e;

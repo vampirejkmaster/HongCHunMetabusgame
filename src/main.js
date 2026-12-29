@@ -52,7 +52,7 @@ import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
-import { zoneText } from './sogari-den-rules.js';
+import { zoneText, LAMP } from './sogari-den-rules.js';
 import { covers, inFront, punchAt } from './fishing-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver, showPace } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
@@ -1184,8 +1184,7 @@ sitBtn.addEventListener('click', () => {
 });
 wearBtn.addEventListener('click', () => { if (fishing.busy || fishing.active) { toast('🎣 낚시 중에는 못 갈아입어요. 먼저 줄을 거둬요', 1800); return; } const r = gear.toggleWaders(); toast(r.msg, 2400); syncWear(); saveAllSoon(); });
 let lampOn = true;
-// 밤낚시용 붉은 빛. 처음의 흰빛(세기 700)에서 두 단계(반의 반) 낮췄다
-const lamp = new THREE.SpotLight('#ff5a3c', 175, 45, 0.55, 0.6, 1.4); let lampReady = null, lampAt = '';
+const lamp = new THREE.SpotLight(LAMP.color, LAMP.power, 45, 0.55, 0.6, 1.4); let lampReady = null, lampAt = '';
 lamp.visible = false; scene.add(lamp, lamp.target);
 let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
 function updateNight() {
