@@ -439,6 +439,10 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 #fish-gauge .zones .safe { width: 55%; background: #3f7d33; }
 #fish-gauge .zones .danger { width: 25%; background: #c93a30; border-radius: 0 12px 12px 0; }
 #fish-gauge .zones .on { opacity: 1; }
+#fish-head { display: flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 12px; background: rgba(255, 253, 242, .95); color: #3a3226; font-size: 12px; line-height: 16px; }
+#fish-head span { position: relative; flex: 1; height: 6px; margin: 0 6px; border-radius: 3px; background: linear-gradient(90deg, #c93a30, #e8c25a 50%, #3f7d33); }
+#fish-head i { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #3a3226; box-shadow: 0 0 0 2px #fffdf2; }
+#fish-head.dig b:first-child { color: #c93a30; }
 #fish-gauge .zones .slack.on, #fish-gauge .zones .danger.on { animation: zoneblink .22s infinite alternate; }
 @keyframes zoneblink { to { filter: brightness(1.5); } }
 #fish-tens { position: absolute; top: -5px; bottom: -5px; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #2b2b26; transition: left .06s linear; }

@@ -96,10 +96,12 @@ function buildRiver() {
   const near = new THREE.InstancedMesh(boulder(2), new THREE.MeshStandardMaterial({ color: '#a3a79c', vertexColors: true, roughness: 0.95, normalMap: rockNormal() }), 26), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < 26; i++) { const r = 0.05 + 0.11 * luck(i, 8); near.setMatrixAt(i, m.compose(new THREE.Vector3(-3.8 + 7.6 * (i + 0.5 * luck(i, 7)) / 26, FLOOR_Y + 0.01, -0.35 + 0.6 * luck(i, 9)), q.setFromEuler(e.set(i, i * 2.1, 0)), new THREE.Vector3(r * 1.2, r * 0.75, r))); }
   near.frustumCulled = false; S.stones.add(near);
+  // 돌틈: 쏘가리·꺽지가 걸리면 왼쪽에서 나타난다. 고기 머리가 두 바위 사이로 들어간다
+  const crevice = add(new THREE.Group(), -2, FLOOR_Y); for (const [x, y, z, r] of [[-0.82, 0.1, -0.42, 0.44], [-0.98, 0.05, 0.3, 0.32], [-0.5, 0, -0.5, 0.2]]) { const o = new THREE.Mesh(near.geometry, near.material); o.position.set(x, y, z); o.scale.set(r, r * 0.9, r * 0.85); o.rotation.y = r * 9; crevice.add(o); }
   const twin = S.ground.clone(); twin.scale.x = -1; S.scene.add(twin);
   const lures = makeLures(); for (const l of Object.values(lures)) { l.scale.setScalar(0.62); add(l); }
   const puffs = add(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#c8b68c', transparent: true, opacity: 0.4, depthWrite: false }), PUFFS)); puffs.frustumCulled = false;
-  return Object.assign(S, { grounds: [S.ground, twin], lures, puffs, line: S.thread() });
+  return Object.assign(S, { crevice, grounds: [S.ground, twin], lures, puffs, line: S.thread() });
 }
 
 // getLight(): 바깥의 밝기 0~1
@@ -131,6 +133,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.3 && (v.lured >= 0 || h.came) ? hunterMesh(v.shade ?? 'sogari') : null, lure = S.lures[v.lure];
     for (const f of S.fish.values()) f.visible = f === shown;
     if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); shown.material.color.set(v.state === 'wait' && v.shade ? '#17323d' : '#ffffff'); }      // 물기 전에는 무엇인지 모르게 그림자로
+    S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -2) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -1.5;
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
     lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); lure.rotation.set(0, v.reeling && !v.down ? 0.25 * Math.sin(t * 22) : 0, nose);

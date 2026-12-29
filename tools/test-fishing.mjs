@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
-import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from '../src/fishing-rules.js';
+import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf, FIERCE, ROCKY, sizeOf } from '../src/fish-data.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide, DIG } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -55,7 +55,21 @@ for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) 
 { // 영역: 차고 나갈 때 놓으면 안전에 머물고, 쉴 때 놓으면 느슨해져 정한 시간 뒤 도망간다
   const f = createFight(0.8, seeded(2)); f.surgeLeft = 5; f.surge = 0.8; f.tension = 0.05; for (let i = 0; i < 60; i++) stepFight(f, 1 / 30, false); assert.equal(zoneOf(f), 'safe');
   const g = createFight(0.8, seeded(2)); g.surgeLeft = 0; g.nextSurge = 99; g.tension = 0; let n = 0; while (g.status === 'fight') { stepFight(g, 1 / 30, false); n++; } assert.equal(g.status, 'away'); assert(Math.abs(n / 30 - slackSec(0.8)) < 0.1);
-  assert(slackSec(0.05) > slackSec(0.9)); assert.equal(zoneOf({ tension: 0.9 }), 'danger'); assert.equal(zoneOf({ tension: 0.1 }), 'slack'); }
+  assert(slackSec(0.05) > slackSec(0.9)); assert.equal(zoneOf({ ...f, tension: 0.9 }), 'danger'); assert.equal(zoneOf({ ...f, tension: 0.1 }), 'slack'); }
+// 육식 어종: 클수록 안전 칸이 좁고 빨리 빨개진다. 처음 배울 때와 다른 어종은 그대로다
+{ const lo = createFight(0.9, seeded(1)), hi = createFight(0.9, seeded(1), false, { big: 1 }); assert.equal(zoneOf({ ...lo, tension: 0.6 }), 'safe'); assert.equal(zoneOf({ ...hi, tension: 0.6 }), 'danger'); lo.surgeLeft = hi.surgeLeft = 9; stepFight(lo, 0.1, true); stepFight(hi, 0.1, true); assert(hi.tension > lo.tension); assert(!lo.aim && !hi.aim);
+  assert.equal(strengthOf('kkeokji', 28, { easy: true }), SPECIES.kkeokji.power); assert(strengthOf('kkeokji', 28) > SPECIES.kkeokji.power && !FIERCE.trout && !ROCKY.includes('megi')); }
+// 돌틈: 놓고 있으면 크기와 상관없이 파고들고, 감으면 머리가 돌아온다. 작을수록 빨리 돌고 늦게 파고든다. 차고 나가면 다시 노린다
+{ const hold = (s, reel) => { const f = createFight(s, () => 0.5, false, { rock: true }); let t = 0; while (f.aim && f.status === 'fight') { stepFight(f, 1 / 60, reel); t += 1 / 60; assert(t < 20); } return [f.status, t]; };
+  const [a, ta] = hold(0.25, true), [b, tb] = hold(0.9, true); assert(a === 'fight' && b === 'fight' && ta < 0.4 && tb > ta * 1.5, `돌리기 ${ta} ${tb}`);
+  assert(hold(0.9, false)[1] > 1.5, '글을 읽고 감을 틈'); const [c, tc] = hold(0.25, false), [d, td] = hold(0.9, false); assert(c === 'rock' && d === 'rock' && td < tc, `파고들기 ${tc} ${td}`);
+  const f = createFight(0.25, () => 0.05, false, { rock: true }); while (f.aim) stepFight(f, 1 / 60, false); assert(f.freed && f.status === 'fight', '열에 한 번은 빠져나온다'); f.nextSurge = 0; stepFight(f, 1 / 60, false); assert(f.aim && f.dig > 0.4 && f.dig < 0.6, '다시 노린다');
+  const g = createFight(0.9, () => 0.5, false, { rock: true }); g.aim = false; g.surgeLeft = 0; g.progress = DIG.near; g.nextSurge = 0; stepFight(g, 1 / 60, true); assert(!g.aim && isSurging(g), '가까이 끌려오면 돌틈이 멀다'); }
+// 보통 솜씨(반응 0.36초, 가끔 한눈팔기)로 가장 큰 쏘가리는 60~75% 잡히고, 돌틈과 상관없이 당길 때마다 놓기만 하면 거의 못 잡는다
+{ const go = (cm, seed, shy) => { const rand = seeded(seed * 7919), f = createFight(strengthOf('sogari', cm), rand, false, { big: sizeOf('sogari', cm), rock: true }), past = [], h = 1 / 30; let on = true, late = 0.36, blind = 0;
+    for (let i = 0; i < 6000 && f.status === 'fight'; i++) { past.push([isSurging(f), f.tension, f.aim]); const [sg, te, aim] = past[Math.max(0, past.length - 1 - Math.round(late / h))]; if (rand() < h * 2) late = 0.36 * (0.6 + 0.9 * rand()); if (rand() < h * 0.1) blind = 0.4 + 0.6 * rand(); blind -= h; const red = f.hi + 0.25 * (1 - f.hi);
+      if (blind <= 0) { if (te > red) on = false; else if (aim && !shy) { if (te < red - 0.12) on = true; } else if (sg && te > f.lo + 0.08) on = false; else if (te < f.lo + 0.35 * (f.hi - f.lo) || !sg) on = true; } if (i * h < 0.8) on = false; stepFight(f, h, on); } return f.status; };
+  const wins = (cm, shy) => { let n = 0; for (let i = 1; i <= 500; i++) if (go(cm, i, shy) === 'win') n++; return n / 5; }, small = wins(28), big = wins(55), shy = wins(55, true); console.log(`쏘가리 보통 솜씨 28cm ${small}% 55cm ${big}%, 놓기만 55cm ${shy}%`); assert(small > 95 && big >= 55 && big <= 75 && shy < big - 15, '돌틈을 노릴 때 감아야 한다'); }
 console.log('fishing OK');
 
 // ---- 장비·기록 ----

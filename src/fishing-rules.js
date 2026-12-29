@@ -15,33 +15,45 @@ export const kickSec = (s) => (s > 0.3 ? 0.35 + 0.6 * s : 0);
 const away = (s) => 0.14 + 0.1 * s;                                         // 차고 나갈 때 놓으면 1초에 밀리는 거리. 걸린 직후 밀릴 만큼의 대부분은 미리 보태 둔다
 // strength: 0~1 (fish-data.strengthOf)
 // easy: 처음 배우는 한 판. 줄이 끊기거나 바늘이 빠지지 않는다
-export function createFight(strength, rand = Math.random, easy = false) {
+// big: 육식 어종의 크기 0~1. 클수록 안전 칸이 좁고 감을 때 빨리 빨개진다. rock: 돌틈으로 파고드는 고기
+export function createFight(strength, rand = Math.random, easy = false, { big = 0, rock = false } = {}) {
   const s = Math.min(1, Math.max(0, strength));
   return {
     easy, s, progress: 0.18 + 0.75 * kickSec(s) * away(s), tension: 0.4, status: 'fight', t: 0, slack: 0,
     surgeLeft: kickSec(s), nextSurge: 1.2 + rand() * 0.8, surge: s > 0.3 ? 0.45 + 0.5 * s : 0, rand, over: 0,
-    rate: 0.46 - 0.30 * s,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
+    lo: SLACK + 0.1 * big, hi: DANGER - 0.2 * big, rise: 1 + 0.4 * big, rock, aim: rock, dig: DIG.start, freed: false,
+    rate: 0.46 - 0.30 * s + HASTE * big,                    // 작은 놈일수록 거리 게이지가 빨리 차고, 큰 놈일수록 느리게 감긴다
   };
 }
 export const isSurging = (f) => f.surgeLeft > 0;
+const HASTE = 0.045;                 // 큰 육식 어종의 싸움이 너무 길어지지 않게 더 감기는 빠르기
 export const SURGE_WARN = 0.8;      // 세게 당기기 전에 미리 알려 주는 시간(초): 이때 손을 놓을 준비를 해요
 export const SNAP_GRACE = 0.4;      // 줄이 가득 찬 뒤 이 시간 안에 놓으면 끊기지 않아요(초)
 export const SLACK = 0.2, DANGER = 0.75;                                    // 이보다 낮으면 느슨, 높으면 위험
-export const zoneOf = (f) => (f.tension < SLACK ? 'slack' : f.tension > DANGER ? 'danger' : 'safe');
+export const zoneOf = (f) => (f.tension < f.lo ? 'slack' : f.tension > f.hi ? 'danger' : 'safe');
 export const slackSec = (s) => 2.5 - 1.1 * s;                               // 느슨한 채 이만큼 지나면 도망간다(초). 작은 고기는 더 봐준다
 export const slackLeft = (f) => Math.max(0, slackSec(f.s) - f.slack);
 export const isWarning = (f) => f.surgeLeft <= 0 && f.nextSurge > 0 && f.nextSurge < SURGE_WARN;
-// dt초 지남, reeling: 릴 버튼을 누르는 중인지. status 가 'win' | 'snap'(줄 끊김) | 'away'(느슨해서 도망) 으로 바뀌면 끝
+// 돌틈. dig: 머리의 방향. 0 낚시꾼 쪽(막았다) ~ start 돌틈을 본다 ~ 1 파고들었다. 감으면 머리가 돌아오고 놓으면 파고든다.
+// 걸린 직후와 차고 나갈 때마다 다시 노린다(aim). 힘센 고기일수록 천천히 돌고 빨리 파고든다. 낚시꾼 가까이 끌려오면 돌틈이 멀어져 힘이 빠지고, near 를 넘으면 더 노리지 않는다. calm: 걸린 직후 이 시간(초)까지는 파고들지 않아, 안내를 보고 감을 틈이 있다. free: 파고든 뒤 빠져나올 확률
+export const DIG = { start: 0.5, near: 0.8, calm: 0.9, free: 0.1 };
+export const digPace = (f) => (0.12 + 0.54 * f.s) * (1 - 0.6 * Math.min(1, f.progress)), turnPace = (s) => 2.6 - 2.25 * s;      // 1초에 움직이는 양
+function stepDig(f, dt, reeling) {
+  f.dig = Math.max(0, f.dig + (reeling ? -turnPace(f.s) : f.t < DIG.calm ? 0 : digPace(f)) * dt);
+  if (f.dig <= 0) f.aim = false;
+  else if (f.dig >= 1) { if (f.rand() < DIG.free) { f.aim = false; f.dig = 0; f.freed = true; } else f.status = 'rock'; }
+}
+// dt초 지남, reeling: 릴 버튼을 누르는 중인지. status 가 'win' | 'snap'(줄 끊김) | 'away'(느슨해서 도망) | 'rock'(돌틈에 박힘) 으로 바뀌면 끝
 export function stepFight(f, dt, reeling) {
   if (f.status !== 'fight') return f;
   f.t += dt;
   f.nextSurge -= dt;
   if (f.surgeLeft > 0) { f.surgeLeft -= dt; if (f.surgeLeft <= 0) { f.surge = 0; f.nextSurge = (1.6 - 0.6 * f.s) + f.rand() * (1.4 - 0.5 * f.s); } }
-  else if (f.nextSurge <= 0) { f.surgeLeft = 0.6 + f.rand() * (0.5 + 0.6 * f.s); f.surge = 0.12 + 0.88 * f.s * (0.7 + 0.3 * f.rand()); }
+  else if (f.nextSurge <= 0) { f.surgeLeft = 0.6 + f.rand() * (0.5 + 0.6 * f.s); f.surge = 0.12 + 0.88 * f.s * (0.7 + 0.3 * f.rand()); if (f.rock && !f.aim && f.progress < DIG.near) { f.aim = true; f.dig = DIG.start; } }
   const surging = f.surgeLeft > 0;
   if (reeling) {
-    f.progress += f.rate * (surging ? 0.25 : 1) * (f.tension < SLACK ? 0.4 : 1) * dt;
-    f.tension += (surging ? 0.18 + 0.6 * f.surge : 0.12 + 0.04 * f.s) * dt;
+    f.progress += f.rate * (surging ? 0.25 : 1) * (f.tension < f.lo ? 0.4 : 1) * dt;
+    f.tension += (surging ? 0.18 + 0.6 * f.surge : 0.12 + 0.04 * f.s) * f.rise * dt;
   } else {
     const hold = 0.36 + 0.04 * f.s;                                          // 차고 나가는 고기가 스스로 당기는 팽팽함
     if (!surging) f.tension -= 0.42 * dt;
@@ -51,8 +63,9 @@ export function stepFight(f, dt, reeling) {
   }
   f.progress = Math.max(0, f.progress); f.tension = Math.min(1, Math.max(0, f.tension));
   if (f.tension >= 1 && !f.easy) { f.over += dt; if (f.over >= SNAP_GRACE) f.status = 'snap'; } else f.over = 0;
-  f.slack = f.easy ? 0 : f.tension < SLACK ? f.slack + dt : Math.max(0, f.slack - 0.5 * dt);
+  f.slack = f.easy ? 0 : f.tension < f.lo ? f.slack + dt : Math.max(0, f.slack - 0.5 * dt);
   if (f.status === 'snap') return f;
+  if (f.aim) { stepDig(f, dt, reeling); if (f.status === 'rock') return f; }
   if (f.slack >= slackSec(f.s)) f.status = 'away';
   else if (f.progress >= 1) f.status = 'win';
   return f;
