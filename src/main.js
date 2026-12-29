@@ -50,6 +50,7 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
+import { winHeight, LIFT } from './underwater-rules.js';
 import { createHarvestView } from './harvest-view.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
@@ -223,6 +224,7 @@ scene.add(marker);
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
+  document.body.style.setProperty('--win', `${winHeight(w, h)}px`);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -256,11 +258,16 @@ function updateArrival(dt) {
   camYaw = mix('yaw'); camPitch = mix('pitch'); camDist = mix('dist');
   if (arriveT >= 1) setArriving(null);
 }
+// 강의 세로 화면에서 루어낚시를 하는 동안: 큰 물속 창에 가리지 않게 사람과 강을 화면 위쪽으로 부드럽게 올린다. 0(평소)~1(다 올림)
+let lifted = 0;
+const liftGoal = () => (document.body.classList.contains('fish-low') && innerHeight >= innerWidth ? 1 : 0);
 let catchShow = null;      // 잡은 물고기를 들어 보이는 중 { r, show, t, area, skip, photo }
 const catchSkip = document.getElementById('catch-skip');
 function placeCamera(instant) {
+  if (instant) lifted = liftGoal();
+  const lift = lifted * lifted * (3 - 2 * lifted);
   const p = player.root.position;
-  const near = catchShow ? zoomAt(catchShow.t) : 0, small = catchShow ? smallOf(catchShow.r.cm) : 0, dist = camDist + (3 - small - camDist) * near, pitch = camPitch + (0.06 - camPitch) * near;      // 잡은 물고기를 들어 보일 때 다가간다
+  const near = catchShow ? zoomAt(catchShow.t) : 0, small = catchShow ? smallOf(catchShow.r.cm) : 0, dist = camDist + (3 - small - camDist) * near, low = camPitch * (1 - LIFT.pitch * lift), pitch = low + (0.06 - low) * near;      // 잡은 물고기를 들어 보일 때 다가간다
   camGoal.set(p.x - Math.cos(camYaw) * 0.14 * near, p.y + 1.2 + (0.03 + 0.27 * small) * near, p.z + Math.sin(camYaw) * 0.14 * near);
   if (instant) camLook.copy(camGoal);
   else camLook.lerp(camGoal, 0.15);
@@ -273,6 +280,7 @@ function placeCamera(instant) {
   if (jolt > 0) { const n = performance.now() / 1000, j = jolt * jolt * 0.32; camera.translateX(Math.sin(n * 71) * j); camera.translateY(Math.sin(n * 89 + 1) * j); camera.translateZ(-1.6 * j); }
   if (!calm && fishing.lunge) camera.position.lerp(fishing.end, 0.05 * fishing.lunge);      // 드랙이 터지면 고기 쪽으로 쏠린다
   gazeCamera();
+  if (lift) camera.setViewOffset(innerWidth, innerHeight, 0, winHeight(innerWidth, innerHeight) * LIFT.size * lift, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset();
 }
 // 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기, 가령폭포)
 const shotNow = () => NINE[area]?.zone.shot?.(NINE[area].walk) ?? null;
@@ -1213,7 +1221,7 @@ const fishShop = createFishShop({ gear, body: document.getElementById('fishshop-
 const relNow = () => releaseInfo(Date.now());
 let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
-const waterView = createUnderwater(document.getElementById('fish-water'), renderer, () => Math.min(1, sun.intensity / 1.6));
+const waterView = createUnderwater(document.getElementById('fish-water'), renderer, () => Math.min(1, sun.intensity / 1.6), () => (quality === 'low' ? 0.8 : 1));
 const harvestView = createHarvestView(document.getElementById('harvest-view'), renderer, () => ({ who: residence.who, band: finaleSeen() }), calm);
 function syncRelease() {
   const on = playing && area === 'festival';
@@ -1950,12 +1958,13 @@ function frame() {
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
     updateNine(dt);
-    updateCatchShow(dt, slow); placeCamera(false);
+    updateCatchShow(dt, slow); const to = liftGoal(); lifted = to ? Math.min(1, lifted + dt / LIFT.sec) : Math.max(0, lifted - dt / LIFT.sec); placeCamera(false);
     marker.rotation.z += dt * 2;
     if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list());
   } else {
     updateNine(dt);
     idleSpin += dt * 0.08;
+    lifted = 0; if (camera.view?.enabled) camera.clearViewOffset();
     camera.position.set(Math.sin(idleSpin) * 30, 18, Math.cos(idleSpin) * 30);
     camera.lookAt(0, 0, 0);
     player.update(dt, 0);

@@ -1,6 +1,6 @@
 // node tools/test-underwater.mjs : 꽁꽁낚시 물속 장면에서 고기와 바늘이 제자리에 있는지
 import assert from 'node:assert/strict';
-import { depthY, ICE_Y, FLOOR_Y, HOOK, WIDE, newHunter, stepHunter, schoolAt, SCHOOL, lengthOf, iceStage, peckAt, floatAt, FLOAT_Y, HOLE } from '../src/underwater-rules.js';
+import { depthY, ICE_Y, FLOOR_Y, HOOK, WIDE, newHunter, stepHunter, schoolAt, SCHOOL, lengthOf, iceStage, peckAt, floatAt, FLOAT_Y, HOLE, winHeight, LIFT } from '../src/underwater-rules.js';
 
 const run = (h, v, sec, see = () => {}, from = 0) => { for (let i = 0; i < sec * 30; i++) { stepHunter(h, v, 1 / 30, from + i / 30); see(h); } return h; };
 assert.ok(depthY(0) < ICE_Y && depthY(100) - HOOK > FLOOR_Y, '바늘은 얼음 밑과 바닥 사이');
@@ -29,4 +29,6 @@ assert.ok(lowest({ state: 'wait' }) > -0.12 && lowest({ state: 'bite' }) < -0.2)
 for (const dir of [-1, 1]) for (const surge of [false, true]) { const h = run(newHunter(), { ...duel, dir, surge }, 2); assert.ok(Math.sign(floatAt({ ...duel, dir, surge }, 0).x) === dir && Math.sign(h.x) === dir && Math.sign(h.fx) === dir && Math.abs(h.fx) < HOLE - 0.07); }
 // 미끼를 얼마나 내려도 찌는 물 위에 있다
 for (const depth of [0, 100]) { const h = run(newHunter(), { state: 'wait', depth, approach: 0.1 }, 1); assert.ok(Math.abs(h.float - FLOAT_Y) < 0.03 && Math.abs(h.hook.y - (depthY(depth) - HOOK)) < 1e-9); }
+// 강의 세로 화면: 창은 예전(높이의 44.7% - 150px, 110~168px)보다 넉넉히 크고, 옆으로 넘치지 않으며, 위쪽에 사람과 강이 보일 자리를 남긴다
+for (const [w, h] of [[390, 684], [360, 740], [360, 640], [320, 568], [390, 844], [430, 932]]) { const n = winHeight(w, h), old = Math.min(168, Math.max(110, 0.447 * h - 150)); assert.ok(n / old > 1.28, `${w}×${h} 창 ${n}, 예전의 ${(n / old).toFixed(2)}배`); assert.ok(n * 1.55 <= w - 23 && (h - 107 - n) / h > 0.5, `${w}×${h} 창 ${n} 이 화면을 넘친다`); assert.ok(n * LIFT.size > (n - old) * 0.85, '창이 커진 만큼 올린다'); }
 console.log('물속 장면 시험 통과');
