@@ -1,6 +1,6 @@
 // 용소계곡 산책: 저절로 완주되는지, 길이 물에 잠기거나 바위벽·나무에 막히지 않는지, 멈춤과 물소리. node tools/test-yongso.mjs
 import assert from 'node:assert/strict';
-import { TRAIL, STOPS, ITEMS, TREES, TOWER, RAPID, POOL, REST, SIGN, edgeOf, wallOf, pathY, groundY, createWalk, waterAt, nearCamera, gorgeOf, GORGE_Z, LOOK_AT, LOOK_SEC, LOOK_EYE, riverX, lookUp } from '../src/yongso-rules.js';
+import { TRAIL, STOPS, ITEMS, TREES, TOWER, RAPID, POOL, REST, SIGN, edgeOf, wallOf, pathY, groundY, createWalk, waterAt, nearCamera, gorgeOf, GORGE_Z, LOOK_AT, LOOK_SEC, LOOK_EYE, riverX, lookUp, TOWER_EYE } from '../src/yongso-rules.js';
 import { nearestOn, lengthOf } from '../src/nine-walk.js';
 
 const loop = [...TRAIL, TRAIL[0]], len = lengthOf(loop);
@@ -40,6 +40,7 @@ w = createWalk([0, 1, 2]); const lazy = stroll(w, false);
 assert(w.finished && lazy.t < 164, `한 바퀴 ${lazy.t}초`); assert(!lazy.log.some((e) => e.type === 'item'));
 // 협곡: 벽이 좁고 높으며, 5초 동안 물가에서 하늘까지 올려다보고 제자리로 돌아온다
 assert(wallOf(GORGE_Z) < 6.5 && wallOf(30) > 10); { const x = riverX(GORGE_Z) + 2.7 + wallOf(GORGE_Z) + 3; assert(groundY(x, GORGE_Z) > 17); } assert(gorgeOf(REST.z) < 0.45);
+{ const e = TOWER_EYE, d = Math.hypot(TOWER.x - e.x, TOWER.z - e.z), up = (groundY(TOWER.x, TOWER.z) + 4.02 - e.y) / d; assert(0.5 - up / Math.tan(e.fov * Math.PI / 360) / 2 > 0.24, '석탑 꼭대기가 위쪽 이야기 글에 가린다'); }
 assert.equal(lookUp(0).k, 0); assert(lookUp(LOOK_SEC).k < 0.001); let full = 0, up = -1; for (let t = 0; t <= LOOK_SEC; t += 0.05) { const o = lookUp(t); if (o.k > 0.999) full += 0.05; assert(o.pitch >= up); up = o.pitch; }
 assert(full > 4.8 && full < 5.6, `올려다보는 시간 ${full}`); assert(lookUp(1.5).pitch < 0.1 && up > 1); assert(edgeOf(LOOK_EYE.x, LOOK_EYE.z) < -2 && LOOK_AT === 2);
 // 물소리: 여울에서 가장 크고 소에서 가장 잦아든다

@@ -18,6 +18,7 @@ export function createNineZone({ zone, scene, season, toast, getRecord, onItem, 
   const gaze = document.createElement('button'); gaze.type = 'button'; gaze.className = 'nine-gaze hidden';
   gaze.addEventListener('click', () => walk.hold(!walk.held));
   document.body.append(panel, gaze, lids, veil, card);
+  new ResizeObserver(() => document.body.style.setProperty('--story-h', `${panel.offsetHeight}px`)).observe(panel);      // 알림이 위로 옮긴 이야기 글 바로 아래에 오게
   // 클립에 꽂힌 실제 사진. 누르면 걷기를 멈추고 크게, 다시 누르거나 다시 걸으면 작게
   const photo = zone.photo && document.createElement('button'); let big = false;
   if (photo) {

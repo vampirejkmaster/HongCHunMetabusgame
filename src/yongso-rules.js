@@ -71,6 +71,9 @@ function viewYaw(s, act, resting) {
 // 협곡 올려다보기: 멈춰 선 뒤 t초. 화면이 물 위로 내려가(k 0→1) 5초 동안 벽 아래에서 하늘까지 천천히 고개를 들고 돌아온다
 export const LOOK_AT = 2, LOOK_SEC = 8, LOOK_EYE = { x: riverX(GORGE_Z + 6), y: baseOf(GORGE_Z + 6) - WATER_DROP + 0.55, z: GORGE_Z + 6 };
 export const lookUp = (t) => ({ k: ramp(0, 1.5, t) * (1 - ramp(6.5, LOOK_SEC, t)), pitch: 0.06 + 1.02 * ramp(1.7, 6.1, t) });
+// 삼층석탑 앞: 늘 보던 자리에서 넓게 잡아 꼭대기가 위쪽 이야기 글 아래에 오게
+export const TOWER_AT = 4, TOWER_SEC = PAUSES[TOWER_AT].sec, TOWER_EYE = (() => { const { s } = PAUSES[TOWER_AT], p = pointAt(LOOP, s), yaw = viewYaw(s, null, false); return { x: p.x - Math.sin(yaw) * 6.4, y: groundY(TOWER.x, TOWER.z) + 2.2, z: p.z - Math.cos(yaw) * 6.4, yaw, pitch: 0, fov: 62 }; })();
+export const towerShot = (t) => ramp(0, 1.2, t) * (1 - ramp(TOWER_SEC - 1.2, TOWER_SEC, t));
 // 물소리: 골짜기라 늘 들리고, 여울과 폭포 가까이에서 커지며 소에서는 잦아든다. x, z: 소리가 나는 쪽
 export function waterAt(x, z) {
   const k = (o, near, far) => Math.min(1, Math.max(0, (far - Math.hypot(x - o.x, z - o.z)) / (far - near)));
