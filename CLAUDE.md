@@ -29,6 +29,7 @@
 |---|---|
 | 농사·작물·품질·땅 등급·도구 | `src/farm-rules.js` |
 | 멀칭 비닐 높이·망가진 모양 | `src/mulch-rules.js` (그림은 `src/farm.js`) |
+| 루어의 3D 모양(미노우·그럽웜 지그헤드)과 색 | `src/lure.js`, 색 목록 `src/lure-colors.js`, `assets/models/lure_*.glb` |
 | 3D 작물(자라는 다섯 모습) / 스프링쿨러 | `src/crop-model.js`, `assets/models/crop_*.glb`(모습이 바뀌는 때는 `src/farm-rules.js`의 `growthLook`) / `src/sprinkler.js` |
 | 수확 장면(왼쪽 작은 창) | `src/harvest-view.js`(그리기), `src/harvest-rules.js`(시간·셈) |
 | 게임 시간 / 계절 | `src/game-time.js`, `src/game-season.js` |
