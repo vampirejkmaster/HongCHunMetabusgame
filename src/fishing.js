@@ -256,7 +256,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       }
       const night = getNight();
       const lure = method === 'minnow' || method === 'jighead';
-      const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) : (retrieving ? 0.5 : 1.3);
+      const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) * (hunt?.sogari ? lair.caution(tx, tz) : 1) : (retrieving ? 0.5 : 1.3);
       if (!(fl && fl.u < 1)) cast.t += dt * mult * (place.kind === 'ice' ? getBoost() : 1);
       if (hunt && !(fl && fl.u < 1)) {
         if (hunt.left > 0) { hunt.left = Math.max(0, hunt.left - dt); cast.t = hunt.left ? Math.min(cast.t, cast.biteAt - 0.001) : cast.biteAt; if (!hunt.left) ringT += 1; }      // 덮치는 중: 닿는 순간이 입질

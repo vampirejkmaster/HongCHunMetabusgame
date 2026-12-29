@@ -1184,7 +1184,8 @@ sitBtn.addEventListener('click', () => {
 });
 wearBtn.addEventListener('click', () => { if (fishing.busy || fishing.active) { toast('🎣 낚시 중에는 못 갈아입어요. 먼저 줄을 거둬요', 1800); return; } const r = gear.toggleWaders(); toast(r.msg, 2400); syncWear(); saveAllSoon(); });
 let lampOn = true;
-const lamp = new THREE.SpotLight('#fff3c8', 700, 45, 0.55, 0.6, 1.4);
+// 밤낚시용 붉은 빛. 처음의 흰빛(세기 700)에서 두 단계(반의 반) 낮췄다
+const lamp = new THREE.SpotLight('#ff5a3c', 175, 45, 0.55, 0.6, 1.4); let lampReady = null, lampAt = '';
 lamp.visible = false; scene.add(lamp, lamp.target);
 let dimmed = null;     // 낚시터 밤 분위기로 어둡게 하기 전의 빛·하늘
 function updateNight() {
@@ -1196,7 +1197,9 @@ function updateNight() {
     hemi.intensity = 0.45; sun.intensity = 0.2; scene.background.set('#141b2b'); scene.fog.color.set('#141b2b');
   } else if (dimmed) { hemi.intensity = dimmed.hemi; sun.intensity = dimmed.sun; scene.background.copy(dimmed.bg); scene.fog.color.copy(dimmed.fog); dimmed = null; }
   const on = night && lampOn && gear.owned.headlamp > 0;
-  lamp.visible = on;
+  const at = `${area} ${fr.reach} ${quality}`;      // 한 곳에서 한 번만 미리 만든다. 다시 켤 때는 바로 켜진다
+  if (!on) lamp.visible = false;
+  else if (!lamp.visible) { if (!lampReady || lampAt !== at) { lampReady = lights.warm(lamp); lampAt = at; } lamp.visible = lampReady(); }
   if (on) {
     const p = player.root.position;
     lamp.position.set(p.x, p.y + 1.7, p.z); lamp.target.position.set(p.x + Math.sin(facing) * 12, p.y, p.z + Math.cos(facing) * 12);
@@ -1232,7 +1235,14 @@ function syncRelease() {
   else if (goldSeat === null ? false : (Date.now() > goldNextMove || (goldSeat.npc < 0 && !goldSeat.mine))) moveGold(false);
 }
 const tmpV = new THREE.Vector3();
-const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ season: weather.season, hour: gameHourNow() }), origin: FR });      // 강의 쏘가리
+let fledAt = -Infinity;      // 쏘가리가 달아났다는 글을 마지막으로 보여 준 때
+const lastStep = { x: 0, z: 0 };
+// 쏘가리가 알아채는 내 모습. 자리가 바뀌었으면 걷는 중이다
+function meNow() { const p = player.root.position, moving = Math.hypot(p.x - lastStep.x, p.z - lastStep.z) > 0.005; lastStep.x = p.x; lastStep.z = p.z; return { x: p.x, z: p.z, moving, wet: fr.inWater(p.x, p.z), yaw: facing, lamp: lamp.visible }; }
+const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ season: weather.season, hour: gameHourNow() }), origin: FR, onFlee: (why) => {
+  if (performance.now() - fledAt < 8000) return; fledAt = performance.now();
+  toast(why === 'light' ? '🔦 불빛에 놀라 쏘가리가 다른 여울로 달아났어요. 농부를 누르면 랜턴을 꺼요' : '👣 인기척에 놀라 쏘가리가 다른 여울로 달아났어요. 멀찍이 서서 던져 보세요', 3400);
+} });      // 강의 쏘가리
 const reelSound = createReelSound({ get live() { return sound.live; }, hush: (v) => sound.hush(v) });
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
@@ -1947,7 +1957,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
@@ -1983,7 +1993,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
   player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
-  fishing, reelSound, gear, fr, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
+  fishing, reelSound, gear, fr, lair, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
   get caught() { return caught; },
   get playing() { return playing; },
   get arriving() { return arriving; },

@@ -12,7 +12,9 @@ export const ZONE = { pool: '소', head: '상목', riffle: '여울', tail: '하�
 // 쏘가리 자리 { zone, x, z, a }. v: 강 가운데(0)에서 낚시하는 쪽 물가(1)까지
 export function spotsOf(id, midOf, halfOf) {
   const L = LONG[id], put = (zone, x, v, i) => ({ zone, x, z: midOf(x) + v * halfOf(x), a: i * 1.7 });
-  return [['pool', -23, 0.3], ['pool', 28, 0.3], ['head', 4 - L - 2.5, 0.35], ['head', 4 - L - 3.5, -0.1], ['riffle', 1, 0.4], ['riffle', 7, 0.15], ['tail', 4 + L + 2.5, 0.4], ['tail', 4 + L + 4, 0]].map(([zone, x, v], i) => put(zone, x, v, i));
+  return [['pool', -23, 0.3], ['pool', 28, 0.3], ['head', 4 - L - 2.5, 0.35], ['head', 4 - L - 3.5, -0.1], ['riffle', 1, 0.4], ['riffle', 7, 0.15], ['tail', 4 + L + 2.5, 0.4], ['tail', 4 + L + 4, 0],
+    ['riffle', -52, 0.3], ['riffle', -47, -0.1], ['riffle', 55, 0.3], ['riffle', 60, -0.1]]      // 놀라서 달아나는 위아래 여울. 맨 뒤에 두어 평소 자리(placesNow)는 바뀌지 않는다
+    .map(([zone, x, v], i) => put(zone, x, v, i));
 }
 export const LOOP = 2.15, PASS = 3.4;      // 돌틈을 도는 길의 반지름, 루어가 이만큼 가까이 지나가면 알아챈다
 // 소의 돌틈: 큰 돌 하나와 둘레의 작은 돌 셋. 낚시하는 쪽(+z)은 틔워 헤엄치는 모습이 보인다
@@ -61,6 +63,32 @@ export function nearest(list, x, z) {
 export const REACH_OUT = 12;                                                     // 이보다 먼 쏘가리는 덮치러 오지 않는다
 export const strikeSec = (dist) => Math.min(1.1, Math.max(0.4, dist / 11));      // 덮치는 데 걸리는 시간
 export const AWAY_SEC = 45;                                                      // 잡힌 자리는 이만큼 비어 있다
+// ---- 놀라서 달아나기: 걷는 사람의 인기척, 밤에 이어서 비추는 헤드랜턴 ----
+export const HEAR = { water: 7, land: 5 };                                       // 걷는 소리가 들리는 거리(m). 가만히 있으면 안 들린다
+export const hears = (dist, wet, moving) => moving && dist < (wet ? HEAR.water : HEAR.land);
+export const BEAM = { reach: 16, half: 0.5, sec: 2 };                            // 랜턴이 밝게 닿는 거리와 반각(라디안), 이만큼 이어서 비추면 달아난다
+// lamp: { x, z, yaw }(바라보는 쪽은 sin, cos). 꺼져 있으면 null
+export function litBy(lamp, x, z) {
+  if (!lamp) return false;
+  const dx = x - lamp.x, dz = z - lamp.z, d = Math.hypot(dx, dz);
+  return d < BEAM.reach && dx * Math.sin(lamp.yaw) + dz * Math.cos(lamp.yaw) > d * Math.cos(BEAM.half);
+}
+export const WARY = { sec: 5, mult: 0.95, near: 12 };                            // 인기척에 놀란 쏘가리: 5초 동안 그 둘레에서는 입질 시계가 5% 느리다
+// 달아날 여울 자리 번호. 가깝지 않은 다른 여울 가운데 가장 가까운 곳, 되도록 사람을 지나치지 않는 쪽. 없으면 -1
+export function refugeOf(spots, taken, from, who) {
+  let best = -1, low = Infinity;
+  spots.forEach((d, i) => {
+    if (d.zone !== 'riffle' || taken.includes(d) || Math.hypot(d.x - from.x, d.z - from.z) < 12 || Math.hypot(d.x - who.x, d.z - who.z) < 12) return;
+    const past = (who.x - from.x) * (d.x - who.x) > 0, cost = Math.abs(d.x - from.x) + (past ? 200 : 0); if (cost < low) { low = cost; best = i; }
+  });
+  return best;
+}
+export const fleeSec = (far) => Math.max(1.2, far / 7);
+// 달아나는 길 u 0~1: 확 튀어 나갔다가 느려진다. 강굽이를 따라가 땅 위로 지나가지 않는다
+export function fleeAt(from, to, u, midOf, halfOf) {
+  const e = 1 - (1 - u) ** 1.6, side = (p) => (p.z - midOf(p.x)) / halfOf(p.x), x = from.x + (to.x - from.x) * e;
+  return { x, z: midOf(x) + (side(from) + (side(to) - side(from)) * e) * halfOf(x) };
+}
 export const LEAP_SEC = 0.6;
 export const leapAt = (t) => (t > 0 && t < LEAP_SEC ? Math.sin(Math.PI * t / LEAP_SEC) : 0);      // 물 위로 솟은 정도 0~1
 export const followAt = (t) => (t > 0 && t < 2 ? 0.8 * Math.sin(Math.PI * t / 2) ** 2 : 0);       // 물지 않을 때: 따라오다 돌아간다
