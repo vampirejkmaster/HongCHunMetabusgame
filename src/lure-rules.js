@@ -19,6 +19,8 @@ export function stepDive(v, dt, kind, bed, reeling) {
   if (v.down) v.rest += dt;
   return false;
 }
+// 가라앉는 중인가. 이때 온 입질이 폴링 바이트
+export const sinking = (v, reeling) => !reeling && !v.down && v.hop <= 0 && v.d < v.bed - 0.02;
 // 그 자리 바닥이 돌이나 자갈인가. 아니면 모래. rocks: [{ x, z, k, wet }]
 export const stonyAt = (id, x, z, rocks) => riffleAt(id, x) > 0.5 || rocks.some((o) => o.wet && Math.hypot(o.x - x, o.z - z) < o.k + 0.8);
 // 이번 장면에 걸릴 확률. gap: 농부와 루어 사이(m), night: 밤인가

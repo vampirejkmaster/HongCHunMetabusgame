@@ -1,6 +1,6 @@
 // node tools/test-lure.mjs : 중류의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
 import assert from 'node:assert/strict';
-import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, stepDive, stonyAt, snagChance } from '../src/lure-rules.js';
+import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
 import { layout, bedDepth, REACH, midOf, halfOf } from '../src/fish-river-rules.js';
 import { LURED, luredStage, luredAt } from '../src/sogari-den-rules.js';
 import { createGear, GEAR } from '../src/fish-gear.js';
@@ -64,13 +64,13 @@ const els = {}; globalThis.document = { getElementById: (id) => (els[id] ??= el(
 const THREE = await import('../vendor/three.module.js'), { createFishing } = await import('../src/fishing.js'), real = Math.random;
 // 가짜 쏘가리 한 마리. log: 겪은 단계의 차례
 const mock = (log, { fish = false, flee = 99 } = {}) => { let n = 0, on = false; return { pass: () => -1, hunter: () => (fish ? { i: 0, sec: 0.5 } : null), caution: () => 1, end() {}, follow() {}, strike() { on = false; log.push('hit'); }, lure() { if (!fish || on) return -1; on = true; return 0; }, stage(i, k) { if (++n > flee * 30) { on = false; log.push('fled'); return false; } if (log.at(-1) !== k) log.push(k); return true; }, leave() { on = false; log.push('leave'); } }; };
-function play({ id = 'mid', seed = 5, stony = false, jerkEvery = 0, jerkOnce = 0, easy = false, sec = 30, method = 'jighead', lair = mock([]) }) {
+function play({ id = 'mid', seed = 5, stony = false, jerkEvery = 0, jerkOnce = 0, bed = 1, easy = false, sec = 30, method = 'jighead', lair = mock([]) }) {
   const said = [], gear = createGear({ points: 500 }); gear.buy('jighead'); gear.buy('jighead'); gear.buy('minnow'); gear.method = method; Math.random = seeded(seed);
-  const f = createFishing({ scene: new THREE.Scene(), gear, toast: (m) => said.push(m), getPlayer: () => ({ x: 0, y: 0, z: 30 }), rodTip: (o) => o.set(0, 2, 29), getBed: () => 1, isStony: () => stony, getEasy: () => easy, lair });
-  f.setPlace({ id, kind: 'river' }); f.castTo(0, 0); const calls = Math.random; let bite = null, stuck = 0;
+  const f = createFishing({ scene: new THREE.Scene(), gear, toast: (m) => said.push(m), getPlayer: () => ({ x: 0, y: 0, z: 30 }), rodTip: (o) => o.set(0, 2, 29), getBed: () => bed, isStony: () => stony, getEasy: () => easy, lair });
+  f.setPlace({ id, kind: 'river' }); f.castTo(0, 0); const calls = Math.random; let bite = null, stuck = 0; const looks = [];
   Math.random = stony ? calls : () => 0.999;
-  for (let t = 0, n = 0; t < sec; t += dt, n++) { f.update(dt); if (jerkEvery && f.state === 'wait' && n % jerkEvery === 0) f.jerk(); if (n && n === jerkOnce) f.jerk(); if (f.view().stuck) stuck++; if (f.state === 'bite') { bite = +t.toFixed(2); break; } if (f.state === 'idle') break; }
-  const out = { bite, stuck, said, owned: gear.owned, id: f.view().fishId, state: f.state, on: f.view().on }; Math.random = real; return out;
+  for (let t = 0, n = 0; t < sec; t += dt, n++) { f.update(dt); if (jerkEvery && f.state === 'wait' && n % jerkEvery === 0) f.jerk(); if (n && n === jerkOnce) f.jerk(); const v = f.view(); if (v.stuck) stuck++; if (v.shade && looks.at(-1) !== v.lured) looks.push(v.lured); assert.ok(v.kind !== 'river' || v.state !== 'wait' || v.fishId === null, '물기 전에는 비밀'); if (f.state === 'bite') { bite = +t.toFixed(2); break; } if (f.state === 'idle') break; }
+  const out = { bite, looks, fell: f.view().fell, stuck, said, owned: gear.owned, id: f.view().fishId, state: f.state, on: f.view().on }; Math.random = real; return out;
 }
 for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed, jerkEvery: 45 }), c = play({ seed, id: 'up' }); assert.ok(a.bite > 4); assert.equal(b.bite, a.bite, '저킹은 입질 시각을 바꾸지 않는다'); assert.equal(b.id, a.id); assert.equal(c.bite, a.bite, '상류와 같은 시각'); assert.equal(c.on, false, '상류에는 창이 없다'); }
 // 저킹에 이끌리는 쏘가리: 접근 0 → 관찰 1 → 호기심 2 → 히트를 건너뛰지 않고, 입질 시각과 어종은 그대로
@@ -84,6 +84,17 @@ for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed
   assert.ok(hits > 3 && visits > 20, `쏘가리 ${hits} 구경 ${visits}`);
   const once = [], shy = []; for (let seed = 1; seed < 80 && !(once.length && shy.length); seed++) { const l = []; if (play({ seed, jerkOnce: 60, lair: mock(l, { fish: true }) }).bite > 9 && l.includes('leave')) once.push(...l); const g = []; play({ seed, jerkEvery: 45, lair: mock(g, { fish: true, flee: 1 }) }); if (g.includes('fled')) shy.push(...g); }
   assert.ok(once.length && shy.includes('fled') && shy[shy.indexOf('fled') + 1] !== 2, '달아나면 처음부터');
+}
+// 폴링 바이트: 가라앉는 중에 온 입질만, 모든 어종에서. 깊이가 달라도 입질 시각과 어종은 같다
+{
+  const kinds = new Set(); 
+  for (let seed = 1; seed < 60; seed++) {
+    const deep = play({ seed, method: 'minnow', bed: 9 }), flat = play({ seed, method: 'minnow', bed: 0.4 });
+    assert.equal(deep.bite, flat.bite); assert.equal(deep.id, flat.id); assert.equal(deep.fell, true); assert.equal(flat.fell, false, '바닥에 놓인 루어는 보통 입질');
+    assert.equal(deep.looks.join(), '0,1,2', '접근 → 관찰 → 호기심 → 입질'); assert.equal(flat.looks.length, 0); kinds.add(deep.id);
+  }
+  assert.ok(kinds.size >= 4, [...kinds].join());
+  const v = { ...newDive(), bed: 2, d: 1 }; assert.ok(sinking(v, false) && !sinking(v, true) && !sinking({ ...v, hop: 0.1 }, false) && !sinking({ ...v, down: true }, false));
 }
 let free = 0, gone = 0;
 for (let seed = 1; seed < 400; seed++) { const r = play({ seed: seed * 7919, stony: true }); if (!r.stuck) { assert.equal(r.owned.jighead, 2); continue; } if (r.said.includes('루어가 돌에 걸려서 나오지못했어요')) { gone++; assert.equal(r.owned.jighead, 1); assert.equal(r.state, 'idle'); } else { free++; assert.equal(r.owned.jighead, 2); } }

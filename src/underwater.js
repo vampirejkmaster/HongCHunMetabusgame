@@ -128,9 +128,9 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     const y = lureY(depthNow) + (v.down ? 0 : 0.012 * Math.sin(t * 3)), x = v.stuck ? 0.03 * Math.sin(t * 34) : 0; v.hookY = y;
     stepHunter(h, v, dt, t); wag.value = h.wag; size += (lengthOf(v.cm) - size) * Math.min(1, dt * 6);
     if (v.state !== 'wait' || h.x >= 2.3) h.came = false; else if (v.lured >= 0) h.came = true;      // 돌아가는 쏘가리는 창을 나갈 때까지 보인다
-    const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.3 && (v.lured >= 0 || h.came) ? hunterMesh('sogari') : null, lure = S.lures[v.lure];
+    const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.3 && (v.lured >= 0 || h.came) ? hunterMesh(v.shade ?? 'sogari') : null, lure = S.lures[v.lure];
     for (const f of S.fish.values()) f.visible = f === shown;
-    if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); }
+    if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); shown.material.color.set(v.state === 'wait' && v.shade ? '#17323d' : '#ffffff'); }      // 물기 전에는 무엇인지 모르게 그림자로
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
     lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); lure.rotation.set(0, v.reeling && !v.down ? 0.25 * Math.sin(t * 22) : 0, nose);
@@ -162,6 +162,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     ctx.shadowColor = 'rgba(8, 40, 52, .8)'; ctx.shadowBlur = 3; ctx.fillStyle = '#fff'; ctx.font = '700 10px sans-serif'; ctx.textAlign = 'left';
     for (const k of [0, 0.5, 1]) { ctx.fillRect(8, at(k), 12, 1.5); ctx.fillText(k ? `${(bedNow * k).toFixed(1)}m` : '0', 24, at(k) + 4); }
     ctx.fillRect(13, at(0), 2, at(1) - at(0)); ctx.fillStyle = '#f6d860'; ctx.beginPath(); ctx.arc(14, at(depthNow), 4.5, 0, 7); ctx.fill();
+    if (v.fell && v.state === 'bite') { ctx.textAlign = 'center'; ctx.font = '800 15px sans-serif'; ctx.fillStyle = '#ffe066'; ctx.fillText('폴링 바이트!', W / 2 + 12, H * 0.36); }
     ctx.textAlign = 'right'; ctx.font = '800 11px sans-serif'; ctx.fillStyle = v.stony ? '#ffd9a0' : '#fff'; ctx.fillText(v.stony ? '돌바닥' : '모래', W - 9, H - 9); ctx.shadowBlur = 0;
   }
   function draw(v) {
