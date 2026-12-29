@@ -50,6 +50,7 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
+import { createHarvestView } from './harvest-view.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText, LAMP } from './sogari-den-rules.js';
@@ -898,6 +899,7 @@ function currentAction() {
       const box = farm.harvest(i);
       if (box) player.act('Harvest', { rate: 1.3 });
       if (box && !box.rotten) sound.play('harvest');
+      harvestView.show(box);
       if (box && tutorial.on && !tutorial.guide) { questHarvested = true; saveAll(); save.write({ quest: 'done' }); }
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
       else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})` + (box.pest ? `<br>${PESTS[box.pest].emoji} ${PESTS[box.pest].name}가 ${PESTS[box.pest].does} · 멀칭 고치기가 필요해요` : '') + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
@@ -1212,6 +1214,7 @@ const relNow = () => releaseInfo(Date.now());
 let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
 const waterView = createUnderwater(document.getElementById('fish-water'), renderer, () => Math.min(1, sun.intensity / 1.6));
+const harvestView = createHarvestView(document.getElementById('harvest-view'), renderer, () => ({ who: residence.who, band: finaleSeen() }), calm);
 function syncRelease() {
   const on = playing && area === 'festival';
   releaseEl.classList.toggle('hidden', !on);
@@ -1958,7 +1961,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); harvestView.update(dt, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), farm.state.plots.find((q) => q.crop)?.crop.id); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
