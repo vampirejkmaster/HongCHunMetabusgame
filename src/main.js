@@ -50,7 +50,6 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
-import { DIVE_SPOTS } from './lure-rules.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText, LAMP } from './sogari-den-rules.js';
@@ -1153,7 +1152,7 @@ function leaveWater() {
 const hutAt = new THREE.Vector3();
 function syncFishFocus() {
   const on = playing && (fishing.active || !!catchShow);
-  document.body.classList.toggle('fish-focus', on);
+  document.body.classList.toggle('fish-focus', on); document.body.classList.toggle('fish-low', fishing.active && fishing.view().kind === 'river');      // fish-low: 강의 루어낚시. 세로 화면이면 물속 창과 버튼이 발아래 가운데로
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
   if (area === 'fishing') fr.clearTrees(camera.position, player.root.position);
   if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
@@ -1593,7 +1592,7 @@ function enterFishArea(id) {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  if (area === 'festival') waterView.load('ice'); else if (DIVE_SPOTS.includes(id)) waterView.load('river');
+  if (area === 'festival') waterView.load('ice'); else waterView.load('river');
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });

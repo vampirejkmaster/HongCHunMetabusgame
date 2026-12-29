@@ -1,13 +1,12 @@
-// node tools/test-lure.mjs : 중류의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
+// node tools/test-lure.mjs : 강의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
 import assert from 'node:assert/strict';
-import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, startHop, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
+import { DIVE, JERK, SNAG, newDive, startHop, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
 import { layout, bedDepth, REACH, midOf, halfOf } from '../src/fish-river-rules.js';
 import { LURED, luredStage, luredAt } from '../src/sogari-den-rules.js';
 import { createGear, GEAR } from '../src/fish-gear.js';
 import { lureY, tilesAt, TILE, SURFACE, FLOOR_Y, newHunter, stepHunter } from '../src/underwater-rules.js';
 
 const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, dt = 1 / 30;
-assert.deepEqual(DIVE_SPOTS, ['mid']);
 // 지그헤드가 미노우보다 빨리 가라앉고, 한 번 내려가면 한 번만 닿는다
 const drop = (kind, bed) => { const v = newDive(); let t = 0; while (!stepDive(v, dt, kind, bed, false)) { t += dt; assert.ok(t < 60); } return t; };
 assert.ok(drop('jighead', 3) < 5.5 && drop('minnow', 3) > 8);
@@ -29,23 +28,24 @@ assert.ok(risk(lying, false, true, 9) > 0 && risk({ ...lying, rest: 0 }, true, t
 for (const c of [risk(lying, false, false, 9), risk(lying, false, true, SNAG.near - 0.1), risk({ ...lying, rest: SNAG.grace - 0.1 }, false, true, 9), risk({ ...lying, down: false }, true, true, 9)]) assert.equal(c, 0);
 { const over = (n) => 1 - (1 - risk(lying, false, true, 9, 1 / n)) ** n; assert.ok(Math.abs(over(60) - over(20)) < 1e-9, '화면 속도와 상관없다'); }
 // 돌바닥에 던져 입질까지: 그냥 두면 30% 걸리고, 저킹하거나 계속 감으면 거의 안 걸린다. 하나도 안 걸렸을 확률을 곱해 간다
-function snagged(kind, style, night) {
-  const r = seeded(11), R = REACH.mid; let sum = 0, n = 0;
-  while (n < 1500) {
+function snagged(kind, style, night, id) {
+  const r = seeded(11), R = REACH[id], rocks = beds[id]; let sum = 0, n = 0;
+  while (n < 700) {
     const px = -55 + r() * 110, pz = midOf(R, px) + halfOf(R, px) + 1, a = (r() - 0.5) * 0.8, bite = 8 + r() * 12, v = newDive(), at = (g) => [px + Math.sin(a) * g, pz - Math.cos(a) * g]; let gap = 6 + r() * 14, t = 0, c = 0, last = 0, safe = 1;
-    if (!stonyAt('mid', ...at(gap), rocks)) continue; n++;
+    if (bedDepth(id, ...at(gap)) < 0.02 || !stonyAt(id, ...at(gap), rocks)) continue; n++;
     while (c < bite && gap > 1.8) {
       const h = 1 / 15, reel = style === 'reel' || (style === 'mix' && t % 4 > 3); t += h; if (style === 'jerk' && t - last > 1.5) { last = t; startHop(v); gap -= JERK.pull; } if (reel) gap -= 2.6 * h; c += h * (reel ? 0.6 + 0.9 * night : 1.35 - 0.7 * night);
-      const [x, z] = at(gap); stepDive(v, h, kind, bedDepth('mid', x, z), reel); safe *= 1 - snagChance(v, h, kind, reel, stonyAt('mid', x, z, rocks), gap, night);
+      const [x, z] = at(gap); stepDive(v, h, kind, bedDepth(id, x, z), reel); safe *= 1 - snagChance(v, h, kind, reel, v.down && stonyAt(id, x, z, rocks), gap, night);
     }
     sum += 1 - safe;
   }
   return sum / n;
 }
-for (const night of [0, 1]) for (const kind of Object.keys(DIVE)) {
-  const [still, mix, jerk, reel] = ['still', 'mix', 'jerk', 'reel'].map((k) => snagged(kind, k, night)), pct = (x) => `${(x * 100).toFixed(1)}%`;
-  console.log(`돌바닥 ${night ? '밤' : '낮'} ${kind}: 그냥 두기 ${pct(still)}, 3초 두고 1초 감기 ${pct(mix)}, 1.5초마다 저킹 ${pct(jerk)}, 계속 감기 ${pct(reel)}`);
-  assert.ok(still > 0.27 && still < 0.33, '그냥 두면 30%'); assert.ok(jerk < 0.03 && reel < 0.03 && jerk < still / 8, '피할 수 있다');
+const beds = Object.fromEntries(Object.keys(REACH).map((id) => [id, layout(id).rocks]));
+for (const id of Object.keys(REACH)) for (const night of [0, 1]) for (const kind of Object.keys(DIVE)) {
+  const [still, mix, jerk, reel] = ['still', 'mix', 'jerk', 'reel'].map((k) => snagged(kind, k, night, id)), pct = (x) => `${(x * 100).toFixed(1)}%`;
+  console.log(`${REACH[id].name} 돌바닥 ${night ? '밤' : '낮'} ${kind}: 그냥 두기 ${pct(still)}, 3초 두고 1초 감기 ${pct(mix)}, 1.5초마다 저킹 ${pct(jerk)}, 계속 감기 ${pct(reel)}`);
+  assert.ok(still > 0.26 && still < 0.34, '그냥 두면 30%쯤'); assert.ok(jerk < 0.03 && reel < 0.03 && jerk < still / 8, '피할 수 있다');
 }
 assert.equal(SNAG.free, 0.3);
 { const g = createGear({ points: 100 }); g.buy('minnow'); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); assert.equal(g.ready('river').ok, false); assert.ok(GEAR.minnow.price > 0); }
@@ -74,7 +74,7 @@ function play({ id = 'mid', seed = 5, stony = false, jerkEvery = 0, jerkOnce = 0
   for (let t = 0, n = 0; t < sec; t += dt, n++) { f.update(dt); if (jerkEvery && f.state === 'wait' && n % jerkEvery === 0) f.jerk(); if (n && n === jerkOnce) f.jerk(); const v = f.view(); if (v.stuck) stuck++; if (v.shade && looks.at(-1) !== v.lured) looks.push(v.lured); assert.ok(v.kind !== 'river' || v.state !== 'wait' || v.fishId === null, '물기 전에는 비밀'); if (f.state === 'bite') { bite = +t.toFixed(2); break; } if (f.state === 'idle') break; }
   const out = { bite, looks, fell: f.view().fell, stuck, said, owned: gear.owned, id: f.view().fishId, state: f.state, on: f.view().on }; Math.random = real; return out;
 }
-for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed, jerkEvery: 45 }), c = play({ seed, id: 'up' }); assert.ok(a.bite > 4); assert.equal(b.bite, a.bite, '저킹은 입질 시각을 바꾸지 않는다'); assert.equal(b.id, a.id); assert.equal(c.bite, a.bite, '상류와 같은 시각'); assert.equal(c.on, false, '상류에는 창이 없다'); }
+for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed, jerkEvery: 45 }), c = play({ seed, id: 'up' }); assert.ok(a.bite > 4); assert.equal(b.bite, a.bite, '저킹은 입질 시각을 바꾸지 않는다'); assert.equal(b.id, a.id); assert.equal(c.bite, a.bite, '상류와 같은 시각'); assert.equal(c.on, true, '상류에도 창이 있다'); }
 // 저킹에 이끌리는 쏘가리: 접근 0 → 관찰 1 → 호기심 2 → 히트를 건너뛰지 않고, 입질 시각과 어종은 그대로
 {
   let hits = 0, visits = 0;

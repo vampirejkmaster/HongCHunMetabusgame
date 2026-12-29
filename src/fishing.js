@@ -7,7 +7,7 @@ import { floatAt } from './underwater-rules.js';
 import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures } from './lure.js';
-import { DIVE_SPOTS, JERK, SNAG, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
+import { JERK, SNAG, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
 import { LURED, luredStage, luredAt } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide, DIG } from './fishing-rules.js';
 
@@ -20,7 +20,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   let depth = 0;                    // 꽁꽁낚시: 미끼를 내린 깊이 0~100(찌는 물 위에 떠 있다)
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
   let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, wasSurge = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9, lungeT = 9, lungeP = 0, boomT = 9, boomS = 0, close = 0;      // hitT·lungeT·boomT: 히트, 드랙, 고리가 시작된 뒤 흐른 초. close: 화면이 천천히 다가간 정도
-  let dive = null, stuck = 0, freed = false, jerkAt = -9, thud = 0, turnT = 0, turnSay = '';      // turnT: 머리를 돌렸다는 글이 남은 시간. 중류에서 루어가 가라앉은 상태(lure-rules.js), 돌에 걸려 있는 남은 시간과 그 결과, 바닥에 닿은 울림 0~1
+  let dive = null, stuck = 0, freed = false, jerkAt = -9, thud = 0, turnT = 0, turnSay = '';      // turnT: 머리를 돌렸다는 글이 남은 시간. 강에서 루어가 가라앉은 상태(lure-rules.js), 돌에 걸려 있는 남은 시간과 그 결과, 바닥에 닿은 울림 0~1
   const lunge = () => (state === 'fight' ? lungeP * lungeAt(lungeT) : 0), kick = () => (state === 'fight' ? Math.max(kickAt(hitT, fight.s), 0.5 * lunge()) : 0);
   const pop = (x, z, s) => { boomT = 0; boomS = s; boom.position.set(x, water + 0.03, z); };
 
@@ -154,7 +154,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     const lure = !!lures[method]; bobber.visible = !lure; for (const k in lures) lures[k].visible = k === method;
     // 루어는 던질 때 무엇이 물지 미리 정한다(확률은 같다). 쏘가리면 그 옆을 지날 때 튀어나와 문다
     if (lure && lair) { roll = rollCatch(place.id, method, bait, undefined, { wade: isWading() }); hunt = { sogari: roll.id === 'sogari', met: new Set(), left: -1, won: false }; }
-    dive = lure && DIVE_SPOTS.includes(place.id) ? newDive() : null; stuck = 0; jerkAt = -9;
+    dive = lure ? newDive() : null; stuck = 0; jerkAt = -9;
     group.visible = true; bobber.position.set(x, water, z);
     burst = 0; lastDist = -1;
     fl = null;
@@ -367,7 +367,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (fight.status !== 'fight') finish(fight.status);
     }
   }
-  // 물속 장면 그리기용 정보 (꽁꽁낚시와 중류의 루어낚시)
+  // 물속 장면 그리기용 정보 (꽁꽁낚시와 강의 루어낚시)
   function view() {
     // 무엇이 물지는 던질 때 정해지지만, 물기 전에는 알려 주지 않는다
     if (dive) return { on: state !== 'idle' && !(fl && fl.u < 1 && state === 'wait'), kind: 'river', state, d: dive.d, bed: dive.bed, stony: !!dive.stony, down: dive.down, touches: dive.touches, moved: dive.moved, hop: dive.hop > 0, stuck: stuck > 0, reeling: reeling || burst > 0, lure: method, lured: hunt?.left > 0 ? 2 : (hunt?.lured ?? near)?.stage ?? -1, shade: near ? roll.id : null, fell, dir: side, depth: 100, approach: 0, fishId: state === 'wait' ? null : roll?.id ?? null, cm: state === 'wait' ? 0 : roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, rock: !!fight?.rock, dig: fight ? fight.dig : 0, kick: kick(), tremble: state === 'fight' && isTrembling(fight), s: fight ? fight.s : 0 };

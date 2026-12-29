@@ -1,7 +1,6 @@
 // 🪝 강의 물속 루어: 가라앉기, 저킹으로 튀기, 바닥에 닿기, 돌·자갈에 걸리기. THREE·화면을 쓰지 않는다 (시험: node tools/test-lure.mjs). 값은 모두 게임에 맞춘 임시 값
 import { riffleAt } from './sogari-den-rules.js';
 
-export const DIVE_SPOTS = ['mid'];                                                 // 루어가 가라앉는 구간. 다른 구간은 전처럼 물에 떠 있다
 export const DIVE = { minnow: { sink: 0.33, lift: 0.35 }, jighead: { sink: 0.65, lift: 0.3 } };      // 가라앉는 빠르기와 감을 때 떠오르는 빠르기(m/초)
 export const JERK = { up: 0.4, least: 0.03, top: 0.45, sec: 0.28, pull: 0.6, gap: 0.45 };
 // 저킹 up: 바닥 가까이에서 한 번 튀는 높이(m), least: 위쪽에서 까딱이는 높이, top: 거듭해도 수심의 이 비율보다 위로는 거의 안 뜬다, sec: 튀는 시간, pull: 당겨 오는 거리(m), gap: 다시 할 수 있을 때까지(초)

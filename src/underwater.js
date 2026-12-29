@@ -1,4 +1,4 @@
-// 🧊 물속 창(화면 왼쪽 아래)의 작은 3D 장면 둘: 꽁꽁낚시의 얼음구멍 아래, 중류의 가라앉는 루어. 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
+// 🧊 물속 창(왼쪽 아래, 강의 세로 화면은 발아래 가운데)의 작은 3D 장면 둘: 꽁꽁낚시의 얼음구멍 아래, 강의 가라앉는 루어. 잡는 장면과 같은 3D 물고기, 9경과 같은 바위 결을 쓴다. 몸짓 계산은 underwater-rules.js
 // 게임 화면을 그리기 바로 전에 같은 렌더러로 화면 구석에 그려 창(#fish-water)으로 옮긴다. 그 자리는 곧 게임 화면이 덮는다
 import * as THREE from 'three';
 import { loadFish, fishModel } from './fish-show.js';
@@ -9,7 +9,8 @@ import { groundTile } from './texture-rules.js';
 import { makeLures } from './lure.js';
 import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt, SURFACE, LURE_LOW, lureY, tilesAt } from './underwater-rules.js';
 
-const W = 176, H = 210, FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
+let W = 176, H = 210;      // 창의 크기. 강의 넓은 창은 style.css 가 정한 크기를 따른다(fit)
+const FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
 const luck = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };      // 늘 같은 자리에 흩뿌린다
 const time = { value: 0 }, light = { value: 1 };
 
@@ -88,7 +89,7 @@ function buildIce() {
   const glow = add(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.2), shine('void main(){ float r = length((q - .5) * 2.); gl_FragColor = vec4(vec3(1., .78, .25) * pow(max(0., 1. - r), 2.) * (.55 + .15 * sin(uTime * 4.)), 1.); }')));
   return Object.assign(S, { float, upper: thread(), lower: thread(), hook, bait, glow, iceMat, snowMat, school: null });
 }
-// 중류의 강바닥. 루어는 가운데 있고 바닥이 흘러간다. 바닥 한 장을 거울처럼 이어 끝이 없다
+// 강바닥. 루어는 가운데 있고 바닥이 흘러간다. 바닥 한 장을 거울처럼 이어 끝이 없다
 const PUFFS = 20;
 function buildRiver() {
   const S = build(), { add, ray } = S; ray(-0.6, 0.22, -0.3); ray(-1.2, 0.16, 0.7);
@@ -97,7 +98,7 @@ function buildRiver() {
   for (let i = 0; i < 26; i++) { const r = 0.05 + 0.11 * luck(i, 8); near.setMatrixAt(i, m.compose(new THREE.Vector3(-3.8 + 7.6 * (i + 0.5 * luck(i, 7)) / 26, FLOOR_Y + 0.01, -0.35 + 0.6 * luck(i, 9)), q.setFromEuler(e.set(i, i * 2.1, 0)), new THREE.Vector3(r * 1.2, r * 0.75, r))); }
   near.frustumCulled = false; S.stones.add(near);
   // 돌틈: 쏘가리·꺽지가 걸리면 왼쪽에서 나타난다. 고기 머리가 두 바위 사이로 들어간다
-  const crevice = add(new THREE.Group(), -2, FLOOR_Y); for (const [x, y, z, r] of [[-0.82, 0.1, -0.42, 0.44], [-0.98, 0.05, 0.3, 0.32], [-0.5, 0, -0.5, 0.2]]) { const o = new THREE.Mesh(near.geometry, near.material); o.position.set(x, y, z); o.scale.set(r, r * 0.9, r * 0.85); o.rotation.y = r * 9; crevice.add(o); }
+  const crevice = add(new THREE.Group(), -4, FLOOR_Y); for (const [x, y, z, r] of [[-0.82, 0.1, -0.42, 0.44], [-0.98, 0.05, 0.3, 0.32], [-0.5, 0, -0.5, 0.2]]) { const o = new THREE.Mesh(near.geometry, near.material); o.position.set(x, y, z); o.scale.set(r, r * 0.9, r * 0.85); o.rotation.y = r * 9; crevice.add(o); }
   const twin = S.ground.clone(); twin.scale.x = -1; S.scene.add(twin);
   const lures = makeLures(); for (const l of Object.values(lures)) { l.scale.setScalar(0.62); add(l); }
   const puffs = add(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#c8b68c', transparent: true, opacity: 0.4, depthWrite: false }), PUFFS)); puffs.frustumCulled = false;
@@ -106,7 +107,13 @@ function buildRiver() {
 
 // getLight(): 바깥의 밝기 0~1
 export function createUnderwater(canvas, renderer, getLight = () => 1) {
-  const ctx = canvas.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1); canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  // 넓은 창이면 보이는 크기 그대로, 아니면 늘 176×210. 글자가 창 크기에 따라 작아지지 않는다
+  function fit() {
+    const w = canvas.clientWidth, high = canvas.clientHeight, wide = w > high, a = wide ? w : 176, b = wide ? high : 210; if (canvas.width === Math.round(a * dpr) && canvas.height === Math.round(b * dpr)) return;
+    W = a; H = b; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); for (const N of Object.values(scenes)) if (N) aim(N);
+  }
+  const aim = (N) => { N.camera.aspect = W / H; N.camera.updateProjectionMatrix(); };
   const scenes = { ice: null, river: null };
   let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0;
   const wag = { value: 0 }, bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: 9, z: 0, r: 0 })), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -129,11 +136,11 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     tilesAt(v.moved * 0.35).forEach((x, i) => { S.grounds[i].position.x = x; S.grounds[i].children[0].position.y = -0.75 * (1 - stony); }); S.bed.material.color.copy(SAND).lerp(GRAVEL, stony);
     const y = lureY(depthNow) + (v.down ? 0 : 0.012 * Math.sin(t * 3)), x = v.stuck ? 0.03 * Math.sin(t * 34) : 0; v.hookY = y;
     stepHunter(h, v, dt, t); wag.value = h.wag; size += (lengthOf(v.cm) - size) * Math.min(1, dt * 6);
-    if (v.state !== 'wait' || h.x >= 2.3) h.came = false; else if (v.lured >= 0) h.came = true;      // 돌아가는 쏘가리는 창을 나갈 때까지 보인다
-    const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.3 && (v.lured >= 0 || h.came) ? hunterMesh(v.shade ?? 'sogari') : null, lure = S.lures[v.lure];
+    if (v.state !== 'wait' || h.x >= 2.5) h.came = false; else if (v.lured >= 0) h.came = true;      // 돌아가는 쏘가리는 창을 나갈 때까지 보인다
+    const shown = v.state !== 'wait' ? hunterMesh(v.fishId) : h.x < 2.5 && (v.lured >= 0 || h.came) ? hunterMesh(v.shade ?? 'sogari') : null, lure = S.lures[v.lure];
     for (const f of S.fish.values()) f.visible = f === shown;
     if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); shown.material.color.set(v.state === 'wait' && v.shade ? '#17323d' : '#ffffff'); }      // 물기 전에는 무엇인지 모르게 그림자로
-    S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -2) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -1.5;
+    S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -4) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -3.5;
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
     lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); lure.rotation.set(0, v.reeling && !v.down ? 0.25 * Math.sin(t * 22) : 0, nose);
@@ -184,12 +191,13 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
   }
   return {
     // 낚시터에 들어올 때 미리 준비해, 던질 때 멈칫하지 않게 한다. kind: 'ice' | 'river'
-    load(kind) { if (kind === 'ice') { loadFish('trout'); loadFish('ginseng'); } if (!scenes[kind]) { const N = scenes[kind] = kind === 'ice' ? buildIce() : buildRiver(); renderer.compile(N.scene, N.camera); } },
+    load(kind) { if (kind === 'ice') { loadFish('trout'); loadFish('ginseng'); } if (!scenes[kind]) { const N = scenes[kind] = kind === 'ice' ? buildIce() : buildRiver(); aim(N); renderer.compile(N.scene, N.camera); } },
     update(v, dt) {
       canvas.classList.toggle('hidden', !v.on); if (!v.on) { last = ''; return; }
       const kind = v.kind ?? 'ice'; if (!scenes[kind]) this.load(kind); if (S !== scenes[kind]) { S = scenes[kind]; last = ''; }
-      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
+      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); if (kind === 'river') h.x = 2.6; depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
       if ((wait += dt) < FRAME) return;      // 1초에 30장 남짓이면 충분하다
+      fit();
       (kind === 'river' ? poseRiver : pose)(v, Math.min(wait, 0.15)); draw(v); wait = 0;
     },
   };
