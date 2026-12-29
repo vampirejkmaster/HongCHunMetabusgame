@@ -528,16 +528,17 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .fish-focus .toast { bottom: max(12px, env(safe-area-inset-bottom)); }      /* 메뉴가 비운 자리. 버튼과 깊이 막대 아래 */
 .fish-focus #fish-release { top: calc(max(10px, env(safe-area-inset-top)) + 138px); }
 @media (max-height: 480px) { .fish-focus #fish-release { top: max(10px, env(safe-area-inset-top)); right: 64px; } }      /* 눕히면 깊이 막대와 거두기 버튼을 피해 소리 버튼 옆으로 */
-/* 강의 루어낚시(세로 화면): 발아래 가운데에 넓고 낮은 물속 창, 그 아래에 저킹과 릴링. 줄 막대는 창 바로 위, 돌틈 막대는 창의 물 위 자리 */
+/* 강의 루어낚시(세로 화면): 발아래 가운데에 넓고 낮은 물속 창, 그 아래에 저킹과 릴링. 줄 막대는 창 바로 위, 돌틈 막대는 창의 물 위 자리. 창의 높이 --win 은 main.js 가 winHeight 로 정한다 */
 @media (orientation: portrait) {
   .fish-low { --low: max(10px, env(safe-area-inset-bottom)); }
-  .fish-low #fish-water { left: 50%; transform: translateX(-50%); bottom: calc(var(--low) + 97px); width: auto; height: clamp(110px, calc(44.7% - 150px), 168px); aspect-ratio: 1.55; max-width: 240px; }
+  .fish-low #fish-water { left: 50%; transform: translateX(-50%); bottom: calc(var(--low) + 97px); width: auto; height: var(--win); aspect-ratio: 1.55; }
   .fish-low #fish-btn { right: auto; left: calc(50% + 5px); bottom: calc(var(--low) + 7px); }
   .fish-low #fish-jerk { right: calc(50% + 11px); bottom: calc(var(--low) + 10px); width: 68px; height: 68px; }
   .fish-low #fish-side { left: 14px; bottom: calc(var(--low) + 14px); flex-direction: row; align-items: center; }
   .fish-low #fish-chum { order: 1; margin-left: auto; }
-  .fish-low #fish-gauge { bottom: calc(var(--low) + 105px + clamp(110px, calc(44.7% - 150px), 168px)); justify-content: space-between; width: 240px; z-index: 1; }
+  .fish-low #fish-gauge { bottom: calc(var(--low) + 105px + var(--win)); justify-content: space-between; width: 240px; z-index: 1; }
   .fish-low #fish-head { position: absolute; left: 36px; right: 8px; top: calc(100% + 12px); padding: 1px 8px; }
+  .fish-low #fish-hit { top: 19%; }
   .fish-low .toast { top: calc(max(10px, env(safe-area-inset-top)) + 108px); bottom: auto; }
 }
 

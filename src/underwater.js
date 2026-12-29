@@ -106,8 +106,8 @@ function buildRiver() {
   return Object.assign(S, { crevice, grounds: [S.ground, twin], lures, puffs, line: S.thread() });
 }
 
-// getLight(): 바깥의 밝기 0~1
-export function createUnderwater(canvas, renderer, getLight = () => 1) {
+// getLight(): 바깥의 밝기 0~1. getSharp(): 강의 넓은 창을 그리는 해상도(1 이 제 크기). 느린 기기에서는 작게 그려 늘린다
+export function createUnderwater(canvas, renderer, getLight = () => 1, getSharp = () => 1) {
   const ctx = canvas.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   // 넓은 창이면 보이는 크기 그대로, 아니면 늘 176×210. 글자가 창 크기에 따라 작아지지 않는다
   function fit() {
@@ -169,16 +169,16 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
   }
   // 강의 물결과 깊이 눈금(m)
   function marksRiver(v) {
-    const Y = (y) => H / 2 - y * H / TALL, top = Y(SURFACE), at = (k) => Y(lureY(k)), l = light.value;
+    const Y = (y) => H / 2 - y * H / TALL, top = Y(SURFACE), at = (k) => Y(lureY(k)), l = light.value, u = W > H ? Math.max(1, H / 150) : 1;      // u: 창이 크면 글씨와 눈금도 함께 커진다
     ctx.fillStyle = `rgb(${Math.round(176 * l)}, ${Math.round(214 * l)}, ${Math.round(222 * l)})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); for (let x = W; x >= 0; x -= 4) ctx.lineTo(x, top + 2 * Math.sin(x * 0.09 + t * 1.8) + Math.sin(x * 0.21 - t * 2.3)); ctx.fill(); ctx.strokeStyle = 'rgba(255, 255, 255, .75)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.shadowColor = 'rgba(8, 40, 52, .8)'; ctx.shadowBlur = 3; ctx.fillStyle = '#fff'; ctx.font = '700 10px sans-serif'; ctx.textAlign = 'left';
-    for (const k of [0, 0.5, 1]) { ctx.fillRect(8, at(k), 12, 1.5); ctx.fillText(k ? `${(bedNow * k).toFixed(1)}m` : '0', 24, at(k) + 4); }
-    ctx.fillRect(13, at(0), 2, at(1) - at(0)); ctx.fillStyle = '#f6d860'; ctx.beginPath(); ctx.arc(14, at(depthNow), 4.5, 0, 7); ctx.fill();
-    if (v.fell && v.state === 'bite') { ctx.textAlign = 'center'; ctx.font = '800 15px sans-serif'; ctx.fillStyle = '#ffe066'; ctx.fillText('폴링 바이트!', W / 2 + 12, H * 0.36); }
-    ctx.textAlign = 'right'; ctx.font = '800 11px sans-serif'; ctx.fillStyle = v.stony ? '#ffd9a0' : '#fff'; ctx.fillText(v.stony ? '돌바닥' : '모래', W - 9, H - 9); ctx.shadowBlur = 0;
+    ctx.shadowColor = 'rgba(8, 40, 52, .8)'; ctx.shadowBlur = 3; ctx.fillStyle = '#fff'; ctx.font = `700 ${10 * u}px sans-serif`; ctx.textAlign = 'left';
+    for (const k of [0, 0.5, 1]) { ctx.fillRect(8 * u, at(k), 12 * u, 1.5 * u); ctx.fillText(k ? `${(bedNow * k).toFixed(1)}m` : '0', 24 * u, at(k) + 4 * u); }
+    ctx.fillRect(13 * u, at(0), 2 * u, at(1) - at(0)); ctx.fillStyle = '#f6d860'; ctx.beginPath(); ctx.arc(14 * u, at(depthNow), 4.5 * u, 0, 7); ctx.fill();
+    if (v.fell && v.state === 'bite') { ctx.textAlign = 'center'; ctx.font = `800 ${15 * u}px sans-serif`; ctx.fillStyle = '#ffe066'; ctx.fillText('폴링 바이트!', W / 2 + 12 * u, H * 0.36); }
+    ctx.textAlign = 'right'; ctx.font = `800 ${11 * u}px sans-serif`; ctx.fillStyle = v.stony ? '#ffd9a0' : '#fff'; ctx.fillText(v.stony ? '돌바닥' : '모래', W - 9 * u, H - 9 * u); ctx.shadowBlur = 0;
   }
   function draw(v) {
-    const w = window.innerWidth, high = window.innerHeight, k = Math.min(1, w / W, high / H), el = renderer.domElement, pr = renderer.getPixelRatio();
+    const w = window.innerWidth, high = window.innerHeight, k = Math.min(1, w / W, high / H) * (W > H ? getSharp() : 1), el = renderer.domElement, pr = renderer.getPixelRatio();
     renderer.setRenderTarget(null); renderer.setViewport(0, 0, W * k, H * k); renderer.setScissor(0, 0, W * k, H * k); renderer.setScissorTest(true);
     renderer.render(S.scene, S.camera);
     renderer.setScissorTest(false); renderer.setViewport(0, 0, w, high); renderer.setScissor(0, 0, w, high);
