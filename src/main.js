@@ -1138,7 +1138,7 @@ function boardTo(id) {
 // ---------- 낚시 ----------
 // 밤(게임 시간 19~6시)엔 웨이더만으로는 물에 못 들어가고 헤드랜턴이 있어야 해요
 const nightNow = () => isNightNow();   // 게임 시간 19~6시 (실제 48분 = 게임 하루)
-const NO_LAMP = '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요. 매점에서 사거나 아침 6시까지 기다려요 (던지기는 캐스팅 버튼)';
+const NO_LAMP = '🔦 밤에는 헤드랜턴이 있어야 물에 들어가요. 매점에서 팔아요';
 let lampToldAt = -Infinity;      // 조이스틱으로 물가에 막혔을 때 이 글을 마지막으로 보여 준 때
 const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
 // 웨이더를 벗었거나 밤에 헤드랜턴이 없는데 물속이면, 가까운 물가로 내보낸다
