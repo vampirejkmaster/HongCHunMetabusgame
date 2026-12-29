@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { makeSign } from './signs.js';
-import { YS, TRAIL, RIVER, BRIDGE, GORGE_Z, LOOK_AT, LOOK_EYE, lookUp, SIGN, RAPID, FALLS, REST, FEET, TOWER, STOPS, ITEMS, TREES, WATER_DROP, riverX, halfOf, baseOf, wallOf, edgeOf, pathY, groundY, nearCamera, createWalk, waterAt } from './yongso-rules.js';
+import { YS, TRAIL, RIVER, BRIDGE, GORGE_Z, LOOK_AT, LOOK_EYE, lookUp, TOWER_AT, TOWER_EYE, towerShot, SIGN, RAPID, FALLS, REST, FEET, TOWER, STOPS, ITEMS, TREES, WATER_DROP, riverX, halfOf, baseOf, wallOf, edgeOf, pathY, groundY, nearCamera, createWalk, waterAt } from './yongso-rules.js';
 import { nearestOn, pointAt } from './nine-walk.js';
 import { dress } from './nine-dress.js';
 import { cliffGrain } from './rock-rules.js';
@@ -67,7 +67,7 @@ export const YONGSO = {      // face: 앉아서 바라볼 쪽 · sit: 앉는 자
   id: 'yongso', name: '용소계곡', button: '🏞️ 홍천 9경 용소계곡', at: YS, stops: STOPS, items: ITEMS, createWalk, short: { tells: 3, time: '약 1분' }, waterAt, ground: groundY,
   yaw: Math.atan2(SIGN.x - TRAIL[0][0], SIGN.z - TRAIL[0][1]), pitch: 0.16, face: FEET, sit: 'edge', music: './assets/music/yongso.mp3', flow: 2,
   // 협곡에서 물가 높이부터 하늘까지 올려다보기
-  shot(w) { if (w?.stood?.i !== LOOK_AT) return null; const { k, pitch } = lookUp(w.stood.t); return { k, eye: { ...LOOK_EYE, yaw: Math.atan2(riverX(GORGE_Z - 9) - LOOK_EYE.x, GORGE_Z - 9 - LOOK_EYE.z), pitch, fov: 76 } }; },
+  shot(w) { if (w?.stood?.i === TOWER_AT) return { k: towerShot(w.stood.t), eye: TOWER_EYE, talk: true }; if (w?.stood?.i !== LOOK_AT) return null; const { k, pitch } = lookUp(w.stood.t); return { k, eye: { ...LOOK_EYE, yaw: Math.atan2(riverX(GORGE_Z - 9) - LOOK_EYE.x, GORGE_Z - 9 - LOOK_EYE.z), pitch, fov: 76 } }; },
   mood: { sky: '#cfe5ea', light: 1.75, hemi: 1.35, fogNear: 34, fogFar: 112, text: '☀️ 맑은 낮 · 물비늘' },
   lights: { fog: false, rays: true },      // 맑은 낮, 바위벽 사이로 드는 햇살 (gfx-rules.js 의 lightsNow)
   act: { label: '🦶 물에 발 담그기', toast: '🦶 물이 시원해요. 작은 물고기가 다가와요' },

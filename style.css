@@ -746,6 +746,16 @@ body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; } 
 @keyframes np-swing { 0% { transform: rotate(-9deg); } 25% { transform: rotate(9deg); } 50% { transform: rotate(-1deg); } 75% { transform: rotate(5deg); } 100% { transform: rotate(3deg); } }
 @media (max-height: 480px) { .nine-photo:not(.big) { right: auto; left: max(20px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 40px); } }      /* 오른쪽에는 바라보기 버튼이 있다 */
 @media (prefers-reduced-motion: reduce) { .nine-photo.on { animation: none; } }
+/* 세로 화면에서 이야기 글은 맨 위, 실제 사진은 왼쪽 아래, 누르는 것은 오른쪽 아래에 쌓는다. 가로 화면은 왼쪽 위 사진과 부딪혀 아래에 둔다 */
+@media (orientation: portrait) {
+  .nine-walk .nine-story { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
+  .nine-walk #toast { top: calc(max(10px, env(safe-area-inset-top)) + var(--story-h, 0px) + 8px); }
+  .nine-walk .nine-photo:not(.big) { top: auto; right: auto; left: 16px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); width: min(230px, 44vw); }
+  .nine-walk .nine-gaze, .nine-walk #act-btn { left: auto; right: 16px; transform: none; }
+  .nine-walk .nine-gaze { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 18px); }
+  .nine-walk #act-btn { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); }
+  .nine-walk #btn-sound { top: auto; right: 16px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 134px); }
+}
 /* 9경 완주 장면과 엽서집 (src/nine-finale.js, src/nine-book.js) */
 .nine-box .nine-end { width: 100%; min-height: 50px; margin-top: 12px; border: 0; border-radius: 16px; background: #2f7d8a; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .nine-box .nine-end.hidden { display: none; }
