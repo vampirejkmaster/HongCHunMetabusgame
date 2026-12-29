@@ -13,7 +13,9 @@ export function createReelSound(sound) {
   // vary: 부를 때마다 달라지는 높낮이
   const one = (name, vary = 0) => (power = 1) => { const L = sound.live; if (L) shot(L, bank(L.ctx)[name], L.ctx.currentTime, VOL[name] * (0.4 + 0.6 * power), (1.1 - 0.2 * power) * (1 + vary * (2 * rand() - 1))); };
   const hit = one('hit', 0.06);
-  const duck = (ms) => { sound.hush(0.35); setTimeout(() => { if (!hushed) sound.hush(1); }, ms); };      // 음악이 잠깐 물러난다. 드랙이 이어서 울면 드랙이 끝날 때 되돌린다
+  // 음악이 잠깐 물러난다. 겹쳐 부르면 가장 늦은 때에 되돌리고, 드랙이 우는 동안에는 드랙이 정한 크기를 따른다
+  let until = 0;
+  const duck = (ms) => { if (!hushed) sound.hush(0.35); until = Math.max(until, Date.now() + ms); setTimeout(() => { if (!hushed && Date.now() >= until - 20) sound.hush(1); }, ms); };
   return {
     prepare() { const L = sound.live; if (L) bank(L.ctx); },
     hit(power) { hit(power); duck(400); },
