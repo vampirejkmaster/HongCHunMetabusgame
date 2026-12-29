@@ -116,7 +116,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
   }
   const aim = (N) => { N.camera.aspect = W / H; N.camera.updateProjectionMatrix(); };
   const scenes = { ice: null, river: null };
-  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, swim = newSwim();
+  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, big = 1, swim = newSwim();
   const wag = { value: 0 }, bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: 9, z: 0, r: 0 })), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   // 헤엄치는 고기 한 마리. 모형을 아직 못 받았으면 무지개송어로, 그것도 없으면 없이 간다
   function hunterMesh(id) {
@@ -144,7 +144,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -4) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -3.5;
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
-    const big = LURE_SIZE[held ? 'held' : v.lure]; lure.scale.setScalar(big);
+    big += (LURE_SIZE[held ? 'held' : v.lure] - big) * Math.min(1, dt * 12); lure.scale.setScalar(big);      // 물리는 순간 뚝 작아지지 않게 이어서 바뀐다
     lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); stepSwim(swim, v, dt); poseLure(lure, swim, nose);
     string(S.line, 1.15, 1.3, lure.position.x + 0.27 * big, lure.position.y + ((v.lure === 'jighead' ? 0.07 : 0.01) + 0.26 * nose) * big);      // 줄은 머리의 고리에
     // 바닥에 닿으면 모래가 일고, 끌면 조금씩 인다
