@@ -1,6 +1,6 @@
 // 이웃의 밭: 접속 중인 이웃이 알려 준 밭 모습(밭 단계+작물 크기)을 내 화면에 그린다. 보기만 하고 건드릴 수는 없다.
 import * as THREE from 'three';
-import { buildCrop, buildField } from './farm.js';
+import { cropView, buildField } from './farm.js';
 import { parseLook, parseBest, CROPS } from './farm-rules.js';
 import { LAND_GRADES } from './estate-rules.js';
 import { heightAt } from './world.js';
@@ -22,18 +22,13 @@ export function createNeighborFarms(scene) {
       scene.add(field.group);
       const label = document.createElement('div'); label.className = 'tag'; label.style.display = 'none';
       labelsEl.appendChild(label);
-      return { x, y, z, g: field.group, field, crop: null, stage: -2, label };
+      const crop = cropView(); field.group.add(crop.group);
+      return { x, y, z, g: field.group, field, crop, stage: -1, label };
     });
-  }
-  function setCrop(v, stage, id = 'corn') {
-    if (v.stage === stage && v.cropId === id) return;
-    if (v.crop) { v.g.remove(v.crop); v.crop.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); v.crop = null; }
-    v.stage = stage; v.cropId = id;
-    if (stage >= 0) { v.crop = buildCrop(stage, id); v.g.add(v.crop); }
   }
   function drop(id) {
     const f = farms.get(id); if (!f) return;
-    for (const v of f.plots) { setCrop(v, -1); scene.remove(v.g); v.field.meshes[0].material.dispose(); v.label.remove(); }
+    for (const v of f.plots) { v.crop.show(null, -1); scene.remove(v.g); v.field.meshes[0].material.dispose(); v.label.remove(); }
     farms.delete(id);
   }
   function set(id, slot, look) {
@@ -47,7 +42,7 @@ export function createNeighborFarms(scene) {
       v.field.look(s.phase === 'wild', covered, slot);
       const dug = { composting: 0.5, composted: 1 }[s.phase];
       v.field.paint(dug ?? (s.phase === 'cleared' ? 'tilled' : null), covered);
-      setCrop(v, s.stage, s.crop);
+      v.stage = s.stage; v.cropId = s.crop;
       v.note = NOTE[s.phase] || '';
       if (i === 0) {   // 집 앞 밭 이름표: 가장 많이 자란 작물의 진행률과 땅 등급
         const b = parseBest(look);
@@ -59,6 +54,7 @@ export function createNeighborFarms(scene) {
   const v3 = new THREE.Vector3();
   function updateLabels(camera, show, near) {
     for (const f of farms.values()) for (const v of f.plots) {
+      v.crop.show(v.cropId, v.stage);      // 3D 모형이 늦게 도착해도 바로 바뀌게 매 장면 확인한다 (그대로면 하는 일이 없다)
       v3.set(v.x, v.y + (v.stage >= 3 ? 2.1 : 0.9), v.z).project(camera);
       const vis = show && !!v.note && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
       if (v.label.textContent !== (v.note || '')) v.label.textContent = v.note || '';

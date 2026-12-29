@@ -6,6 +6,8 @@ import { FIELD } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
 import { LAND_GRADES } from './estate-rules.js';
 import { RIDGES, RIDGE_H, tornMulch } from './mulch-rules.js';
+import { createCropView } from './crop-model.js';
+import { createSprinklers } from './sprinkler.js';
 
 export { CROPS } from './farm-rules.js';
 
@@ -81,11 +83,13 @@ export function buildField(plot = 0) {
       return true;
     },
     // k: null=간 적 없음, 'tilled', 또는 퇴비를 뿌린 뒤 지난 비율 0~1
-    paint(k, covered) {
+    // wet: 스프링쿨러가 물을 주는 동안 젖어서 어둡다
+    paint(k, covered, wet = false) {
       const c = soil.material.color;
       if (covered || k === null) c.copy(SOIL);
       else if (k === 'tilled') c.copy(TILLED);
       else { const v = Math.min(1, k) * 2, a = v < 1 ? 0 : 1; c.lerpColors(COMPOST[a], COMPOST[a + 1], v - a); }
+      if (wet) c.multiplyScalar(0.72);
     },
   };
 }
@@ -245,6 +249,9 @@ export function buildCrop(stage, id = 'corn') {
   return g;
 }
 
+// 밭 한 칸의 작물: 3D 모형이 있으면 모형, 없으면 위의 모양
+export const cropView = () => createCropView(SPOTS, RIDGE_TOP, buildCrop);
+
 export function createFarm(scene, onChange, onWeeds) {
   let state = R.newFarm();
   const labelsEl = document.getElementById('labels');
@@ -259,41 +266,18 @@ export function createFarm(scene, onChange, onWeeds) {
     label.className = 'tag';
     label.style.display = 'none';
     labelsEl.appendChild(label);
-    return { i, x: 0, y: 0, z: 0, field, label, crop: null, stage: -1, cropId: null };
+    const crop = cropView(); scene.add(crop.group);
+    return { i, x: 0, y: 0, z: 0, field, label, crop, stage: -1 };
   });
 
   // 밭은 내 개인 농장(myfarm.js)의 정해진 자리에 놓인다
   views.forEach((v, i) => {
     v.x = FIELD_SLOTS[i].x; v.z = FIELD_SLOTS[i].z; v.y = 0.25;
-    v.field.group.position.set(v.x, v.y, v.z);
+    v.field.group.position.set(v.x, v.y, v.z); v.crop.group.position.set(v.x, v.y, v.z);
   });
 
   // 🚿 스프링쿨러: 밭 두 칸(2k, 2k+1) 사이 길에 하나씩. 켜져 있는 동안만 보인다
-  const sprinklers = Array.from({ length: R.PLOT_COUNT / 2 }, (_, k) => {
-    const g = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 6), M.mulch); post.position.y = 0.45;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), M.rock); head.position.y = 0.95;
-    const spray = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.8, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#8fd3ff', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
-    spray.position.y = 0.55; spray.rotation.x = Math.PI;
-    g.add(post, head, spray); g.userData.spray = spray;
-    const a = FIELD_SLOTS[2 * k], b = FIELD_SLOTS[2 * k + 1];
-    g.position.set((a.x + b.x) / 2, 0.25, a.z); g.visible = false; scene.add(g);
-    return g;
-  });
-
-  function setCrop(v, stage, id) {
-    if (v.stage === stage && v.cropId === id) return;
-    if (v.crop) {
-      scene.remove(v.crop);
-      v.crop.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });   // 재질(M)은 함께 쓰므로 남긴다
-      v.crop = null;
-    }
-    v.stage = stage; v.cropId = id;
-    if (stage < 0) return;
-    v.crop = buildCrop(stage, id);
-    v.crop.position.set(v.x, v.y, v.z);
-    scene.add(v.crop);
-  }
+  const pairs = Array.from({ length: R.PLOT_COUNT / 2 }, (_, k) => ({ x: (FIELD_SLOTS[2 * k].x + FIELD_SLOTS[2 * k + 1].x) / 2, z: FIELD_SLOTS[2 * k].z })), sprinklers = createSprinklers(scene, pairs);
 
   const leftText = (sec) => { const s = Math.ceil(sec); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`; };
   const LABEL = {
@@ -332,20 +316,20 @@ export function createFarm(scene, onChange, onWeeds) {
   function update() {
     const t = now();
     updateGlows();
-    sprinklers.forEach((g, k) => { const on = R.sprinklerOn(state, 2 * k, t); g.visible = on; if (on) g.userData.spray.scale.setScalar(1 + 0.12 * Math.sin(t * 9)); });
+    sprinklers.update(pairs.map((_, k) => R.sprinklerOn(state, 2 * k, t)), t);
     for (const v of views) {
       const own = v.i < state.owned;
       v.field.group.visible = own;
       const p = state.plots[v.i];
       const ph = R.phaseOf(p, t);
-      if (!own) { setCrop(v, -1, null); continue; }
+      if (!own) { v.stage = -1; v.crop.show(null, -1); continue; }
       const broken = p.mulch !== null && R.mulchBroken(p, t), covered = p.mulch !== null && !broken;
       if (v.field.look(ph === 'wild', covered, p.seed, broken ? p.pest : null)) {   // 돌·풀을 새로 놓았으면 누를 수 있는 목록도 바꾼다
         for (let k = meshes.length - 1; k >= 0; k--) if (meshes[k].userData.kind && meshes[k].userData.kind !== 'pullweed' && meshes[k].userData.plot === v.i) meshes.splice(k, 1);
         meshes.push(...v.field.litter.children);
       }
-      v.field.paint(p.compost !== null ? (t - p.compost) / R.COMPOST_SEC : p.tilled ? 'tilled' : null, covered);
-      setCrop(v, R.cropStage(p, t), p.crop?.id ?? null);
+      v.field.paint(p.compost !== null ? (t - p.compost) / R.COMPOST_SEC : p.tilled ? 'tilled' : null, covered, R.sprinklerOn(state, v.i, t));
+      v.stage = R.cropStage(p, t); v.crop.show(p.crop?.id, v.stage, v.stage < 0 ? undefined : R.growthLook(p, t));
       const wd = R.weedy(p, t);
       v.field.grass.visible = wd;
       if (wd && !v.wasWeedy) onWeeds?.(v.i);
