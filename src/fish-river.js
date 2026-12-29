@@ -6,6 +6,7 @@ import { makeSign } from './signs.js';
 import { makeMat, instanced } from './gfx.js';
 import { riffleAt, poolAt, ZONE } from './sogari-den-rules.js';
 import { REACH, X0, X1, midOf, halfOf, edgeOf, layout, riverGrid, bedDepth, CHEST, solidsIn } from './fish-river-rules.js';
+import { stonyAt } from './lure-rules.js';
 import { waterAmount, flowWater } from './water.js';
 import { boulder, rockNormal } from './rock.js';
 import { fractalTree } from './tree.js';
@@ -61,7 +62,7 @@ export function createFishRiver(scene) {
     clearContent(); drawn = key;
     reach = next; R = REACH[reach];
     const g = new THREE.Group(); content = g; root.add(g);
-    const at = layout(reach); spots = at.spots; solids = solidsIn(at).map((o) => ({ x: FR.cx + o.x, z: FR.cz + o.z, r: o.r }));
+    const at = layout(reach); spots = at.spots; rocks = at.rocks; solids = solidsIn(at).map((o) => ({ x: FR.cx + o.x, z: FR.cz + o.z, r: o.r }));
     if (detail) buildFine(g, at); else buildPlain(g, at);
     // 남쪽 둑 낚시 자리: 낚시터 매점(오두막)과 안내판
     const hx = -14, hz = zc(hx) + hwAt(hx) + 7;
@@ -79,7 +80,7 @@ export function createFishRiver(scene) {
     shop = { x: FR.cx + hx, z: FR.cz + hz + 3.4 };
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
-  let huts = [], spots = [], solids = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
+  let huts = [], spots = [], rocks = [], solids = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
   // 띠 모양: 물가 선을 따라 z 가 from(x) 에서 to(x) 까지
   function strip(from, to, y) {
     const N = 120, pos = [], uv = [], idx = [];
@@ -134,6 +135,8 @@ export function createFishRiver(scene) {
     // 웨이더를 신으면(wade) 강을 건너 어디든 걷는다
     walkable: (x, z, wade = false) => x > FR_BOUNDS.minX && x < FR_BOUNDS.maxX && z > FR_BOUNDS.minZ && z < FR_BOUNDS.maxZ && (wade || !inWater(x, z, 0.5)),
     sink: (x, z) => Math.min(CHEST, bedDepth(reach, x - FR.cx, z - FR.cz)),      // 서 있으면 몸이 잠기는 깊이
+    depth: (x, z) => bedDepth(reach, x - FR.cx, z - FR.cz),                      // 물의 깊이(m)
+    stony: (x, z) => stonyAt(reach, x - FR.cx, z - FR.cz, rocks),                // 바닥이 돌이나 자갈인가
     bankZ: (x, z) => { const lx = x - FR.cx, mid = zc(lx); return FR.cz + mid + (z - FR.cz >= mid ? 1 : -1) * (hwAt(lx) + 0.61); },      // 가까운 쪽 물가의 z
     // 물가인지: 물까지 2.2 안
     atShore: (x, z) => inWater(x, z, 2.2),

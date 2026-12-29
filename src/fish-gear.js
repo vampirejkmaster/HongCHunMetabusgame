@@ -3,8 +3,8 @@ import { BAITS } from './fish-data.js';
 
 // cat: 매점 칸(river: 쏘가리/견지, ice: 꽁꽁축제 낚시용품). pack: 미끼는 묶음으로 팔아요
 export const GEAR = {
-  minnow: { name: '미노우 루어', emoji: '🪝', price: 30, cat: 'sogari', method: 'minnow', desc: '물에 뜨는 물고기 모양 루어. 쏘가리·끄리를 노려요 (줄이 끊기면 가끔 잃어버려요)' },
-  jighead: { name: '지그헤드+그럽웜', emoji: '🪱', price: 25, cat: 'sogari', method: 'jighead', desc: '바닥을 훑는 채비. 꺽지·쏘가리에 좋아요 (줄이 끊기면 가끔 잃어버려요)' },
+  minnow: { name: '미노우 루어', emoji: '🪝', price: 30, cat: 'sogari', method: 'minnow', desc: '천천히 가라앉는 물고기 모양 루어. 쏘가리·끄리를 노려요 (줄이 끊기거나 돌에 걸리면 잃어버릴 수 있어요)' },
+  jighead: { name: '지그헤드+그럽웜', emoji: '🪱', price: 25, cat: 'sogari', method: 'jighead', desc: '빨리 가라앉아 바닥을 훑는 채비. 꺽지·쏘가리에 좋아요 (줄이 끊기거나 돌에 걸리면 잃어버릴 수 있어요)' },
   kyunji: { name: '견지대', emoji: '🎣', price: 40, cat: 'kyunji', method: 'kyunji', desc: '손으로 줄을 감는 전통 견지낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   worm: { name: '지렁이 10마리', emoji: '🪱', price: 8, cat: 'kyunji', pack: 10, bait: 'worm', desc: '큰 고기도 잘 물어요' },
   maggot: { name: '구더기 10마리', emoji: '🐛', price: 10, cat: 'kyunji', pack: 10, bait: 'maggot', desc: '입질이 빨라요' },
@@ -80,6 +80,8 @@ export function createGear(wallet) {
     if ((m === 'minnow' || m === 'jighead') && rand() < 0.15) { owned[m]--; return true; }
     return false;
   }
+  // 돌에 걸려 하나 잃는다
+  function loseLure(m) { owned[m] = Math.max(0, owned[m] - 1); }
   // 기록: 그 어종에서 가장 큰 것이면 새 기록
   function record(id, cm, at = Date.now()) {
     const old = records[id]?.cm ?? 0;
@@ -104,7 +106,7 @@ export function createGear(wallet) {
     wadersOn = s.wadersOn === true && owned.waders > 0;
   }
   return {
-    owned, eaten, records, buy, eat, ready, available, useBait, onSnap, record, snapshot, restore, hasBait,
+    owned, eaten, records, buy, eat, ready, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
     toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },

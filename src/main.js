@@ -50,6 +50,7 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
+import { DIVE_SPOTS } from './lure-rules.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText, LAMP } from './sogari-den-rules.js';
@@ -1253,6 +1254,7 @@ const fishing = createFishing({
   onSnap: () => saveAllSoon(),
   onBite: loadFish,      // 문 고기의 모형만, 당기는 동안 받아 둔다
   onCatch: landFish,
+  getBed: (x, z) => fr.depth(x, z), isStony: (x, z) => fr.stony(x, z),
   getRight: () => [-Math.cos(camYaw), Math.sin(camYaw)],      // 화면의 오른쪽
   getNight: () => (nightNow() ? 1 : 0), getWhere: () => zoneText(weather.season, gameHourNow()),
   isWater: (x, z) => area !== 'fishing' || fr.inWater(x, z, -0.8),
@@ -1263,6 +1265,7 @@ const fishing = createFishing({
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (sheetName) return; try { b.setPointerCapture(e.pointerId); } catch { /* 합성 이벤트 */ } fishing.press(true); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => fishing.press(false));
   addEventListener('keydown', (e) => { if (e.code === 'Space' && (area === 'fishing' || area === 'festival') && !sheetName && !e.repeat) { e.preventDefault(); if (catchShow) skipCatch(); else fishing.press(true); } });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyJ' && area === 'fishing' && !sheetName && !catchShow && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) fishing.jerk(); });
   addEventListener('keyup', (e) => { if (e.code === 'Space') fishing.press(false); });
 }
 let pendingCard = null;
@@ -1590,7 +1593,7 @@ function enterFishArea(id) {
   document.getElementById('minimap-wrap').classList.add('hidden');
   regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  if (area === 'festival') waterView.load();
+  if (area === 'festival') waterView.load('ice'); else if (DIVE_SPOTS.includes(id)) waterView.load('river');
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
@@ -1921,7 +1924,7 @@ const clock = new THREE.Clock(), introEl = document.getElementById('intro-start'
 let idleSpin = 0;
 // 물속 창은 화면 위에 따로 떠 있어서 카메라와 함께 흔들리지 않는다. 같은 세기로 흔든다
 const waterEl = document.getElementById('fish-water');
-function shakeWater() { const n = performance.now() / 1000, j = jolt * jolt * 11; waterEl.style.translate = j > 0.2 ? `${(Math.sin(n * 71) * j).toFixed(1)}px ${(Math.sin(n * 89 + 1) * j).toFixed(1)}px` : ''; }
+function shakeWater() { const n = performance.now() / 1000, j = Math.max(jolt * jolt * 11, calm ? 0 : fishing.thud * 4); waterEl.style.translate = j > 0.2 ? `${(Math.sin(n * 71) * j).toFixed(1)}px ${(Math.sin(n * 89 + 1) * j).toFixed(1)}px` : ''; }
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);

@@ -25,6 +25,10 @@ export function splashWave(sr, rand) {
 }
 // 히트: 대가 확 휘는 '훅' 소리와 낮은 '쿵'
 export function hitWave(sr, rand) { const air = level(hiss(sr, 0.4, rand, 5, 0.05, 0.02), 0.45), boom = tones(sr, 0.4, [[150, 0.8, 0.07], [92, 0.7, 0.1], [1900, 0.3, 0.004]], 0.002); return level(boom.map((v, i) => v + (air[i] ?? 0))); }
+// 루어가 바닥에 닿는 '톡'
+export const thudWave = (sr, rand) => { const grit = level(hiss(sr, 0.16, rand, 2.2, 0.03, 0.002), 0.35); return level(tones(sr, 0.16, [[210, 1, 0.028], [128, 0.7, 0.045], [1500, 0.25, 0.004]], 0.001).map((v, i) => v + (grit[i] ?? 0))); };
+// 저킹: 대가 짧게 공기를 가르는 소리
+export const jerkWave = (sr, rand) => level(hiss(sr, 0.16, rand, 4, 0.035, 0.02));
 // 경고음: 줄이 위험하면 높은 '삑', 느슨하면 낮은 '뚜'
 export const tightBeep = (sr) => level(tones(sr, 0.14, [[1480, 1, 0.03], [2960, 0.3, 0.02]], 0.004));
 export const looseBeep = (sr) => level(tones(sr, 0.2, [[520, 1, 0.045], [1040, 0.4, 0.03]], 0.006));
