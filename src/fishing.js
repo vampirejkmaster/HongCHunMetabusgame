@@ -5,17 +5,17 @@ import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWAR
 import { dragPower, BEEP_GAP } from './reel-sound-rules.js';
 import { floatAt } from './underwater-rules.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt } from './fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getEasy = () => false, getGold = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getEasy = () => false, getGold = () => false, getRight = () => [1, 0] }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), tens = $('fish-tens'), zones = [...gauge.querySelectorAll('.zones span')], distText = $('fish-dist'), msg = $('fish-msg'), hit = $('fish-hit');
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
   let depth = 0;                    // 꽁꽁낚시: 미끼를 내린 깊이 0~100(찌는 물 위에 떠 있다)
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9, lungeT = 9, lungeP = 0, boomT = 9, boomS = 0, close = 0;      // hitT·lungeT·boomT: 히트, 드랙, 고리가 시작된 뒤 흐른 초. close: 화면이 천천히 다가간 정도
+  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, wasSurge = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9, lungeT = 9, lungeP = 0, boomT = 9, boomS = 0, close = 0;      // hitT·lungeT·boomT: 히트, 드랙, 고리가 시작된 뒤 흐른 초. close: 화면이 천천히 다가간 정도
   const lunge = () => (state === 'fight' ? lungeP * lungeAt(lungeT) : 0), kick = () => (state === 'fight' ? Math.max(kickAt(hitT, fight.s), 0.5 * lunge()) : 0);
   const pop = (x, z, s) => { boomT = 0; boomS = s; boom.position.set(x, water + 0.03, z); };
 
@@ -203,7 +203,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
         if (!stepRun(run, dt, power, head, (x, z) => isWater(bx + x, bz + z))) { side = -side; head = away + side * 1.3; }
         bx += run.x; bz += run.z;
       }
-      else if (power > 0 && !wasPull) side = -side;
+      else { const sg = isSurging(fight); if (turnsSide(sg, wasSurge, fight.t)) side = -side; wasSurge = sg; }
       if (power > 0 && !wasPull && fight.t > 0.2) { jolt = Math.max(jolt, 0.18 + 0.3 * power); splash(bx, bz, 0.25 + 0.5 * power); freeze = DRAG_STOP; lungeT = 0; lungeP = 0.5 + 0.5 * power; reelSound?.hit(0.4 * power); }
       if (power > 0) jolt = Math.max(jolt, 0.3 * power);            // 줄이 풀리는 동안의 잔떨림
       wasPull = power > 0; }
@@ -221,8 +221,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     else bobber.position.set(bx, water + (state === 'bite' ? -0.05 * Math.abs(Math.sin(t * 22)) : Math.sin(t * 2.4) * 0.02), bz);
     bobber.position.y -= 0.4 * kick();                            // 걸린 고기가 아래로 처박힌다
     // 얼음구멍의 찌: 물속 창의 찌와 같은 몸짓. 걸리면 고기가 가는 쪽으로 구멍 안에서 끌려간다
-    const f = isIce() ? floatAt(view(), t) : null;
-    if (f) { const e = Math.min(1, dt * 14); ice.x += (f.x * 0.18 - ice.x) * e; ice.y += (f.y - ice.y) * e; bobber.position.set(bx + ice.x, water + ice.y, bz); bobber.rotation.z = f.tilt; } else { ice.x = ice.y = bobber.rotation.z = 0; }
+    const f = isIce() ? floatAt(view(), t) : null, [rx, rz] = getRight();      // 화면의 오른쪽. 화면을 돌려도 물속 창의 고기와 같은 쪽으로 끌린다
+    if (f) { const e = Math.min(1, dt * 14); ice.x += (f.x * 0.18 - ice.x) * e; ice.y += (f.y - ice.y) * e; bobber.position.set(bx + rx * ice.x, water + ice.y, bz + rz * ice.x); bobber.rotation.set(-rz * f.tilt, 0, rx * f.tilt); } else { ice.x = ice.y = 0; bobber.rotation.set(0, 0, 0); }
     const lureNow = lures[method]; if (lureNow) { lureNow.position.copy(bobber.position); lureNow.rotation.set(0, Math.atan2(-(p.z - bz), p.x - bx) + 0.3 * Math.sin(t * 9) * (reeling || burst > 0 ? 1 : 0.15), 0); }
     const a = lineGeo.attributes.position, ty = bobber.position.y + 0.1;
     for (let i = 0; i <= LN; i++) {                       // 줄: 낚싯대 끝에서 찌까지 자연스럽게 처지는 곡선
@@ -295,7 +295,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if ((danger || loose) && t - beepAt > BEEP_GAP) { beepAt = t; reelSound?.[danger ? 'tight' : 'loose'](); }
       if (sg && t - vibeAt > 0.25) { vibeAt = t; vibrate(vibeMs(fight.s)); }                       // 큰 놈일수록 길게 진동
       // 물고기 그림자: 찌 아래에서 좌우로 요동 (surge 땐 크게)
-      shadow.position.set(bx + (isIce() ? side * 0.12 : Math.sin(t * (sg ? 14 : 5)) * (sg ? 0.5 : 0.2) * (0.5 + fight.s)), water + 0.01, bz);
+      shadow.position.set(bx + (isIce() ? rx * side * 0.12 : Math.sin(t * (sg ? 14 : 5)) * (sg ? 0.5 : 0.2) * (0.5 + fight.s)), water + 0.01, bz + (isIce() ? rz * side * 0.12 : 0));
       if (!isIce()) bobber.position.x += isTrembling(fight) ? Math.sin(t * 60) * 0.05 : Math.sin(t * 30) * (sg ? 0.08 * (0.5 + fight.s) : 0);
       if (fight.status !== 'fight') finish(fight.status);
     }
