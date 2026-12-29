@@ -136,7 +136,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   // 루어를 잃은 뒤 다음에 할 일은 위쪽 글로 알려 준다
   function lostLure(m) {
     const name = METHODS[m].short, next = gear.ready('river'), was = colorName(m, color), left = gear.colors[m][color];
-    setMsg(left > 0 ? `${was} ${name}가 ${left}개 남았어요` : gear.owned[m] > 0 ? `${was} 색을 다 썼어요. 다음은 ${colorName(m, gear.color[m])} 색으로 던져요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');
+    setMsg(left > 0 ? `${was} ${name}가 ${left}개 남았어요` : gear.owned[m] > 0 ? `${was} 색이 떨어져 ${colorName(m, gear.color[m])} 색으로 바꿔요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');
   }
   jerkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jerk(); });
   chumBtn.addEventListener('click', chum);

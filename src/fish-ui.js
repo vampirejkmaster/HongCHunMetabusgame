@@ -100,8 +100,8 @@ export function createFishShop({ gear, body, titleEl, toast, onChange }) {
     for (const [id, g] of Object.entries(GEAR)) {
       if (g.cat !== cat) continue;
       if (gear.colors[id]) {
-        const r = el('div', 'trow lure-row'), info = el('div'); info.append(el('b', '', `${g.emoji} ${g.name}`), el('small', '', `${g.desc} · 색은 모양만 달라요`));
-        r.append(info, colorRow(gear, id, (c) => { const got = gear.buy(id, c); toast(got.msg, 2200); if (got.ok) onChange(); render(); }, { cta: `${g.price}P 사기` })); rows.push(r); continue;
+        const r = el('div', 'trow lure-row');
+        r.append(el('b', '', `${g.name} · 색은 모양만 달라요`), colorRow(gear, id, (c) => { const got = gear.buy(id, c); toast(got.msg, 2200); if (got.ok) onChange(); render(); }, { cta: `${g.price}P 사기` }), el('small', '', g.desc)); rows.push(r); continue;
       }
       const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
       const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
