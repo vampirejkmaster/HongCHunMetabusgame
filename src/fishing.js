@@ -166,9 +166,9 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
 
   const tip = new THREE.Vector3();
   function update(dt) {
-    jolt = Math.max(0, jolt - dt * 2.4);      // 자리를 떠도 흔들림은 가라앉는다
-    if (!place) return;
+    jolt = Math.max(0, jolt - dt * 2.4);      // 자리를 떠도 흔들림과 다가간 화면은 제자리로 돌아온다
     const want = state === 'fight' ? closeIn(fight.tension) : 0; close += (want - close) * Math.min(1, dt * 3);
+    if (!place) return;
     hitT += dt; lungeT += dt; boomT += dt;
     if (freeze > 0) { freeze -= dt; return; }                    // 걸린 순간의 멈칫
     const wide = Math.max(0, (boomT - 0.06) / 0.4); boom.visible = wide < 1; if (boom.visible) { boom.scale.setScalar(0.4 + (1.6 + 2 * boomS) * (1 - (1 - wide) ** 2)); boom.material.opacity = 0.95 * (1 - wide); }
