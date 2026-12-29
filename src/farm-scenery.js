@@ -65,6 +65,7 @@ export function buildFarmScenery(g, detail) {
     const pine = at.trees.filter((t) => !t.round), round = at.trees.filter((t) => t.round), top = joined([[new THREE.ConeGeometry(1.7, 2.6, 7).translate(0, 2.5, 0), 0.9], [new THREE.ConeGeometry(1.2, 2.2, 7).translate(0, 4.2, 0), 1.1]]);
     plantTrees(g, makeMat('#7a5634', { vertexColors: true }), [{ wood: joined([[tube(0.18, 0.28, 1.6, 6, 0, 0.8, 0), 1]]), leaf: top }], makeMat('#4c7d52', { vertexColors: true }), pine, 1, 1, 0);
     plantTrees(g, makeMat('#7a5634', { vertexColors: true }), [{ wood: joined([[tube(0.16, 0.26, 2, 6, 0, 1, 0), 1]]), leaf: joined([[new THREE.IcosahedronGeometry(1.5, 0).translate(0, 2.9, 0), 1]]) }], makeMat('#6b9a52', { vertexColors: true }), round, 1, 1, 0);
+    for (const m of g.children) m.userData.shared = false;      // 이 나무 모양은 여기서만 쓰니 농장을 다시 그릴 때 함께 치운다
   }
   many(K ? crownGeo(8, 1) : new THREE.IcosahedronGeometry(1, 0), K ? leaves('#8fb868') : makeMat('#6aa650'), at.bushes.flatMap((o) => (K ? [[0, 0, 1], [0.85, 0.4, 0.72]] : [[0, 0, 1]]).map(([dx, dz, q]) => ({ x: o.x + dx * o.k, y: 0.3 * o.k * q, z: o.z + dz * o.k, s: [o.k * q, o.k * q * 0.95, o.k * q] }))), !K);      // 땅에 붙은 덤불이라 그림자는 티가 안 난다
   const stone = (o) => ({ x: o.x, y: o.k * 0.25, z: o.z, s: [o.k, o.k * 0.75, o.k], r: o.r }), rock = K?.rock ?? makeMat('#9a978c');
