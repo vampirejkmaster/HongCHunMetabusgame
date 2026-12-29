@@ -14,8 +14,8 @@ export function stepHunter(h, v, dt, t) {
     // 걸린 고기: 감을수록 구멍으로 끌려 올라오고, 차고 나갈 때는 머리를 돌려 아래로 달아난다
     const wild = v.surge ? 1 : 0.35, top = ICE_Y - 0.2, side = Math.sin(t * (v.surge ? 5 : 2.2));
     const x = 0.62 * side * (0.4 + v.s) * wild, y = top + (hy - top) * (1 - Math.min(1, v.progress)) + 0.06 * Math.sin(t * 9) * wild;
-    const kick = v.kick ?? 0;      // 막 걸렸을 때: 아래로 처박힌다
-    h.x = near(h.x, x, dt * 9); h.y = near(h.y, Math.max(FLOOR_Y + 0.2, y - 0.6 * kick), dt * (9 + 12 * kick));
+    const kick = v.kick ?? 0;      // 막 걸렸을 때: 아래로 처박히며 옆으로 내뺀다. 바닥에서 걸렸으면 옆으로만
+    h.x = near(h.x, x + (side > 0 ? 0.4 : -0.4) * kick, dt * (9 + 12 * kick)); h.y = near(h.y, Math.max(Math.min(hy, FLOOR_Y + 0.2), y - 0.6 * kick), dt * (9 + 12 * kick));
     h.yaw = turn(h.yaw, side > 0 ? 0.35 : Math.PI - 0.35, dt * 6); h.pitch = near(h.pitch, v.surge || kick > 0.3 ? -0.5 : 0.55, dt * (5 + 12 * kick));
     hook.x = h.x; hook.y = h.y; h.float = Math.max(Math.min(by, h.y + HOOK), h.y + 0.12); beat = v.surge ? 24 : 11; sway = 0.12 * Math.sin(t * 21) * wild;
   } else if (v.state === 'bite') {

@@ -18,4 +18,6 @@ assert.ok(lengthOf(25) < lengthOf(50));
 // 막 걸렸을 때는 아래로 처박히되 바닥을 뚫지 않는다
 const duel = { state: 'fight', depth: 50, approach: 1, progress: 0.1, surge: false, s: 0.5 }, calmFish = run(run(newHunter(), { ...duel, state: 'bite' }, 1), duel, 0.2), kicked = run(run(newHunter(), { ...duel, state: 'bite' }, 1), { ...duel, kick: 1 }, 0.2);
 assert.ok(kicked.y < calmFish.y - 0.2); run(newHunter(), { ...duel, depth: 100, kick: 1 }, 1, (h) => assert.ok(h.y > FLOOR_Y));
+// 바닥에서 걸려도 떠오르지 않고 옆으로 내뺀다
+{ const low = run(newHunter(), { ...duel, state: 'bite', depth: 100 }, 1), y0 = low.y, x0 = low.x; let side = 0; for (let i = 0; i < 8; i++) { stepHunter(low, { ...duel, depth: 100, progress: 0.18, kick: 1 - i / 12 }, 1 / 30, 1 + i / 30); assert.ok(low.y < y0 + 0.05); side = Math.max(side, Math.abs(low.x - x0)); } assert.ok(side > 0.2); }
 console.log('물속 장면 시험 통과');
