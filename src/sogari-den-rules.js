@@ -85,7 +85,6 @@ export function refugeOf(spots, taken, from, who) {
   });
   return best;
 }
-export const fleeSec = (far) => Math.max(1.2, far / FLEE.speed);
 // 달아나는 길 u 0~1: 확 튀어 나갔다가 느려진다. 강굽이를 따라가 땅 위로 지나가지 않는다
 export function fleeAt(from, to, u, midOf, halfOf) {
   const e = 1 - (1 - u) ** 1.6, side = (p) => (p.z - midOf(p.x)) / halfOf(p.x), x = from.x + (to.x - from.x) * e;

@@ -1,13 +1,13 @@
 // 🪨 강에서 헤엄치는 3D 쏘가리. 계절과 시각에 맞는 자리에 있다가 루어가 지나가면 따라오거나 튀어나와 문다. 계산은 sogari-den-rules.js, 언제 무는지는 fishing.js
 import * as THREE from 'three';
 import { loadFish, fishModel } from './fish-show.js';
-import { swimAt, nearest, placesNow, paceAt, passOf, COUNT, REACH_OUT, LEAP_SEC, AWAY_SEC, leapAt, followAt, strikeSec, hears, litBy, BEAM, WARY, refugeOf, fleeSec, fleeAt } from './sogari-den-rules.js';
+import { swimAt, nearest, placesNow, phaseOf, paceAt, passOf, COUNT, REACH_OUT, LEAP_SEC, AWAY_SEC, leapAt, followAt, strikeSec, hears, litBy, BEAM, WARY, refugeOf, FLEE, fleeAt } from './sogari-den-rules.js';
 import { REACH, midOf, halfOf } from './fish-river-rules.js';
 
 const LEN = 1.7, MAX = Math.max(...Object.values(COUNT));      // 실제보다 크게 그려 휴대폰에서도 보인다
 // getRiver() → { reach, spots }, getNow() → { season, hour }, onFlee(why): 놀라 달아났다('step' 인기척 | 'light' 랜턴)
 export function createSogariDens(scene, { getRiver, getNow, origin, onFlee }) {
-  let mesh = null, fish = [], spots = null, reach = 'mid', now = getNow(), clock = 0; const time = { value: 0 };
+  let mesh = null, fish = [], spots = null, band = '', reach = 'mid', now = getNow(), clock = 0; const time = { value: 0 };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), under = new THREE.Color('#c4dcd2'), above = new THREE.Color('#ffffff');
   function build() {
     const src = fishModel('sogari'); if (!src) return;
@@ -20,15 +20,19 @@ export function createSogariDens(scene, { getRiver, getNow, origin, onFlee }) {
   const goHome = (f) => set(f, 'home', { from: { x: f.x, z: f.z } });
   function sync() {
     const r = getRiver(); now = getNow();
-    if (r.spots !== spots) { spots = r.spots; reach = r.reach; fish = Array.from({ length: COUNT[reach] }, (_, i) => ({ mode: 'loop', t: 0, w: i * 7, away: 0, yaw: Math.PI, size: 0, sec: 1, spot: null, goal: null, fled: false, lit: 0, wary: 0 })); }
+    if (r.spots !== spots) { spots = r.spots; reach = r.reach; fish = Array.from({ length: COUNT[reach] }, (_, i) => ({ mode: 'loop', t: 0, w: i * 7, away: 0, yaw: Math.PI, size: 0, sec: 1, spot: null, fled: false, lit: 0, wary: 0 })); }
     const at = placesNow(reach, spots, now.season, now.hour);
-    fish.forEach((f, i) => { const d = spots[at[i]] ?? null; if (f.goal !== d) { f.goal = d; f.fled = false; } if (f.mode === 'loop' && !f.fled && f.spot !== d) { const moved = f.spot && d; f.spot = d ?? f.spot; f.none = !d; if (moved) goHome(f); } });      // 때가 바뀌면 새 자리로 헤엄쳐 간다. 놀라 달아난 고기는 그때까지 달아난 곳에 머문다
+    // 겨울처럼 때가 바뀌어도 자리가 같은 철이 있어, 자리가 아니라 때로 돌아올 순간을 정한다
+    const b = `${now.season} ${phaseOf(now.hour)}`; if (b !== band) { band = b; for (const f of fish) f.fled = false; }
+    fish.forEach((f, i) => { const d = spots[at[i]] ?? null; if (f.mode === 'loop' && !f.fled && f.spot !== d) { const moved = f.spot && d; f.spot = d ?? f.spot; f.none = !d; if (moved && f.x !== undefined) swimTo(f, f.spot, 4); } });      // 때가 바뀌면 새 자리로 헤엄쳐 간다. 놀라 달아난 고기는 그때까지 달아난 곳에 머문다
   }
+  // 강굽이를 따라 다른 자리로 간다. speed: 초속 m
+  const swimTo = (f, to, speed) => set(f, 'flee', { from: { x: f.x, z: f.z }, sec: Math.max(1.4, Math.hypot(to.x - f.x, to.z - f.z) / speed) });
   // 다른 여울로 달아난다. who: 놀라게 한 사람의 자리
   function flee(f, who, why) {
     const i = refugeOf(spots, fish.map((o) => o.spot), f, who); f.lit = 0; if (i < 0) return;
-    const from = { x: f.x, z: f.z }, to = spots[i]; if (why === 'step') { f.wary = clock + WARY.sec; f.scared = from; }
-    f.fled = true; f.spot = to; set(f, 'flee', { from, sec: fleeSec(Math.hypot(to.x - from.x, to.z - from.z)) }); onFlee?.(why);
+    if (why === 'step') { f.wary = clock + WARY.sec; f.scared = { x: f.x, z: f.z }; }
+    f.fled = true; f.spot = spots[i]; swimTo(f, f.spot, FLEE.speed); onFlee?.(why);
   }
   const here = () => fish.map((f) => (f.spot && !f.none && f.away <= clock && f.mode !== 'home' && f.mode !== 'flee' ? f.spot : null));
   return {
@@ -55,7 +59,7 @@ export function createSogariDens(scene, { getRiver, getNow, origin, onFlee }) {
         const lx = lure ? lure.x - origin.cx : x, lz = lure ? lure.z - origin.cz : z;
         if (f.mode === 'flee') {
           const u = Math.min(1, f.t / f.sec), R = REACH[reach], go = (v) => fleeAt(f.from, f.spot, v, (q) => midOf(R, q), (q) => halfOf(R, q)), a = go(u), b = go(Math.max(0, u - 0.02));
-          x = a.x; z = a.z; dx = u > 0 ? a.x - b.x : f.spot.x - x; dz = a.z - b.z; up = 0.25 * leapAt(f.t); if (u === 1) goHome(Object.assign(f, { x, z }));
+          x = a.x; z = a.z; dx = u > 0 ? a.x - b.x : f.spot.x - x; dz = a.z - b.z; up = f.fled ? 0.25 * leapAt(f.t) : 0; if (u === 1) goHome(Object.assign(f, { x, z }));
         } else if (f.mode === 'strike') { const u = Math.min(1, f.t / f.sec); k = u * u; up = leapAt(f.t - f.sec * 0.8); }
         else if (f.mode === 'follow') { k = lure ? followAt(f.t) : 0; if (f.t > 2) f.mode = 'loop'; }
         if (f.mode === 'home') { const far = Math.hypot(home.x - f.from.x, home.z - f.from.z), u = Math.min(1, f.t / Math.max(1.4, far / 4)), b = 1 - u * u * (3 - 2 * u); if (b > 0.05 && far > 0.5) { dx = home.x - f.from.x; dz = home.z - f.from.z; } x += (f.from.x - x) * b; z += (f.from.z - z) * b; if (u === 1) f.mode = 'loop'; }
