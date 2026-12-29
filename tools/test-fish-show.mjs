@@ -1,7 +1,7 @@
 // node tools/test-fish-show.mjs : 3D 물고기 모형 파일과 들어 보이는 장면의 시간 규칙
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FISH_FILES, SHOW_SEC, SKIP_AFTER, PHOTO_AT, showLength, zoomAt, smallOf, flapAt, showOver } from '../src/fish-show-rules.js';
+import { FISH_FILES, SHOW_SEC, SKIP_AFTER, PHOTO_AT, showLength, zoomAt, smallOf, flapAt, showOver, showPace, LEAP, leapAt, stretchAt } from '../src/fish-show-rules.js';
 import { SPECIES } from '../src/fish-data.js';
 
 assert.deepEqual(Object.keys(FISH_FILES).sort(), Object.keys(SPECIES).sort(), '모든 어종에 모형이 있다');
@@ -22,4 +22,8 @@ assert.ok(showLength(SPECIES.sogari.max) > showLength(SPECIES.sogari.min) * 1.5 
 assert.ok(smallOf(SPECIES.shiri.min) === 1 && smallOf(SPECIES.kkuri.max) === 0 && showLength(SPECIES.goldginseng.max) < 1.4, '작은 고기는 가까이, 가장 큰 고기도 땅에 끌리지 않는다');
 const most = (p) => { let m = 0; for (let t = 0; t < SHOW_SEC; t += 1 / 60) m = Math.max(m, Math.abs(flapAt(t, p).bend[2])); return m; };
 assert.ok(most(1) > most(0) * 1.3 && most(1) < 0.7, '힘센 고기가 더 세게 팔딱인다');
+// 잡은 순간: 멈췄다가 느리게 흐르고, 물에서 시작해 손에서 끝난다. 사진을 찍을 때는 제 모양이다
+assert.deepEqual([0.05, 0.3, 0.6].map((t) => showPace(t, false)), [0, 0.35, 1]); assert.equal(showPace(0.05, true), 1);
+assert.ok(leapAt(0).k === 0 && leapAt(0).up === 0 && leapAt(LEAP).k === 1 && leapAt(LEAP).up < 1e-9 && leapAt(LEAP / 2).up > 0.5);
+for (let t = 0; t < SHOW_SEC; t += 0.01) { assert.ok(stretchAt(t) > 0.8 && stretchAt(t) < 1.31); assert.ok(Math.abs(stretchAt(t + 0.001) - stretchAt(t)) < 0.02); } assert.ok(Math.abs(stretchAt(PHOTO_AT) - 1) < 0.01);
 console.log('물고기 장면 시험 통과');

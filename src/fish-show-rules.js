@@ -12,5 +12,11 @@ export function flapAt(t, power) {
   const burst = Math.exp(-(((t - 0.95) / 0.42) ** 2)) + Math.exp(-(((t - 2.55) / 0.48) ** 2)), k = (0.16 + 0.84 * Math.min(1, burst)) * (0.6 + 0.4 * power), w = t * 21;
   return { bend: [0.2, 0.4, 0.55].map((a, i) => a * k * Math.sin(w - i * 0.75)), twist: 0.3 + 0.5 * k * Math.sin(w * 0.5), swing: 0.16 * k * Math.sin(w * 0.5 + 1) };
 }
+// 잡은 순간: 0.1초 멈췄다가 0.4초 동안 느리게 흐른다. real: 실제로 흐른 초, calm: 동작 줄이기
+export const showPace = (real, calm) => (calm ? 1 : real < 0.1 ? 0 : real < 0.5 ? 0.35 : 1);
+// 물에서 손까지, 농부의 모자를 넘어 뛰어오른다. 뛰는 동안 길게 늘어나고, 손에 닿으면 통통 튀며 제 모양이 된다
+export const LEAP = 0.5;
+export const leapAt = (t) => { const k = Math.min(1, t / LEAP); return { k: ease(k), up: 1.9 * Math.sin(Math.PI * k) }; };
+export const stretchAt = (t) => (t < LEAP ? 1 + 0.3 * Math.sin(Math.PI * t / LEAP) : 1 - 0.22 * Math.exp(-6 * (t - LEAP)) * Math.sin(22 * (t - LEAP)));
 // 장면의 끝: 시간이 다 됐거나, 눌러서 넘겼을 때
 export const showOver = (t, skip) => t >= SHOW_SEC || (skip && t >= SKIP_AFTER);
