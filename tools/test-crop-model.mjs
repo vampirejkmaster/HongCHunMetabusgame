@@ -20,8 +20,17 @@ assert.deepEqual(seen, [0, 1, 2, 3, 4]); assert.equal(before.k, 1);
 assert.equal(R.STAGE_LOOK.length, 4); assert.equal(R.STAGE_LOOK[3].look, 4, '이웃 밭도 익으면 수확 모습');
 
 const read = (file) => { const b = fs.readFileSync(new URL('../' + file, import.meta.url)), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))); return { size: b.length, g, tris: (name) => { const n = g.nodes.find((o) => o.name === name); assert(n?.mesh !== undefined, `${file}: ${name} 이(가) 없다`); return g.accessors[g.meshes[n.mesh].primitives[0].indices].count / 3; } }; };
+const { FIELD } = await import('../src/lots.js'), { RIDGES } = await import('../src/mulch-rules.js'), GAP = 2.1;      // GAP: farm.js SPOTS 의 옆 간격
+// 가장 크게 자랐을 때(모습마다 그 끝의 키, 포기마다 1.08배, 0.4라디안까지 돌고 0.08m 까지 비켜 선다)에도 밭 안에 있고 옆 포기와 겹치지 않는다
+function fits(id, g) {
+  const box = (i) => { const n = g.nodes.find((o) => o.name === `${id}_${i}`), a = g.accessors[g.meshes[n.mesh].primitives[0].attributes.POSITION]; return { x: Math.max(a.max[0], -a.min[0]), z: Math.max(a.max[2], -a.min[2]), h: a.max[1] }; }, full = box(4).h;
+  [[1, 0.3], [2, 0.66], [3, 1], [4, 1]].forEach(([i, k]) => {
+    const b = box(i), s = k * full / b.h * 1.08, x = s * (b.x + b.z * Math.sin(0.4)) + 0.08, z = s * (b.z + b.x * Math.sin(0.4));
+    assert(GAP + x < FIELD.w / 2 && Math.max(...RIDGES) + z < FIELD.d / 2 + 0.15, `${id}_${i} 이(가) 밭을 벗어난다: 옆 ${(GAP + x).toFixed(2)}, 앞뒤 ${(Math.max(...RIDGES) + z).toFixed(2)}`); assert(x * 2 < GAP, `${id}_${i} 옆 포기와 겹친다`);
+  });
+}
 for (const [id, file] of Object.entries(CROP_FILES)) {
-  assert(R.CROPS[id]); const { size, g, tris } = read(file); assert(size <= 150000, `${file} ${size}`); assert.equal(g.materials.length, 1);
+  assert(R.CROPS[id]); const { size, g, tris } = read(file); assert(size <= 150000, `${file} ${size}`); assert.equal(g.materials.length, 1); fits(id, g);
   for (let i = 0; i < 5; i++) { const n = tris(`${id}_${i}`); assert(n > 0 && n <= 600, `${id}_${i} 세모 ${n}`); const o = g.nodes.find((q) => q.name === `${id}_${i}`); assert(!o.translation && !o.rotation && !o.scale, '여러 포기를 한 번에 그릴 때 마디의 자리는 쓰이지 않는다'); }
 }
 const s = read(SPRINKLER_FILE); assert(s.size <= 60000 && s.tris('base') + s.tris('head') <= 800);
