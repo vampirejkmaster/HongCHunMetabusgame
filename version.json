@@ -1,5 +1,5 @@
 {
- "version": "2c60e9edcc",
+ "version": "d4231e9fe6",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -47,6 +47,8 @@
   "src/gmarket.js",
   "src/gunchung-ui.js",
   "src/gunchung.js",
+  "src/harvest-rules.js",
+  "src/harvest-view.js",
   "src/hc-traffic.js",
   "src/home.js",
   "src/hongcheon-talk.js",
