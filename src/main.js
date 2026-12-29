@@ -1152,7 +1152,7 @@ function leaveWater() {
 const hutAt = new THREE.Vector3();
 function syncFishFocus() {
   const on = playing && (fishing.active || !!catchShow);
-  document.body.classList.toggle('fish-focus', on);
+  document.body.classList.toggle('fish-focus', on); document.body.classList.toggle('fish-low', fishing.active && fishing.view().kind === 'river');      // fish-low: 강의 루어낚시. 세로 화면이면 물속 창과 버튼이 발아래 가운데로
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
   if (area === 'fishing') fr.clearTrees(camera.position, player.root.position);
   if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
