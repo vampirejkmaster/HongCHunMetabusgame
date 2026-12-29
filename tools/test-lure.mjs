@@ -62,7 +62,7 @@ for (let t = 0; t < 9; t += 0.1) for (const n of [0, 1, 2]) { const p = luredAt(
 import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(new URL('../vendor/three.module.js', import.meta.url).href)}, shortCircuit: true } : n(s, c);`));
 const el = () => { const cls = new Set(); const kids = {}; return { style: {}, dataset: {}, classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) }, addEventListener() {}, querySelector: (k) => (kids[k] ??= el()), querySelectorAll: () => [], set className(v) { cls.clear(); v.split(' ').forEach((c) => c && cls.add(c)); } }; };
-const els = {}; globalThis.document = { getElementById: (id) => (els[id] ??= el()) };
+const els = {}; globalThis.document = { getElementById: (id) => (els[id] ??= el()) }; Object.assign(globalThis, { innerWidth: 360, innerHeight: 598, matchMedia: () => ({ matches: true }) });
 const THREE = await import('../vendor/three.module.js'), { createFishing } = await import('../src/fishing.js'), real = Math.random;
 // 가짜 쏘가리 한 마리. log: 겪은 단계의 차례
 const mock = (log, { fish = false, flee = 99 } = {}) => { let n = 0, on = false; return { pass: () => -1, hunter: () => (fish ? { i: 0, sec: 0.5 } : null), caution: () => 1, end() {}, follow() {}, strike() { on = false; log.push('hit'); }, lure() { if (!fish || on) return -1; on = true; return 0; }, stage(i, k) { if (++n > flee * 30) { on = false; log.push('fled'); return false; } if (log.at(-1) !== k) log.push(k); return true; }, leave() { on = false; log.push('leave'); } }; };
@@ -98,6 +98,8 @@ for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed
   assert.ok(kinds.size >= 4, [...kinds].join());
   const v = { ...newDive(), bed: 2, d: 1 }; assert.ok(sinking(v, false) && !sinking(v, true) && !sinking({ ...v, hop: 0.1 }, false) && !sinking({ ...v, down: true }, false));
 }
+// 세로 화면은 던졌다는 알림 없이 안내 글만, 눕힌 화면은 예전 그대로
+assert.ok(!play({ sec: 1 }).said.join().includes('던졌어요')); globalThis.innerWidth = 800; assert.ok(play({ sec: 1 }).said.join().includes('던졌어요')); globalThis.innerWidth = 360;
 let free = 0, gone = 0;
 for (let seed = 1; seed < 400; seed++) { const r = play({ seed: seed * 7919, stony: true }); if (!r.stuck) { assert.equal(r.owned.jighead, 2); continue; } if (r.said.includes('루어가 돌에 걸려서 나오지못했어요')) { gone++; assert.equal(r.owned.jighead, 1); assert.equal(r.state, 'idle'); } else { free++; assert.equal(r.owned.jighead, 2); } }
 assert.ok(free > 5 && gone > 15 && free / (free + gone) > 0.15 && free / (free + gone) < 0.45, `빠져나옴 ${free} 잃음 ${gone}`);

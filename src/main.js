@@ -50,7 +50,7 @@ import { untilText, OPEN_RULE_TEXT, MAX_MY_LISTINGS } from './market-rules.js';
 import { isNightNow, gameHourNow } from './game-time.js';
 import { releaseInfo, RELEASE_BOOST } from './fishing-rules.js';
 import { createUnderwater } from './underwater.js';
-import { winHeight, LIFT } from './underwater-rules.js';
+import { winHeight, liftPx, LIFT } from './underwater-rules.js';
 import { createHarvestView } from './harvest-view.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
@@ -280,7 +280,7 @@ function placeCamera(instant) {
   if (jolt > 0) { const n = performance.now() / 1000, j = jolt * jolt * 0.32; camera.translateX(Math.sin(n * 71) * j); camera.translateY(Math.sin(n * 89 + 1) * j); camera.translateZ(-1.6 * j); }
   if (!calm && fishing.lunge) camera.position.lerp(fishing.end, 0.05 * fishing.lunge);      // 드랙이 터지면 고기 쪽으로 쏠린다
   gazeCamera();
-  if (lift) camera.setViewOffset(innerWidth, innerHeight, 0, winHeight(innerWidth, innerHeight) * LIFT.size * lift, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset();
+  if (lift) camera.setViewOffset(innerWidth, innerHeight, 0, liftPx(innerWidth, innerHeight, camDist, camPitch * (1 - LIFT.pitch)) * lift, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset();
 }
 // 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기, 가령폭포)
 const shotNow = () => NINE[area]?.zone.shot?.(NINE[area].walk) ?? null;
