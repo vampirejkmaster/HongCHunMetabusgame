@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD, hookChance, biteWindowOf, FIERCE, ROCKY, sizeOf } from './fish-data.js';
 import { dragPower, BEEP_GAP } from './reel-sound-rules.js';
-import { floatAt } from './underwater-rules.js';
+import { floatAt, CAST_SIZE } from './underwater-rules.js';
 import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures, setLureColor } from './lure.js';
@@ -33,7 +33,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   const top = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: '#d9453a' })); top.position.y = 0.12; bobber.add(top);
   group.add(bobber);
   const lures = makeLures();
-  for (const g of Object.values(lures)) { g.visible = false; group.add(g); }
+  for (const [id, g] of Object.entries(lures)) { g.visible = false; g.scale.setScalar(CAST_SIZE[id]); group.add(g); }
   const LN = 24;
   const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: LN + 1 }, () => new THREE.Vector3()));
   const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#f4f4f4' })); line.frustumCulled = false; group.add(line);

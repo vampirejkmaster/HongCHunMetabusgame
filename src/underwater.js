@@ -8,7 +8,7 @@ import { textured, groundUv } from './texture.js';
 import { groundTile } from './texture-rules.js';
 import { makeLures, poseLure } from './lure.js';
 import { newSwim, stepSwim } from './lure-rules.js';
-import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt, SURFACE, LURE_LOW, lureY, tilesAt } from './underwater-rules.js';
+import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt, SURFACE, LURE_SIZE, lureY, tilesAt } from './underwater-rules.js';
 
 let W = 176, H = 210;      // 창의 크기. 강의 넓은 창은 style.css 가 정한 크기를 따른다(fit)
 const FRAME = 1 / 32, FOV = 30, DIST = TALL / 2 / Math.tan(FOV * Math.PI / 360), BUBBLES = 36;
@@ -101,7 +101,7 @@ function buildRiver() {
   // 돌틈: 쏘가리·꺽지가 걸리면 왼쪽에서 나타난다. 고기 머리가 두 바위 사이로 들어간다
   const crevice = add(new THREE.Group(), -4, FLOOR_Y); for (const [x, y, z, r] of [[-0.82, 0.1, -0.42, 0.44], [-0.98, 0.05, 0.3, 0.32], [-0.5, 0, -0.5, 0.2]]) { const o = new THREE.Mesh(near.geometry, near.material); o.position.set(x, y, z); o.scale.set(r, r * 0.9, r * 0.85); o.rotation.y = r * 9; crevice.add(o); }
   const twin = S.ground.clone(); twin.scale.x = -1; S.scene.add(twin);
-  const lures = makeLures(); for (const l of Object.values(lures)) { l.scale.setScalar(0.62); add(l); }
+  const lures = makeLures(); for (const l of Object.values(lures)) add(l);
   const puffs = add(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#c8b68c', transparent: true, opacity: 0.4, depthWrite: false }), PUFFS)); puffs.frustumCulled = false;
   return Object.assign(S, { crevice, grounds: [S.ground, twin], lures, puffs, line: S.thread() });
 }
@@ -116,7 +116,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
   }
   const aim = (N) => { N.camera.aspect = W / H; N.camera.updateProjectionMatrix(); };
   const scenes = { ice: null, river: null };
-  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, swim = newSwim();
+  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, big = 1, swim = newSwim();
   const wag = { value: 0 }, bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: 9, z: 0, r: 0 })), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   // 헤엄치는 고기 한 마리. 모형을 아직 못 받았으면 무지개송어로, 그것도 없으면 없이 간다
   function hunterMesh(id) {
@@ -144,10 +144,11 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -4) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -3.5;
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
+    big += (LURE_SIZE[held ? 'held' : v.lure] - big) * Math.min(1, dt * 12); lure.scale.setScalar(big);      // 물리는 순간 뚝 작아지지 않게 이어서 바뀐다
     lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); stepSwim(swim, v, dt); poseLure(lure, swim, nose);
-    string(S.line, 1.15, 1.3, lure.position.x + 0.17, lure.position.y + 0.02 + 0.1 * nose);
+    string(S.line, 1.15, 1.3, lure.position.x + 0.27 * big, lure.position.y + ((v.lure === 'jighead' ? 0.07 : 0.01) + 0.26 * nose) * big);      // 줄은 머리의 고리에
     // 바닥에 닿으면 모래가 일고, 끌면 조금씩 인다
-    if (v.touches !== touches || v.stuck || (v.down && v.reeling && Math.random() < dt * 12)) { const n = v.touches !== touches ? 9 : 1; touches = v.touches; for (let i = 0; i < n; i++) Object.assign(puff[next++ % PUFFS], { x: (Math.random() - 0.5) * 0.3, y: LURE_LOW - 0.05, z: (Math.random() - 0.3) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.12 + Math.random() * 0.22, age: 0 }); }
+    if (v.touches !== touches || v.stuck || (v.down && v.reeling && Math.random() < dt * 12)) { const n = v.touches !== touches ? 9 : 1; touches = v.touches; for (let i = 0; i < n; i++) Object.assign(puff[next++ % PUFFS], { x: (Math.random() - 0.5) * 0.3, y: FLOOR_Y + 0.08, z: (Math.random() - 0.3) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.12 + Math.random() * 0.22, age: 0 }); }
     puff.forEach((o, i) => { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vx *= 1 - Math.min(1, 1.5 * dt); o.vy -= 0.12 * dt; const a = o.age / 1.3; S.puffs.setMatrixAt(i, m.compose(p.set(o.x, o.y, o.z), q.identity(), s.setScalar(a < 1 ? 0.075 * Math.sin(Math.PI * Math.sqrt(a)) : 0))); }); S.puffs.instanceMatrix.needsUpdate = true;
     if ((breath -= dt) < 0) { breath = held && v.surge ? 0.05 : 0.7 + Math.random() * 0.6; if (held) bubble(h.x, h.y, 0.012 + Math.random() * 0.024); else bubble((Math.random() - 0.5) * 2, FLOOR_Y + 0.05, 0.008 + Math.random() * 0.012); }
     stepBubbles(dt, (b) => b.y < SURFACE - 0.03);
@@ -196,7 +197,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     update(v, dt) {
       canvas.classList.toggle('hidden', !v.on); if (!v.on) { last = ''; return; }
       const kind = v.kind ?? 'ice'; if (!scenes[kind]) this.load(kind); if (S !== scenes[kind]) { S = scenes[kind]; last = ''; }
-      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); if (kind === 'river') h.x = 2.6; depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
+      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); if (kind === 'river') h.x = 2.6; depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; big = LURE_SIZE[v.lure] ?? 1; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
       if ((wait += dt) < FRAME) return;      // 1초에 30장 남짓이면 충분하다
       fit();
       (kind === 'river' ? poseRiver : pose)(v, Math.min(wait, 0.15)); draw(v); wait = 0;

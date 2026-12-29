@@ -22,7 +22,9 @@ export function floatAt(v, t) {
 }
 
 // 강의 루어 창: 물 위 0 ~ 바닥 1 을 창의 높이로. 바닥은 늘 창 아래에 있고, 눈금의 숫자가 그 자리 수심에 맞춰 바뀐다
-export const SURFACE = 0.92, LURE_LOW = FLOOR_Y + 0.13;
+// 루어를 그리는 배율. CAST_SIZE: 강 화면. LURE_SIZE: 물속 창. 작은 창에서도 색과 모양이 보이게 키우고, 물고기가 물면(held) 고기보다 커 보이지 않게 줄인다. LURE_LOW 는 키운 미노우의 훅이 모래에 묻히지 않는 높이
+export const CAST_SIZE = { minnow: 1.4, jighead: 1.15 }, LURE_SIZE = { minnow: 1.2, jighead: 1, held: 0.62 };
+export const SURFACE = 0.92, LURE_LOW = FLOOR_Y + 0.24;
 export const lureY = (k) => SURFACE - 0.04 + (LURE_LOW - SURFACE + 0.04) * Math.min(1, Math.max(0, k));
 // 옆으로 끝없이 이어지는 바닥 두 장(하나는 거울에 비친 모양)의 자리. s: 지나온 길
 export const TILE = 8;

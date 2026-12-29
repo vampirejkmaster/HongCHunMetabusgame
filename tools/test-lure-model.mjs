@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newSwim, stepSwim } from '../src/lure-rules.js';
+import { LURE_SIZE, CAST_SIZE, LURE_LOW, FLOOR_Y, lengthOf } from '../src/underwater-rules.js';
 import { LURE_COLORS, lureColor, lureFile } from '../src/lure-colors.js';
 const PARTS = { minnow: ['body', 'lip', 'rings', 'hook_front', 'hook_rear'], jighead: ['worm', 'tail', 'jig', 'jighook'] };
 assert.equal(lureColor('minnow', '없는색'), 'tiger'); assert.equal(lureColor('jighead'), 'brown');
@@ -15,6 +16,9 @@ for (const [id, colors] of Object.entries(LURE_COLORS)) {
     const tris = g.nodes.reduce((a, n) => a + (n.mesh === undefined ? 0 : g.meshes[n.mesh].primitives.reduce((k, p) => k + g.accessors[p.indices].count / 3, 0)), 0); assert.ok(tris <= 2000, `${what} 세모 ${tris}`);
     const all = PARTS[id].map((n) => [box(n).min[0] + (node(n).translation?.[0] ?? 0), box(n).max[0] + (node(n).translation?.[0] ?? 0)]), long = Math.max(...all.map((a) => a[1])) - Math.min(...all.map((a) => a[0]));
     assert.ok(long > 0.55 && long < 0.74, `${what} 길이 ${long}: 예전 미노우 0.74m 보다 작아야 한다`);
+    const low = Math.min(...PARTS[id].map((n) => box(n).min[1] + (node(n).translation?.[1] ?? 0)));
+    assert.ok(long * LURE_SIZE[id] < lengthOf(0) && long * LURE_SIZE.held < lengthOf(5) && long * CAST_SIZE[id] < 0.95, `${what}: 물고기보다 커 보이지 않는다`);
+    assert.ok(LURE_LOW + low * LURE_SIZE[id] > FLOOR_Y + 0.02, `${what}: 바닥에 닿아도 모래에 묻히지 않는다`);
     if (id === 'minnow') {
       assert.ok(box('lip').max[0] > box('body').max[0], '입술판이 +x(앞)에 있다');
       for (const [n, side] of [['hook_front', 1], ['hook_rear', -1]]) { const [x, y] = node(n).translation; assert.ok(x * side > 0 && y + box(n).min[1] < box('body').min[1], `${n} 이(가) 몸 아래에 매달린다`); }
