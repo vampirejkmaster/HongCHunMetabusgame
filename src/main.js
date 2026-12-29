@@ -895,7 +895,7 @@ function currentAction() {
         toast((bonus ? '🌽 간식 힘! 물이 두 번 줘졌어요<br>' : '') + waterToast(farm.state.plots[i].crop.water), 1800);
       } else toast('물은 더 줄 수 없어요', 1200);
     }];
-    if (ph === 'ripe') return [farm.state.plots[i].crop.water >= ROT_WATER ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
+    if (ph === 'ripe') return [farm.rotten(i) ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
       if (box) player.act('Harvest', { rate: 1.3 });
       if (box && !box.rotten) sound.play('harvest');

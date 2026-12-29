@@ -245,14 +245,17 @@ export function hurry(f, i, now, sec) {
   p.crop.t0 -= left - sec;
   return true;
 }
+// 품질을 정하는 물의 양: 스프링쿨러가 켜져 있으면 직접 준 횟수와 상관없이 SPRK_WATER
+const waterOf = (f, i, now) => (sprinklerOn(f, i, now) ? SPRK_WATER : f.plots[i].crop?.water ?? 0);
+// 지금 거두면 썩은 것인지 (수확 단추와 이름표도 이것을 쓴다)
+export const rotten = (f, i, now) => waterOf(f, i, now) >= ROT_WATER;
 // 수확하면 박스 하나. 시간 안에 거뒀으므로 돌·풀 없이 퇴비부터 다시 한다
 // 물을 10번 다 줬으면 썩어서 보관함에 넣지 못하고 { rotten: true, crop } 를 돌려준다
 export function harvest(f, i, now, random = Math.random) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'ripe') return null;
   const { id, off } = p.crop;
-  const water = sprinklerOn(f, i, now) ? Math.min(SPRK_WATER, Math.max(p.crop.water, SPRK_WATER)) : p.crop.water;
-  let grade = gradeOf(water, random, LAND_BEST[p.lv]);
+  let grade = gradeOf(waterOf(f, i, now), random, LAND_BEST[p.lv]);
   const weedDown = grade > 0 && (weedy(p, now) || p.crop.wdn === true);          // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
   if (weedDown) grade--;
   const box = { crop: id, grade, qty: yieldOf(id, off), ...(weedDown ? { weedDown: true } : {}) };
