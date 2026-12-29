@@ -27,7 +27,7 @@ export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 
 export const WATER_MAX = 10;       // 물은 10번까지 줄 수 있다. 10번을 다 주면 작물이 썩는다 (아래 gradeOf)
 export const SEASON_YIELD = 1.5;   // 제철에 심었을 때 수확량 배수 (계절은 자라는 시간에 영향을 주지 않는다)
 
-// 작물 카드. 새 작물은 여기에 한 줄 + items.js 카드 + farm.js 모양(buildCrop)을 더한다. 모든 값은 임시.
+// 작물 카드. 새 작물은 여기에 한 줄 + items.js 카드 + farm.js 모양(buildCrop) + crop-model.js 3D 모형을 더한다. 모든 값은 임시.
 // growSec: 자라는 시간(초), yield: 제철이 아닐 때 수확량, seasons: 제철(심을 때의 계절), seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
 // 자라는 시간·수확량·씨앗값은 모든 작물이 같다. 시세는 market-rules.js · server/src/market.js 와 같아야 한다
 const SAME = { yield: 10, growSec: 300, seedPrice: 20 };
@@ -149,6 +149,18 @@ export function cropStage(p, now) {
   if (ph === 'growing') return now - p.crop.t0 - SPROUT_SEC < growOf(p.crop) / 2 ? 1 : 2;
   return -1;
 }
+
+// 자라는 모습 다섯 가지: 0 씨앗, 1 새싹, 2 잎, 3 꽃·어린 열매, 4 수확. k 는 다 자란 키에 견준 비율(0~1)로, 모습이 바뀌는 때에도 키가 이어진다
+const GROW_KEYS = [[0, 0.12], [0.2, 0.3], [0.55, 0.66], [1, 1]];      // [자란 시간의 비율, 키]. 가운데 두 때에 모습이 바뀐다
+export function growthLook(p, now) {
+  const ph = phaseOf(p, now);
+  if (ph === 'planting') return { look: 0, k: 0 };
+  if (ph !== 'growing') return { look: 4, k: 1 };
+  const e = (now - p.crop.t0 - SPROUT_SEC) / growOf(p.crop), i = e < GROW_KEYS[1][0] ? 0 : e < GROW_KEYS[2][0] ? 1 : 2, [a, ka] = GROW_KEYS[i], [b, kb] = GROW_KEYS[i + 1];
+  return { look: i + 1, k: ka + (kb - ka) * (e - a) / (b - a) };
+}
+// 이웃 밭은 네 단계(cropStage)만 알려 오므로 단계마다 한 모습으로 그린다
+export const STAGE_LOOK = [{ look: 0, k: 0 }, { look: 1, k: 0.25 }, { look: 2, k: 0.6 }, { look: 4, k: 1 }];
 
 // 가장 비싼 도구부터. 없으면 null
 export const bestTool = (f) => ['hoe', 'fork', 'shovel'].find((id) => f.items[id] > 0) ?? null;
