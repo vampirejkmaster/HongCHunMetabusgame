@@ -69,7 +69,7 @@ const STATIC = {
   ],
 };
 
-// live: 지금 그 자리에 있는 것만 막는다 { homes, boxes, fields, compost, mulch, stalls, shop, nature }
+// live: 지금 그 자리에 있는 것만 막는다 { homes, boxes, fields, compost, mulch, stalls, shop, nature, river }
 export function solidsOf(area, live = {}) {
   const list = [...(STATIC[area] ?? [])];
   if (area === 'duchon') {
@@ -87,7 +87,7 @@ export function solidsOf(area, live = {}) {
     if (live.mulch) list.push(...rects(MF, [[10.3, -17.35, 1.5, 1]]));
   }
   if (area === 'gmarket') PLAZA.forEach(([x, z], i) => { if (live.stalls?.[i]) list.push(...rects(GM, [[x, z - 0.3, 3.4, 1.9]])); });
-  if (area === 'fishing' && live.shop) list.push(...rects({ x: live.shop.x, z: live.shop.z - 3.4 }, [[0, 0, 4, 3], [0, 2.1, 1.8, 0.6]]));
+  if (area === 'fishing' && live.shop) list.push(...rects({ x: live.shop.x, z: live.shop.z - 3.4 }, [[0, 0, 4, 3], [0, 2.1, 1.8, 0.6]]), ...(live.river ?? []));      // 매점, 나무 밑동과 큰 돌(fish-river-rules.js)
   return list;
 }
 
