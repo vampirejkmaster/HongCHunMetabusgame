@@ -54,7 +54,8 @@ export function scenery(id) {
   const big = (n, make) => { const out = []; for (let i = 0; i < 4000 && out.length < n; i++) { const x = -70 + rand() * 140, s = side(), z = mid(x) + s * (half(x) + 11.5 + rand() * 9), o = make(x, z); if (Math.abs(x + 11) < 20 && s > 0 || [...out, ...taken].some((q) => Math.hypot(q.x - x, q.z - z) < 13)) continue; out.push(o); } taken.push(...out); return out; }, taken = [];
   const willows = big(S.willows ?? 0, (x, z) => ({ x, z, k: 0.9 + rand() * 0.35, r: rand() * 6 })), mossy = big(S.mossy ?? 0, (x, z) => ({ x, z, k: 1.1 + rand() * 0.9, r: rand() * 6 }));
   const poplars = Array.from({ length: S.poplars ?? 0 }, (_, i) => ({ x: X0 + 10 + (i + rand() * 0.6) * (X1 - X0 - 20) / S.poplars, z: 69 + rand() * 12, k: 0.9 + rand() * 0.5, r: rand() * 6 }));
-  for (let n = 0; n < 6000 && hills.length < S.trees; n++) { const a = rand() * Math.PI * 2, o = 8 + rand() ** 1.3 * 50, s = Math.sin(a), c = Math.cos(a), r = Math.min(94 / Math.abs(s), 89 / Math.abs(c)) + o, x = s * r, z = 6 + c * r, y = hillAt(id, x, z); if (y > 0.8) hills.push({ x, y, z, k: 1.3 + rand() * 1.1, pine: rand() < S.pine, r: rand() * 6 }); }
+  // y 는 둘레에서 가장 낮은 땅: 비탈에서도 밑동이 뜨지 않는다. 벼랑처럼 가파른 곳은 비운다
+  for (let n = 0; n < 6000 && hills.length < S.trees; n++) { const a = rand() * Math.PI * 2, o = 8 + rand() ** 1.3 * 50, s = Math.sin(a), c = Math.cos(a), r = Math.min(94 / Math.abs(s), 89 / Math.abs(c)) + o, x = s * r, z = 6 + c * r, k = 1.05 + rand() * 0.95, y0 = hillAt(id, x, z), y = Math.min(y0, ...[[k, 0], [-k, 0], [0, k], [0, -k]].map(([u, v]) => hillAt(id, x + u, z + v))); if (y0 > 0.8 && y0 - y < 1.8 * k) hills.push({ x, y, z, k, pine: rand() < S.pine, r: rand() * 6 }); }
   return { bushes, pebbles, reeds, south, hills, willows, mossy, poplars, crags: S.crags };
 }
 export const blockers = (at) => [...at.willows.map((o) => ({ x: o.x, z: o.z, r: 0.45 * o.k })), ...at.mossy.map((o) => ({ x: o.x, z: o.z, r: 0.9 * o.k }))];      // 부딪히는 것 { x, z, r }
