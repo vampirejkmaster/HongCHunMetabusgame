@@ -20,10 +20,16 @@ export function floatAt(v, t) {
   return { y: rest - 0.09 * peck, tilt: 0.12 * peck, x: 0, power: 0.3 + 0.35 * peck };
 }
 
+// 강(중류)의 루어 창: 물 위 0 ~ 바닥 1 을 창의 높이로. 바닥은 늘 창 아래에 있고, 눈금의 숫자가 그 자리 수심에 맞춰 바뀐다
+export const SURFACE = 0.92, LURE_LOW = FLOOR_Y + 0.13;
+export const lureY = (k) => SURFACE - 0.04 + (LURE_LOW - SURFACE + 0.04) * Math.min(1, Math.max(0, k));
+// 옆으로 끝없이 이어지는 바닥 두 장(하나는 거울에 비친 모양)의 자리. s: 지나온 길
+export const TILE = 8;
+export const tilesAt = (s) => [0, TILE].map((o) => ((((o - s + TILE) % (2 * TILE)) + 2 * TILE) % (2 * TILE)) - TILE);
 export const newHunter = () => ({ x: 1.9, y: 0.2, yaw: Math.PI, pitch: 0, wag: 0, hook: { x: 0, y: 0 }, float: FLOAT_Y, fx: 0, tilt: 0 });
 // 매 장면. v: fishing.view(), t: 흐른 시간. h.hook: 바늘 자리, h.float·h.fx·h.tilt: 찌, h.wag: 꼬리 치는 박자
 export function stepHunter(h, v, dt, t) {
-  const by = depthY(v.depth), hy = by - HOOK, hook = h.hook; let beat = 7, sway = 0;
+  const by = depthY(v.depth), hy = v.hookY ?? by - HOOK, hook = h.hook; let beat = 7, sway = 0;
   hook.x = 0; hook.y = hy;
   const f = floatAt(v, t); h.float = FLOAT_Y + 0.7 * f.y; h.fx = near(h.fx, 0.11 * f.x, dt * 9); h.tilt = near(h.tilt, f.tilt, dt * 9);
   if (v.state === 'fight') {
