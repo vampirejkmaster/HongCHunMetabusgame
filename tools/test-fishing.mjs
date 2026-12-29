@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt, closeIn, isTrembling, DRAG_STOP, lungeAt } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -107,4 +107,7 @@ for (const s of [0, 0.5, 1]) {
   let top = 0; for (let t = 0; t < 1; t += 0.01) { const p = punchAt(t, s); assert(p >= 0 && p < 0.07); top = Math.max(top, p); if (t > 0.6) assert(p === 0 && kickAt(t, s) === 0); }
   assert(top > 0.03);
 }
-assert(punchAt(0.05, 1) > punchAt(0.05, 0));
+assert(punchAt(0.05, 1) > punchAt(0.05, 0)); assert(punchAt(-0.1, 1) === 0);
+// 릴링과 드랙: 팽팽할수록 다가가되 4%까지. 힘센 고기만 차고 나가기 직전에 떨린다
+assert(closeIn(0.2) === 0 && closeIn(0.6) > 0 && closeIn(1) <= 0.04); assert(lungeAt(DRAG_STOP / 2) === 0 && lungeAt(DRAG_STOP) === 1 && lungeAt(1) === 0);
+for (const s of [0.1, 0.8]) { const f = createFight(s, () => 0.5, true); let shook = 0, burst = 0; for (let i = 0; i < 600 && f.status === 'fight'; i++) { const before = isTrembling(f), was = isSurging(f); stepFight(f, 1 / 60, false); if (before) shook++; if (!was && isSurging(f)) { burst++; if (s > 0.3) assert(before, '떨림이 먼저 온다'); } } assert(burst > 0 && (s > 0.3 ? shook > 0 : shook === 0)); }

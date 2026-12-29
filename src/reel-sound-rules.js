@@ -29,5 +29,11 @@ export function hitWave(sr, rand) { const air = level(hiss(sr, 0.4, rand, 5, 0.0
 export const tightBeep = (sr) => level(tones(sr, 0.14, [[1480, 1, 0.03], [2960, 0.3, 0.02]], 0.004));
 export const looseBeep = (sr) => level(tones(sr, 0.2, [[520, 1, 0.045], [1040, 0.4, 0.03]], 0.006));
 export const BEEP_GAP = 0.32;
+// 잡았다: 도·미·솔·도 로 올라가는 짧은 종소리
+export function winWave(sr) {
+  const d = new Float32Array(Math.round(sr * 0.75));
+  [523, 659, 784, 1047].forEach((hz, n) => { const at = Math.round(sr * 0.08 * n); tones(sr, 0.5, [[hz, 1, 0.13], [hz * 2, 0.35, 0.08], [hz * 3, 0.12, 0.04]], 0.004).forEach((v, i) => { if (at + i < d.length) d[at + i] += v; }); });
+  return level(d);
+}
 // 줄이 끊어지는 '탁'
 export const snapWave = (sr, rand) => { const air = hiss(sr, 0.18, rand, 1.4, 0.012, 0.0005); return level(tones(sr, 0.18, [[1250, 0.8, 0.02], [2600, 0.6, 0.012], [410, 0.5, 0.04]], 0.0005).map((v, i) => v + air[i])); };

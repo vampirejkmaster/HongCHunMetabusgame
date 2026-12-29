@@ -53,8 +53,8 @@ import { createUnderwater } from './underwater.js';
 import { loadFish, startFishShow } from './fish-show.js';
 import { createSogariDens } from './sogari-den.js';
 import { zoneText } from './sogari-den-rules.js';
-import { covers, inFront } from './fishing-rules.js';
-import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver } from './fish-show-rules.js';
+import { covers, inFront, punchAt } from './fishing-rules.js';
+import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver, showPace } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
 import { createGear, GEAR } from './fish-gear.js';
@@ -270,6 +270,7 @@ function placeCamera(instant) {
   camera.position.set(x, y, z);
   camera.lookAt(camLook);
   if (jolt > 0) { const n = performance.now() / 1000, j = jolt * jolt * 0.32; camera.translateX(Math.sin(n * 71) * j); camera.translateY(Math.sin(n * 89 + 1) * j); camera.translateZ(-1.6 * j); }
+  if (!calm && fishing.lunge) camera.position.lerp(fishing.end, 0.05 * fishing.lunge);      // 드랙이 터지면 고기 쪽으로 쏠린다
   gazeCamera();
 }
 // 9경의 특별한 화면: 사람 뒤에서 보던 화면이 다른 눈으로 옮겨간다 (살둔계곡 평상에서 하늘 보기, 용소계곡 협곡 올려다보기, 가령폭포)
@@ -1253,8 +1254,8 @@ function landFish(r) {
   if (!r.gold) { farm.giveItem(r.id, r.grade, 1); saveAll(); }      // 잡자마자 창고에 넣는다. 카드가 뜬 채 나가도 사라지지 않게
   if (sitting) player.sit(false);      // 얼음 구멍 앞에서는 잠깐 일어나 들어 보이고, 끝나면 다시 앉는다
   player.fish('catch'); const show = startFishShow(player, r, strengthOf(r.id, r.cm));
-  if (!show) { if (sitting) player.sit(true); showCatch(r); return; }
-  catchShow = { r, show, t: 0, back: facing, area, skip: false, photo: null }; facing = camYaw + Math.PI; cancelTarget(); keys.clear(); setSheet(null); catchSkip.classList.remove('hidden');
+  show?.update(0); if (!show) { if (sitting) player.sit(true); showCatch(r); return; }
+  catchShow = { r, show, t: 0, real: 0, back: facing, area, skip: false, photo: null }; facing = camYaw + Math.PI; cancelTarget(); keys.clear(); setSheet(null); catchSkip.classList.remove('hidden');
 }
 const skipCatch = () => { if (catchShow) catchShow.skip ||= catchShow.t >= SKIP_AFTER; };
 catchSkip.addEventListener('click', skipCatch);
@@ -1262,7 +1263,7 @@ function snapCatch() {      // 방금 그린 게임 화면에서 가운데를 �
   const v = renderer.domElement, c = document.createElement('canvas'); c.width = 480; c.height = 600;
   const h = Math.min(v.height, v.width * c.height / c.width), w = h * c.width / c.height; c.getContext('2d').drawImage(v, (v.width - w) / 2, (v.height - h) / 2, w, h, 0, 0, c.width, c.height); return c;
 }
-function updateCatchShow(dt) { if (catchShow) { catchShow.t += dt; catchShow.show.update(catchShow.t); } }
+function updateCatchShow(dt, slow) { if (catchShow) { catchShow.real += dt; catchShow.t += slow; catchShow.show.update(catchShow.t); } }
 function endCatchShow() {      // 화면을 그린 바로 뒤에 부른다
   const s = catchShow; if (!s) return; const over = showOver(s.t, s.skip) || s.area !== area; if (!s.photo && (over || s.t >= PHOTO_AT)) s.photo = snapCatch();
   if (over) { catchShow = null; s.show.end(); if (sitting) { player.sit(true); facing = player.root.rotation.y = s.back; } catchSkip.classList.add('hidden'); showCatch({ ...s.r, photo: s.photo }); }
@@ -1920,14 +1921,14 @@ function frame() {
   houseLook(isNightNow(), seasonscape.cover, dt);
   mp.update(dt);
   updateElderGate(dt);
-  const held = fishing.frozen ? 0 : dt;      // 히트스톱: 사람과 물속 창도 낚싯줄과 함께 멈춘다
+  const slow = dt * (catchShow ? showPace(catchShow.real, calm) : 1), held = fishing.frozen ? 0 : slow;      // 히트스톱: 사람과 물속 창도 낚싯줄과 함께 멈춘다. 잡은 순간에는 느리게 흐른다
   if (playing) {
     updatePlayer(held);
     updateArrival(dt);
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
     updateNine(dt);
-    updateCatchShow(dt); placeCamera(false);
+    updateCatchShow(dt, slow); placeCamera(false);
     marker.rotation.z += dt * 2;
     if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list());
   } else {
@@ -1938,7 +1939,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch; shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게

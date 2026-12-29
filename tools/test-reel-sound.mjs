@@ -1,11 +1,11 @@
 // node tools/test-reel-sound.mjs : 드랙음이 잰 특징(빠르기·길이·높이)에 맞는지, 줄 풀림이 제자리로 돌아오는지
 import assert from 'node:assert/strict';
-import { dragClick, dragGap, dragPower, reelTick, splashWave, hitWave, snapWave, tightBeep, looseBeep } from '../src/reel-sound-rules.js';
+import { dragClick, dragGap, dragPower, reelTick, splashWave, hitWave, snapWave, winWave, tightBeep, looseBeep } from '../src/reel-sound-rules.js';
 import { stepRun, kickSec, RUN_MAX } from '../src/fishing-rules.js';
 import { random } from '../src/tree-rules.js';
 
 const sr = 48000, r = random(3), c = dragClick(sr, r), peak = (d) => d.reduce((a, v) => Math.max(a, Math.abs(v)), 0), part = (d, a, b) => peak(d.slice(sr * a, sr * b));
-for (const [n, d] of Object.entries({ c, tick: reelTick(sr, r), splash: splashWave(sr, r), hit: hitWave(sr, r), snap: snapWave(sr, r), tight: tightBeep(sr), loose: looseBeep(sr) })) assert.ok(d.every(Number.isFinite) && peak(d) > 0.85 && peak(d) <= 0.91 && part(d, d.length / sr - 0.002, 1) < 0.06, `${n}: 크기가 맞고 끝이 뚝 끊기지 않는다`);
+for (const [n, d] of Object.entries({ c, tick: reelTick(sr, r), splash: splashWave(sr, r), hit: hitWave(sr, r), snap: snapWave(sr, r), win: winWave(sr), tight: tightBeep(sr), loose: looseBeep(sr) })) assert.ok(d.every(Number.isFinite) && peak(d) > 0.85 && peak(d) <= 0.91 && part(d, d.length / sr - 0.002, 1) < 0.06, `${n}: 크기가 맞고 끝이 뚝 끊기지 않는다`);
 assert.ok(part(c, 0, 0.003) > 0.85 && part(c, 0.009, 0.03) < 0.15, '딸깍은 빨리 솟고 빨리 사라진다');
 const at = (d, hz) => { let a = 0, b = 0; d.forEach((v, i) => { a += v * Math.cos(2 * Math.PI * hz * i / sr); b += v * Math.sin(2 * Math.PI * hz * i / sr); }); return Math.hypot(a, b); };
 const many = (hz) => Array.from({ length: 30 }, () => at(dragClick(sr, r), hz)).reduce((a, v) => a + v, 0);
