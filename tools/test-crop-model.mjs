@@ -29,9 +29,12 @@ function fits(id, g) {
     assert(GAP + x < FIELD.w / 2 && Math.max(...RIDGES) + z < FIELD.d / 2 + 0.15, `${id}_${i} 이(가) 밭을 벗어난다: 옆 ${(GAP + x).toFixed(2)}, 앞뒤 ${(Math.max(...RIDGES) + z).toFixed(2)}`); assert(x * 2 < GAP, `${id}_${i} 옆 포기와 겹친다`);
   });
 }
+assert.deepEqual(Object.keys(CROP_FILES), Object.keys(R.CROPS), '모든 작물에 모형이 있다');
 for (const [id, file] of Object.entries(CROP_FILES)) {
-  assert(R.CROPS[id]); const { size, g, tris } = read(file); assert(size <= 150000, `${file} ${size}`); assert.equal(g.materials.length, 1); fits(id, g);
+  const { size, g, tris } = read(file); assert(size <= 150000, `${file} ${size}`); assert.equal(g.materials.length, 1); fits(id, g);
   for (let i = 0; i < 5; i++) { const n = tris(`${id}_${i}`); assert(n > 0 && n <= 600, `${id}_${i} 세모 ${n}`); const o = g.nodes.find((q) => q.name === `${id}_${i}`); assert(!o.translation && !o.rotation && !o.scale, '여러 포기를 한 번에 그릴 때 마디의 자리는 쓰이지 않는다'); }
+  for (const i of [2, 3, 4]) { const top = (n) => g.accessors[g.meshes[g.nodes.find((o) => o.name === n).mesh].primitives[0].attributes.POSITION].max[1], full = `${id}_${i}`, low = `${full}_low`; assert(tris(low) <= 190 && tris(low) < tris(full) * 0.5, `${low} 세모 ${tris(low)} / ${tris(full)}`); assert(Math.abs(top(low) / top(full) - 1) < 0.15, `${low} 의 키가 다르다: 그림자가 어긋난다`); }
+  if (id !== 'corn') assert(tris(`${id}_4`) + tris(`${id}_4_low`) < 592 + 140 && tris(`${id}_4_low`) < 140, `${id}: 모습과 그림자를 합쳐 옥수수보다 가볍다`); assert(tris(`${id}_pick`) <= 260);
 }
 const s = read(SPRINKLER_FILE); assert(s.size <= 60000 && s.tris('base') + s.tris('head') <= 800);
 
