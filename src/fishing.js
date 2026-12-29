@@ -8,7 +8,7 @@ import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures, setLureColor } from './lure.js';
 import { colorName } from './lure-colors.js';
-import { JERK, SNAG, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
+import { JERK, SNAG, SHALLOW, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
 import { LURED, luredStage, luredAt } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide, DIG } from './fishing-rules.js';
 
@@ -344,7 +344,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (river) {
         const dm = Math.round(dist), low = dive?.down && dist >= SNAG.near ? (dive.stony ? 2 : 1) : 0, warn = low === 2 && dive.rest > 1, who = hunt?.lured ?? near, look = !warn && who ? who.stage : -1, key = look >= 0 ? (hunt.lured ? -10 : -20) - look : dm + low * 1000;
         if (key !== lastDist) { lastDist = key; if (look >= 0) setMsg((hunt.lured ? SAY : LOOK)[look], look === 2 ? 'hot' : ''); else if (low) setMsg(low === 2 ? '⚠️ 돌바닥! 저킹을 누르세요' : `모래 바닥에 닿았어요 · 루어 ${dm}m`, low === 2 ? 'hot' : ''); else setMsg(lure ? `루어 ${dm}m · ${getWhere()}` : `찌 ${dm}m · 스테이 또는 릴링`); }
-        if (cast.pulled && dist < 1.8 && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
+        const bed = dive ? getBed(tx, tz) : 1, ashore = bed <= SHALLOW && bed < getBed(x0, z0);      // 건너편 얕은 물가에서 깊은 쪽으로 당길 때는 끝내지 않는다
+        if (cast.pulled && (dist < 1.8 || ashore) && castPhase(cast) === 'wait' && !(hunt?.left > 0)) { reset(); toast('🪢 입질이 없었어요. 다시 캐스팅해 보세요', 2200); return; }
       }
       const ph = castPhase(cast);
       if (ph === 'bite') {

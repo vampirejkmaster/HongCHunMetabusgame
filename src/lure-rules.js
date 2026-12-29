@@ -8,6 +8,7 @@ export const JERK = { up: 0.4, least: 0.03, top: 0.45, sec: 0.28, pull: 0.6, gap
 // rest 는 돌바닥에 던져 입질까지 그냥 두면 열 번에 세 번(30%) 걸리게 맞춘 값이다. 입질이 늦은 밤과 천천히 가라앉는 미노우는 바닥에 놓이는 시간이 달라 따로 맞췄다. near: 농부 앞에서는 줄이 서서 안 걸린다(m). free: 빠져나올 확률, sec: 걸려 있는 시간
 export const SNAG = { grace: 2, rest: { minnow: [0.0612, 0.0214], jighead: [0.0516, 0.0198] }, drag: 0.1, near: 4, free: 0.3, sec: 1.2 };
 
+export const SHALLOW = 0.05;      // 당긴 루어가 수심이 이보다 얕은 곳으로 끌려오면 낚시가 끝난다(m). 물속 창에서 고기가 수면에 떠 보이는 깊이
 export const newDive = () => ({ d: 0, bed: 1, down: false, rest: 0, hop: 0, up: 0, touches: 0, moved: 0 });
 // 저킹 한 번. 바닥에서 가장 크게 뜨고 위로 갈수록 적게 떠서, 거듭해도 수면까지 오르지 않는다
 export const hopOf = (d, bed) => Math.max(JERK.least, Math.min(0.3 * bed, d - 0.35 * bed, JERK.least + (JERK.up - JERK.least) * Math.min(1, Math.max(0, (d / Math.max(bed, 0.01) - JERK.top) / 0.3))));
