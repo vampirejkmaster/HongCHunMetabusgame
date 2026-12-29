@@ -90,6 +90,18 @@ export function fleeAt(from, to, u, midOf, halfOf) {
   const e = 1 - (1 - u) ** 1.6, side = (p) => (p.z - midOf(p.x)) / halfOf(p.x), x = from.x + (to.x - from.x) * e;
   return { x, z: midOf(x) + (side(from) + (side(to) - side(from)) * e) * halfOf(x) };
 }
+// 저킹에 이끌린 쏘가리(중류): 접근 0 → 관찰 1 → 호기심 2 → (덮치기). reach: 알아채는 거리(m), bored: 저킹이 없으면 이만큼 뒤 흥미를 잃는다(초), visit: 물지 않을 쏘가리가 머무는 시간, least: 입질까지 이보다 짧으면 바로 덮친다, clear: 다른 고기가 물 때 쏘가리는 이만큼 앞서 돌아간다, notice: 가라앉는 루어를 이번에 물 고기가 알아채는 때(입질 전 초)
+export const LURED = { reach: 9, bored: 6, visit: 6.5, least: 1.5, clear: 2.5, notice: 4, gap: [2.4, 1.9, 0.9], speed: 3.5 };
+// 단계는 입질까지 남은 시간에 맞춰 나눌 뿐, 입질 시각은 바꾸지 않는다. now: 지금 단계, gone: 이끌린 뒤 흐른 초, left: 덮치거나 돌아가기까지 남은 초. 한 번에 한 단계씩만 오른다
+export function luredStage(now, gone, left) {
+  const all = gone + left, want = left <= Math.min(3, 0.35 * all) ? 2 : gone >= Math.min(1.8, 0.3 * all) ? 1 : 0;
+  return Math.min(now + 1, Math.max(now, want));
+}
+// 루어 둘레에서 있을 자리. a: 다가온 쪽, t: 흐른 초. 호기심 때는 앞으로 톡톡 다가선다
+export function luredAt(stage, a, t) {
+  const r = LURED.gap[stage] - (stage === 2 ? 0.45 * Math.max(0, Math.sin(t * 4)) : 0), b = a + (stage === 1 ? 0.7 * Math.sin(t * 0.9) : 0);
+  return { x: Math.cos(b) * r, z: Math.sin(b) * r };
+}
 export const LEAP_SEC = 0.6;
 export const leapAt = (t) => (t > 0 && t < LEAP_SEC ? Math.sin(Math.PI * t / LEAP_SEC) : 0);      // 물 위로 솟은 정도 0~1
 export const followAt = (t) => (t > 0 && t < 2 ? 0.8 * Math.sin(Math.PI * t / 2) ** 2 : 0);       // 물지 않을 때: 따라오다 돌아간다

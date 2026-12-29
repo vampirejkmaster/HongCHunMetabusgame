@@ -1,7 +1,7 @@
 // 🪨 강에서 헤엄치는 3D 쏘가리. 계절과 시각에 맞는 자리에 있다가 루어가 지나가면 따라오거나 튀어나와 문다. 계산은 sogari-den-rules.js, 언제 무는지는 fishing.js
 import * as THREE from 'three';
 import { loadFish, fishModel } from './fish-show.js';
-import { swimAt, nearest, placesNow, phaseOf, paceAt, passOf, COUNT, REACH_OUT, LEAP_SEC, AWAY_SEC, leapAt, followAt, strikeSec, hears, litBy, BEAM, WARY, refugeOf, FLEE, fleeAt } from './sogari-den-rules.js';
+import { swimAt, nearest, placesNow, phaseOf, paceAt, passOf, COUNT, REACH_OUT, LEAP_SEC, AWAY_SEC, leapAt, followAt, strikeSec, hears, litBy, BEAM, WARY, refugeOf, FLEE, fleeAt, LURED, luredAt } from './sogari-den-rules.js';
 import { REACH, midOf, halfOf } from './fish-river-rules.js';
 
 const LEN = 1.7, MAX = Math.max(...Object.values(COUNT));      // 실제보다 크게 그려 휴대폰에서도 보인다
@@ -44,9 +44,14 @@ export function createSogariDens(scene, { getRiver, getNow, origin, onFlee }) {
     follow(i) { if (fish[i].mode === 'loop') set(fish[i], 'follow'); },
     // 덮치러 올 만큼 가까운 쏘가리와 걸리는 시간. 없으면 null
     hunter(x, z) { sync(); const n = nearest(here(), x - origin.cx, z - origin.cz); return mesh && n && n.dist < REACH_OUT ? { i: n.i, sec: strikeSec(n.dist) } : null; },
-    strike(i, sec) { set(fish[i], 'strike', { sec }); },
+    strike(i, sec) { const f = fish[i]; set(f, 'strike', { sec, from: f.mode === 'lured' ? { x: f.x, z: f.z } : null }); },      // 이끌려 온 쏘가리는 있던 곳에서 덮친다
+    // 저킹에 이끌릴 쏘가리를 부른다. 없으면 -1. 자리(spot)는 그대로라 덮치는 셈은 달라지지 않는다
+    lure(x, z) { sync(); const n = nearest(here(), x - origin.cx, z - origin.cz), f = n && fish[n.i]; if (!mesh || !f || n.dist > LURED.reach || f.mode !== 'loop' || f.x === undefined) return -1; set(f, 'lured', { stage: 0, side: Math.atan2(f.z - z + origin.cz, f.x - x + origin.cx) }); return n.i; },
+    // 이끌린 쏘가리의 단계를 알린다. 놀라 달아났으면 false
+    stage(i, n) { if (fish[i]?.mode !== 'lured') return false; fish[i].stage = n; return true; },
+    leave(i) { if (fish[i]?.mode === 'lured') goHome(fish[i]); },
     // 낚시가 끝났다: 잡혔으면 자리가 비고, 아니면 돌아간다
-    end(won) { for (const f of fish) { if (won && f.mode === 'strike') set(f, 'loop', { away: clock + AWAY_SEC, size: 0 }); else if ((f.mode === 'strike' || f.mode === 'follow') && f.x !== undefined) goHome(f); } },
+    end(won) { for (const f of fish) { if (won && f.mode === 'strike') set(f, 'loop', { away: clock + AWAY_SEC, size: 0 }); else if ((f.mode === 'strike' || f.mode === 'follow' || f.mode === 'lured') && f.x !== undefined) goHome(f); } },
     // who: 내 농부 { x, z, wet: 물속인가, moving: 걷는 중인가, yaw, lamp: 랜턴이 켜졌나 }
     update(dt, on, lure, who) {
       if (mesh) mesh.visible = on; if (!on) return;
@@ -60,12 +65,16 @@ export function createSogariDens(scene, { getRiver, getNow, origin, onFlee }) {
         if (f.mode === 'flee') {
           const u = Math.min(1, f.t / f.sec), R = REACH[reach], go = (v) => fleeAt(f.from, f.spot, v, (q) => midOf(R, q), (q) => halfOf(R, q)), a = go(u), b = go(Math.max(0, u - 0.02));
           x = a.x; z = a.z; dx = u > 0 ? a.x - b.x : f.spot.x - x; dz = a.z - b.z; up = f.fled ? 0.25 * leapAt(f.t) : 0; if (u === 1) goHome(Object.assign(f, { x, z }));
-        } else if (f.mode === 'strike') { const u = Math.min(1, f.t / f.sec); k = u * u; up = leapAt(f.t - f.sec * 0.8); }
+        } else if (f.mode === 'strike') { const u = Math.min(1, f.t / f.sec); k = u * u; up = leapAt(f.t - f.sec * 0.8); if (f.from) { x = f.from.x; z = f.from.z; } }
+        else if (f.mode === 'lured' && lure) {
+          const R = REACH[reach], a = luredAt(f.stage, f.side, f.t), gx = lx + a.x, edge = halfOf(R, gx) - 1, mid = midOf(R, gx), gz = Math.min(mid + edge, Math.max(mid - edge, lz + a.z)), far = Math.hypot(gx - f.x, gz - f.z), go = Math.min(1, LURED.speed * dt / (far || 1), 5 * dt);
+          x = f.x + (gx - f.x) * go; z = f.z + (gz - f.z) * go; dx = lx - x; dz = lz - z;      // 늘 루어를 본다
+        }
         else if (f.mode === 'follow') { k = lure ? followAt(f.t) : 0; if (f.t > 2) f.mode = 'loop'; }
         if (f.mode === 'home') { const far = Math.hypot(home.x - f.from.x, home.z - f.from.z), u = Math.min(1, f.t / Math.max(1.4, far / 4)), b = 1 - u * u * (3 - 2 * u); if (b > 0.05 && far > 0.5) { dx = home.x - f.from.x; dz = home.z - f.from.z; } x += (f.from.x - x) * b; z += (f.from.z - z) * b; if (u === 1) f.mode = 'loop'; }
         else if (k > 0) { x += (lx - x) * k; z += (lz - z) * k; if (Math.hypot(lx - x, lz - z) > 0.15) { dx = lx - x; dz = lz - z; } else { dx = Math.cos(f.yaw); dz = -Math.sin(f.yaw); } }
         f.x = x; f.z = z;
-        if (me && (f.mode === 'loop' || f.mode === 'follow') && !f.none && f.away <= clock) {
+        if (me && (f.mode === 'loop' || f.mode === 'follow' || f.mode === 'lured') && !f.none && f.away <= clock) {
           f.lit = who.lamp && litBy(me, x, z) ? f.lit + dt : 0;
           if (hears(Math.hypot(x - me.x, z - me.z), who.wet, who.moving)) flee(f, me, 'step'); else if (f.lit >= BEAM.sec) flee(f, me, 'light');
         }
