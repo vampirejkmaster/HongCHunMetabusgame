@@ -51,6 +51,7 @@
 | 3D 물고기와 잡아서 들어 보이는 장면 | `src/fish-show-rules.js`, `src/fish-show.js`, `assets/models/fish_*.glb` (만드는 순서는 `3d-mapping` 스킬) |
 | 강 낚시터의 강 모양·돌·나무 자리 / 그림 | `src/fish-river-rules.js` / `src/fish-river.js` |
 | 강 낚시터 둘레(산·벼랑·자갈밭·덤불·버드나무)의 자리 / 그림 | `src/river-scenery-rules.js` / `src/river-scenery.js` |
+| 내 농장 둘레(산·길·나무·울타리·헛간·연못)의 자리 / 그림 | `src/farm-scenery-rules.js` / `src/farm-scenery.js` (밭 자리·적재는 `src/myfarm.js`) |
 | 강의 물자리(소·상목·여울·하목)와 헤엄치는 쏘가리 | `src/sogari-den-rules.js`(계산), `src/sogari-den.js`(화면) |
 | 낚시 소리(드랙·감기·히트) 모양 / 내기 | `src/reel-sound-rules.js` / `src/reel-sound.js` |
 | 꽁꽁낚시 물속 창 몸짓 / 그리기 | `src/underwater-rules.js` / `src/underwater.js` |

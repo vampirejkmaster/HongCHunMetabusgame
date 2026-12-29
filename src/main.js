@@ -1561,7 +1561,7 @@ function travelMyFarm() {
   player.root.position.set(MF_SPAWN.x, 0, MF_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
   camDist = 18; camPitch = 0.75; viewIndex = 1;
-  armed.clear(); mp.setRoom(null); myfarm.setOwned(farm.owned);   // 개인 농장은 나 혼자 — 다른 사람(다른 면 포함)이 내 농장에 보이지 않게 방을 나간다
+  armed.clear(); mp.setRoom(null); myfarm.show(); myfarm.setOwned(farm.owned);   // 개인 농장은 나 혼자 — 다른 사람(다른 면 포함)이 내 농장에 보이지 않게 방을 나간다
   showPlace('🚜 내 개인 농장');
   document.getElementById('minimap-wrap').classList.add('hidden');
   playing = true; placeCamera(true);
@@ -1941,7 +1941,7 @@ function frame() {
   if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 3일 동안 심지 않은 밭이 처음 상태로 돌아갔어요 (돌·풀이 다시 나고 퇴비·멀칭도 사라져요)', 4600); }
   farm.update();
   if (area === 'duchon') estate.update();
-  if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); }
+  if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); myfarm.update(dt, camera.position, player.root.position); }
   updatePlotFocus();
   joyPad.style.display = playing && !NINE[area] && !document.body.classList.contains('sheet-open') ? '' : 'none';
   homes.setBoxes(farm.state.storage.boxes.length);

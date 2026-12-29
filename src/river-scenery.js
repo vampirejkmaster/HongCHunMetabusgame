@@ -11,19 +11,19 @@ import { REACH } from './fish-river-rules.js';
 import { SCENE, RINGS, ringRows, scenery } from './river-scenery-rules.js';
 
 // 땅과 이어지는 산. soil: 땅과 같은 재질(높은 품질), 없으면 간단한 색
-function hillsMesh(id, soil) {
-  const rows = ringRows(id, soil ? 200 : 120), w = rows[0].length, pos = [], col = [], uv = [], idx = [], turns = 150, grass = new THREE.Color(REACH[id].grass), wood = new THREE.Color('#4f7a4a'), top = new THREE.Color('#5f8a58'), c = new THREE.Color(), geo = new THREE.BufferGeometry();
+export function hillsMesh(rows, rings, green, soil, turns = 150) {
+  const w = rows[0].length, pos = [], col = [], uv = [], idx = [], grass = new THREE.Color(green), wood = new THREE.Color('#4f7a4a'), top = new THREE.Color('#5f8a58'), c = new THREE.Color(), geo = new THREE.BufferGeometry();
   rows.forEach((row, j) => row.forEach(([x, y, z], i) => {
-    pos.push(x, y, z); uv.push(i / (w - 1) * turns, (RINGS[j] + 0.9 * y) / 5); c.copy(grass).lerp(wood, Math.min(1, y / 7)).lerp(top, Math.min(1, Math.max(0, y - 12) / 20)).multiplyScalar(y > 0.5 ? 0.82 + 0.36 * noise(x * 0.12 + 50, y * 0.12, z * 0.12 + 50) : 1); col.push(c.r, c.g, c.b);
+    pos.push(x, y, z); uv.push(i / (w - 1) * turns, (rings[j] + 0.9 * y) / 5); c.copy(grass).lerp(wood, Math.min(1, y / 7)).lerp(top, Math.min(1, Math.max(0, y - 12) / 20)).multiplyScalar(y > 0.5 ? 0.82 + 0.36 * noise(x * 0.12 + 50, y * 0.12, z * 0.12 + 50) : 1); col.push(c.r, c.g, c.b);
     if (j && i) { const a = (j - 1) * w + i - 1, b = j * w + i - 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   }));
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
   return new THREE.Mesh(geo, soil ?? makeMat('#ffffff', { vertexColors: true }));
 }
 // 둥근 잎 덩이가 각져 보이지 않게 부드러운 빛을 준다
-const soft = (geo) => { const p = geo.attributes.position, n = []; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i).normalize(); n.push(v.x, v.y, v.z); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return geo; };
+export const soft = (geo) => { const p = geo.attributes.position, n = []; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i).normalize(); n.push(v.x, v.y, v.z); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return geo; };
 // 여러 모양을 한 벌로. parts: [모양, 밝기]
-function joined(parts) {
+export function joined(parts) {
   const out = { position: [], normal: [], uv: [], color: [] };
   for (const [src, light] of parts) { const s = src.index ? src.toNonIndexed() : src, n = s.attributes.position.count; for (const k of ['position', 'normal', 'uv']) out[k].push(...s.attributes[k].array); for (let i = 0; i < n; i++) out.color.push(...(s.attributes.color ? [0, 1, 2].map((q) => s.attributes.color.array[i * 3 + q] * light) : [light, light, light])); }
   const geo = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(out)) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, k === 'uv' ? 2 : 3)); return geo;
@@ -41,18 +41,22 @@ function willowTree() {
 }
 // 미루나무: 위로 길쭉하다
 const poplarTree = () => ({ wood: trunk(0.3, 3), leaf: joined([[soft(crownGeo(9, 2)).scale(1.15, 3.6, 1.15).translate(0, 5.4, 0), 1], [soft(crownGeo(2, 1)).scale(0.9, 2, 0.9).translate(0.35, 3.6, 0.2), 0.88]]) });
+export const leaves = (c, flat = true) => textured(makeMat(c, { vertexColors: true, flatShading: flat }), canopyTile);      // 잎이 모인 무늬
+// 산의 나무. cz: 가운데 z, parts: 몇 방향으로 나눠 담는지(짝수)
+export function forest(g, hills, K, cz = 6, parts = 4) {
+  const far = (geo, mat, list) => { if (list.length) g.add(instanced(geo, mat, list, false)); };
+  // 산의 나무는 네 방향으로 나눠 담는다: 등 뒤의 것은 그리지 않는다
+  const ring = (geo, mat, list) => { for (let q = 0; q < parts; q++) far(geo, mat, list.filter((o) => Math.floor((Math.atan2(o.x, o.z - cz) / Math.PI + 1) * parts / 2) % parts === q)); };
+  const pines = hills.filter((t) => t.pine), rounds = hills.filter((t) => !t.pine);
+  ring(pineGeo(K ? [[1.75, 2.3, 0.9], [1.4, 2.1, 2.3], [1.02, 1.9, 3.6], [0.62, 1.7, 4.8]] : [[1.75, 3.2, 1.2], [1.15, 3, 3.6]]), makeMat('#4c7d52', { vertexColors: true }), pines.map((t) => ({ x: t.x, y: t.y, z: t.z, s: [t.k, t.k, t.k], r: t.r })));
+  const lump = (t, n) => { const q = n ? 0.72 : 1, a = t.r; return { x: t.x + n * 1.5 * t.k * Math.sin(a), y: t.y + (0.9 - n * 0.3) * t.k, z: t.z + n * 1.5 * t.k * Math.cos(a), s: [2 * q * t.k, 2.2 * q * t.k, 2 * q * t.k] }; };
+  ring(K ? soft(crownGeo(3, 1)) : new THREE.IcosahedronGeometry(1, 0), K ? leaves('#7fae60', false) : makeMat('#6b9a52'), rounds.flatMap((t) => (K ? [lump(t, 0), lump(t, 1)] : [lump(t, 0)])));
+}
 // g: 담을 곳, K: 높은 품질의 재질(없으면 '낮음'), plant·woods: fish-river.js 의 나무 심기(카메라를 가리면 숨는다)
 export function buildScenery(g, id, K, plant) {
   if (!SCENE[id]) return;
   const at = scenery(id), S = SCENE[id], far = (geo, mat, list) => { if (list.length) g.add(instanced(geo, mat, list, false)); };
-  // 산의 나무는 네 방향으로 나눠 담는다: 등 뒤의 것은 그리지 않는다
-  const ring = (geo, mat, list) => { for (let q = 0; q < 4; q++) far(geo, mat, list.filter((o) => Math.floor((Math.atan2(o.x, o.z - 6) / Math.PI + 1) * 2) % 4 === q)); };
-  g.add(hillsMesh(id, K?.soil));
-  const pines = at.hills.filter((t) => t.pine), rounds = at.hills.filter((t) => !t.pine);
-  ring(pineGeo(K ? [[1.75, 2.3, 0.9], [1.4, 2.1, 2.3], [1.02, 1.9, 3.6], [0.62, 1.7, 4.8]] : [[1.75, 3.2, 1.2], [1.15, 3, 3.6]]), makeMat('#4c7d52', { vertexColors: true }), pines.map((t) => ({ x: t.x, y: t.y, z: t.z, s: [t.k, t.k, t.k], r: t.r })));
-  const leaves = (c, flat = true) => textured(makeMat(c, { vertexColors: true, flatShading: flat }), canopyTile);      // 잎이 모인 무늬
-  const lump = (t, n) => { const q = n ? 0.72 : 1, a = t.r; return { x: t.x + n * 1.5 * t.k * Math.sin(a), y: t.y + (0.9 - n * 0.3) * t.k, z: t.z + n * 1.5 * t.k * Math.cos(a), s: [2 * q * t.k, 2.2 * q * t.k, 2 * q * t.k] }; };
-  ring(K ? soft(crownGeo(3, 1)) : new THREE.IcosahedronGeometry(1, 0), K ? leaves('#7fae60', false) : makeMat('#6b9a52'), rounds.flatMap((t) => (K ? [lump(t, 0), lump(t, 1)] : [lump(t, 0)])));
+  g.add(hillsMesh(ringRows(id, K?.soil ? 200 : 120), RINGS, REACH[id].grass, K?.soil)); forest(g, at.hills, K);
   if (!K) return;
   far(boulder(3), K.rock, at.crags.map((o) => ({ x: o.x, y: o.s[1] * 0.3, z: o.z, s: o.s, r: o.r })));
   far(crownGeo(8, 1), leaves('#8fb868'), at.bushes.flatMap((o) => [[0, 0, 1], [0.9, 0.35, 0.72], [-0.6, 0.75, 0.6]].map(([dx, dz, q]) => ({ x: o.x + dx * o.k, y: 0.3 * o.k * q, z: o.z + dz * o.k, s: [o.k * q, o.k * q * 0.95, o.k * q] }))));      // 크고 작은 세 덩이가 한 무더기
