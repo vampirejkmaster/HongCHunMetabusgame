@@ -34,8 +34,8 @@ export function makeKit() {
   };
 }
 
-// 나무 심기: 한 그루씩 숨길 수 있게 원래 모습을 적어 둔다 (내 농장도 쓴다)
-const woods = (m, trees) => { m.userData.trees = trees; m.userData.full = m.instanceMatrix.array.slice(); m.frustumCulled = false; return m; };
+// 나무 심기: 한 그루씩 숨길 수 있게 원래 모습을 적어 두고, 숨기기 전에 범위를 재서 화면 밖이면 그리지 않게 한다 (내 농장도 쓴다)
+const woods = (m, trees) => { m.userData.trees = trees; m.userData.full = m.instanceMatrix.array.slice(); m.computeBoundingSphere(); return m; };
 export function plantTrees(g, bark, models, leaf, list, wide, high, sink) {
   const shared = (m) => { m.userData.shared = true; return m; };
   models.forEach((m, i) => { const mine = list.filter((_, n) => n % models.length === i), own = mine.map((t) => ({ x: t.x, y: -sink * t.k, z: t.z, s: [t.k * wide, t.k * high, t.k * wide], r: t.r })); if (own.length) g.add(woods(shared(instanced(m.wood, bark, own)), mine), woods(shared(instanced(m.leaf, leaf, own)), mine)); });
