@@ -7,7 +7,7 @@ import { floatAt } from './underwater-rules.js';
 import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures } from './lure.js';
-import { DIVE_SPOTS, JERK, SNAG, newDive, stepDive, snagChance, stayPace } from './lure-rules.js';
+import { DIVE_SPOTS, JERK, SNAG, newDive, stepDive, snagChance } from './lure-rules.js';
 import { LURED, luredStage } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from './fishing-rules.js';
 
@@ -298,11 +298,11 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (dive && !(fl && fl.u < 1)) {
         dive.moved += Math.hypot(tx - x0, tz - z0); dive.stony = isStony(tx, tz);
         if (stepDive(dive, dt, method, getBed(tx, tz), retrieving)) { thud = dive.stony ? 1 : 0.5; vibrate(dive.stony ? [18, 30, 18] : 20); reelSound?.thud(dive.stony ? 0.7 : 0.25); }
-        if (!getEasy() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz), getNight())) { snag(); return; }
+        if (!getEasy() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, method, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz), getNight())) { snag(); return; }
       }
       const night = getNight();
       const lure = method === 'minnow' || method === 'jighead';
-      const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : stayPace(night)) * (hunt?.sogari ? lair.caution(tx, tz) : 1) : (retrieving ? 0.5 : 1.3);
+      const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) * (hunt?.sogari ? lair.caution(tx, tz) : 1) : (retrieving ? 0.5 : 1.3);
       if (!(fl && fl.u < 1)) cast.t += dt * mult * (place.kind === 'ice' ? getBoost() : 1);
       if (hunt && !(fl && fl.u < 1)) {
         if (hunt.left > 0) { hunt.left = Math.max(0, hunt.left - dt); cast.t = hunt.left ? Math.min(cast.t, cast.biteAt - 0.001) : cast.biteAt; if (!hunt.left) ringT += 1; }      // 덮치는 중: 닿는 순간이 입질
