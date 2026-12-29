@@ -1,6 +1,6 @@
 // node tools/test-lure.mjs : 중류의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
 import assert from 'node:assert/strict';
-import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, stepDive, stonyAt, snagChance } from '../src/lure-rules.js';
+import { DIVE, JERK, SNAG, DIVE_SPOTS, stayPace, newDive, stepDive, stonyAt, snagChance } from '../src/lure-rules.js';
 import { layout, bedDepth, REACH, midOf, halfOf } from '../src/fish-river-rules.js';
 import { LURED, luredStage, luredAt } from '../src/sogari-den-rules.js';
 import { createGear, GEAR } from '../src/fish-gear.js';
@@ -26,19 +26,19 @@ assert.ok(snagChance(lying, dt, false, true, 9) > 0 && snagChance({ ...lying, re
 for (const c of [snagChance(lying, dt, false, false, 9), snagChance(lying, dt, false, true, SNAG.near - 0.1), snagChance({ ...lying, rest: SNAG.grace - 0.1 }, dt, false, true, 9), snagChance({ ...lying, down: false }, dt, true, true, 9)]) assert.equal(c, 0);
 { const over = (n) => 1 - (1 - snagChance(lying, 1 / n, false, true, 9)) ** n; assert.ok(Math.abs(over(60) - over(20)) < 1e-9, '화면 속도와 상관없다'); }
 // 얼마나 잃나: 그냥 두면 던질 때마다 3~8%, 저킹하거나 계속 감으면 0.5% 아래
-function lost(kind, style) {
-  const r = seeded(11), R = REACH.mid; let snag = 0; const N = 1200;
+function lost(kind, style, night) {
+  const r = seeded(11), R = REACH.mid; let snag = 0; const N = 800;
   for (let i = 0; i < N; i++) {
     const px = -55 + r() * 110, pz = midOf(R, px) + halfOf(R, px) + 1, a = (r() - 0.5) * 0.8, bite = 8 + r() * 12, v = newDive(); let gap = 6 + r() * 14, t = 0, c = 0, last = 0;
     while (c < bite && gap > 1.8) {
-      t += dt; const reel = style === 'reel'; if (style === 'jerk' && t - last > 1.5) { last = t; v.hop = JERK.sec; gap -= JERK.pull; } if (reel) gap -= 2.6 * dt; c += dt * (reel ? 0.6 : 1.35);
+      t += dt; const reel = style === 'reel'; if (style === 'jerk' && t - last > 1.5) { last = t; v.hop = JERK.sec; gap -= JERK.pull; } if (reel) gap -= 2.6 * dt; c += dt * (reel ? 0.6 + 0.9 * night : stayPace(night));
       const x = px + Math.sin(a) * gap, z = pz - Math.cos(a) * gap; stepDive(v, dt, kind, bedDepth('mid', x, z), reel);
-      if (r() < snagChance(v, dt, reel, stonyAt('mid', x, z, rocks), gap)) { snag++; break; }
+      if (r() < snagChance(v, dt, reel, stonyAt('mid', x, z, rocks), gap, night)) { snag++; break; }
     }
   }
   return snag / N * (1 - SNAG.free);
 }
-for (const kind of Object.keys(DIVE)) { const still = lost(kind, 'still'); assert.ok(still > 0.03 && still < 0.08, `${kind} ${still}`); assert.ok(lost(kind, 'jerk') < 0.005); assert.ok(lost(kind, 'reel') < 0.005); }
+for (const night of [0, 1]) for (const kind of Object.keys(DIVE)) { const still = lost(kind, 'still', night); console.log(`${night ? '밤' : '낮'} ${kind} 가만히 두면 ${(still * 100).toFixed(1)}% 잃음`); assert.ok(still > 0.03 && still < 0.08, `${kind} ${still}`); assert.ok(lost(kind, 'jerk', night) < 0.005); assert.ok(lost(kind, 'reel', night) < 0.005); }
 assert.equal(SNAG.free, 0.3);
 { const g = createGear({ points: 100 }); g.buy('minnow'); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); assert.equal(g.ready('river').ok, false); assert.ok(GEAR.minnow.price > 0); }
 // 물속 창: 루어는 물과 바닥 사이, 바닥 두 장은 창을 늘 덮는다. 고기는 루어를 문다

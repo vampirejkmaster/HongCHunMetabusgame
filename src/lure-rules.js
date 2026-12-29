@@ -20,8 +20,10 @@ export function stepDive(v, dt, kind, bed, reeling) {
 }
 // 그 자리 바닥이 돌이나 자갈인가. 아니면 모래. rocks: [{ x, z, k, wet }]
 export const stonyAt = (id, x, z, rocks) => riffleAt(id, x) > 0.5 || rocks.some((o) => o.wet && Math.hypot(o.x - x, o.z - z) < o.k + 0.8);
-// 이번 장면에 걸릴 확률. gap: 농부와 루어 사이(m)
-export function snagChance(v, dt, reeling, stony, gap) {
+// 이번 장면에 걸릴 확률. gap: 농부와 루어 사이(m), night: 0 낮 ~ 1 밤
+export const stayPace = (night) => 1.35 - 0.7 * night;                              // 가만히 둘 때 입질 시계의 빠르기
+export function snagChance(v, dt, reeling, stony, gap, night = 0) {
   if (!v.down || !stony || gap < SNAG.near) return 0;
-  return 1 - Math.exp(-((reeling ? SNAG.drag : v.rest > SNAG.grace ? SNAG.rest : 0) * dt));
+  // 밤에는 입질이 늦어 오래 놓아두므로, 그만큼 덜 걸리게 해 한 번 던져 잃는 비율을 낮과 맞춘다
+  return 1 - Math.exp(-((reeling ? SNAG.drag : v.rest > SNAG.grace ? SNAG.rest * stayPace(night) / stayPace(0) : 0) * dt));
 }
