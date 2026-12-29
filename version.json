@@ -1,5 +1,5 @@
 {
- "version": "18c604ea7f",
+ "version": "8e46b5b295",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -10,6 +10,7 @@
   "src/chulleong-roads-data.js",
   "src/chulleong.js",
   "src/coop-staff.js",
+  "src/crop-model.js",
   "src/elder-talk.js",
   "src/elders.js",
   "src/estate-rules.js",
@@ -115,6 +116,7 @@
   "src/sogari-den.js",
   "src/solids.js",
   "src/sound.js",
+  "src/sprinkler.js",
   "src/stall-pool.js",
   "src/sutasa-rules.js",
   "src/sutasa.js",
