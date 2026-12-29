@@ -1,5 +1,6 @@
 // 🧊 꽁꽁낚시 물속 장면의 계산: 미끼 깊이, 입질 단계, 찌와 고기의 몸짓. 게임 화면의 찌(fishing.js)도 같은 단계를 쓴다. THREE·화면을 쓰지 않는다 (시험: node tools/test-underwater.mjs)
 // 창 한가운데가 (0, 0), 보이는 넓이는 가로 2.1 × 세로 2.5. 고기의 자리는 입 끝이고 yaw 0 이면 오른쪽, π 면 왼쪽을 본다
+import { DIG } from './fishing-rules.js';
 export const WIDE = 2.1, TALL = 2.5, ICE_Y = 0.99, HOLE = 0.22, FLOOR_Y = -0.97, HOOK = 0.26, FLOAT_Y = 0.95;      // 얼음 밑면, 구멍 반폭, 바닥, 깊이 0 에서 바늘까지, 물에 뜬 찌
 export const depthY = (d) => 0.87 - (d / 100) * 1.56;
 export const lengthOf = (cm) => (cm ? 0.62 + cm / 100 : 0.95);
@@ -32,7 +33,14 @@ export function stepHunter(h, v, dt, t) {
   const by = depthY(v.depth), hy = v.hookY ?? by - HOOK, hook = h.hook; let beat = 7, sway = 0;
   hook.x = 0; hook.y = hy;
   const f = floatAt(v, t); h.float = FLOAT_Y + 0.7 * f.y; h.fx = near(h.fx, 0.11 * f.x, dt * 9); h.tilt = near(h.tilt, f.tilt, dt * 9);
-  if (v.state === 'fight') {
+  if (v.state === 'fight' && v.rock) {
+    // 돌틈으로 파고드는 고기: 왼쪽 바위틈을 보면 돌틈, 오른쪽 줄을 보면 낚시꾼 쪽. dig 는 fishing-rules.js 의 머리 방향
+    const away = Math.min(1, v.dig / DIG.start), deep = Math.max(0, (v.dig - DIG.start) / (1 - DIG.start)), wild = v.surge ? 1 : 0.35, low = FLOOR_Y + 0.24;
+    const x = 0.42 - 0.62 * away - 0.5 * deep + 0.04 * Math.sin(t * 5) * wild, up = hy + (SURFACE - 0.25 - hy) * Math.min(1, v.progress) * 0.8;
+    h.x = near(h.x, x, dt * 7); h.y = near(h.y, Math.max(low, up + (low - up) * (0.55 * away + 0.45 * deep)) + 0.03 * Math.sin(t * 9) * wild, dt * 7);
+    h.yaw = turn(h.yaw, 0.3 + (Math.PI - 0.5) * away, dt * 9); h.pitch = near(h.pitch, 0.4 - 0.75 * away, dt * 7);
+    hook.x = h.x; hook.y = h.y; beat = away > 0 ? 24 : 11; sway = 0.12 * Math.sin(t * 21) * (0.35 + 0.65 * away);
+  } else if (v.state === 'fight') {
     // 걸린 고기: 감을수록 구멍으로 끌려 올라오고, 차고 나갈 때는 머리를 돌려 아래로 달아난다
     const wild = v.surge ? 1 : 0.35, top = ICE_Y - 0.2, side = v.dir * (0.75 + 0.25 * Math.sin(t * (v.surge ? 5 : 2.2)));      // 쪽(dir)은 게임 화면의 찌와 같다
     const x = 0.42 * side * (0.4 + v.s) * wild, y = top + (hy - top) * (1 - Math.min(1, v.progress)) + 0.06 * Math.sin(t * 9) * wild;
