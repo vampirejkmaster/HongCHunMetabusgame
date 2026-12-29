@@ -511,14 +511,15 @@ function sitDown() {
   facing = 0; player.root.rotation.y = 0;                          // 의자는 +z 쪽을 보고 있다
   sitting = true; player.sit(true);
 }
-let seatHole = null;      // 꽁꽁축제: 내가 앉은 얼음구멍
+let seatHole = null, holeView = null;      // 꽁꽁축제: 내가 앉은 얼음구멍 · 앉기 전 화면
 function sitAtHole(h) {
   cancelTarget(); keys.clear(); fishing.reset();
   player.root.position.set(h.x, 0, h.z + 1.2);
   facing = Math.PI; player.root.rotation.y = Math.PI;              // NPC처럼 구멍을 바라보고 앉는다
   if (seatHole) seatHole.mine = false;
   seatHole = h; h.mine = true; sitting = true; player.sit(true); player.setTool?.('rod');
-  toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 찌가 내려가요', 3000);
+  holeView ??= { yaw: camYaw, pitch: camPitch, dist: camDist }; camYaw = facing + 0.6; camPitch = 0.62; camDist = 5.8;      // 구멍의 찌가 보이게 어깨너머로 다가간다
+  toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 미끼가 내려가요', 3000);
 }
 // 두촌치킨이나 꽁꽁축제 시장의 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다
 let tableView = null, tableShop = null;      // 앉기 전 화면 · 앉은 가게의 메뉴(두촌치킨이면 null)
@@ -539,7 +540,7 @@ function leaveTable() {
   shop.leave(); if (sheetName === 'chicken') setSheet(null);
   camYaw = tableView.yaw; camPitch = tableView.pitch; camDist = tableView.dist;
 }
-function standUp() { if (!sitting) return; sitting = false; player.sit(false); leaveTable(); if (seatHole) { seatHole.mine = false; seatHole = null; fishing.reset(); } }
+function standUp() { if (!sitting) return; sitting = false; player.sit(false); leaveTable(); if (seatHole) { seatHole.mine = false; seatHole = null; fishing.reset(); camYaw = holeView.yaw; camPitch = holeView.pitch; camDist = holeView.dist; holeView = null; } }
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
 let nearElders = false;   // 인사 구역 안에 있는 중
