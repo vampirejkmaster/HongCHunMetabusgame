@@ -1,5 +1,6 @@
 // 🎣 낚시 장비·미끼·기록과 꽁꽁축제 먹거리. THREE·DOM 을 쓰지 않는다. 값은 모두 임시.
 import { BAITS } from './fish-data.js';
+import { LURE_COLORS, lureColor, colorName } from './lure-colors.js';
 
 // cat: 매점 칸(river: 쏘가리/견지, ice: 꽁꽁축제 낚시용품). pack: 미끼는 묶음으로 팔아요
 export const GEAR = {
@@ -34,17 +35,29 @@ const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 
 const eun = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '은' : '는'; };
 export function createGear(wallet) {
   const owned = Object.fromEntries(Object.keys(GEAR).map((k) => [k, 0]));
+  const colors = {}, color = {};              // 루어를 색마다 센 것(합계는 늘 owned 와 같다)과 고른 색
+  for (const id in LURE_COLORS) { colors[id] = Object.fromEntries(LURE_COLORS[id].map((c) => [c.id, 0])); color[id] = lureColor(id); }
   const eaten = Object.fromEntries(FOODS.map((f) => [f.id, 0]));
   const records = {};                         // { 어종: { cm, at } }
   let method = 'minnow', bait = 'worm', wadersOn = false;
   const int = (x, max = 9999) => (Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0);
 
-  function buy(id) {
+  // 고른 색이 0개면 목록에서 그다음 가진 색으로 바꾼다. 다 없으면 그대로 둔다
+  function settle(id) {
+    const list = LURE_COLORS[id], at = list.findIndex((c) => c.id === color[id]);
+    color[id] = [...list.slice(at), ...list.slice(0, at)].find((c) => colors[id][c.id] > 0)?.id ?? color[id];
+  }
+  function pickColor(id, c) { if (!(colors[id]?.[c] > 0)) return false; color[id] = c; method = id; return true; }
+  function buy(id, want) {
     const g = GEAR[id];
     if (!g) return { ok: false, msg: '그런 물건은 없어요' };
     if (wallet.points < g.price) return { ok: false, msg: `포인트가 모자라요 (${g.price}P 필요)` };
     if ((g.method === 'kyunji' || g.method === 'ice' || g.once) && owned[id] > 0) return { ok: false, msg: `${g.name}${eun(g.name)} 이미 있어요` };
     wallet.points -= g.price; owned[id] += g.pack || 1;
+    if (colors[id]) {
+      const c = lureColor(id, want); colors[id][c]++; settle(id);
+      return { ok: true, msg: `${g.emoji} ${colorName(id, c)} ${g.name}${eul(g.name)} 샀어요 (-${g.price}P)${color[id] === c ? '' : ' · 🎒 장비에서 색을 바꿔 써요'}` };
+    }
     if (id === 'waders') { wadersOn = true; return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀고 바로 입었어요 (-${g.price}P) · 🥾 버튼으로 입고 벗어요` }; }
     return { ok: true, msg: `${g.emoji} ${g.name}${eul(g.name)} 샀어요 (-${g.price}P)` };
   }
@@ -76,18 +89,18 @@ export function createGear(wallet) {
     owned[pick]--; return pick;
   }
   // 줄이 끊겼을 때: 루어는 가끔 잃어버린다. 잃어버렸으면 true
-  function onSnap(m, rand = Math.random) {
-    if ((m === 'minnow' || m === 'jighead') && rand() < 0.15) { owned[m]--; return true; }
+  function onSnap(m, c, rand = Math.random) {
+    if (colors[m] && rand() < 0.15) { loseLure(m, c); return true; }
     return false;
   }
-  // 돌에 걸려 하나 잃는다
-  function loseLure(m) { owned[m] = Math.max(0, owned[m] - 1); }
+  // 하나 잃는다. c: 던질 때의 색(던진 뒤에 다른 색을 골랐을 수 있다)
+  function loseLure(m, c) { if (!(colors[m][c] > 0)) return; colors[m][c]--; owned[m]--; settle(m); }
   // 기록: 그 어종에서 가장 큰 것이면 새 기록
   function record(id, cm, at = Date.now()) {
     const old = records[id]?.cm ?? 0;
     return { isNew: cm > old, old, save() { if (cm > (records[id]?.cm ?? 0)) records[id] = { cm, at }; } };
   }
-  const snapshot = () => ({ owned: { ...owned }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait, wadersOn });
+  const snapshot = () => ({ owned: { ...owned }, colors: JSON.parse(JSON.stringify(colors)), color: { ...color }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait, wadersOn });
   // 웨이더 입기/벗기 (있어야 입을 수 있어요)
   function toggleWaders() {
     if (!(owned.waders > 0)) return { ok: false, on: false, msg: '웨이더가 없어요. 낚시터 매점에서 사 주세요' };
@@ -97,6 +110,11 @@ export function createGear(wallet) {
   function restore(s) {
     if (!s || typeof s !== 'object') return;
     for (const k of Object.keys(owned)) owned[k] = int(s.owned?.[k]);
+    for (const id in colors) {                // 색이 적히지 않은 것(옛 저장)은 첫 색으로 넣어 개수가 줄지 않게 한다
+      let left = owned[id];
+      for (const c in colors[id]) { colors[id][c] = Math.min(left, int(s.colors?.[id]?.[c])); left -= colors[id][c]; }
+      colors[id][lureColor(id)] += left; color[id] = lureColor(id, s.color?.[id]); settle(id);
+    }
     for (const k of Object.keys(eaten)) eaten[k] = int(s.eaten?.[k]);
     for (const [id, r] of Object.entries(s.records && typeof s.records === 'object' ? s.records : {}).slice(0, RECORD_MAX)) {
       if (/^[a-z]{2,16}$/.test(id) && Number.isFinite(r?.cm) && r.cm > 0 && r.cm < 300) records[id] = { cm: Math.round(r.cm * 10) / 10, at: Number.isFinite(r.at) ? r.at : 0 };
@@ -106,7 +124,7 @@ export function createGear(wallet) {
     wadersOn = s.wadersOn === true && owned.waders > 0;
   }
   return {
-    owned, eaten, records, buy, eat, ready, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
+    owned, colors, color, pickColor, eaten, records, buy, eat, ready, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
     toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },
