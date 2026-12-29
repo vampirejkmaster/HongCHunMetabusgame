@@ -1,5 +1,5 @@
 {
- "version": "ab1a901a22",
+ "version": "aa624f6cb9",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -56,6 +56,8 @@
   "src/items.js",
   "src/lights.js",
   "src/lots.js",
+  "src/lure-rules.js",
+  "src/lure.js",
   "src/main.js",
   "src/market-dress-rules.js",
   "src/market-dress.js",
