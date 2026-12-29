@@ -494,6 +494,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .fish-focus #fish-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
 .fish-focus .toast { bottom: max(12px, env(safe-area-inset-bottom)); }      /* 메뉴가 비운 자리. 버튼과 깊이 막대 아래 */
 .fish-focus #fish-release { top: calc(max(10px, env(safe-area-inset-top)) + 138px); }
+@media (max-height: 480px) { .fish-focus #fish-release { top: max(10px, env(safe-area-inset-top)); right: 64px; } }      /* 눕히면 깊이 막대와 거두기 버튼을 피해 소리 버튼 옆으로 */
 
 #fish-btn svg { display: block; }
 #fish-btn.reeling .reel-handle { transform-box: view-box; transform-origin: 38px 36px; animation: reelspin .45s linear infinite; }
