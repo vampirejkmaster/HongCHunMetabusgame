@@ -7,6 +7,8 @@ import { makeMat, instanced } from './gfx.js';
 import { riffleAt, poolAt, ZONE } from './sogari-den-rules.js';
 import { REACH, X0, X1, midOf, halfOf, edgeOf, layout, riverGrid, bedDepth, CHEST, solidsIn } from './fish-river-rules.js';
 import { stonyAt } from './lure-rules.js';
+import { SCENE, EDGE, farMid, barAt, extendGrid } from './river-scenery-rules.js';
+import { buildScenery } from './river-scenery.js';
 import { waterAmount, flowWater } from './water.js';
 import { boulder, rockNormal } from './rock.js';
 import { fractalTree } from './tree.js';
@@ -81,10 +83,11 @@ export function createFishRiver(scene) {
     spawn = { x: FR.cx - 8, z: FR.cz + zc(-8) + hwAt(-8) + 3.5 };
   }
   let huts = [], spots = [], rocks = [], solids = [], shop = { x: FR.cx, z: FR.cz + 12 }, spawn = { x: FR.cx, z: FR.cz + 12 };
+  const bankMid = (x) => (SCENE[reach] ? farMid(reach, x) : zc(x)), bar = (x, s) => (SCENE[reach] ? barAt(reach, x, s) : 0);
   // 띠 모양: 물가 선을 따라 z 가 from(x) 에서 to(x) 까지
   function strip(from, to, y) {
-    const N = 120, pos = [], uv = [], idx = [];
-    for (let i = 0; i <= N; i++) { const x = X0 + ((X1 - X0) * i) / N; pos.push(x, y, from(x), x, y, to(x)); uv.push(0, x / 6, 1, x / 6); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
+    const end = SCENE[reach] ? EDGE.water : X1, N = Math.round(end * 1.27), pos = [], uv = [], idx = [];      // 둘레를 꾸민 강은 산굽이까지 잇는다
+    for (let i = 0; i <= N; i++) { const x = end * (2 * i / N - 1); pos.push(x, y, from(x), x, y, to(x)); uv.push(0, x / 6, 1, x / 6); if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
   }
   const stone = (o) => ({ x: o.x, y: o.wet ? 0.1 : 0.2, z: o.z, s: [o.k, o.k * 0.85, o.k], r: o.r });
@@ -96,15 +99,16 @@ export function createFishRiver(scene) {
     const c2 = cv.getContext('2d'); c2.fillStyle = R.water; c2.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 26; i++) { c2.strokeStyle = `rgba(255,255,255,${0.15 + 0.2 * rand()})`; c2.lineWidth = 2; const y = rand() * 128, x = rand() * 128; c2.beginPath(); c2.moveTo(x, y); c2.quadraticCurveTo(x + 14, y - 5, x + 30, y); c2.stroke(); }
     waterTex = new THREE.CanvasTexture(cv); waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping; waterTex.colorSpace = THREE.SRGBColorSpace;
-    const wg = strip((x) => zc(x) - hwAt(x), (x) => zc(x) + hwAt(x), 0.03), uv = wg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i >> 1) * 0.5, i % 2);
+    const wg = strip((x) => bankMid(x) - hwAt(x), (x) => bankMid(x) + hwAt(x), 0.03), uv = wg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (i >> 1) * 0.5, i % 2);
     const tint = []; for (let i = 0; i < uv.count; i++) { const x = wg.attributes.position.getX(i), f = riffleAt(reach, x), d = poolAt(reach, x); tint.push(1 + 0.3 * f - 0.4 * d, 1 + 0.22 * f - 0.28 * d, 1 + 0.18 * f - 0.18 * d); } wg.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));      // 여울은 밝고 소는 짙다
     const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ map: waterTex, vertexColors: true, roughness: 0.25, transparent: true, opacity: 0.93 })); water.userData.water = true; g.add(water);
-    for (const s of [-1, 1]) g.add(new THREE.Mesh(strip((x) => zc(x) + s * hwAt(x), (x) => zc(x) + s * (hwAt(x) + 1.2), 0.02), mat('#b8a57a', { side: THREE.DoubleSide })));
+    for (const s of [-1, 1]) g.add(new THREE.Mesh(strip((x) => bankMid(x) + s * hwAt(x), (x) => bankMid(x) + s * (hwAt(x) + 1.2 + bar(x, s)), 0.02), mat('#b8a57a', { side: THREE.DoubleSide })));
     g.add(instanced(new THREE.DodecahedronGeometry(1, 0), mat('#9a978c'), at.rocks.map(stone)));
     g.add(instanced(new THREE.BoxGeometry(1, 0.02, 0.07), mat('#eef6f6'), at.rocks.filter((o) => o.wet && riffleAt(reach, o.x) > 0.3).flatMap((o) => [-1, 0, 1].map((n) => ({ x: o.x + o.k + 0.7 + 0.5 * Math.abs(n), y: 0.05, z: o.z + n * (o.k * 0.6 + 0.12), s: [0.8 + o.k, 1, 1], r: -0.12 * n })))));      // 여울의 흰 물살
     g.add(instanced(new THREE.BoxGeometry(0.08, 1, 0.08), mat('#b9c07a'), at.reeds.map((o) => ({ x: o.x, y: 0.6, z: o.z, s: [1, o.h, 1], r: o.r }))));
     g.add(woods(instanced(new THREE.BoxGeometry(0.3, 1.2, 0.3), mat('#6b4a2e'), at.trees.map((t) => ({ x: t.x, y: 0.6 * t.k, z: t.z, s: [t.k, t.k, t.k], r: t.r }))), at.trees));
     g.add(woods(instanced(new THREE.ConeGeometry(1, 1.5, 7), mat('#3f6b45'), at.trees.flatMap((t) => [0, 1, 2].map((n) => ({ x: t.x, y: (1.6 + n * 0.8) * t.k, z: t.z, s: [(1.3 - n * 0.3) * t.k, t.k, (1.3 - n * 0.3) * t.k], r: t.r })))), at.trees.flatMap((t) => [t, t, t])));
+    buildScenery(g, reach);
   }
   // 9경과 같은 그림: 돌을 돌아 흐르는 물, 결이 있는 바위, 가지가 갈라지는 나무, 풀결과 자갈밭
   function buildFine(g, at) {
@@ -113,13 +117,14 @@ export function createFishRiver(scene) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) + 6, e = edgeOf(R, x, z); c.copy(grass).lerp(dry, 0.75 * Math.max(0, patch(x / 95, z / 95) - 0.35)).lerp(dirt, 0.6 * Math.max(0, 1 - Math.max(0, e) / 6)); col.push(c.r, c.g, c.b); }
     land.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const ground = new THREE.Mesh(land, K.soil); ground.position.set(0, 0, 6); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
-    live = flowWater({ grid: riverGrid(reach, at.rocks), y: 0.03, speed: 0.35 + R.flow * 1.3, shallow: R.water, deep: R.deep, rand: random(53) }); live.mesh.userData.water = true; g.add(live.mesh);
-    for (const s of [-1, 1]) { const m = new THREE.Mesh(strip((x) => zc(x) + s * (hwAt(x) - 1), (x) => zc(x) + s * (hwAt(x) + 2.6), 0.045), K.shore); m.receiveShadow = true; g.add(m); }
+    live = flowWater({ grid: SCENE[reach] ? extendGrid(reach, riverGrid(reach, at.rocks)) : riverGrid(reach, at.rocks), y: 0.03, speed: 0.35 + R.flow * 1.3, shallow: R.water, deep: R.deep, rand: random(53) }); live.mesh.userData.water = true; g.add(live.mesh);
+    for (const s of [-1, 1]) { const m = new THREE.Mesh(strip((x) => bankMid(x) + s * (hwAt(x) - 1), (x) => bankMid(x) + s * (hwAt(x) + 2.6 + bar(x, s)), 0.045), K.shore); m.receiveShadow = true; g.add(m); }
     const big = at.rocks.filter((o) => o.k > 0.75), small = at.rocks.filter((o) => o.k <= 0.75);
     g.add(instanced(boulder(3), K.rock, big.map(stone)), instanced(boulder(1), K.rock, [...small.map(stone), ...at.gravel.map((o) => ({ x: o.x, y: 0.05 + o.k * 0.2, z: o.z, s: [o.k * 1.3, o.k * 0.7, o.k], r: o.r }))]));
     g.add(instanced(new THREE.ConeGeometry(0.035, 1, 3), mat('#a9b56a'), at.reeds.flatMap((o) => [0, 1, 2, 3, 4].map((n) => ({ x: o.x + 0.22 * Math.sin(o.r + n * 1.26), y: o.h * (0.42 - n * 0.03), z: o.z + 0.22 * Math.cos(o.r + n * 1.26), s: [1, o.h * (1 - n * 0.1), 1], r: o.r + n })))));
     const plant = (models, leaf, list, wide, high, sink) => models.forEach((m, i) => { const mine = list.filter((_, n) => n % models.length === i), own = mine.map((t) => ({ x: t.x, y: -sink * t.k, z: t.z, s: [t.k * wide, t.k * high, t.k * wide], r: t.r })); if (own.length) g.add(woods(shared(instanced(m.wood, K.bark, own)), mine), woods(shared(instanced(m.leaf, leaf, own)), mine)); });
     plant(K.pines, K.pine, at.trees.filter((t) => !t.round), 0.85, 0.62, 1.5); plant(K.rounds, K.round, at.trees.filter((t) => t.round), 0.6, 0.6, 0.7);
+    buildScenery(g, reach, K, plant);
   }
   show('mid', 0);      // 게임을 켤 때는 간단히. 들어갈 때 품질에 맞춰 다시 그린다
 
