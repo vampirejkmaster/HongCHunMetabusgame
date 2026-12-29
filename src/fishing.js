@@ -6,7 +6,8 @@ import { dragPower, BEEP_GAP } from './reel-sound-rules.js';
 import { floatAt } from './underwater-rules.js';
 import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
-import { makeLures } from './lure.js';
+import { makeLures, setLureColor } from './lure.js';
+import { colorName } from './lure-colors.js';
 import { JERK, SNAG, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
 import { LURED, luredStage, luredAt } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide, DIG } from './fishing-rules.js';
@@ -19,7 +20,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
   let depth = 0;                    // 꽁꽁낚시: 미끼를 내린 깊이 0~100(찌는 물 위에 떠 있다)
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, wasSurge = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9, lungeT = 9, lungeP = 0, boomT = 9, boomS = 0, close = 0;      // hitT·lungeT·boomT: 히트, 드랙, 고리가 시작된 뒤 흐른 초. close: 화면이 천천히 다가간 정도
+  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, color = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, wasSurge = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9, lungeT = 9, lungeP = 0, boomT = 9, boomS = 0, close = 0;      // hitT·lungeT·boomT: 히트, 드랙, 고리가 시작된 뒤 흐른 초. close: 화면이 천천히 다가간 정도
   let dive = null, stuck = 0, freed = false, jerkAt = -9, thud = 0, turnT = 0, turnSay = '';      // turnT: 머리를 돌렸다는 글이 남은 시간. 강에서 루어가 가라앉은 상태(lure-rules.js), 돌에 걸려 있는 남은 시간과 그 결과, 바닥에 닿은 울림 0~1
   const lunge = () => (state === 'fight' ? lungeP * lungeAt(lungeT) : 0), kick = () => (state === 'fight' ? Math.max(kickAt(hitT, fight.s), 0.5 * lunge()) : 0);
   const pop = (x, z, s) => { boomT = 0; boomS = s; boom.position.set(x, water + 0.03, z); };
@@ -125,7 +126,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   }
   // 돌에 걸렸다. 결과는 걸리는 순간 정해, 자리를 떠서 피할 수 없다
   function snag() {
-    stuck = SNAG.sec; freed = Math.random() < SNAG.free; burst = 0; if (!freed) { gear.loseLure(method); onSnap?.(true); }
+    stuck = SNAG.sec; freed = Math.random() < SNAG.free; burst = 0; if (!freed) { gear.loseLure(method, color); onSnap?.(true); }
     setMsg('⚠️ 돌에 걸렸어요! 당기는 중…', 'hot'); vibrate([50, 40, 50]); reelSound?.thud(1); thud = 1;
   }
   function unsnag() {
@@ -134,7 +135,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   }
   // 루어를 잃은 뒤 다음에 할 일은 위쪽 글로 알려 준다
   function lostLure(m) {
-    const name = METHODS[m].short, next = gear.ready('river'); setMsg(gear.owned[m] > 0 ? `${name}가 ${gear.owned[m]}개 남았어요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');
+    const name = METHODS[m].short, next = gear.ready('river'), was = colorName(m, color), left = gear.colors[m][color];
+    setMsg(left > 0 ? `${was} ${name}가 ${left}개 남았어요` : gear.owned[m] > 0 ? `${was} 색이 떨어져 ${colorName(m, gear.color[m])} 색으로 바꿔요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');
   }
   jerkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jerk(); });
   chumBtn.addEventListener('click', chum);
@@ -146,12 +148,12 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     if (!place || state !== 'idle') return false;
     const ok = gear.ready(place.kind === 'ice' ? 'ice' : 'river');
     if (!ok.ok) { toast(`🎣 ${ok.msg}`, 2600); return false; }
-    method = ok.method;
+    method = ok.method; color = gear.color[method];      // 색은 던질 때 정해진다. 기다리는 동안 다른 색을 골라도 물속의 루어는 그대로다
     bait = gear.useBait(method);
     tx = x; tz = z; onCast?.(x, z); depth = Math.round(d * 100);
     cast = createCast(METHODS[method].biteSec, bait ? BAITS[bait]?.bite ?? 1 : 1);
     state = 'wait'; t = 0;
-    const lure = !!lures[method]; bobber.visible = !lure; for (const k in lures) lures[k].visible = k === method;
+    const lure = !!lures[method]; if (lure) setLureColor(method, color); bobber.visible = !lure; for (const k in lures) lures[k].visible = k === method;
     // 루어는 던질 때 무엇이 물지 미리 정한다(확률은 같다). 쏘가리면 그 옆을 지날 때 튀어나와 문다
     if (lure && lair) { roll = rollCatch(place.id, method, bait, undefined, { wade: isWading() }); hunt = { sogari: roll.id === 'sogari', met: new Set(), left: -1, won: false }; }
     dive = lure ? newDive() : null; stuck = 0; jerkAt = -9;
@@ -216,8 +218,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       const gold = r.id === 'goldginseng', best = gear.record(r.id, r.cm).isNew;
       splash(at.x, at.z, 0.8 + 0.6 * s, gold ? 1 : best ? 0.4 : 0); pop(at.x, at.z, 0.2); reelSound?.win(gold || best); vibrate([60, 40, 140]);
       setMsg(''); onCatch({ from: at,  id: r.id, cm: r.cm, grade: gradeOfSize(r.id, r.cm), gold: r.id === 'goldginseng', method: m, place: place.id }); }
-    else if (kind === 'snap') { const lost = gear.onSnap(m); setMsg('줄이 끊어졌어요!', 'bad'); toast(`💥 줄이 끊어졌어요!${lost ? ' 루어를 잃어버렸어요' : ''}`, 2600); vibrate([60, 40, 60]); jolt = 0.6; reelSound?.snap(); onSnap?.(lost); }
-    else if (kind === 'rock') { gear.loseLure(m); toast('🐟 돌틈에 박혀서 물고기와 루어를 잃었어요', 3000); lostLure(m); vibrate([60, 40, 60]); jolt = 0.6; reelSound?.thud(1); reelSound?.snap(); onSnap?.(true); }
+    else if (kind === 'snap') { const lost = gear.onSnap(m, color); setMsg('줄이 끊어졌어요!', 'bad'); if (lost) lostLure(m); toast(`💥 줄이 끊어졌어요!${lost ? ' 루어를 잃어버렸어요' : ''}`, 2600); vibrate([60, 40, 60]); jolt = 0.6; reelSound?.snap(); onSnap?.(lost); }
+    else if (kind === 'rock') { gear.loseLure(m, color); toast('🐟 돌틈에 박혀서 물고기와 루어를 잃었어요', 3000); lostLure(m); vibrate([60, 40, 60]); jolt = 0.6; reelSound?.thud(1); reelSound?.snap(); onSnap?.(true); }
     else if (kind === 'away') { setMsg('바늘이 빠졌어요…', 'bad'); toast('🐟 줄이 느슨해서 도망갔어요. 고기가 쉴 때는 감아 주세요', 2600); }
     else { setMsg('놓쳤어요…', 'bad'); toast('🐟 놓쳤어요… 다시 도전해 보세요', 2200); }
   }

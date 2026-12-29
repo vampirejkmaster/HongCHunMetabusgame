@@ -5,4 +5,6 @@ export const LURE_COLORS = {
 };
 // 모르는 색이면(옛 저장 등) 처음 색
 export const lureColor = (id, color) => (LURE_COLORS[id].find((c) => c.id === color) ?? LURE_COLORS[id][0]).id;
+export const colorName = (id, color) => LURE_COLORS[id].find((c) => c.id === color).name;
+export const lurePic = (id, color) => `assets/images/lure-${id}-${color}.webp`;
 export const lureFile = (id, color) => `assets/models/lure_${id}_${lureColor(id, color)}.glb`;
