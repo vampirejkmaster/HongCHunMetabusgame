@@ -26,7 +26,9 @@ export function floatAt(v, t) {
 export const CAST_SIZE = { minnow: 1.4, jighead: 1.15 }, LURE_SIZE = { minnow: 1.2, jighead: 1, held: 0.62 };
 // 강의 세로 화면: 물속 창의 높이(px, 너비는 1.55배)와, 창이 커진 만큼 사람과 강을 위로 올리는 정도. 낮거나 좁은 화면에서는 저절로 준다
 export const winHeight = (w, h) => Math.round(Math.min(Math.max(110, Math.min(236, 0.626 * h - 208)), (w - 24) / 1.55));
-export const LIFT = { size: 0.29, pitch: 0.16, sec: 0.6 };
+export const LIFT = { pitch: 0.16, sec: 0.6, stack: 178 };      // stack: 화면 맨 아래에서 창을 뺀 버튼·줄 막대·안내 글 한 줄의 높이와 틈
+// 사람 발이 안내 글 위에 오도록 올리는 px. dist, pitch: 카메라의 거리와 각도. 큰 화면은 이미 자리가 있어 덜 올린다
+export const liftPx = (w, h, dist, pitch) => { const foot = h / 2 + h * 1.072 * 1.2 * Math.cos(pitch) / (dist + 1.2 * Math.sin(pitch)); return Math.max(0, Math.min(0.26 * h, foot - (h - LIFT.stack - winHeight(w, h)) + 8)); };
 export const SURFACE = 0.92, LURE_LOW = FLOOR_Y + 0.24;
 export const lureY = (k) => SURFACE - 0.04 + (LURE_LOW - SURFACE + 0.04) * Math.min(1, Math.max(0, k));
 // 옆으로 끝없이 이어지는 바닥 두 장(하나는 거울에 비친 모양)의 자리. s: 지나온 길
