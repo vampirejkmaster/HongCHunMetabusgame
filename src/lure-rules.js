@@ -22,6 +22,19 @@ export function stepDive(v, dt, kind, bed, reeling) {
   if (v.down) v.rest += dt;
   return false;
 }
+// 물속 창에서 루어가 헤엄치는 모습(보이는 것만, 입질과 무관). rate: 떨림의 빠르기, yaw·roll: 좌우 떨림과 기우뚱(rad), flap: 꼬리의 펄럭임, trail: 훅이 뒤로 눕는 정도(rad)
+export const SWIM = {
+  minnow: { reel: { rate: 20, yaw: 0.2, roll: 0.5, flap: 0, trail: -0.6 }, fall: { rate: 6, yaw: 0.05, roll: 0.3, flap: 0, trail: 0.2 }, rest: { rate: 2, yaw: 0, roll: 0, flap: 0, trail: 0 } },
+  jighead: { reel: { rate: 15, yaw: 0.06, roll: 0.05, flap: 1, trail: 0 }, fall: { rate: 7, yaw: 0.03, roll: 0, flap: 0.6, trail: 0 }, rest: { rate: 2, yaw: 0, roll: 0, flap: 0.12, trail: 0 } },
+};
+export const newSwim = () => ({ phase: 0, yaw: 0, roll: 0, flap: 0, trail: 0 });
+// v: 물속 창에 보내는 정보. v.down 은 한 뼘 떠야 풀려서, 얕은 물에서도 뜨자마자 헤엄치게 실제 높이로 본다. 바닥에 닿은 채 끌면 몸은 덜 떨고, 물고기가 물고 있으면 쉰다
+export function stepSwim(s, v, dt) {
+  const low = v.d >= v.bed - 0.03, mode = v.state === 'fight' || v.stuck ? 'rest' : v.reeling || v.hop ? 'reel' : low ? 'rest' : 'fall', to = SWIM[v.lure][mode], e = Math.min(1, dt * 8), body = low ? 0.2 : 1;
+  s.phase = (s.phase + to.rate * dt) % (Math.PI * 200);
+  s.yaw += (to.yaw * body - s.yaw) * e; s.roll += (to.roll * body - s.roll) * e; s.flap += (to.flap - s.flap) * e; s.trail += (to.trail - s.trail) * e;
+  return mode;
+}
 // 가라앉는 중인가. 이때 온 입질이 폴링 바이트
 export const sinking = (v, reeling) => !reeling && !v.down && v.hop <= 0 && v.d < v.bed - 0.02;
 // 그 자리 바닥이 돌이나 자갈인가. 아니면 모래. rocks: [{ x, z, k, wet }]
