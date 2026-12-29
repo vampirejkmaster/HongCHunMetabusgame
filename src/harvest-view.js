@@ -15,14 +15,15 @@ const ONE = {
   corn: ['ear', '#f2bf3a', 0.075, 0.21, 0.075, '#7fae4a'], potato: ['ball', '#b98a56', 0.15, 0.11, 0.12], cabbage: ['ball', '#a9cf72', 0.19, 0.17, 0.19, '#5f9440'], cucumber: ['ball', '#4f8f3c', 0.06, 0.2, 0.06, '#e6c84a'],
   pumpkin: ['ball', '#e5862d', 0.2, 0.15, 0.2, '#5f7a35'], carrot: ['cone', '#ec7f2c', 0.08, 0.2, 0.08, '#5f9440'], garlic: ['ball', '#f1eadb', 0.12, 0.11, 0.12, '#d8cba8'],
 };
-function produce(id) {
+function produce(id, m) {
+  if (m?.pick) { const o = new THREE.Mesh(m.pick, m.material), g = new THREE.Group(); o.userData.shared = true; g.add(o); return g; }
   const [kind, color, x, y, z, top] = ONE[id] ?? ONE.potato, g = new THREE.Group();
   const body = new THREE.Mesh(kind === 'cone' ? new THREE.ConeGeometry(1, 2, 9).rotateX(Math.PI) : new THREE.SphereGeometry(1, 10, 8), mat(color)); body.scale.set(x, y, z); g.add(body);
   if (kind === 'ear') { const husk = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), mat(top)); husk.scale.set(x * 1.25, y * 0.7, z * 1.25); husk.position.y = -y * 0.5; g.add(husk); }      // 옥수수 껍질
   else if (top) { const t = new THREE.Mesh(new THREE.ConeGeometry(x * 0.75, y * 0.8, 6), mat(top)); t.position.y = y; g.add(t); }
   return g;
 }
-const free = (o) => o.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } });
+const free = (o) => o.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.geometry.dispose(); m.material.dispose(); } });
 
 // look(): { who, band } 지금 내 캐릭터의 모습
 export function createHarvestView(el, renderer, look, calm) {
@@ -45,14 +46,13 @@ export function createHarvestView(el, renderer, look, calm) {
   // 이 작물의 포기 셋, 상자에 담길 것 셋, 손에 들 것 하나
   function dress(id) {
     const m = cropModel(id), key = `${id} ${!!m}`; if (key === crop) return key; crop = key;
-    for (const o of S.plants.children) if (!o.userData.shared) free(o);
-    free(S.picked); free(S.held); S.plants.clear(); S.picked.clear(); S.held.clear();
+    free(S.plants); free(S.picked); free(S.held); S.plants.clear(); S.picked.clear(); S.held.clear();
     let old = null; if (!m) { old = buildCrop(RIPE, id); old.children.slice(3).forEach((o) => { free(o); o.removeFromParent(); }); }
     SPOTS.forEach(([x, z], i) => {
       const o = m ? new THREE.Mesh(m.looks[4].geometry, m.material) : old.children[0]; o.userData.shared = !!m; o.rotation.y = i * 1.9; o.position.set(x, 0.09, z); S.plants.add(o);
-      const one = produce(id); one.position.set(0.61 + i * 0.17, 0.36, 0.62 + (i % 2) * 0.12); one.rotation.z = 0.5 - i * 0.5; S.picked.add(one);
+      const one = produce(id, m); one.position.set(0.61 + i * 0.17, 0.36, 0.62 + (i % 2) * 0.12); one.rotation.z = 0.5 - i * 0.5; S.picked.add(one);
     });
-    S.held.add(produce(id)); S.held.scale.setScalar(1.4); return key;
+    S.held.add(produce(id, m)); S.held.scale.setScalar(1.4); return key;
   }
   function pose(t) {
     S.plants.children.forEach((o, i) => { const k = pulled(t, i); o.visible = k < 1; o.rotation.z = -0.9 * k; o.scale.setScalar(1 - 0.75 * k); S.picked.children[i].visible = t >= PICKS[i] + 0.35; });
