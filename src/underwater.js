@@ -197,7 +197,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     update(v, dt) {
       canvas.classList.toggle('hidden', !v.on); if (!v.on) { last = ''; return; }
       const kind = v.kind ?? 'ice'; if (!scenes[kind]) this.load(kind); if (S !== scenes[kind]) { S = scenes[kind]; last = ''; }
-      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); if (kind === 'river') h.x = 2.6; depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
+      if (v.state !== last) { if (v.state === 'wait') { h = newHunter(); if (kind === 'river') h.x = 2.6; depthNow = 0; bedNow = v.bed; stony = v.stony ? 1 : 0; touches = v.touches; big = LURE_SIZE[v.lure] ?? 1; } if (v.state === 'fight') for (let i = 0; i < 16; i++) bubble(h.x + (Math.random() - 0.5) * 0.5, h.y + (Math.random() - 0.5) * 0.35, 0.015 + Math.random() * 0.03); last = v.state; wait = FRAME; }
       if ((wait += dt) < FRAME) return;      // 1초에 30장 남짓이면 충분하다
       fit();
       (kind === 'river' ? poseRiver : pose)(v, Math.min(wait, 0.15)); draw(v); wait = 0;
