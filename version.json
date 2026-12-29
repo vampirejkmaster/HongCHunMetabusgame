@@ -1,5 +1,5 @@
 {
- "version": "d54e0b0b89",
+ "version": "c52666854b",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -99,6 +99,8 @@
   "src/rest-music.js",
   "src/rest-quotes.js",
   "src/rest.js",
+  "src/river-scenery-rules.js",
+  "src/river-scenery.js",
   "src/roads-data.js",
   "src/roads.js",
   "src/rock-rules.js",
