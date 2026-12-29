@@ -21,23 +21,29 @@ for (const kind of Object.keys(DIVE)) {
 const { rocks } = layout('mid'), den = rocks.find((o) => o.wet && o.k > 1);
 assert.ok(stonyAt('mid', 4, 0, rocks) && stonyAt('mid', den.x + 1, den.z, rocks)); let sand = 0; for (let x = -60; x < 60; x += 2) if (!stonyAt('mid', x, midOf(REACH.mid, x), rocks)) sand++; assert.ok(sand > 15, '모래 바닥도 있다');
 const lying = { ...newDive(), down: true, rest: 9 };
-assert.ok(snagChance(lying, dt, false, true, 9) > 0 && snagChance({ ...lying, rest: 0 }, dt, true, true, 9) > 0);
-for (const c of [snagChance(lying, dt, false, false, 9), snagChance(lying, dt, false, true, SNAG.near - 0.1), snagChance({ ...lying, rest: SNAG.grace - 0.1 }, dt, false, true, 9), snagChance({ ...lying, down: false }, dt, true, true, 9)]) assert.equal(c, 0);
-{ const over = (n) => 1 - (1 - snagChance(lying, 1 / n, false, true, 9)) ** n; assert.ok(Math.abs(over(60) - over(20)) < 1e-9, '화면 속도와 상관없다'); }
-// 얼마나 잃나: 그냥 두면 던질 때마다 3~8%, 저킹하거나 계속 감으면 0.5% 아래
-function lost(kind, style) {
-  const r = seeded(11), R = REACH.mid; let snag = 0; const N = 1200;
-  for (let i = 0; i < N; i++) {
-    const px = -55 + r() * 110, pz = midOf(R, px) + halfOf(R, px) + 1, a = (r() - 0.5) * 0.8, bite = 8 + r() * 12, v = newDive(); let gap = 6 + r() * 14, t = 0, c = 0, last = 0;
+const risk = (v, reel, stony, gap, sec = dt) => snagChance(v, sec, 'minnow', reel, stony, gap, 0);
+assert.ok(risk(lying, false, true, 9) > 0 && risk({ ...lying, rest: 0 }, true, true, 9) > 0);
+for (const c of [risk(lying, false, false, 9), risk(lying, false, true, SNAG.near - 0.1), risk({ ...lying, rest: SNAG.grace - 0.1 }, false, true, 9), risk({ ...lying, down: false }, true, true, 9)]) assert.equal(c, 0);
+{ const over = (n) => 1 - (1 - risk(lying, false, true, 9, 1 / n)) ** n; assert.ok(Math.abs(over(60) - over(20)) < 1e-9, '화면 속도와 상관없다'); }
+// 돌바닥에 던져 입질까지: 그냥 두면 30% 걸리고, 저킹하거나 계속 감으면 거의 안 걸린다. 하나도 안 걸렸을 확률을 곱해 간다
+function snagged(kind, style, night) {
+  const r = seeded(11), R = REACH.mid; let sum = 0, n = 0;
+  while (n < 1500) {
+    const px = -55 + r() * 110, pz = midOf(R, px) + halfOf(R, px) + 1, a = (r() - 0.5) * 0.8, bite = 8 + r() * 12, v = newDive(), at = (g) => [px + Math.sin(a) * g, pz - Math.cos(a) * g]; let gap = 6 + r() * 14, t = 0, c = 0, last = 0, safe = 1;
+    if (!stonyAt('mid', ...at(gap), rocks)) continue; n++;
     while (c < bite && gap > 1.8) {
-      t += dt; const reel = style === 'reel'; if (style === 'jerk' && t - last > 1.5) { last = t; v.hop = JERK.sec; gap -= JERK.pull; } if (reel) gap -= 2.6 * dt; c += dt * (reel ? 0.6 : 1.35);
-      const x = px + Math.sin(a) * gap, z = pz - Math.cos(a) * gap; stepDive(v, dt, kind, bedDepth('mid', x, z), reel);
-      if (r() < snagChance(v, dt, reel, stonyAt('mid', x, z, rocks), gap)) { snag++; break; }
+      const h = 1 / 15, reel = style === 'reel' || (style === 'mix' && t % 4 > 3); t += h; if (style === 'jerk' && t - last > 1.5) { last = t; v.hop = JERK.sec; gap -= JERK.pull; } if (reel) gap -= 2.6 * h; c += h * (reel ? 0.6 + 0.9 * night : 1.35 - 0.7 * night);
+      const [x, z] = at(gap); stepDive(v, h, kind, bedDepth('mid', x, z), reel); safe *= 1 - snagChance(v, h, kind, reel, stonyAt('mid', x, z, rocks), gap, night);
     }
+    sum += 1 - safe;
   }
-  return snag / N * (1 - SNAG.free);
+  return sum / n;
 }
-for (const kind of Object.keys(DIVE)) { const still = lost(kind, 'still'); assert.ok(still > 0.03 && still < 0.08, `${kind} ${still}`); assert.ok(lost(kind, 'jerk') < 0.005); assert.ok(lost(kind, 'reel') < 0.005); }
+for (const night of [0, 1]) for (const kind of Object.keys(DIVE)) {
+  const [still, mix, jerk, reel] = ['still', 'mix', 'jerk', 'reel'].map((k) => snagged(kind, k, night)), pct = (x) => `${(x * 100).toFixed(1)}%`;
+  console.log(`돌바닥 ${night ? '밤' : '낮'} ${kind}: 그냥 두기 ${pct(still)}, 3초 두고 1초 감기 ${pct(mix)}, 1.5초마다 저킹 ${pct(jerk)}, 계속 감기 ${pct(reel)}`);
+  assert.ok(still > 0.27 && still < 0.33, '그냥 두면 30%'); assert.ok(jerk < 0.03 && reel < 0.03 && jerk < still / 8, '피할 수 있다');
+}
 assert.equal(SNAG.free, 0.3);
 { const g = createGear({ points: 100 }); g.buy('minnow'); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); g.loseLure('minnow'); assert.equal(g.owned.minnow, 0); assert.equal(g.ready('river').ok, false); assert.ok(GEAR.minnow.price > 0); }
 // 물속 창: 루어는 물과 바닥 사이, 바닥 두 장은 창을 늘 덮는다. 고기는 루어를 문다

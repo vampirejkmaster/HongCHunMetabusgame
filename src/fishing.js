@@ -97,7 +97,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   // 돌에 걸렸다. 결과는 걸리는 순간 정해, 자리를 떠서 피할 수 없다
   function snag() {
     stuck = SNAG.sec; freed = Math.random() < SNAG.free; burst = 0; if (!freed) { gear.loseLure(method); onSnap?.(true); }
-    setMsg('🪨 돌에 걸렸어요! 당기는 중…', 'hot'); vibrate([50, 40, 50]); reelSound?.thud(1); thud = 1;
+    setMsg('⚠️ 돌에 걸렸어요! 당기는 중…', 'hot'); vibrate([50, 40, 50]); reelSound?.thud(1); thud = 1;
   }
   function unsnag() {
     if (freed) { dive.hop = JERK.sec; dive.rest = 0; lastDist = -1; toast('😮 휴, 돌에서 빠져나왔어요', 1800); return; }
@@ -279,7 +279,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (dive && !(fl && fl.u < 1)) {
         dive.moved += Math.hypot(tx - x0, tz - z0); dive.stony = isStony(tx, tz);
         if (stepDive(dive, dt, method, getBed(tx, tz), retrieving)) { thud = dive.stony ? 1 : 0.5; vibrate(dive.stony ? [18, 30, 18] : 20); reelSound?.thud(dive.stony ? 0.7 : 0.25); }
-        if (!getEasy() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz))) { snag(); return; }
+        if (!getEasy() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, method, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz), getNight())) { snag(); return; }
       }
       const night = getNight();
       const lure = method === 'minnow' || method === 'jighead';
