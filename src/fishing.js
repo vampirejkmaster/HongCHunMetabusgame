@@ -55,12 +55,14 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   const isIce = () => place?.kind === 'ice', held = () => reeling && (!isIce() || t - pressT > 0.25);      // 얼음낚시에서 툭툭에 속아 짧게 누른 것은 세지 않는다
   let ringT = 0; const run = { x: 0, z: 0 }, ice = { x: 0, y: 0 };
 
-  let popped = '';
+  let popped = '', offAt = null;      // 마지막에 톡 커진 글과, 그 글이 사라진 때
   function setMsg(text, cls = '') {
     msg.textContent = text; msg.className = cls;
     const key = cls === 'hot' ? text.replace(/[\d.]+/g, '') : '';      // 남은 초만 바뀔 때는 다시 튀지 않는다
-    if (key !== popped && key && isLow() && !matchMedia('(prefers-reduced-motion: reduce)').matches) msg.animate({ scale: [1, 1.12, 1] }, { duration: 280, easing: 'ease-out' });
-    popped = key;
+    if (!key) { offAt ??= t; return; }
+    const again = key === popped && (offAt === null || Math.abs(t - offAt) < 1);      // 느슨함의 경계에서 깜빡일 때 거듭 튀지 않게
+    popped = key; offAt = null;
+    if (!again && isLow() && !matchMedia('(prefers-reduced-motion: reduce)').matches) msg.animate({ scale: [1, 1.12, 1] }, { duration: 280, easing: 'ease-out' });
   }
   const isLow = () => !!dive && innerHeight >= innerWidth;      // 강의 세로 화면 루어낚시. 안내 글이 물속 창 바로 위에 있다(style.css 의 .fish-low)
   function showHud() { hud.classList.toggle('hidden', !place); }
@@ -143,7 +145,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   // 루어를 잃은 뒤 다음에 할 일은 위쪽 글로 알려 준다
   function lostLure(m) {
     const name = METHODS[m].short, next = gear.ready('river'), was = colorName(m, color), left = gear.colors[m][color];
-    setMsg(left > 0 ? `${was} ${name}가 ${left}개 남았어요` : gear.owned[m] > 0 ? `${was} 색이 떨어져 ${colorName(m, gear.color[m])} 색으로 바꿔요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, lures[m] ? 'bad left' : 'bad');
+    setMsg(left > 0 ? `${was} ${name}가 ${left}개 남았어요` : gear.owned[m] > 0 ? `${was} 색이 떨어져 ${colorName(m, gear.color[m])} 색으로 바꿔요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');
   }
   jerkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); jerk(); });
   chumBtn.addEventListener('click', chum);
@@ -348,7 +350,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (ph === 'bite') {
         state = 'bite'; roll ??= rollCatch(place.id, method, bait === 'icebait' ? null : bait, undefined, { wade: isWading(), gold: place.kind === 'ice' && getGold() });
         onBite?.(roll.id); cast.window = biteWindowOf(roll.id);
-        hit.textContent = '❗ HIT!'; hit.classList.remove('hidden'); fell = !!dive && falling; setMsg(fell ? (hunt?.left === 0 ? '❗ 쏘가리가 덮쳤다! 지금 히트!' : '❗ 폴링 바이트! 지금 히트!') : hunt?.left === 0 ? '❗ 쏘가리가 덮쳤다! 지금 히트!' : `${dive ? '❗ ' : ''}입질이다! 지금 히트!`, 'hot'); setBtn('❗', '히트', 'hot'); vibrate(fell ? [15, 60, 15, 60, 70] : [30, 30, 30]); if (fell) { reelSound?.thud(0.5); thud = 1; }
+        hit.textContent = '❗ HIT!'; hit.classList.remove('hidden'); fell = !!dive && falling; setMsg(fell ? (hunt?.left === 0 ? '❗ 쏘가리가 덮쳤다! 지금 히트!' : '❗ 줄이 멈췄다! 지금 히트!') : hunt?.left === 0 ? '❗ 쏘가리가 덮쳤다! 지금 히트!' : `${dive ? '❗ ' : ''}입질이다! 지금 히트!`, 'hot'); setBtn('❗', '히트', 'hot'); vibrate(fell ? [15, 60, 15, 60, 70] : [30, 30, 30]); if (fell) { reelSound?.thud(0.5); thud = 1; }
       }
     } else if (state === 'bite') {
       if (!getEasy()) cast.t += dt;      // 처음 배울 때는 누를 때까지 기다려 준다

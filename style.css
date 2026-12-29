@@ -544,7 +544,6 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
   .fish-low #fish-msg { top: auto; bottom: calc(var(--low) + 102px + var(--win)); padding: 6px 10px; border-radius: 16px; z-index: 1; }
   .fish-low #fish-gauge:not(.hidden) ~ #fish-msg { bottom: calc(var(--low) + 137px + var(--win)); }
   .fish-low #fish-msg.hot { background: #c93a30; color: #fff; font-size: min(15px, 4.3vw); }
-  #fish-msg.left { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 262px); }      /* 루어를 잃은 뒤 남은 개수: 까닭을 알리는 .toast 바로 위 */
   .fish-low .tag.sign { visibility: hidden; }      /* 자리와 매점 이름표. 안내 글에 자리가 나온다 */
   .fish-low #fish-hit { top: 14%; }
   .fish-low .toast { top: calc(max(10px, env(safe-area-inset-top)) + 108px); bottom: auto; }
