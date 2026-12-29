@@ -23,7 +23,7 @@ const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new 
 
 // 품질 '보통'·'높음'의 재질과 모형. 낚시터에 처음 들어갈 때 한 번만 만들어 세 구간이 함께 쓴다
 let kit = null;
-function makeKit() {
+export function makeKit() {
   if (kit) return kit;
   const grain = { normalMap: rockNormal(), vertexColors: true }, leafy = (c) => makeMat(c, { vertexColors: true, side: THREE.DoubleSide }), tree = (kind, seeds) => seeds.map((n) => fractalTree(kind, n, 2));
   return kit = {
@@ -32,6 +32,25 @@ function makeKit() {
     rock: makeMat('#9a978c', grain), bark: makeMat('#6b503a', grain), pine: leafy('#3f6b45'), round: leafy('#6f9a45'), wood: textured(makeMat('#d9c59a'), woodTile), plank: textured(makeMat('#9a7448'), woodTile),
     pines: tree('pine', SEEDS.pine), rounds: tree('round', SEEDS.round.slice(0, 2)),
   };
+}
+
+// 나무 심기: 한 그루씩 숨길 수 있게 원래 모습을 적어 둔다 (내 농장도 쓴다)
+const woods = (m, trees) => { m.userData.trees = trees; m.userData.full = m.instanceMatrix.array.slice(); m.frustumCulled = false; return m; };
+export function plantTrees(g, bark, models, leaf, list, wide, high, sink) {
+  const shared = (m) => { m.userData.shared = true; return m; };
+  models.forEach((m, i) => { const mine = list.filter((_, n) => n % models.length === i), own = mine.map((t) => ({ x: t.x, y: -sink * t.k, z: t.z, s: [t.k * wide, t.k * high, t.k * wide], r: t.r })); if (own.length) g.add(woods(shared(instanced(m.wood, bark, own)), mine), woods(shared(instanced(m.leaf, leaf, own)), mine)); });
+}
+// 카메라 c 와 사람 w 사이의 나무를 숨긴다
+export function hideTrees(children, c, w) {
+  for (const m of children) {
+    const { trees, full } = m.userData; if (!trees) continue;
+    const hid = m.userData.hid ??= trees.map(() => false); let changed = false;
+    trees.forEach((t, i) => {
+      const hide = Math.hypot(t.x - c.x, t.z - c.z) < 3 * t.k || covers(c, w, t, 1.7 * t.k, 6 * t.k); if (hide === hid[i]) return;
+      hid[i] = hide; changed = true; const a = m.instanceMatrix.array; for (let q = 0; q < 16; q++) a[i * 16 + q] = hide && q < 12 ? 0 : full[i * 16 + q];
+    });
+    if (changed) m.instanceMatrix.needsUpdate = true;
+  }
 }
 
 export function createFishRiver(scene) {
@@ -91,7 +110,6 @@ export function createFishRiver(scene) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
   }
   const stone = (o) => ({ x: o.x, y: o.wet ? 0.1 : 0.2, z: o.z, s: [o.k, o.k * 0.85, o.k], r: o.r });
-  const woods = (m, trees) => { m.userData.trees = trees; m.userData.full = m.instanceMatrix.array.slice(); m.frustumCulled = false; return m; };      // 한 그루씩 숨길 수 있게 원래 모습을 적어 둔다
   // 간단한 그림 (품질 '낮음', 그리고 게임을 켤 때)
   function buildPlain(g, at) {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 200), mat(R.grass)); ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, 6); ground.receiveShadow = true; ground.userData.ground = true; g.add(ground);
@@ -112,7 +130,7 @@ export function createFishRiver(scene) {
   }
   // 9경과 같은 그림: 돌을 돌아 흐르는 물, 결이 있는 바위, 가지가 갈라지는 나무, 풀결과 자갈밭
   function buildFine(g, at) {
-    const K = makeKit(), shared = (m) => { m.userData.shared = true; return m; };
+    const K = makeKit();
     const land = groundUv(new THREE.PlaneGeometry(190, 200, 76, 80).rotateX(-Math.PI / 2), 5), p = land.attributes.position, col = [], patch = tileNoise(61, 9, 9), grass = new THREE.Color(R.grass), dry = new THREE.Color('#a8a066'), dirt = new THREE.Color('#a08c62'), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i) + 6, e = edgeOf(R, x, z); c.copy(grass).lerp(dry, 0.75 * Math.max(0, patch(x / 95, z / 95) - 0.35)).lerp(dirt, 0.6 * Math.max(0, 1 - Math.max(0, e) / 6)); col.push(c.r, c.g, c.b); }
     land.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -122,7 +140,7 @@ export function createFishRiver(scene) {
     const big = at.rocks.filter((o) => o.k > 0.75), small = at.rocks.filter((o) => o.k <= 0.75);
     g.add(instanced(boulder(3), K.rock, big.map(stone)), instanced(boulder(1), K.rock, [...small.map(stone), ...at.gravel.map((o) => ({ x: o.x, y: 0.05 + o.k * 0.2, z: o.z, s: [o.k * 1.3, o.k * 0.7, o.k], r: o.r }))]));
     g.add(instanced(new THREE.ConeGeometry(0.035, 1, 3), mat('#a9b56a'), at.reeds.flatMap((o) => [0, 1, 2, 3, 4].map((n) => ({ x: o.x + 0.22 * Math.sin(o.r + n * 1.26), y: o.h * (0.42 - n * 0.03), z: o.z + 0.22 * Math.cos(o.r + n * 1.26), s: [1, o.h * (1 - n * 0.1), 1], r: o.r + n })))));
-    const plant = (models, leaf, list, wide, high, sink) => models.forEach((m, i) => { const mine = list.filter((_, n) => n % models.length === i), own = mine.map((t) => ({ x: t.x, y: -sink * t.k, z: t.z, s: [t.k * wide, t.k * high, t.k * wide], r: t.r })); if (own.length) g.add(woods(shared(instanced(m.wood, K.bark, own)), mine), woods(shared(instanced(m.leaf, leaf, own)), mine)); });
+    const plant = (...a) => plantTrees(g, K.bark, ...a);
     plant(K.pines, K.pine, at.trees.filter((t) => !t.round), 0.85, 0.62, 1.5); plant(K.rounds, K.round, at.trees.filter((t) => t.round), 0.6, 0.6, 0.7);
     buildScenery(g, reach, K, plant);
   }
@@ -149,15 +167,7 @@ export function createFishRiver(scene) {
     // 건너편 숲을 걸을 때 카메라와 사람 사이의 나무를 숨긴다
     clearTrees(cam, who) {
       const c = { x: cam.x - FR.cx, y: cam.y, z: cam.z - FR.cz }, w = { x: who.x - FR.cx, y: who.y, z: who.z - FR.cz };
-      for (const m of content?.children ?? []) {
-        const { trees, full } = m.userData; if (!trees) continue;
-        const hid = m.userData.hid ??= trees.map(() => false); let changed = false;
-        trees.forEach((t, i) => {
-          const hide = Math.hypot(t.x - c.x, t.z - c.z) < 3 * t.k || covers(c, w, t, 1.7 * t.k, 6 * t.k); if (hide === hid[i]) return;
-          hid[i] = hide; changed = true; const a = m.instanceMatrix.array; for (let q = 0; q < 16; q++) a[i * 16 + q] = hide && q < 12 ? 0 : full[i * 16 + q];
-        });
-        if (changed) m.instanceMatrix.needsUpdate = true;
-      }
+      hideTrees(content?.children ?? [], c, w);
     },
     updateLabels(camera, show) {
       for (const t of tags) {
