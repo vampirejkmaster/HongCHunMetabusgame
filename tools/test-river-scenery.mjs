@@ -1,7 +1,8 @@
 // 강 둘레: 땅 끝이 가려지는지, 걸을 수 있는 곳과 물·카메라를 막지 않는지. node tools/test-river-scenery.mjs
 import assert from 'node:assert/strict';
-import { REACH, X0, X1, midOf, halfOf, edgeOf, riverGrid, layout } from '../src/fish-river-rules.js';
-import { SCENE, EDGE, farMid, hillAt, ringRows, extendGrid, scenery, barAt } from '../src/river-scenery-rules.js';
+import { REACH, X0, X1, midOf, halfOf, edgeOf, riverGrid, layout, solidsIn } from '../src/fish-river-rules.js';
+import { step } from '../src/solids.js';
+import { SCENE, EDGE, blockers, farMid, hillAt, ringRows, extendGrid, scenery, barAt } from '../src/river-scenery-rules.js';
 for (const id of Object.keys(SCENE)) {
   const R = REACH[id], at = scenery(id); assert.deepEqual(at, scenery(id), '늘 같은 자리');
   for (let x = X0; x <= X1; x += 5) { assert.equal(farMid(id, x), midOf(R, x), '땅 안의 강은 그대로'); for (let z = -72; z <= 84; z += 6) assert.equal(hillAt(id, x, z), 0, '걷는 곳과 카메라 자리에는 산이 없다'); }
@@ -21,6 +22,10 @@ for (const id of Object.keys(SCENE)) {
   for (const o of at.bushes) assert.ok(edgeOf(R, o.x, o.z) >= 4.9 && o.k <= 0.8, '덤불은 물가에서 떨어지고 낮다');
   for (const o of at.south) assert.ok(o.z > 66 && edgeOf(R, o.x, o.z) > 10, '남쪽 나무는 걸을 수 없는 곳에');
   for (const o of at.crags) assert.ok(o.z + Math.max(...o.s) < -56 && edgeOf(R, o.x, o.z) - Math.max(...o.s) > 10, '벼랑은 걸을 수 없는 곳에, 물가에서 10m 넘게');
-  assert.equal(at.hills.length, SCENE[id].trees); assert.ok(barAt(id, 22, -1) + barAt(id, 22, 1) > 3);
+  for (const o of [...at.willows, ...at.mossy]) assert.ok(edgeOf(R, o.x, o.z) > 10 && (o.z < midOf(R, o.x) || Math.abs(o.x + 11) > 19), '큰 것은 물가에서 10m 넘게, 매점과 첫 자리를 비운다');
+  assert.equal(at.willows.length + at.mossy.length, (SCENE[id].willows ?? 0) + (SCENE[id].mossy ?? 0));
+  const solids = [...solidsIn(layout(id)), ...blockers(at)]; let through = 0;      // 남쪽 들판 끝에서 물가까지 똑바로 걸어 나올 수 있다
+  for (let x = -70; x <= 70; x += 5) { let px = x, pz = 60; for (let i = 0; i < 1500 && edgeOf(R, px, pz) > 1; i++) [px, pz] = step(solids, px, pz, px, pz - 0.08); if (edgeOf(R, px, pz) <= 1) through++; } assert.ok(through >= 26, `${id}: 29곳 가운데 ${through}곳만 물가에 닿았다`);
+  assert.equal(at.hills.length, SCENE[id].trees); assert.ok(Array.from({ length: 180 }, (_, i) => barAt(id, i - 90, 1)).some((w) => w > 4));
   console.log(`${id}: 산의 나무 ${at.hills.length}, 덤불 ${at.bushes.length}, 통과`);
 }

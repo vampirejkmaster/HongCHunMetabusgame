@@ -6,6 +6,7 @@ import { canopyTile } from './texture-rules.js';
 import { boulder } from './rock.js';
 import { crownGeo } from './far.js';
 import { noise } from './rock-rules.js';
+import { random } from './tree-rules.js';
 import { REACH } from './fish-river-rules.js';
 import { SCENE, RINGS, ringRows, scenery } from './river-scenery-rules.js';
 
@@ -19,19 +20,43 @@ function hillsMesh(id, soil) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
   return new THREE.Mesh(geo, soil ?? makeMat('#ffffff', { vertexColors: true }));
 }
+// 둥근 잎 덩이가 각져 보이지 않게 부드러운 빛을 준다
+const soft = (geo) => { const p = geo.attributes.position, n = []; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i).normalize(); n.push(v.x, v.y, v.z); } geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return geo; };
+// 여러 모양을 한 벌로. parts: [모양, 밝기]
+function joined(parts) {
+  const out = { position: [], normal: [], uv: [], color: [] };
+  for (const [src, light] of parts) { const s = src.index ? src.toNonIndexed() : src, n = s.attributes.position.count; for (const k of ['position', 'normal', 'uv']) out[k].push(...s.attributes[k].array); for (let i = 0; i < n; i++) out.color.push(...(s.attributes.color ? [0, 1, 2].map((q) => s.attributes.color.array[i * 3 + q] * light) : [light, light, light])); }
+  const geo = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(out)) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, k === 'uv' ? 2 : 3)); return geo;
+}
+const trunk = (r, h) => joined([[new THREE.CylinderGeometry(r * 0.6, r, h, 7).translate(0, h / 2, 0), 1]]);
+// 버드나무: 둥근 머리에서 가는 가지가 치렁치렁 늘어진다
+function willowTree() {
+  const rand = random(41), lobes = [[0, 5.3, 0, 1.5]], strands = [];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + rand() * 0.5; lobes.push([Math.sin(a) * 1.35, 4.5 + rand() * 0.5, Math.cos(a) * 1.35, 1.05 + rand() * 0.3]); }
+  // 가지는 잎 덩이 속에서 시작해 바깥일수록 길게 늘어진다
+  for (let i = 0; i < 120; i++) { const a = rand() * Math.PI * 2, d = 0.9 + 1.5 * Math.sqrt(rand()), h = 1.5 + d * 0.6 + rand() * 0.9, top = 5.5 - d * 0.42; strands.push([new THREE.ConeGeometry(0.17, h, 4).rotateX(Math.PI).rotateY(rand() * 3).translate(Math.sin(a) * d, top - h / 2, Math.cos(a) * d), 0.62 + rand() * 0.45]); }
+  return { wood: trunk(0.42, 4.6), leaf: joined([...lobes.map(([x, y, z, r], i) => [soft(crownGeo(i + 2, 1)).scale(r, r * 0.85, r).translate(x, y, z), 0.9 + rand() * 0.2]), ...strands]) };
+}
+// 미루나무: 위로 길쭉하다
+const poplarTree = () => ({ wood: trunk(0.3, 3), leaf: joined([[soft(crownGeo(9, 2)).scale(1.15, 3.6, 1.15).translate(0, 5.4, 0), 1], [soft(crownGeo(2, 1)).scale(0.9, 2, 0.9).translate(0.35, 3.6, 0.2), 0.88]]) });
 // g: 담을 곳, K: 높은 품질의 재질(없으면 '낮음'), plant·woods: fish-river.js 의 나무 심기(카메라를 가리면 숨는다)
 export function buildScenery(g, id, K, plant) {
   if (!SCENE[id]) return;
-  const at = scenery(id), far = (geo, mat, list) => { if (list.length) g.add(instanced(geo, mat, list, false)); };
+  const at = scenery(id), S = SCENE[id], far = (geo, mat, list) => { if (list.length) g.add(instanced(geo, mat, list, false)); };
   g.add(hillsMesh(id, K?.soil));
   const pines = at.hills.filter((t) => t.pine), rounds = at.hills.filter((t) => !t.pine);
-  far(new THREE.ConeGeometry(1, 1, 6), makeMat('#41704a'), pines.flatMap((t) => [[1.9, 3.4, 2.4], [1.25, 2.9, 4.4]].map(([r, h, y]) => ({ x: t.x, y: t.y + (y - 0.9) * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.r }))));
-  const leaves = (c) => textured(makeMat(c, { vertexColors: true }), canopyTile);      // 잎이 모인 무늬
-  far(K ? crownGeo(3, 1) : new THREE.IcosahedronGeometry(1, 0), K ? leaves('#7fae60') : makeMat('#6b9a52'), rounds.map((t) => ({ x: t.x, y: t.y + 1.7 * t.k, z: t.z, s: [2.1 * t.k, 2.3 * t.k, 2.1 * t.k] })));
+  far(new THREE.ConeGeometry(1, 1, 6), makeMat('#41704a'), pines.flatMap((t) => [[1.9, 3.4, 2.4], [1.25, 2.9, 4.4]].map(([r, h, y]) => ({ x: t.x, y: t.y + (y - 1.5) * t.k, z: t.z, s: [r * t.k, h * t.k, r * t.k], r: t.r }))));
+  const leaves = (c, flat = true) => textured(makeMat(c, { vertexColors: true, flatShading: flat }), canopyTile);      // 잎이 모인 무늬
+  const lump = (t, n) => { const q = n ? 0.72 : 1, a = t.r; return { x: t.x + n * 1.5 * t.k * Math.sin(a), y: t.y + (1.2 - n * 0.35) * t.k, z: t.z + n * 1.5 * t.k * Math.cos(a), s: [2 * q * t.k, 2.2 * q * t.k, 2 * q * t.k] }; };
+  far(K ? soft(crownGeo(3, 1)) : new THREE.IcosahedronGeometry(1, 0), K ? leaves('#7fae60', false) : makeMat('#6b9a52'), rounds.flatMap((t) => (K ? [lump(t, 0), lump(t, 1)] : [lump(t, 0)])));
   if (!K) return;
   far(boulder(3), K.rock, at.crags.map((o) => ({ x: o.x, y: o.s[1] * 0.3, z: o.z, s: o.s, r: o.r })));
   far(crownGeo(8, 2), leaves('#8fb868'), at.bushes.flatMap((o) => [[0, 0, 1], [0.9, 0.35, 0.72], [-0.6, 0.75, 0.6]].map(([dx, dz, q]) => ({ x: o.x + dx * o.k, y: 0.3 * o.k * q, z: o.z + dz * o.k, s: [o.k * q, o.k * q * 0.95, o.k * q] }))));      // 크고 작은 세 덩이가 한 무더기
   far(new THREE.DodecahedronGeometry(1, 0), makeMat('#aaa598'), at.pebbles.map((o) => ({ x: o.x, y: 0.05 + o.k * 0.2, z: o.z, s: [o.k * 1.3, o.k * 0.65, o.k], r: o.r })));
   far(new THREE.ConeGeometry(0.035, 1, 3), makeMat('#b3b96c'), at.reeds.flatMap((o) => [0, 1, 2].map((n) => ({ x: o.x + 0.2 * Math.sin(o.r + n * 2.1), y: o.h * (0.42 - n * 0.03), z: o.z + 0.2 * Math.cos(o.r + n * 2.1), s: [1, o.h * (1 - n * 0.12), 1], r: o.r + n }))));
+  if (S.plumes) far(new THREE.SphereGeometry(1, 5, 4).scale(0.05, 0.27, 0.05).rotateX(0.25), makeMat('#efe6cf', { emissive: '#5d5644' }), at.reeds.map((o) => ({ x: o.x + 0.2 * Math.sin(o.r), y: o.h * 0.95, z: o.z + 0.2 * Math.cos(o.r), s: [1, 1, 1], r: o.r })));      // 물억새 이삭
+  if (at.willows.length) plant([willowTree()], leaves('#9dbb5c', false), at.willows, 1, 1, 0.1);
+  if (at.poplars.length) plant([poplarTree()], leaves('#86ad58', false), at.poplars, 1, 1, 0.1);
+  if (at.mossy.length) { const moss = K.rock.clone(); moss.color.set('#7f9068'); const m = instanced(boulder(3), moss, at.mossy.map((o) => ({ x: o.x, y: 0.35 * o.k, z: o.z, s: [o.k * 1.1, o.k * 0.95, o.k], r: o.r }))); g.add(m); }
   plant(K.pines, K.pine, at.south.filter((t) => !t.round), 0.85, 0.62, 1.5); plant(K.rounds, K.round, at.south.filter((t) => t.round), 0.6, 0.6, 0.7);
 }

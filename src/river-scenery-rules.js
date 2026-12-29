@@ -5,17 +5,20 @@ import { noise } from './rock-rules.js';
 import { REACH, X0, X1, midOf, halfOf } from './fish-river-rules.js';
 
 // high: 산 높이(m), steep: 산자락의 너비(좁을수록 가파르다), pine: 산의 소나무 비율, trees: 산의 나무 수, crags: 건너편 바위벼랑 { x, z, s: [너비, 높이, 두께], r }
+// willows·poplars: 버드나무와 미루나무 수, mossy: 이끼 낀 큰 바위 수, plumes: 갈대에 물억새 이삭을 단다, bush: 덤불 크기
 export const SCENE = {
+  down: { high: 25, steep: 50, pine: 0.3, trees: 280, bushes: 40, pebbles: 320, reeds: 64, south: 6, willows: 6, poplars: 9, plumes: true, crags: [] },
+  up: { high: 50, steep: 32, pine: 0.88, trees: 420, bushes: 70, bush: 0.75, pebbles: 200, reeds: 4, south: 20, mossy: 9, crags: [{ x: -34, z: -88, s: [13, 26, 9], r: 0.8 }, { x: -48, z: -89, s: [12, 20, 9], r: 2.5 }, { x: 52, z: -88, s: [14, 22, 9], r: 1.7 }] },
   mid: { high: 36, steep: 36, pine: 0.6, trees: 340, bushes: 46, pebbles: 260, reeds: 26, south: 12, crags: [{ x: 30, z: -87, s: [15, 24, 9], r: 0.3 }, { x: 47, z: -90, s: [12, 30, 9], r: 1.4 }, { x: 61, z: -87, s: [11, 18, 8], r: 2.2 }, { x: 17, z: -86, s: [8, 11, 6], r: 0.9 }] },
 };
 export const EDGE = { x: 102, north: -84, south: 96, water: 150 };      // 여기부터 산이 솟는다. 농부가 땅 끝에 서도 뒤의 카메라(20m)가 산속에 들어가지 않는 거리다. water: 물을 그리는 끝
 const ramp = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-// 땅 밖(|x| > 95)의 강은 동쪽은 북으로, 서쪽은 남으로 휘어 산 뒤로 사라진다. 땅 안에서는 원래 강과 똑같다
-export const farMid = (id, x) => midOf(REACH[id], x) - Math.sign(x) * Math.max(0, Math.abs(x) - X1) ** 2 / 60;
+// 땅 밖(|x| > 95)의 강은 동쪽은 북으로, 서쪽은 남으로 휘어 산 뒤로 사라진다. 땅 안에서는 원래 강과 똑같다. 넓은 강은 더 빨리 휘어야 산에 가려진다
+export const farMid = (id, x) => midOf(REACH[id], x) - Math.sign(x) * Math.max(0, Math.abs(x) - X1) ** 2 / (REACH[id].hw > 20 ? 42 : 60);
 export function hillAt(id, x, z) {
   const S = SCENE[id], out = Math.max(Math.abs(x) - EDGE.x, EDGE.north - z, z - EDGE.south), bank = Math.abs(z - farMid(id, x)) - halfOf(REACH[id], x);
-  if (out <= 0 || bank <= 8) return 0;
-  return S.high * ramp(0, S.steep, out) * ramp(8, 34, bank) * (0.55 + 0.9 * noise(x * 0.028 + 40, 2, z * 0.028 + 40)) + 1.2 * ramp(0, 14, out) * ramp(8, 20, bank) * noise(x * 0.2 + 40, 7, z * 0.2 + 40);
+  if (out <= 0 || bank <= 7) return 0;
+  return S.high * ramp(0, S.steep, out) * ramp(7, 27, bank) * (0.55 + 0.9 * noise(x * 0.028 + 40, 2, z * 0.028 + 40)) + 1.2 * ramp(0, 14, out) * ramp(8, 20, bank) * noise(x * 0.2 + 40, 7, z * 0.2 + 40);
 }
 // 땅을 두르는 고리: 안쪽 네모(x ±94, z -83 ~ 95)에서 바깥으로 85m. 산이 솟기 전에 시작해야 땅과 산 사이가 벌어지지 않는다. 점은 [x, y, z] 의 줄
 export const RINGS = [0, 8, 14, 21, 29, 38, 48, 60, 72, 85];
@@ -43,12 +46,17 @@ export function extendGrid(id, { pos, flow, index }) {
 export function scenery(id) {
   const S = SCENE[id], R = REACH[id], rand = random(907 + id.charCodeAt(0)), half = (x) => halfOf(R, x), mid = (x) => midOf(R, x), side = () => (rand() < 0.5 ? -1 : 1);
   const bushes = [], pebbles = [], reeds = [], hills = [];
-  while (bushes.length < S.bushes) { const x = X0 + 6 + rand() * (X1 - X0 - 12), s = side(), z = mid(x) + s * (half(x) + 5 + rand() * 26); if (z > 90 || z < -80 || (s > 0 && Math.hypot(x + 14, z - mid(-14) - half(-14) - 8) < 10)) continue; bushes.push({ x, z, k: 0.4 + rand() * 0.4, r: rand() * 6 }); }      // 매점 앞은 비운다
+  while (bushes.length < S.bushes) { const x = X0 + 6 + rand() * (X1 - X0 - 12), s = side(), z = mid(x) + s * (half(x) + 5 + rand() * 26); if (z > 90 || z < -80 || (s > 0 && Math.hypot(x + 14, z - mid(-14) - half(-14) - 8) < 10)) continue; bushes.push({ x, z, k: (0.4 + rand() * 0.4) * (S.bush ?? 1), r: rand() * 6 }); }      // 매점 앞은 비운다
   while (pebbles.length < S.pebbles) { const x = X0 + 6 + rand() * (X1 - X0 - 12), s = side(), w = barAt(id, x, s); if (w < 0.6) continue; pebbles.push({ x, z: mid(x) + s * (half(x) + 0.3 + rand() * w), k: 0.08 + rand() ** 2 * 0.26, r: rand() * 6 }); }
   for (let n = 0; n < S.reeds; n++) { const x = X0 + 6 + rand() * (X1 - X0 - 12), s = side(); for (let i = 0; i < 5; i++) { const px = x + (rand() - 0.5) * 2.6; reeds.push({ x: px, z: mid(px) + s * (half(px) + 0.5 + rand() * 1.6), h: 1.1 + rand() * 0.9, r: rand() * 6 }); } }
   const south = Array.from({ length: S.south }, (_, i) => ({ x: X0 + 8 + (i + rand()) * (X1 - X0 - 16) / S.south, z: 72 + rand() * 20, k: 1 + rand() * 0.9, round: i % 3 !== 0, r: rand() * 6 }));
+  // 걸을 수 있는 곳에 서는 큰 것: 물가에서 10m 넘게, 매점과 첫 자리에서 떨어뜨린다. 부딪히므로 blockers 로 solids 에 넣는다
+  const big = (n, make) => { const out = []; for (let i = 0; i < 4000 && out.length < n; i++) { const x = -70 + rand() * 140, s = side(), z = mid(x) + s * (half(x) + 11.5 + rand() * 9), o = make(x, z); if (Math.abs(x + 11) < 20 && s > 0 || [...out, ...taken].some((q) => Math.hypot(q.x - x, q.z - z) < 13)) continue; out.push(o); } taken.push(...out); return out; }, taken = [];
+  const willows = big(S.willows ?? 0, (x, z) => ({ x, z, k: 0.9 + rand() * 0.35, r: rand() * 6 })), mossy = big(S.mossy ?? 0, (x, z) => ({ x, z, k: 1.1 + rand() * 0.9, r: rand() * 6 }));
+  const poplars = Array.from({ length: S.poplars ?? 0 }, (_, i) => ({ x: X0 + 10 + (i + rand() * 0.6) * (X1 - X0 - 20) / S.poplars, z: 69 + rand() * 12, k: 0.9 + rand() * 0.5, r: rand() * 6 }));
   for (let n = 0; n < 6000 && hills.length < S.trees; n++) { const a = rand() * Math.PI * 2, o = 8 + rand() ** 1.3 * 50, s = Math.sin(a), c = Math.cos(a), r = Math.min(94 / Math.abs(s), 89 / Math.abs(c)) + o, x = s * r, z = 6 + c * r, y = hillAt(id, x, z); if (y > 0.8) hills.push({ x, y, z, k: 1.3 + rand() * 1.1, pine: rand() < S.pine, r: rand() * 6 }); }
-  return { bushes, pebbles, reeds, south, hills, crags: S.crags };
+  return { bushes, pebbles, reeds, south, hills, willows, mossy, poplars, crags: S.crags };
 }
+export const blockers = (at) => [...at.willows.map((o) => ({ x: o.x, z: o.z, r: 0.45 * o.k })), ...at.mossy.map((o) => ({ x: o.x, z: o.z, r: 0.9 * o.k }))];      // 부딪히는 것 { x, z, r }
 // 자갈밭의 너비(m): 강이 휘는 안쪽 물가가 넓다. side: 1 남쪽, -1 북쪽
 export const barAt = (id, x, side) => { const R = REACH[id]; return 5 * ramp(0.35, 0.9, -side * Math.sin(R.k * x)); };

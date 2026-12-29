@@ -7,7 +7,7 @@ import { makeMat, instanced } from './gfx.js';
 import { riffleAt, poolAt, ZONE } from './sogari-den-rules.js';
 import { REACH, X0, X1, midOf, halfOf, edgeOf, layout, riverGrid, bedDepth, CHEST, solidsIn } from './fish-river-rules.js';
 import { stonyAt } from './lure-rules.js';
-import { SCENE, EDGE, farMid, barAt, extendGrid } from './river-scenery-rules.js';
+import { SCENE, EDGE, farMid, barAt, extendGrid, scenery, blockers } from './river-scenery-rules.js';
 import { buildScenery } from './river-scenery.js';
 import { waterAmount, flowWater } from './water.js';
 import { boulder, rockNormal } from './rock.js';
@@ -64,7 +64,7 @@ export function createFishRiver(scene) {
     clearContent(); drawn = key;
     reach = next; R = REACH[reach];
     const g = new THREE.Group(); content = g; root.add(g);
-    const at = layout(reach); spots = at.spots; rocks = at.rocks; solids = solidsIn(at).map((o) => ({ x: FR.cx + o.x, z: FR.cz + o.z, r: o.r }));
+    const at = layout(reach); spots = at.spots; rocks = at.rocks; solids = [...solidsIn(at), ...(detail && SCENE[reach] ? blockers(scenery(reach)) : [])].map((o) => ({ x: FR.cx + o.x, z: FR.cz + o.z, r: o.r }));
     if (detail) buildFine(g, at); else buildPlain(g, at);
     // 남쪽 둑 낚시 자리: 낚시터 매점(오두막)과 안내판
     const hx = -14, hz = zc(hx) + hwAt(hx) + 7;
