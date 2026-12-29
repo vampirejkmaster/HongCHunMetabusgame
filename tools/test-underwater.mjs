@@ -15,4 +15,7 @@ for (const depth of [5, 50, 100]) {
 }
 for (let i = 0; i < SCHOOL; i++) for (let t = 0; t < 200; t += 0.5) { const a = schoolAt(i, t), b = schoolAt(i, t + 0.05); assert.ok(a.z < -0.7 && a.y > FLOOR_Y + 0.2 && a.y < ICE_Y - 0.2); if (Math.abs(b.x - a.x) < 1) assert.ok((b.x - a.x) * Math.cos(a.yaw) > 0, '앞을 보고 헤엄친다'); }
 assert.ok(lengthOf(25) < lengthOf(50));
+// 막 걸렸을 때는 아래로 처박히되 바닥을 뚫지 않는다
+const duel = { state: 'fight', depth: 50, approach: 1, progress: 0.1, surge: false, s: 0.5 }, calmFish = run(run(newHunter(), { ...duel, state: 'bite' }, 1), duel, 0.2), kicked = run(run(newHunter(), { ...duel, state: 'bite' }, 1), { ...duel, kick: 1 }, 0.2);
+assert.ok(kicked.y < calmFish.y - 0.2); run(newHunter(), { ...duel, depth: 100, kick: 1 }, 1, (h) => assert.ok(h.y > FLOOR_Y));
 console.log('물속 장면 시험 통과');

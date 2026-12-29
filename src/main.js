@@ -240,7 +240,7 @@ let camYaw = Math.PI;                 // 좌우 각도
 let camPitch = CAMERA_VIEWS[0].pitch; // 위아래 각도 (클수록 위에서 내려다봄)
 let camDist = CAMERA_VIEWS[0].dist;   // 캐릭터와의 거리
 const camLook = new THREE.Vector3();
-const camGoal = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let jolt = 0;      // 낚시의 히트처럼 화면이 덜컥하는 세기 0~1
+const camGoal = new THREE.Vector3(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let jolt = 0, punch = 0;      // 낚시의 히트처럼 화면이 덜컥하는 세기 0~1, 확 다가간 정도
 // 군청 앞 버스 도착 연출: 'bus'(버스 기다림) → 'walk'(내려서 걸음) → 'turn'(평소 시점으로 돌아감) → null. 끝날 때까지 조작을 막아요
 let arriving = null, arriveT = 0;
 const HC_VIEW = { yaw: Math.PI, pitch: 0.5, dist: 38 };       // 군청 건물이 한눈에 보이게 멀리서
@@ -277,7 +277,7 @@ const shotNow = () => NINE[area]?.zone.shot?.(NINE[area].walk) ?? null;
 const gazeNow = () => { const s = shotNow(); return s?.sky ? s.k : 0; };      // 하늘만 보는 정도. 이때는 사람·반딧불·꽃잎을 숨긴다
 const eyeCam = new THREE.PerspectiveCamera();
 function gazeCamera() {
-  const { k = 0, eye } = shotNow() ?? {}, fov = k ? 50 + (eye.fov - 50) * k : 50;
+  const { k = 0, eye } = shotNow() ?? {}, fov = k ? 50 + (eye.fov - 50) * k : 50 * (1 - punch);
   if (k) {
     const { at } = NINE[area].zone, cp = Math.cos(eye.pitch);
     eyeCam.position.set(at.x + eye.x, eye.y, at.z + eye.z);
@@ -1901,6 +1901,9 @@ addEventListener('click', (e) => { if (e.target.closest?.('button, [role="button
 // ---------- 매 프레임 ----------
 const clock = new THREE.Clock(), introEl = document.getElementById('intro-start');
 let idleSpin = 0;
+// 물속 창은 화면 위에 따로 떠 있어서 카메라와 함께 흔들리지 않는다. 같은 세기로 흔든다
+const waterEl = document.getElementById('fish-water');
+function shakeWater() { const n = performance.now() / 1000, j = jolt * jolt * 11; waterEl.style.translate = j > 0.2 ? `${(Math.sin(n * 71) * j).toFixed(1)}px ${(Math.sin(n * 89 + 1) * j).toFixed(1)}px` : ''; }
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
@@ -1917,8 +1920,9 @@ function frame() {
   houseLook(isNightNow(), seasonscape.cover, dt);
   mp.update(dt);
   updateElderGate(dt);
+  const held = fishing.frozen ? 0 : dt;      // 히트스톱: 사람과 물속 창도 낚싯줄과 함께 멈춘다
   if (playing) {
-    updatePlayer(dt);
+    updatePlayer(held);
     updateArrival(dt);
     mp.sendPos(player.root.position.x, player.root.position.z, player.root.rotation.y, sitting);
     checkSpots();
@@ -1934,7 +1938,7 @@ function frame() {
     player.update(dt, 0);
   }
   updateAction(dt);
-  fishing.update(dt); syncFishFocus(); player.fish(fishing.pull); player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; waterView.update(fishing.view(), dt); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
+  fishing.update(dt); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch; shakeWater(); waterView.update(fishing.view(), held); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (sheetName === 'light') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게

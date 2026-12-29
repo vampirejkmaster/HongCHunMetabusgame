@@ -70,6 +70,10 @@ export function stepRun(run, dt, pull, head, ok) {
 }
 function settle(run, ok) { for (let i = 0; i < 12 && !ok(run.x, run.z); i++) { run.x *= 0.7; run.z *= 0.7; } }      // 감기는 자리가 물가로 오면 벗어난 만큼을 줄인다
 // 휴대폰 진동: 당길 때 세기에 따라 길게
+// 히트의 손맛. s: 고기의 힘 0~1, t: 히트를 누른 뒤 흐른 초
+export const hitStop = (s) => 0.06 + 0.06 * s;                                // 모두 함께 멈추는 시간
+export const punchAt = (t, s) => (0.035 + 0.03 * s) * (t < 0.05 ? t / 0.05 : Math.max(0, 1 - (t - 0.05) / 0.3) ** 2);      // 화면이 다가간 정도. 확 다가갔다가 돌아온다
+export const kickAt = (t, s) => (t < hitStop(s) ? 0 : Math.max(0, 1 - (t - hitStop(s)) / 0.4));      // 멈춤이 풀리며 고기가 처박히고 대가 휘는 정도 1 → 0
 export const vibeMs = (s) => Math.round(18 + 70 * s);
 
 // 🌊 꽁꽁축제 방류: 매시 정각부터 10분 동안 얼음 아래에 송어를 풀어 줘서 입질이 활발해요(한국 시간 기준 정각 = 어디서나 같은 정각).

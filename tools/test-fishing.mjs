@@ -1,7 +1,7 @@
 // node tools/test-fishing.mjs : 어종·확률·릴링 줄다리기
 import assert from 'node:assert/strict';
 import { SPECIES, SPOTS, METHODS, rollCatch, gradeOfSize, strengthOf, GOLD_CHANCE, GOLD_REWARD, fishIds, hookChance, biteWindowOf } from '../src/fish-data.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront } from '../src/fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, zoneOf, slackSec, BITE_WINDOW, inFront, hitStop, punchAt, kickAt } from '../src/fishing-rules.js';
 import { ITEMS } from '../src/items.js';
 
 for (const [id, sp] of Object.entries(SPECIES)) { assert(/^[a-z]{2,16}$/.test(id), id); assert(/^[가-힣]{1,8}$/.test(sp.name), sp.name); assert(sp.max > sp.min && sp.power > 0 && sp.power <= 1); }
@@ -101,3 +101,10 @@ console.log('gear OK');
   assert.ok(biteWindowOf('sogari') < biteWindowOf('pirami'));
   console.log('sogari rarity OK', (sg / N).toFixed(3));
 }
+// 히트의 손맛: 큰 고기일수록 오래 멈추고 많이 다가간다. 멈춘 동안에는 처박히지 않고, 0.6초 안에 모두 제자리로 돌아온다
+for (const s of [0, 0.5, 1]) {
+  assert(hitStop(s) >= 0.06 && hitStop(s) <= 0.121); assert.equal(kickAt(hitStop(s) / 2, s), 0); assert(kickAt(hitStop(s), s) > 0.99);
+  let top = 0; for (let t = 0; t < 1; t += 0.01) { const p = punchAt(t, s); assert(p >= 0 && p < 0.07); top = Math.max(top, p); if (t > 0.6) assert(p === 0 && kickAt(t, s) === 0); }
+  assert(top > 0.03);
+}
+assert(punchAt(0.05, 1) > punchAt(0.05, 0));

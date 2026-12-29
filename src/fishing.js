@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SPECIES, METHODS, BAITS, rollCatch, strengthOf, gradeOfSize, GOLD_REWARD, hookChance, biteWindowOf } from './fish-data.js';
 import { dragPower, BEEP_GAP } from './reel-sound-rules.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
-import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft } from './fishing-rules.js';
+import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt } from './fishing-rules.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,7 +14,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
   let depth = 0;                    // 꽁꽁낚시: 찌를 내린 깊이 0~100
   let place = null;                 // { id, kind: 'river'|'ice', aim(x,z) → { ok, x, z, msg } }
-  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1;
+  let state = 'idle', charge = null, cast = null, fight = null, roll = null, method = null, bait = null, tx = 0, tz = 0, t = 0, reeling = false, hunt = null, head = 0, side = 1, beepAt = 0, freeze = 0, jolt = 0, slamT = 0, wasPull = false, vibeAt = 0, pressT = 0, burst = 0, lastDist = -1, hitT = 9;      // hitT: 히트를 누른 뒤 흐른 초
+  const kick = () => (state === 'fight' ? kickAt(hitT, fight.s) : 0);
 
   // ---- 장면 물건 ----
   const water = 0.06, group = new THREE.Group(); group.visible = false; scene.add(group);
@@ -33,6 +34,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#f4f4f4' })); line.frustumCulled = false; group.add(line);
   const rings = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; group.add(m); return m; });
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), new THREE.MeshBasicMaterial({ color: '#1f3b4d', transparent: true, opacity: 0.4, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.visible = false; group.add(shadow);
+  const boom = new THREE.Mesh(rings[0].geometry, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); boom.rotation.x = -Math.PI / 2; boom.visible = false; group.add(boom);      // 히트 때 한 번 퍼지는 고리
   // 물보라: 튀어 올랐다 떨어지는 물방울
   const DROPS = 30, drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 4), new THREE.MeshBasicMaterial({ color: '#f2fbff', transparent: true, opacity: 0.85 }), DROPS), drop = Array.from({ length: DROPS }, () => ({ x: 0, y: -1, z: 0, vx: 0, vy: 0, vz: 0, r: 0 })), dm = new THREE.Matrix4(); let nextDrop = 0;
   drops.frustumCulled = false; group.add(drops);
@@ -55,7 +57,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
 
   function reset(keepMsg) {
     reelSound?.update({});
-    state = 'idle'; fl = null; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false; if (hunt) lair.end(hunt.won); hunt = null; freeze = slamT = run.x = run.z = 0; wasPull = false; hit.classList.remove('slam'); drop.forEach((d) => { d.y = -1; });
+    state = 'idle'; fl = null; charge = null; powerBar.classList.add('hidden'); cast = null; fight = null; roll = null; reeling = false; if (hunt) lair.end(hunt.won); hunt = null; freeze = slamT = run.x = run.z = 0; hitT = 9; wasPull = false; hit.classList.remove('slam'); drop.forEach((d) => { d.y = -1; });
     group.visible = false; shadow.visible = false; chumBtn.classList.add('hidden'); pullBtn.classList.add('hidden'); hit.classList.add('hidden'); gauge.classList.add('hidden');
     btn.classList.remove('hot');
     if (place?.kind === 'ice') setBtn(CAST_ICON, '찌 내리기'); else setBtn(CAST_ICON, '캐스팅');
@@ -138,8 +140,8 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     if (!getEasy() && Math.random() > hookChance(roll.id)) { reset(); toast('🐟 입질은 했는데 바늘에 안 걸렸어요… 다시 던져 보세요', 2400); vibrate([20, 30, 20]); return; }
     fight = createFight(strengthOf(roll.id, roll.cm, { ice: place.kind === 'ice' }), Math.random, getEasy());
     state = 'fight';
-    // 손맛: 잠깐 멈칫하고, 글자가 꽂히고, 물이 튀고, 큰 고기는 곧바로 차고 나간다
-    hit.textContent = '히트!'; hit.classList.remove('hidden'); hit.classList.add('slam'); slamT = 0.6; freeze = 0.09; jolt = 0.45 + 0.55 * fight.s;
+    // 손맛: 모두 잠깐 멈추고(main.js 가 frozen 을 본다), 글자가 꽂히고, 물이 튀고, 큰 고기는 곧바로 차고 나간다
+    hit.textContent = '히트!'; hit.classList.remove('hidden'); hit.classList.add('slam'); slamT = 0.6; freeze = hitStop(fight.s); hitT = 0; jolt = 0.6 + 0.4 * fight.s; boom.position.set(tx, water + 0.03, tz);
     reelSound?.hit(0.4 + 0.6 * fight.s); splash(tx, tz, 0.35 + 0.65 * fight.s);
     gauge.classList.remove('hidden'); powerBar.classList.add('hidden');
     shadow.visible = hunt?.left !== 0; shadow.scale.setScalar(0.5 + roll.cm / 40);
@@ -160,7 +162,9 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   function update(dt) {
     if (!place) return;
     jolt = Math.max(0, jolt - dt * 2.4);
+    hitT += dt;
     if (freeze > 0) { freeze -= dt; return; }                    // 걸린 순간의 멈칫
+    const pop = (hitT - 0.06) / 0.4; boom.visible = state === 'fight' && pop < 1; if (boom.visible) { boom.scale.setScalar(0.4 + (1.6 + 2 * fight.s) * (1 - (1 - pop) ** 2)); boom.material.opacity = 0.95 * (1 - pop); }
     t += dt;
     syncSide(); stepDrops(dt);
     if (slamT > 0 && (slamT -= dt) <= 0) { hit.classList.add('hidden'); hit.classList.remove('slam'); }
@@ -202,6 +206,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     }
     if (fl && fl.u < 1) bobber.position.set(bx, by, bz);
     else bobber.position.set(bx, water - (place.kind === 'ice' && state !== 'fight' ? depth * 0.012 : 0) + (state === 'bite' ? -0.05 * Math.abs(Math.sin(t * 22)) : Math.sin(t * 2.4) * 0.02), bz);
+    bobber.position.y -= 0.4 * kick();                            // 걸린 고기가 아래로 처박힌다
     const lureNow = lures[method]; if (lureNow) { lureNow.position.copy(bobber.position); lureNow.rotation.set(0, Math.atan2(-(p.z - bz), p.x - bx) + 0.3 * Math.sin(t * 9) * (reeling || burst > 0 ? 1 : 0.15), 0); }
     const a = lineGeo.attributes.position, ty = bobber.position.y + 0.1;
     for (let i = 0; i <= LN; i++) {                       // 줄: 낚싯대 끝에서 찌까지 자연스럽게 처지는 곡선
@@ -287,12 +292,12 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     // 물속 장면 그리기용 정보 (꽁꽁낚시 전용)
     view() {
       const on = place?.kind === 'ice' && (state === 'wait' || state === 'bite' || state === 'fight');
-      return { on, state, depth, approach: cast && cast.biteAt ? Math.min(1, cast.t / cast.biteAt) : 0, fishId: roll?.id ?? null, cm: roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, s: fight ? fight.s : 0 };
+      return { on, state, depth, approach: cast && cast.biteAt ? Math.min(1, cast.t / cast.biteAt) : 0, fishId: roll?.id ?? null, cm: roll?.cm ?? 0, progress: fight ? fight.progress : 0, surge: fight ? isSurging(fight) : false, kick: kick(), s: fight ? fight.s : 0 };
     },
     // 캐릭터가 할 동작: 당기는 중 'fight', 루어를 감는 중 'reel'
     get pull() { return state === 'fight' ? 'fight' : state === 'wait' && reeling && place?.kind !== 'ice' ? 'reel' : null; },
     // 화면이 흔들리는 세기 0~1, 대가 휘는 정도 0~1, 고기가 있는 자리
-    get jolt() { return jolt; }, get bend() { return state === 'fight' ? Math.min(1, 0.25 + 0.75 * Math.max(fight.tension, wasPull ? 0.55 + 0.45 * fight.s : 0)) : 0; }, get end() { return bobber.position; },
+    get jolt() { return jolt; }, get frozen() { return freeze > 0; }, get punch() { return state === 'fight' ? punchAt(hitT, fight.s) : 0; }, get bend() { return state === 'fight' ? Math.min(1, 0.25 + 0.75 * Math.max(kick(), fight.tension, wasPull ? 0.55 + 0.45 * fight.s : 0)) : 0; }, get end() { return bobber.position; },
     get busy() { return state === 'fight' || state === 'bite'; }, get charging() { return !!charge; }, get tight() { return state === 'fight' && fight.tension > 0.65; },
   };
 }

@@ -10,10 +10,13 @@ export function createReelSound(sound) {
     return made = { ctx, drag: [0, 1, 2, 3].map(() => buf(dragClick(sr, rand))), reel: [0, 1].map(() => buf(reelTick(sr, rand))), hit: buf(hitWave(sr, rand)), splash: buf(splashWave(sr, rand)), snap: buf(snapWave(sr, rand)), tight: buf(tightBeep(sr)), loose: buf(looseBeep(sr)) };
   }
   function shot(L, buffer, at, vol, rate = 1) { const s = L.ctx.createBufferSource(), g = L.ctx.createGain(); s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(L.out); s.start(at); }
-  const one = (name) => (power = 1) => { const L = sound.live; if (L) shot(L, bank(L.ctx)[name], L.ctx.currentTime, VOL[name] * (0.4 + 0.6 * power), 1.1 - 0.2 * power); };
+  // vary: 부를 때마다 달라지는 높낮이
+  const one = (name, vary = 0) => (power = 1) => { const L = sound.live; if (L) shot(L, bank(L.ctx)[name], L.ctx.currentTime, VOL[name] * (0.4 + 0.6 * power), (1.1 - 0.2 * power) * (1 + vary * (2 * rand() - 1))); };
+  const hit = one('hit', 0.06);
   return {
     prepare() { const L = sound.live; if (L) bank(L.ctx); },
-    hit: one('hit'), splash: one('splash'), snap: one('snap'), tight: one('tight'), loose: one('loose'),
+    hit(power) { hit(power); sound.hush(0.35); setTimeout(() => { if (!hushed) sound.hush(1); }, 400); },      // 걸린 순간 음악이 물러난다. 드랙이 이어서 울면 드랙이 끝날 때 되돌린다
+    splash: one('splash', 0.06), snap: one('snap'), tight: one('tight'), loose: one('loose'),
     // 매 프레임. drag: 줄이 풀리는 세기 0~1(없으면 null), reel: 감는 중, tension: 줄 팽팽함 0~1
     update({ drag = null, reel = false, tension = 0 }) {
       if ((drag !== null) !== hushed) { hushed = drag !== null; sound.hush(hushed ? 0.45 : 1); }      // 드랙이 울 때는 음악이 물러난다. 소리를 꺼 둔 사이에 끝나도 되돌린다
