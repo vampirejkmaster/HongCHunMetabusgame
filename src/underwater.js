@@ -6,7 +6,8 @@ import { boulder, rockNormal } from './rock.js';
 import { noise } from './rock-rules.js';
 import { textured, groundUv } from './texture.js';
 import { groundTile } from './texture-rules.js';
-import { makeLures } from './lure.js';
+import { makeLures, poseLure } from './lure.js';
+import { newSwim, stepSwim } from './lure-rules.js';
 import { WIDE, TALL, ICE_Y, HOLE, FLOOR_Y, depthY, lengthOf, newHunter, stepHunter, SCHOOL, schoolAt, SURFACE, LURE_LOW, lureY, tilesAt } from './underwater-rules.js';
 
 let W = 176, H = 210;      // 창의 크기. 강의 넓은 창은 style.css 가 정한 크기를 따른다(fit)
@@ -115,7 +116,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
   }
   const aim = (N) => { N.camera.aspect = W / H; N.camera.updateProjectionMatrix(); };
   const scenes = { ice: null, river: null };
-  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0;
+  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, swim = newSwim();
   const wag = { value: 0 }, bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: 9, z: 0, r: 0 })), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   // 헤엄치는 고기 한 마리. 모형을 아직 못 받았으면 무지개송어로, 그것도 없으면 없이 간다
   function hunterMesh(id) {
@@ -143,7 +144,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1) {
     S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -4) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -3.5;
     const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
-    lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); lure.rotation.set(0, v.reeling && !v.down ? 0.25 * Math.sin(t * 22) : 0, nose);
+    lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); stepSwim(swim, v, dt); poseLure(lure, swim, nose);
     string(S.line, 1.15, 1.3, lure.position.x + 0.17, lure.position.y + 0.02 + 0.1 * nose);
     // 바닥에 닿으면 모래가 일고, 끌면 조금씩 인다
     if (v.touches !== touches || v.stuck || (v.down && v.reeling && Math.random() < dt * 12)) { const n = v.touches !== touches ? 9 : 1; touches = v.touches; for (let i = 0; i < n; i++) Object.assign(puff[next++ % PUFFS], { x: (Math.random() - 0.5) * 0.3, y: LURE_LOW - 0.05, z: (Math.random() - 0.3) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.12 + Math.random() * 0.22, age: 0 }); }
