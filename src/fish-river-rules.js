@@ -15,6 +15,17 @@ export const midOf = (R, x) => R.A * Math.sin(R.k * x);                         
 export const halfOf = (R, x) => R.hw * (1 + 0.18 * Math.sin(x * 0.13 + 1));
 export const edgeOf = (R, x, z) => Math.abs(z - midOf(R, x)) - halfOf(R, x);        // 물가에서 떨어진 거리(물속은 음수)
 
+// 수심(m): 여울은 얕고, 소는 깊고, 물가에서 가운데로 갈수록 깊어진다. 걷기와 루어가 함께 쓴다. 측정값이 아니라 게임에 맞춘 값이다
+export const DEPTH = { down: { riffle: 0.6, run: 2, pool: 5 }, mid: { riffle: 0.5, run: 1.5, pool: 3.5 }, up: { riffle: 0.3, run: 1, pool: 2.5 } };
+export function bedDepth(id, x, z) {
+  const R = REACH[id], D = DEPTH[id], e = -edgeOf(R, x, z); if (e <= 0) return 0;
+  const t = Math.min(1, e / (halfOf(R, x) * 0.6)), mid = D.run + (D.riffle - D.run) * riffleAt(id, x) + (D.pool - D.run) * poolAt(id, x);
+  return mid * t * t * (3 - 2 * t) * (1 - 0.15 * noise(x * 0.3, 3, z * 0.3));
+}
+export const CHEST = 1;                                                              // 아무리 깊어도 가슴까지만 잠긴다(m)
+// 부딪히는 것 { x, z, r }: 나무 밑동과 큰 돌. 작은 돌은 밟고 지나간다
+export const solidsIn = (at) => [...at.trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.k })), ...at.rocks.filter((o) => o.k > 0.75).map((o) => ({ x: o.x, z: o.z, r: o.k * 0.85 }))];
+
 // 돌 { x, z, k, wet }, 갈대 { x, z, h, r }, 나무 { x, z, k, round }. 나무는 모두 북쪽 건너편 땅에 선다
 export function layout(id) {
   const R = REACH[id], rand = random(11 + id.length * 7 + id.charCodeAt(0)), along = (m) => X0 + m + rand() * (X1 - X0 - 2 * m), side = () => (rand() < 0.5 ? -1 : 1);

@@ -9,7 +9,7 @@ export const GEAR = {
   worm: { name: '지렁이 10마리', emoji: '🪱', price: 8, cat: 'kyunji', pack: 10, bait: 'worm', desc: '큰 고기도 잘 물어요' },
   maggot: { name: '구더기 10마리', emoji: '🐛', price: 10, cat: 'kyunji', pack: 10, bait: 'maggot', desc: '입질이 빨라요' },
   chum: { name: '떡밥 10개', emoji: '🍚', price: 5, cat: 'chum', pack: 10, desc: '찌 근처에 뿌리면 물고기가 모여 남은 기다림이 절반으로 줄어요 (강낚시)' },
-  waders: { name: '웨이더', emoji: '🥾', price: 120, cat: 'wear', once: true, desc: '가슴까지 오는 방수 장화. 얕은 물에 들어가 던지면 더 큰 어종을 노려요 (밤엔 헤드랜턴도 필요)' },
+  waders: { name: '웨이더', emoji: '🥾', price: 120, cat: 'wear', once: true, desc: '가슴까지 오는 방수 장화. 강을 걸어서 건널 수 있고, 물속에서 던지면 더 큰 어종을 노려요 (밤엔 헤드랜턴도 필요)' },
   headlamp: { name: '헤드랜턴', emoji: '🔦', price: 40, cat: 'wear', once: true, desc: '밤에 물속에 들어가려면 꼭 필요해요. 캐릭터를 누르면 켜고 꺼요' },
   icerod: { name: '얼음낚싯대', emoji: '🎣', price: 20, cat: 'ice', method: 'ice', desc: '얼음구멍용 짧은 낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   icebait: { name: '송어 미끼 10개', emoji: '🪱', price: 8, cat: 'ice', pack: 10, bait: 'icebait', desc: '송어가 좋아하는 미끼' },
@@ -90,7 +90,7 @@ export function createGear(wallet) {
   function toggleWaders() {
     if (!(owned.waders > 0)) return { ok: false, on: false, msg: '웨이더가 없어요. 낚시터 매점에서 사 주세요' };
     wadersOn = !wadersOn;
-    return { ok: true, on: wadersOn, msg: wadersOn ? '🥾 웨이더를 입었어요. 강 한가운데까지 들어갈 수 있어요' : '🥾 웨이더를 벗었어요' };
+    return { ok: true, on: wadersOn, msg: wadersOn ? '🥾 웨이더를 입었어요. 강을 걸어서 건널 수 있어요. 던질 때는 캐스팅 버튼을 눌러요' : '🥾 웨이더를 벗었어요' };
   }
   function restore(s) {
     if (!s || typeof s !== 'object') return;

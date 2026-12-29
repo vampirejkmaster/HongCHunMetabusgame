@@ -391,10 +391,12 @@ canvas.addEventListener('wheel', (e) => {
 
 const BOUNDS = { bazaar: BZ_BOUNDS, gmarket: GM_BOUNDS, gunchung: GC_BOUNDS, hongcheon: HC_BOUNDS, chulleong: CL_BOUNDS, myfarm: MF_BOUNDS, festival: FEST_BOUNDS };
 const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ : area === 'fishing' ? fr.walkable(x, z, canWade()) : Math.hypot(x, z) <= WALK_RADIUS; };
+// 서 있는 높이: 물속이면 그만큼 잠긴다
+const standH = (x, z) => groundH(x, z) - (area === 'duchon' && world.isWater(x, z) ? 0.15 : area === 'fishing' ? fr.sink(x, z) : 0);
 // 지금 있는 곳에서 지나갈 수 없는 것들
 const solidsNow = () => solidsOf(area, {
   homes: homes.list(), boxes: farm.state.storage.boxes.length, nature: world.nature, fields: farm.plots.slice(0, farm.owned),
-  compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop,
+  compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop, river: fr.solids,
 });
 function setTarget(x, z) {
   path = route(solidsNow(), player.root.position, { x, z }, inBounds).map((p) => new THREE.Vector3(p.x, 0, p.z));   // 건물은 돌아서 간다
@@ -450,7 +452,7 @@ function handleTap(cx, cy) {
 }
 
 // ---------- 낚시터 누르기 ----------
-// 강: 물을 누르면 던지고 땅을 누르면 걷는다 / 꽁꽁낚시터: 얼음구멍을 누르면 던지고 얼음을 누르면 걷는다
+// 강: 물을 누르면 던지고 땅을 누르면 걷는다(웨이더를 입었으면 물도 걷고, 던지기는 버튼으로) / 꽁꽁낚시터: 얼음구멍을 누르면 던지고 얼음을 누르면 걷는다
 function tapFishing() {
   if (raycaster.intersectObject(player.root, true).length) {      // 캐릭터를 누르면 헤드랜턴 켜고 끄기
     if (gear.owned.headlamp > 0) { lampOn = !lampOn; toast(lampOn ? '🔦 헤드랜턴을 켰어요 (바라보는 쪽을 비춰요)' : '🔦 헤드랜턴을 껐어요', 1600); }
@@ -461,8 +463,7 @@ function tapFishing() {
   const q = player.root.position;
   if (area === 'fishing') {
     const wh = raycaster.intersectObjects([fr.water], false)[0];
-    // 웨이더로 물에 들어갈 수 있으면 내가 선 쪽 물은 걸어 들어가고, 강 건너 쪽 물만 던지기
-    if (wh && !(canWade() && fr.sideOf(wh.point.x, wh.point.z) === fr.sideOf(q.x, q.z))) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
+    if (wh && !canWade()) { const a = aimRiver(wh.point.x, wh.point.z); if (a.ok) fishing.castTo(a.x, a.z); else toast(a.msg, 2400); return; }
   }
   const gh = raycaster.intersectObjects([area === 'fishing' ? fr.ground : fest.ground], false)[0];
   if (!gh) return;
@@ -471,7 +472,7 @@ function tapFishing() {
     const hole = fest.holes.reduce((b, h) => (Math.hypot(h.x - p.x, h.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? h : b));
     if (Math.hypot(hole.x - p.x, hole.z - p.z) < 0.9) { if (hole.npc >= 0) toast('🧊 다른 낚시꾼이 앉은 자리예요', 1800); else if (Math.hypot(hole.x - q.x, hole.z - q.z) > 3.6) toast('🧊 구멍 가까이 가서 눌러 주세요', 1800); else sitAtHole(hole); return; }
     if (!fest.walkable(p.x, p.z)) return;
-  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(gear.wadersOn ? (nightNow() && gear.owned.headlamp <= 0 ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : '🥾 강 한가운데까지만 들어갈 수 있어요. 건너편은 못 가요') : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강 한가운데까지 들어갈 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
+  } else if (!fr.walkable(p.x, p.z, canWade())) { toast(canWade() || !fr.inWater(p.x, p.z, 0.5) ? '🌲 그쪽으로는 더 갈 수 없어요' : gear.wadersOn ? '🔦 밤에는 헤드랜턴이 있어야 물에 들어갈 수 있어요' : gear.owned.waders > 0 ? '🥾 웨이더를 입으면 강을 걸어서 건널 수 있어요 (🥾 버튼)' : '🥾 웨이더가 있으면 물에 들어갈 수 있어요 (낚시터 매점)', 2600); return; }
   cancelTarget(); setTarget(p.x, p.z);
 }
 function aimRiver(x, z) {
@@ -495,7 +496,7 @@ function aimButton(power = 1) {
   const f = player.root.rotation.y;
   if (power < 0.99) { const d = 3 + 27 * power, x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; return fr.inWater(x, z) ? aimRiver(x, z) : { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' }; }
   for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
-  return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요 (또는 강을 눌러요)' };
+  return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요' };
 }
 
 // ---------- 이동 ----------
@@ -681,7 +682,7 @@ function updatePlayer(dt) {
   let diff = facing - player.root.rotation.y;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   player.root.rotation.y += diff * Math.min(1, dt * 12);
-  p.y = groundH(p.x, p.z) - (area === 'duchon' && world.isWater(p.x, p.z) ? 0.15 : area === 'fishing' && fr.inWater(p.x, p.z) ? 0.45 : 0);
+  p.y = standH(p.x, p.z);
   player.update(dt, speed01);
 
   sunFollow(p);
@@ -1039,7 +1040,7 @@ function moveHome(slot) {
   saveAll();
 }
 const mp = createMultiplayer({
-  scene, getGround: () => groundH, onToast: toast,
+  scene, getGround: () => standH, onToast: toast,
   onStatus: (st) => { showMp(st); homes.set('me', mySlot, st.name); },
   lot: () => mySlot, who: () => residence.who, onLot: moveHome,
   onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
@@ -1140,8 +1141,7 @@ const canWade = () => gear.wadersOn && (!nightNow() || gear.owned.headlamp > 0);
 function leaveWater() {
   const p = player.root.position;
   if (area !== 'fishing' || !fr.inWater(p.x, p.z)) return false;
-  const sgn = fr.sideOf(p.x, p.z);
-  for (let i = 0; i < 80 && fr.inWater(p.x, p.z, 0.6); i++) p.z += sgn * 0.3;
+  p.z = fr.bankZ(p.x, p.z);
   return true;
 }
 // 낚시 집중 화면: 줄을 던져서 잡은 장면이 끝날 때까지 낚시와 상관없는 버튼과 글, 화면 앞을 가리는 매점을 치운다(style.css 의 .fish-focus)
@@ -1150,6 +1150,7 @@ function syncFishFocus() {
   const on = playing && (fishing.active || !!catchShow);
   document.body.classList.toggle('fish-focus', on);
   for (const h of area === 'fishing' ? fr.huts : area === 'festival' ? fest.huts : []) h.visible = !(on && inFront(camera.position, player.root.position, h.getWorldPosition(hutAt)));
+  if (area === 'fishing') fr.clearTrees(camera.position, player.root.position);
   if (area === 'festival') for (const s of fest.market.stalls) s.visible = !covers(camera.position, player.root.position, s.getWorldPosition(hutAt));      // 뒷줄 테이블에 있을 때 앞 가게가 사람을 덮지 않게
   // 잡은 순간에는 카메라와 사람 사이의 낚시꾼과 짐, 다가간 카메라에 바짝 붙은 것을 숨긴다
   if (area === 'festival') for (const n of fest.npcs) for (const o of [n.ch.root, n.bucket, n.stove, ...n.kids.map((c) => c.ch.root)]) { o.getWorldPosition(hutAt); o.visible = !catchShow || !(covers(camera.position, player.root.position, hutAt, 1.3, 99) || Math.hypot(hutAt.x - camera.position.x, hutAt.z - camera.position.z) < 1.5); }

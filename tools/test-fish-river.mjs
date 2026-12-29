@@ -1,6 +1,9 @@
 // 홍천강 낚시터: 물 그물이 물가 선에 맞는지, 물살이 구간마다 다른지, 돌과 나무가 제자리인지. node tools/test-fish-river.mjs
 import assert from 'node:assert/strict';
-import { REACH, X0, X1, edgeOf, halfOf, midOf, layout, riverGrid } from '../src/fish-river-rules.js';
+import { REACH, X0, X1, edgeOf, halfOf, midOf, layout, riverGrid, bedDepth, DEPTH, solidsIn } from '../src/fish-river-rules.js';
+
+import { riffleAt, poolAt } from '../src/sogari-den-rules.js';
+import { step } from '../src/solids.js';
 
 const white = {};
 for (const [id, R] of Object.entries(REACH)) {
@@ -19,5 +22,21 @@ for (const [id, R] of Object.entries(REACH)) {
   // 세모가 모두 위를 본다 (화면에서 보이고 눌러진다)
   for (let k = 0; k < index.length; k += 300) { const [a, b, c] = [0, 1, 2].map((q) => index[k + q]), P = (i) => [pos[i * 2], pos[i * 2 + 1]], [ax, az] = P(a), [bx, bz] = P(b), [cx, cz] = P(c); assert((bz - az) * (cx - ax) - (bx - ax) * (cz - az) > 0, `${id}: 뒤집힌 면`); }
   console.log(`${id} 통과: 점 ${n}, ${Math.round(ms)}ms`);
+}
+for (const [id, R] of Object.entries(REACH)) {      // 수심: 물 밖 0, 여울은 얕고 소는 깊고, 정한 깊이를 넘지 않고, 물가에서 갑자기 깊어지지 않는다
+  let deepest = 0, riffle = 0;
+  for (let x = X0; x <= X1; x++) for (let z = -40; z <= 40; z += 0.5) {
+    const d = bedDepth(id, x, z), e = edgeOf(R, x, z); if (e >= 0) assert.equal(d, 0); else assert(d > 0 && d <= DEPTH[id].pool);
+    if (e > -0.5) assert(d < 0.1, `${id}: 물가 ${d}`); deepest = Math.max(deepest, d); if (riffleAt(id, x) > 0.99) riffle = Math.max(riffle, d);
+  }
+  assert(deepest > DEPTH[id].pool * 0.9, `${id}: 소 ${deepest}`); assert(riffle <= DEPTH[id].riffle && poolAt(id, 31) > 0.9);
+  // 걸어서 건너기: 큰 돌과 나무를 비켜 건너편 땅에 닿는다
+  const solids = solidsIn(layout(id)); let crossed = 0;
+  for (let x = -70; x <= 70; x += 5) {
+    let px = x, pz = midOf(R, x) + halfOf(R, x) + 2; const goal = midOf(R, x) - halfOf(R, x) - 2;
+    for (let i = 0; i < 1500 && pz > goal; i++) [px, pz] = step(solids, px, pz, px, pz - 0.08);
+    if (pz <= goal) crossed++;
+  }
+  assert(crossed >= 27, `${id}: 29곳 가운데 ${crossed}곳만 건넜다`); console.log(`${id}: 가장 깊은 곳 ${deepest.toFixed(1)}m, 여울 ${riffle.toFixed(1)}m, 건넌 곳 ${crossed}/29`);
 }
 assert(white.up > white.mid && white.mid > white.down, '상류일수록 흰 물결이 많다'); assert(X0 < X1);
