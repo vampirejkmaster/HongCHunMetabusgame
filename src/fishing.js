@@ -7,7 +7,7 @@ import { floatAt } from './underwater-rules.js';
 import { GEAR } from './fish-gear.js';
 import { CAST_ICON, REEL_ICON } from './reel-icons.js';
 import { makeLures } from './lure.js';
-import { DIVE_SPOTS, JERK, SNAG, newDive, stepDive, sinking, snagChance } from './lure-rules.js';
+import { DIVE_SPOTS, JERK, SNAG, newDive, startHop, stepDive, sinking, snagChance } from './lure-rules.js';
 import { LURED, luredStage, luredAt } from './sogari-den-rules.js';
 import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vibeMs, stepRun, zoneOf, slackLeft, hitStop, punchAt, kickAt, nodAt, closeIn, isTrembling, DRAG_STOP, lungeAt, turnsSide } from './fishing-rules.js';
 
@@ -93,7 +93,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
   function jerk() {
     if (state === 'bite') { hook(); return true; }
     if (!dive || state !== 'wait' || (fl && fl.u < 1) || stuck > 0 || t - jerkAt < JERK.gap) return false;
-    jerkAt = t; dive.hop = JERK.sec; cast.pulled = true; ringT += 0.3; vibrate(12); reelSound?.jerk(); tempt(); return true;
+    jerkAt = t; startHop(dive); cast.pulled = true; ringT += 0.3; vibrate(12); reelSound?.jerk(); tempt(); return true;
   }
   // 저킹에 가까운 쏘가리가 이끌린다. 물지 않을 쏘가리는 한 번 왔다가 돌아가면 이번에는 다시 오지 않는다
   let pace = 1;      // 입질 시계의 지금 빠르기
@@ -129,7 +129,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     setMsg('⚠️ 돌에 걸렸어요! 당기는 중…', 'hot'); vibrate([50, 40, 50]); reelSound?.thud(1); thud = 1;
   }
   function unsnag() {
-    if (freed) { dive.hop = JERK.sec; dive.rest = 0; lastDist = -1; toast('😮 휴, 돌에서 빠져나왔어요', 1800); return; }
+    if (freed) { startHop(dive); lastDist = -1; toast('😮 휴, 돌에서 빠져나왔어요', 1800); return; }
     const m = method, name = METHODS[m].short; reset(); toast('루어가 돌에 걸려서 나오지못했어요', 3000);
     // 다음에 할 일은 위쪽 글로 알려 준다
     const next = gear.ready('river'); setMsg(gear.owned[m] > 0 ? `${name}가 ${gear.owned[m]}개 남았어요` : next.ok ? `${name}를 다 썼어요. 다음은 ${METHODS[next.method].short}로 던져요` : `${name}를 다 썼어요. 매점에서 사 주세요 (${GEAR[m].price}P)`, 'bad');

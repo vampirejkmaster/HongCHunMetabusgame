@@ -1,6 +1,6 @@
 // node tools/test-lure.mjs : 중류의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
 import assert from 'node:assert/strict';
-import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
+import { DIVE, JERK, SNAG, DIVE_SPOTS, newDive, startHop, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
 import { layout, bedDepth, REACH, midOf, halfOf } from '../src/fish-river-rules.js';
 import { LURED, luredStage, luredAt } from '../src/sogari-den-rules.js';
 import { createGear, GEAR } from '../src/fish-gear.js';
@@ -10,14 +10,16 @@ const seeded = (s) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, d
 assert.deepEqual(DIVE_SPOTS, ['mid']);
 // 지그헤드가 미노우보다 빨리 가라앉고, 한 번 내려가면 한 번만 닿는다
 const drop = (kind, bed) => { const v = newDive(); let t = 0; while (!stepDive(v, dt, kind, bed, false)) { t += dt; assert.ok(t < 60); } return t; };
-assert.ok(drop('jighead', 3) < 4 && drop('minnow', 3) > 10);
+assert.ok(drop('jighead', 3) < 5.5 && drop('minnow', 3) > 8);
 for (const kind of Object.keys(DIVE)) {
   const v = newDive(); let n = 0; for (let i = 0; i < 900; i++) if (stepDive(v, dt, kind, 1.5 + 0.05 * Math.sin(i), false)) n++;
   assert.equal(n, 1, '울퉁불퉁한 바닥에서도 한 번'); assert.ok(v.rest > 5);
-  v.hop = JERK.sec; for (let i = 0; i < 9; i++) stepDive(v, dt, kind, 1.5, false); assert.ok(!v.down && v.rest === 0 && v.d < 1.5 - 0.5, '저킹하면 뜬다');
+  startHop(v); for (let i = 0; i < 9; i++) stepDive(v, dt, kind, 1.5, false); assert.ok(!v.down && v.rest === 0 && v.d < 1.5 - 0.3 && v.d > 1.5 - 0.45, '저킹하면 0.4m 뜬다');
   let again = 0; for (let i = 0; i < 300; i++) if (stepDive(v, dt, kind, 1.5, false)) again++; assert.equal(again, 1, '다시 내려가면 또 닿는다');
   for (let i = 0; i < 60; i++) stepDive(v, dt, kind, 1.5, true); assert.ok(!v.down, '감으면 뜬다'); for (let i = 0; i < 900; i++) { stepDive(v, dt, kind, 1.5, true); assert.ok(v.d >= 0); }
 }
+// 아무리 빨리 거듭 저킹해도 수면까지 오르지 않는다
+for (const bed of [0.5, 1.5, 3.3]) for (const kind of Object.keys(DIVE)) { const v = { ...newDive(), d: bed, bed, down: true }; let t = 0, last = 0, high = bed; for (let i = 0; i < 1800; i++) { t += dt; if (t - last >= JERK.gap) { last = t; startHop(v); } stepDive(v, dt, kind, bed, false); high = Math.min(high, v.d); } assert.ok(high > bed * 0.3, `${bed}m ${kind} ${high}`); }
 // 걸리는 곳: 여울의 자갈과 소의 돌. 모래·농부 앞·막 닿은 때에는 안 걸린다
 const { rocks } = layout('mid'), den = rocks.find((o) => o.wet && o.k > 1);
 assert.ok(stonyAt('mid', 4, 0, rocks) && stonyAt('mid', den.x + 1, den.z, rocks)); let sand = 0; for (let x = -60; x < 60; x += 2) if (!stonyAt('mid', x, midOf(REACH.mid, x), rocks)) sand++; assert.ok(sand > 15, '모래 바닥도 있다');
@@ -33,7 +35,7 @@ function snagged(kind, style, night) {
     const px = -55 + r() * 110, pz = midOf(R, px) + halfOf(R, px) + 1, a = (r() - 0.5) * 0.8, bite = 8 + r() * 12, v = newDive(), at = (g) => [px + Math.sin(a) * g, pz - Math.cos(a) * g]; let gap = 6 + r() * 14, t = 0, c = 0, last = 0, safe = 1;
     if (!stonyAt('mid', ...at(gap), rocks)) continue; n++;
     while (c < bite && gap > 1.8) {
-      const h = 1 / 15, reel = style === 'reel' || (style === 'mix' && t % 4 > 3); t += h; if (style === 'jerk' && t - last > 1.5) { last = t; v.hop = JERK.sec; gap -= JERK.pull; } if (reel) gap -= 2.6 * h; c += h * (reel ? 0.6 + 0.9 * night : 1.35 - 0.7 * night);
+      const h = 1 / 15, reel = style === 'reel' || (style === 'mix' && t % 4 > 3); t += h; if (style === 'jerk' && t - last > 1.5) { last = t; startHop(v); gap -= JERK.pull; } if (reel) gap -= 2.6 * h; c += h * (reel ? 0.6 + 0.9 * night : 1.35 - 0.7 * night);
       const [x, z] = at(gap); stepDive(v, h, kind, bedDepth('mid', x, z), reel); safe *= 1 - snagChance(v, h, kind, reel, stonyAt('mid', x, z, rocks), gap, night);
     }
     sum += 1 - safe;
