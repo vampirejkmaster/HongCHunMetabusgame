@@ -1,5 +1,5 @@
 {
- "version": "e15271ae6a",
+ "version": "d0e63ea18e",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -104,6 +104,7 @@
   "src/residence.js",
   "src/rest-music.js",
   "src/rest-quotes.js",
+  "src/rest-view.js",
   "src/rest.js",
   "src/river-scenery-rules.js",
   "src/river-scenery.js",
@@ -117,7 +118,9 @@
   "src/sambong-rules.js",
   "src/sambong.js",
   "src/save.js",
+  "src/scenery.js",
   "src/seasonscape.js",
+  "src/seat-view.js",
   "src/seed-ring.js",
   "src/shop.js",
   "src/signs.js",
@@ -131,6 +134,7 @@
   "src/stall-pool.js",
   "src/sutasa-rules.js",
   "src/sutasa.js",
+  "src/terminal.js",
   "src/terrain-data.js",
   "src/texture-rules.js",
   "src/texture.js",
