@@ -14,10 +14,11 @@ export function createGrowthUI({ farm, getName, labels, button, body, card }) {
   let timer = 0;
   card.addEventListener('click', () => card.classList.add('hidden'));
   return {
-    updateLabel(camera, show, p) {
+    updateLabel(camera, show, p, home) {      // home: 마을과 내 농장. 여기서만 버튼이 보인다
       const rank = rankOf(farm.growth);
       set(titleEl, TITLES[rank]); set(nameEl, getName()); titleEl.dataset.tone = toneOf(rank); titleEl.hidden = !rank;
       set(button, `🌱 농사 ${farm.pct}%`);
+      button.classList.toggle('hidden', !home);
       v.set(p.x, p.y + 2.4, p.z).project(camera);
       const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       tag.style.display = vis ? '' : 'none';

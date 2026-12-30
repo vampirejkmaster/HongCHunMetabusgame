@@ -28,8 +28,9 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
       html += shape();
       html += canBuy() <= 0 ? `<p class="hint">밭을 모두 가지고 있어요. (${out() ? `내놓은 밭 ${out()}개를 합쳐 ` : ''}최대 ${PLOT_COUNT}개)</p>`
         : `<p class="hint">밭 하나에 씨앗 하나를 심어 ${yieldOf(YIELD)}개를 거둬요. 다음 밭(${farm.owned + out() + 1}번째)은 <b>${plotNeed(farm.owned + out() + 1) ? `농사 ${plotNeed(farm.owned + out() + 1)}% · ` : ''}${plotPrice(farm.owned + out() + 1)}P</b>예요. 밭이 늘수록 더 배워야 하고 값도 올라요.</p>${out() ? `<p class="hint small">게시판에 내놓은 내 밭 ${out()}개도 밭 수에 넣어 값을 매겨요.</p>` : ''}
+        ${lack() ? `<p class="hint">🌱 <b>${lack()}</b> · 작물을 거두면 배워요</p>` : ''}
         <div class="srow"><span>개수</span><button data-q="-1">−</button><b>${qty}</b><button data-q="1">＋</button></div>
-        <button class="primary" data-buy ${wallet.points < cost() || lack() ? 'disabled' : ''}>밭 ${qty}개 사기 (${cost()}P)</button>${lack() ? `<p class="hint">🌱 <b>${lack()}</b> · 작물을 거두면 농사를 배워요</p>` : ''}${wallet.points < cost() ? `<p class="hint">💰 <b>${cost() - wallet.points}P</b>가 더 필요해요. 작물이나 물고기를 시장에 팔면 모을 수 있어요</p>` : ''}`;
+        <button class="primary" data-buy ${wallet.points < cost() || lack() ? 'disabled' : ''}>밭 ${qty}개 사기 (${cost()}P)</button>${wallet.points < cost() ? `<p class="hint">💰 <b>${cost() - wallet.points}P</b>가 더 필요해요. 작물이나 물고기를 시장에 팔면 모을 수 있어요</p>` : ''}`;
     } else if (tab === 'board') {
       if (!market.connected()) html += '<p class="hint">🔌 게시판은 서버에 연결돼 있을 때만 열려요. 지금은 연결되지 않았어요.</p>';
       const rows = market.lands.filter((l) => !l.mine);
