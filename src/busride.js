@@ -87,7 +87,7 @@ function buildRide(season, kind, intro, calm) {
   scene.background = skyOf(L.sky.map(tint)); scene.fog = kind === 'fog' ? new THREE.Fog(tint(L.sky[1]), 10, 95) : new THREE.Fog(tint(L.sky[1]), 60, 330);
   const dim = { rain: 0.72, cloud: 0.86, fog: 0.9 }[kind] ?? 1, sun = new THREE.DirectionalLight('#fff1d2', 2 * dim); sun.position.set(-5, 8, 6); scene.add(new THREE.HemisphereLight('#ffffff', '#9a9070', 1.75 * dim), sun);
   const far = intro ? STOP : SPEED * DURATION / 1000, land = countryside(L, { x0: -50, x1: far + 55, low, tint, skip: (x, z = 0) => intro && (x < 34 || (z > -36 && Math.abs(x - STOP) < 16)) });
-  if (intro) land.add(city(-45, 30), terminal(STOP + 0.4));
+  const hall = intro && terminal(STOP); if (intro) land.add(city(-45, 30), hall);
   land.position.y = GROUND; scene.add(land);
   const { g, straps } = cabin(), seat = new THREE.Group(); seat.rotation.y = Math.PI; g.add(seat); scene.add(g);
   const fall = kind === 'rain' ? ['rain', ['#dcebf5']] : kind === 'snow' ? ['snow', ['#ffffff']] : kind === 'fog' ? null : L.fall;
@@ -96,7 +96,8 @@ function buildRide(season, kind, intro, calm) {
   return {
     scene, camera, seat,
     // 세운 화면은 농부 뒤에 바짝, 눕힌 화면은 창이 여럿 보이게
-    fit(a) { const tall = a < 0.8; camera.fov = tall ? 50 : a < 1.3 ? 44 : 38; eye.set(tall ? 0.3 : 0.9, 2.05, tall ? 4 : 4.9); },
+    fit(a) { const tall = a < 0.8; if (intro) hall.position.x = STOP + (tall ? 0.4 : -2);      // 눕힌 화면에서는 창기둥이 간판을 가리지 않게 조금 왼쪽
+      camera.fov = tall ? 50 : a < 1.3 ? 44 : 38; eye.set(tall ? 0.3 : 0.9, 2.05, tall ? 4 : 4.9); },
     update(t) {
       const m = calm ? 0 : t; land.position.x = -(calm ? stillAt(t, intro) : rideDistance(t, intro)); if (air) air.update(m);
       camera.position.copy(eye); camera.position.y += Math.sin(m * 7.3) * 0.006 + Math.sin(m * 2.1) * 0.01; camera.lookAt(eye.x, 1.75, -6);
