@@ -17,7 +17,6 @@ const s = mem(); const r = createResidence(s, () => 1000);
 assert.equal(r.region, null);
 assert.equal(r.canEnter('duchon'), false);
 assert.equal(r.canEnter('hongcheon-eup'), true); assert.equal(r.canEnter('chulleong'), true);
-assert.deepEqual(REGIONS.filter((x) => x.hidden).map((x) => x.id), ['chulleong']);      // 지역 화면·버스표에서 숨긴 곳
 assert.equal(r.moveIn('chulleong', 'man').ok, false);        // 철정리 불가
 assert.equal(r.moveIn('없는면', 'man').ok, false);
 assert.equal(r.moveIn('seo').ok, false); assert.equal(r.moveIn('seo', 'toString').ok, false);      // 캐릭터를 안 고르면 입주할 수 없다

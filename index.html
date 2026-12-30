@@ -19,7 +19,7 @@
   <canvas id="scene"></canvas>
 
   <!-- 0) 처음 접속 때만: 시작하기 (소리는 첫 터치 뒤에만 나서, 이 한 번의 터치가 음악 시작 신호가 돼요) -->
-  <section id="intro-start" class="overlay intro-start hidden"></section>
+  <section id="intro-start" class="overlay intro-start"></section>
 
   <!-- 0-1) 인스타·페이스북·카카오톡 안에서 열었을 때만: 외부 브라우저 안내 (src/inapp.js) -->
   <section id="inapp" class="overlay intro-start hidden" role="dialog" aria-labelledby="inapp-title">
@@ -36,19 +36,7 @@
     </div>
   </section>
 
-  <!-- 1) 지역 선택 화면 -->
-  <section id="region-screen" class="overlay">
-    <div class="region-card">
-      <h1 class="game-title">홍천 한 달 살이</h1>
-      <p class="game-sub">홍천에 살어리랏다</p>
-      <p class="eyebrow">어디서 한 달을 살아 볼까요? 지역을 골라 주세요</p>
-      <div class="region-grid" id="region-grid"></div>
-      <p class="region-note">입주 신청한 <b>내 면</b>과 <b>홍천군청</b>, <b>홍천 9경</b>에 갈 수 있어요. 다른 면은 주소지 이전이 필요해요.</p>
-      <p class="disclaimer">홍천군 공식 서비스가 아닌 개인 제작 비공식 프로젝트예요.</p>
-    </div>
-  </section>
-
-  <!-- 2) 게임 화면 위에 얹는 안내 UI -->
+  <!-- 게임 화면 위에 얹는 안내 UI -->
   <div id="hud" class="hidden">
     <div class="pill top-left">
       <b id="place-name">두촌면</b><span class="sub" id="place-sub">산책 중</span>
@@ -90,6 +78,15 @@
     <div class="sheet-head"><b>📌 홍천에서 해 볼 일</b><button id="todo-close" class="x" aria-label="닫기">✕</button></div>
     <div id="todo-body"></div>
   </section>
+
+  <!-- 버스표 환불 안내: 표를 가지고 있던 사람에게 한 번 -->
+  <dialog id="refund-dlg" aria-labelledby="refund-title">
+    <h2 id="refund-title">🎫 버스표 환불</h2>
+    <p>이제 군청 가는 버스는 무료이고, 다른 면으로 가는 버스는 없어졌어요. 가지고 있던 표는 사신 값 그대로 돌려드렸어요.</p>
+    <ul></ul>
+    <p>돌려받은 포인트 <strong></strong></p>
+    <button type="button" class="go">확인</button>
+  </dialog>
 
   <!-- 설정 창: 첫 화면과 게임 안에서 함께 쓴다. 빛 효과는 게임 안(.in-game)에서만 보인다 -->
   <dialog id="settings-dlg" aria-labelledby="td-set">
@@ -147,11 +144,17 @@
     <p class="hint small">이름은 선택이에요. 글자·숫자만 쓸 수 있고, 욕설이나 군청·관리자 같은 이름은 안 돼요. 이메일·전화번호는 받지 않고, 같은 지역에 있는 사람에게 이름·캐릭터·위치만 보여요. 아이디는 이 브라우저에만 저장돼서, 다른 기기에서는 새 이름이 생겨요.</p>
   </section>
 
-  <!-- 터미널 매표소 -->
+  <!-- 터미널: 군청행 무료 버스 -->
   <section id="ticket-panel" class="sheet hidden">
     <div class="sheet-head"><b>🚌 터미널</b><button id="ticket-close" class="x" aria-label="닫기">✕</button></div>
-    <div id="ticket-body"></div>
-    <p class="hint small">요금은 임시 값이에요. 포인트로만 사고, 진짜 돈은 쓰지 않아요.</p>
+    <div class="trow"><div style="flex:1"><b>🏛️ 홍천군청행</b><small>무료 · 표 없이 바로 타요</small></div><div class="btns"><button id="ticket-go" class="primary" type="button">타기</button></div></div>
+  </section>
+
+  <!-- 지역 창: 9경 수첩 버튼은 main.js 가 붙인다 -->
+  <section id="region-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🗺️ 어디로 갈까요?</b><button id="region-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="region-grid"><button id="go-home" class="region-btn" type="button"></button><button id="go-office" class="region-btn" type="button"></button></div>
+    <p class="hint small">버스는 모두 무료예요.</p>
   </section>
 
   <!-- 두촌농협 종묘사 -->

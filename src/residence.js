@@ -2,7 +2,6 @@
 // 면 특징·명소는 한국민족문화대백과 「홍천군」(encykorea.aks.ac.kr/Article/E0064461) 서술을 짧게 줄인 거예요(2015년 기준 서술이라 지금과 다를 수 있어요).
 // 각 면의 지도는 지금은 모두 두촌면 지도와 같아요. 면별 지도 파일을 받으면 MAP_OF 만 바꾸면 돼요(교체 자리).
 export const TRANSFER_COST = 10000;          // 주소지 이전(추후 기능) 비용. 지금은 안내 문구와 상수만 있어요.
-export const BLOCK_MSG = '🏢 주민센터에서 주소지 이전이 필요합니다';
 export const MAP_OF = () => 'duchon';        // 면 id → 지도 id. 면별 지도가 생기면 여기서 갈라요
 
 // 철정리는 입주 대상이 아니라서 여기 없어요(별도 마당). feature 는 30자 안쪽.
@@ -45,7 +44,7 @@ export function createResidence(save, now = () => Date.now()) {
     },
     // 추후 이전 기능 자리: 비용만 알려 주고 아직 열지 않아요
     transfer() { return { ok: false, cost: TRANSFER_COST, msg: `주소지 이전(${TRANSFER_COST.toLocaleString('ko-KR')}P)은 추후 열려요` }; },
-    // 지역 선택 화면에서 들어갈 수 있나? 면이 아니면(홍천읍·철정리) 언제나, 면이면 내 주소지만
+    // 버스로 갈 수 있나? 면이 아니면(홍천읍·철정리) 언제나, 면이면 내 주소지만
     canEnter(id) { return !isMyeon(id) || (!!rec && rec.region === id); },
   };
   return api;
