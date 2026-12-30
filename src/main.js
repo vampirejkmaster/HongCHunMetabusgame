@@ -1137,7 +1137,7 @@ function boardTo(id) {
   const r = REGIONS.find((x) => x.id === id);
   if (!r || !r.open || riding) return false;
   if (!BUS_TO_OTHER_MYEON && !residence.canEnter(r.id)) { toast(BLOCK_MSG, 2600); return false; }
-  riding = true;
+  riding = true; if (id === 'hongcheon-eup') hc.traffic.load();
   const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : faceName();
   setSheet(null); cancelTarget(); keys.clear();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
@@ -1876,7 +1876,7 @@ let introSeen = false;
 try { introSeen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* 저장 불가면 매번 보여 주지 않고 건너뜀 */ introSeen = true; }
 inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 열었으면 안내를 먼저 보여 준다
   visit(residence.region || save.data.quest ? 'back' : 'open');      // 이미 놀던 기기는 '처음'으로 세지 않는다
-  const ride = !introSeen;
+  const ride = !introSeen; if (!residence.region) hc.traffic.load();      // 입주 전에는 군청 앞에서 시작한다
   const startEl = document.getElementById('intro-start');
   regionScreen.classList.add('hidden');
   startEl.classList.remove('hidden');

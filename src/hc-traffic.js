@@ -1,7 +1,8 @@
 // 홍천읍 군청 앞 도로의 차들. 승용차·경운기·군용트럭이 오가고, 들어올 때는 버스가 서서 사람을 내려 준다.
-// 모두 낮은 폴리곤 상자 모형이고, 앞쪽은 모델의 +x 방향이다. 좌표는 군청 마당(root) 기준.
+// 3D 모형(assets/models/car_*.glb, 만드는 법: 저장소 밖 '모델링/탈것')을 받기 전이나 못 받으면 아래의 상자 모형이 보인다.
+// 앞쪽은 모델의 +x, 오른쪽은 +z 방향이다. 좌표는 군청 마당(root) 기준.
 import * as THREE from 'three';
-import { makeMat } from './gfx.js';
+import { makeMat, loadModel } from './gfx.js';
 
 const mat = (c) => makeMat(c);
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
@@ -53,28 +54,49 @@ function tiller() {   // 경운기: 앞에 엔진·손잡이, 뒤에 짐수레
 
 const ROAD_Z = 23, LANE = 1.7;            // 도로 가운데 z 와 차선 간격(서쪽 가는 차선은 건물 쪽(북쪽))
 const X_END = 75;
-const SPECS = [   // [모델, 속도, 방향(+1 동쪽 / -1 서쪽), 길이]
-  [() => car('#d8453b'), 9, 1, 3.6], [() => car('#e8e4d8'), 10, -1, 3.6], [() => car('#3b6fd8'), 8, 1, 3.6],
-  [() => car('#f0c63c'), 9, -1, 3.6], [() => militaryTruck(), 6, 1, 7.2], [() => militaryTruck(), 6.5, -1, 7.2],
-  [() => tiller(), 2.6, -1, 5], [() => tiller(), 2.4, 1, 5], [() => bus(), 7, 1, 7.4],
+const BOXES = { car, bus, truck: militaryTruck, tiller };
+export const VEHICLE_FILES = Object.fromEntries(Object.keys(BOXES).map((k) => [k, `assets/models/car_${k}.glb`]));
+const SPECS = [   // [종류, 속도, 방향(+1 동쪽 / -1 서쪽), 길이, 승용차 색]
+  ['car', 9, 1, 3.6, '#d8453b'], ['car', 10, -1, 3.6, '#e8e4d8'], ['car', 8, 1, 3.6, '#3b6fd8'],
+  ['car', 9, -1, 3.6, '#f0c63c'], ['truck', 6, 1, 7.2], ['truck', 6.5, -1, 7.2],
+  ['tiller', 2.6, -1, 5], ['tiller', 2.4, 1, 5], ['bus', 7, 1, 7.4],
 ];
+const DOOR_OPEN = [0.1, 0.7], DOOR_SHUT = [1.9, 2.5];   // 버스가 선 뒤 문이 열리고 닫히는 때(초). 사람은 0.8초에 내린다
+const ramp = (t, [a, b]) => Math.max(0, Math.min(1, (t - a) / (b - a)));
 const laneZ = (dir) => ROAD_Z + (dir > 0 ? LANE : -LANE);   // 동쪽(+x)으로 가는 차는 남쪽 차선(우측통행)
 
 export const HC_STOP = { x: 0, z: laneZ(-1) };   // 도착 버스가 서는 자리(서쪽 가는 차선, 오른쪽 문이 군청 마당 쪽)
 export const HC_DOOR = { x: 0, z: HC_STOP.z - 2.1 };   // 버스 문 앞 땅 (도로 가장자리 위)
 
 export function createHcTraffic(root) {
-  const list = [];
-  const add = (mk, base, dir, len, x) => {
-    const m = mk(); m.rotation.y = dir > 0 ? 0 : Math.PI; m.position.set(x, 0, laneZ(dir)); root.add(m);
-    const v = { m, base, cur: base, dir, len, x, wait: 0, state: 'run' };
-    list.push(v); return v;
+  const list = [], models = {};   // models: 받은 3D 모형(종류별 원본)
+  let asked = false;
+  function dress(v) {   // 상자 모형을 3D 모형으로 바꾼다
+    const g = models[v.kind]; if (!g) return;
+    const m = g.clone(true); v.m.clear(); v.m.add(m);
+    v.axles = m.children.filter((c) => c.name.startsWith('axle')); v.door = m.getObjectByName('door');
+    v.axles.forEach((c) => c.traverse((x) => { x.castShadow = false; }));
+    if (v.color) { const b = m.getObjectByName('body'); b.material = b.material.clone(); b.material.color.set(v.color); }   // 색은 차체에만
+  }
+  // 홍천읍으로 떠날 때 부른다. 네 파일을 한 번만 받고, 못 받은 것은 다음에 부를 때 다시 받는다
+  async function load() {
+    if (asked) return; asked = true;
+    await Promise.all(Object.entries(VEHICLE_FILES).map(async ([k, file]) => {
+      if (models[k]) return;
+      const g = await loadModel(file); if (!g) { asked = false; return; }
+      models[k] = g; list.filter((v) => v.kind === k).forEach(dress);
+    }));
+  }
+  const add = (kind, base, dir, len, x, color) => {
+    const m = models[kind] ? new THREE.Group() : BOXES[kind](color); m.rotation.y = dir > 0 ? 0 : Math.PI; m.position.set(x, 0, laneZ(dir)); root.add(m);
+    const v = { m, kind, color, base, cur: base, dir, len, x, wait: 0, state: 'run', axles: [] };
+    dress(v); list.push(v); return v;
   };
   // 처음에는 차선마다 간격을 두고 도로 위에 흩어 놓는다
   const nextX = { 1: -X_END + 6, '-1': X_END - 6 };
-  SPECS.forEach(([mk, base, dir, len]) => {
+  SPECS.forEach(([kind, base, dir, len, color]) => {
     const x = nextX[dir]; nextX[dir] += dir * (len + 20 + Math.random() * 12);
-    add(mk, base, dir, len, Math.abs(x) > X_END ? -dir * X_END : x);
+    add(kind, base, dir, len, Math.abs(x) > X_END ? -dir * X_END : x, color);
   });
   let arrival = null;   // { v, onDoor, t }
 
@@ -91,11 +113,12 @@ export function createHcTraffic(root) {
   const drop = (v) => { v.state = 'off'; v.m.visible = false; root.remove(v.m); list.splice(list.indexOf(v), 1); arrival = null; };
 
   function arrive(onDoor) {
+    load();
     if (arrival) drop(arrival.v);   // 지난번 버스가 남아 있으면 치우고 새로 온다
     for (const o of list) {         // 느린 경운기 등에 막히지 않게 버스 앞뒤 차선을 비운다(잠시 뒤 도로 끝에서 다시 나온다)
       if (o.dir === -1 && o.x > -25 && o.x < 40) { o.x = -(X_END + 5); o.m.visible = false; o.wait = 3 + Math.random() * 9; }
     }
-    const v = add(bus, 12, -1, 7.4, 24); v.state = 'in';
+    const v = add('bus', 12, -1, 7.4, 24); v.state = 'in';
     arrival = { v, onDoor, t: 0 };
   }
 
@@ -120,6 +143,7 @@ export function createHcTraffic(root) {
       v.x += v.dir * v.cur * dt;
       if (v.state === 'in' && v.x <= HC_STOP.x + 0.05) { v.x = HC_STOP.x; v.cur = 0; v.state = 'stop'; arrival.t = 0; }
       v.m.position.x = v.x;
+      for (const c of v.axles) c.rotation.z -= v.cur * dt / c.position.y;   // 바퀴 축의 높이가 곧 반지름
       if (Math.abs(v.x) > X_END + 4) {
         if (v === arrival?.v) drop(v);
         else { v.m.visible = false; v.wait = 3 + Math.random() * 9; }
@@ -127,10 +151,14 @@ export function createHcTraffic(root) {
     }
     if (arrival?.v.state === 'stop') {
       const a = arrival; a.t += dt;
+      if (a.v.door) {   // 가운데 문: 살짝 나와서 뒤로 밀린다
+        const p = a.v.door.position, k = ramp(a.t, DOOR_OPEN) - ramp(a.t, DOOR_SHUT); a.shut ??= p.clone();
+        p.set(a.shut.x - k, a.shut.y, a.shut.z + 0.07 * Math.min(1, k * 5));
+      }
       if (a.onDoor && a.t > 0.8) { a.onDoor(HC_DOOR); a.onDoor = null; }   // 문이 열리고 사람이 내린다
       if (a.t > 2.6) a.v.state = 'out';                                     // 내려 주고 다시 앞(서쪽)으로 떠난다
     }
     if (arrival?.v.state === 'out') arrival.v.base = 9;
   }
-  return { update, arrive };
+  return { update, arrive, load };
 }
