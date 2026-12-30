@@ -211,7 +211,7 @@ const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const chief = createChief(scene, world.nature);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
-const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
+const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'), bname);
 
 // 클릭한 곳에 뜨는 목적지 표시
 const marker = new THREE.Mesh(
