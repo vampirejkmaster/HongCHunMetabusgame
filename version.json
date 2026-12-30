@@ -1,5 +1,5 @@
 {
- "version": "9df928b196",
+ "version": "b5a3bb64ff",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -10,6 +10,7 @@
   "src/chulleong-roads-data.js",
   "src/chulleong.js",
   "src/coop-staff.js",
+  "src/county-map.js",
   "src/crop-model.js",
   "src/elder-talk.js",
   "src/elders.js",
