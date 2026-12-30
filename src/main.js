@@ -567,7 +567,7 @@ const chiefDist = () => Math.hypot(player.root.position.x - chief.at.x, player.r
 const nearChief = () => area === 'duchon' && chief.here && chiefDist() < TALK_R;
 function talkChief() { const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); }
 function updateChief(dt) {
-  if (chiefGoal && (!target || chiefDist() < 1.8)) { chiefGoal = false; if (nearChief()) { cancelTarget(); talkChief(); } }
+  if (chiefGoal && (!target || chiefDist() < 2.4)) { chiefGoal = false; if (nearChief()) { cancelTarget(); talkChief(); } }
   chief.setRegion(residence.region); chief.update(dt, save.data.quest === 'on', playing && area === 'duchon' ? player.root.position : null, chiefGoal);
 }
 
