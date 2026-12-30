@@ -24,13 +24,13 @@ for (const id of ['seoseok', 'hongcheon-eup', 'toString', undefined]) assert.equ
 
 // Node 에서는 파일을 받지 못하므로 모두 대신 서는 캐릭터가 된다
 for (const id of Object.keys(CHIEF_FILES)) {
-  const c = createChief(id); c.wave(); c.bow(); c.walk(true); c.twist(); assert.ok(c.exercising); c.update(0.016);             // 오기 전에 불러도 된다
+  const c = createChief(id); c.wave(); c.bow(); c.walk(1.5); c.twist(); assert.ok(c.exercising); c.update(0.016);             // 오기 전에 불러도 된다
   for (let i = 0; i < 200 && !c.root.children.length; i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(c.root.children.length, 1, '대신 서는 캐릭터'); assert.equal(c.ready, false);
   c.wave(); c.bow(); for (let i = 0; i < 200; i++) c.update(0.016);
   // 걷기와 운동도 멈추지 않는다. 운동은 정해진 때에 끝나고, 걷거나 인사하면 그만둔다
   for (const k of ['stretch', 'twist']) { c[k](); c.update(CHIEF_SEC[k] - 0.1); assert.ok(c.exercising); c.update(0.2); assert.ok(!c.exercising); assert.ok(Math.abs(c.root.children[0].rotation.x) < 1e-6, '똑바로 선다'); }
-  c.stretch(); c.walk(true); assert.ok(!c.exercising); c.walk(true); c.update(0.016); c.twist(); c.wave(); assert.ok(!c.exercising); c.walk(false);
+  c.stretch(); c.walk(0); assert.ok(c.exercising, '선 채로 매 프레임 0 을 불러도 운동은 이어진다'); c.walk(1); assert.ok(!c.exercising); c.walk(1.5); c.update(0.016); c.twist(); c.wave(); assert.ok(!c.exercising); c.walk(0);
   c.dispose(); c.update(0.016); c.walk(true); c.stretch(); c.wave(); assert.equal(c.root.children.length, 0);
 }
 const left = createChief('nam'); left.dispose(); await new Promise((r) => setTimeout(r, 300));

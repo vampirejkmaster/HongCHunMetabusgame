@@ -10,7 +10,7 @@ export const CHIEF_FILES = {
   nam: 'assets/models/chief_nam.glb',
 };
 const BODY = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);      // 손을 흔들고 숙일 때까지 몸 전체가 들어가는 둘레(모형 크기 기준)
-export const CHIEF_WALK = 1;           // 걷기 동작에 맞는 빠르기(1초에 가는 칸). 이 빠르기로 옮겨야 발이 미끄러지지 않는다
+export const CHIEF_WALK = 1;           // 걷기 동작을 제 빠르기로 틀 때 1초에 가는 칸
 export const CHIEF_SEC = { stretch: 3.6, twist: 4.8 };      // 운동 한 번의 길이(초)
 const EMPTY = ['Walk', 'Stretch', 'Twist'], HOLD_AFTER = 0.25;      // 빈손으로 하는 동작 · 끝나고 물건을 다시 들 때까지(초). 운동과 걷기 사이에 물건이 깜빡이지 않는다
 const SIZE = 1.17;                    // farmer.js 의 SIZE 와 같다
@@ -26,7 +26,7 @@ export function createChief(region) {
   if (!Object.hasOwn(CHIEF_FILES, region)) return null;
   const root = new THREE.Group();
   let mixer = null, clips = null, faces = {}, now = null, spare = null, gone = false, held = null;
-  let walking = false, left = 0, sport = null, stood = HOLD_AFTER;      // left: 운동이 끝날 때까지 남은 초 · stood: 물건을 드는 동작으로 바뀐 뒤 지난 초
+  let walking = 0, left = 0, sport = null, stood = HOLD_AFTER;      // walking: 1초에 가는 칸 · left: 운동이 끝날 때까지 남은 초 · stood: 물건을 드는 동작으로 바뀐 뒤 지난 초
 
   loadGltf(CHIEF_FILES[region]).then((g) => {
     if (gone) { disposeModel(g.scene); return; }
@@ -40,7 +40,7 @@ export function createChief(region) {
     clips = new Map(g.animations.map((c) => [c.name, mixer.clipAction(c)]));
     for (const id of ['Wave', 'Bow', 'Stretch', 'Twist']) { const a = clips.get(id); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
     mixer.addEventListener('finished', (e) => { if (e.action === now) play(walking ? 'Walk' : 'Idle'); });
-    now = clips.get(walking ? 'Walk' : 'Idle').play(); showFace('Basic'); if (held) held.visible = !walking; mixer.update(0);
+    pace(); now = clips.get(walking ? 'Walk' : 'Idle').play(); showFace('Basic'); if (held) held.visible = !walking; mixer.update(0);
     root.add(model);
   }).catch(() => {
     if (gone) return;
@@ -48,6 +48,7 @@ export function createChief(region) {
     spare = createCharacter(STAND_IN[region]); root.add(spare.root);
   });
 
+  const pace = () => { if (walking) clips.get('Walk').timeScale = walking / CHIEF_WALK; };      // 발이 미끄러지지 않게 걷는 빠르기에 맞춘다
   function showFace(f) { for (const [k, o] of Object.entries(faces)) o.visible = k === f; }
   function play(name) {
     const a = clips.get(name);
@@ -56,7 +57,7 @@ export function createChief(region) {
     now = a; showFace(name === 'Wave' ? 'Happy' : 'Basic');
     if (EMPTY.includes(name)) { if (held) held.visible = false; stood = 0; }
   }
-  function exercise(id, name) { walking = false; sport = id; left = CHIEF_SEC[id]; if (mixer) play(name); else if (id === 'stretch') spare?.wave(); }
+  function exercise(id, name) { walking = 0; sport = id; left = CHIEF_SEC[id]; if (mixer) play(name); else if (id === 'stretch') spare?.wave(); }
   return {
     root,
     update(dt) {
@@ -64,16 +65,18 @@ export function createChief(region) {
       if (held && !held.visible && !EMPTY.includes(now.getClip().name) && (stood += dt) >= HOLD_AFTER) held.visible = true;
       if (!spare) return;
       const turn = sport === 'twist' && left > 0 ? left / CHIEF_SEC.twist * Math.PI * 4 : 0;
-      spare.update(dt, walking ? 0.6 : 0); spare.root.rotation.set(Math.sin(turn) * 0.12, 0, (1 - Math.cos(turn)) * 0.06);
+      spare.update(dt, 0.6 * walking); spare.root.rotation.set(Math.sin(turn) * 0.12, 0, (1 - Math.cos(turn)) * 0.06);
     },
     // 손 흔들기와 고개 숙이기는 물건을 든 채로 한다. 하던 운동은 그만두고, 걷던 중이면 끝난 뒤 다시 걷는다
     wave() { left = 0; if (mixer) play('Wave'); else spare?.wave(); },
     bow() { left = 0; if (mixer) play('Bow'); else spare?.bow(2.2); },
-    // 걷기 시작·멈추기. 자리는 옮기지 않으니 부르는 쪽이 CHIEF_WALK 빠르기로 root 를 옮긴다. 매 프레임 불러도 된다
-    walk(on) {
-      if (walking === !!on) return;
-      walking = !!on; if (on) left = 0;
-      if (mixer && (on || now === clips.get('Walk'))) play(on ? 'Walk' : 'Idle');
+    // 지금 걷는 빠르기(1초에 가는 칸). 0 이면 선다. 자리는 부르는 쪽이 옮긴다. 매 프레임 불러도 된다
+    walk(speed) {
+      const was = walking; walking = Math.max(0, Number(speed) || 0);
+      if (mixer) pace();
+      if (!walking === !was) return;
+      if (walking) left = 0;
+      if (mixer && (walking || now === clips.get('Walk'))) play(walking ? 'Walk' : 'Idle');
     },
     // 제자리 운동 한 번. 걷던 중이면 멈춰 서고, 끝나면 서 있는다. 하는 동안 exercising 이 true 다(모형이 아직 안 왔어도 같다)
     stretch() { exercise('stretch', 'Stretch'); },
