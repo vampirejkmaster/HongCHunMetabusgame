@@ -549,7 +549,42 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .move-btn { border: 2px solid #e8d49a; background: var(--cream-dim); border-radius: 12px; padding: 8px 4px; font: inherit; font-size: 14px; cursor: pointer; }
 .move-btn.sel { background: var(--green); color: #fff; border-color: #3a5c2a; }
 .move-detail { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
-.confirm-box { margin-top: 10px; background: #fff0d8; border: 2px solid #e0a83a; border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+/* 군청 지도 팝업(면 고르기) */
+.sheet.county { width: min(440px, calc(100% - 20px)); bottom: max(10px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 124px); z-index: 12; padding-bottom: 0; }      /* 위쪽 안내 자리만 남기고 아래 메뉴까지 덮는다 */
+.county-map { display: block; box-sizing: border-box; width: 100%; padding-top: 10px; overflow: visible; }      /* 세운 화면에서는 줄이지 않는다. 줄이면 남면을 누르기 어렵다. 아래 이름 단추를 밀어서 본다 */
+.county-map [data-pick] { cursor: pointer; }
+.county-map text { font-size: 13px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; }
+.county-map .sub { font-size: 10px; }
+.county-map .pop { animation: myeon-up .28s ease-out; }
+@keyframes myeon-up { from { transform: translateY(var(--lift)); } }
+.county .move-btn { min-height: 44px; padding: 3px 2px; line-height: 1.2; }
+.county .hint.small { margin: 4px 0; }
+.county .move-detail { box-sizing: border-box; min-height: 121px; margin: 0 0 6px; }      /* 고를 때마다 아래 단추가 움직이지 않게 */
+.move-btn.closed { background: #dedbd1; border-color: #c9c6bc; color: #5f5c52; }
+.move-btn.closed.sel { border-color: #6d6a60; }
+.move-btn small { display: block; font-size: 11px; }
+.move-detail { word-break: keep-all; line-height: 1.5; }
+.move-detail .src { display: block; font-size: 11px; color: var(--ink-soft); }
+.county-foot { position: sticky; bottom: 0; padding: 4px 0 10px; background: var(--cream); }
+.county-foot > div { display: flex; gap: 8px; }
+.county-foot .primary { flex: 1; min-height: 44px; margin: 0; padding: 0 8px; white-space: nowrap; }
+.move-who { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 4px; border: 0; border-radius: 14px; background: var(--cream-dim); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.25; text-align: left; cursor: pointer; }
+.move-who img { border-radius: 50%; background: #dfe9d2; }
+.move-warn { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #8a4b12; word-break: keep-all; }
+@media (max-height: 700px) { .county .move-detail { min-height: 100px; } }
+@media (max-height: 480px) {      /* 눕히면 지도는 왼쪽, 소개와 결정은 오른쪽. 튜토리얼 안내는 그 옆에 */
+  .sheet.county { left: auto; right: 10px; transform: none; width: min(600px, calc(100% - 210px)); max-height: calc(100dvh - 20px); }
+  .county #gunchung-body { display: grid; grid-template-columns: 1.35fr 1fr; column-gap: 12px; }
+  .county-foot { grid-area: 2 / 2; align-self: end; }
+  .county-map { max-height: 52vh; }      /* 소개 첫 줄이 잘리지 않게. 이름 단추가 바로 아래에 다 보인다 */
+  .county .myeon-grid { grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
+  .county .move-btn { font-size: 13px; }
+  .county-foot .primary { padding: 0 2px; font-size: 13px; }
+  .move-who { gap: 4px; padding-right: 6px; font-size: 11px; }
+  .move-who img { width: 28px; height: 28px; }
+  body:has(.county:not(.hidden)) .q-say { left: 10px; top: 60px !important; width: 180px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .county-map .pop { animation: none; } }
 .btns2 { display: flex; gap: 8px; margin-top: 8px; }
 .btns2 button { flex: 1; margin: 0; }
 .btns2 button:not(.primary), #gunchung-body > button:not([class]) { border: 0; border-radius: 999px; background: #e4d8bd; color: var(--ink); padding: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }

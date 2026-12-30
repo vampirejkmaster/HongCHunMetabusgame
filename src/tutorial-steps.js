@@ -16,12 +16,13 @@ export function needOf(phase, items, seeds, canTool = true) {
 }
 
 // c: 지금 상태(main.js 의 questState). 돌려주는 값 { id, n, text, kind, sel?, go? }
-//  el   = sel 로 고른 화면 버튼만 누를 수 있다      spot = 게임 속 그 자리에 "여기를 누르세요" 버튼(go)을 띄운다
+//  el   = sel 로 고른 화면 버튼만 누를 수 있다(still: 창을 저절로 스크롤하지 않는다)      spot = 게임 속 그 자리에 "여기를 누르세요" 버튼(go)을 띄운다
 //  wait = 기다리는 동안 아무것도 누를 수 없다        done = 끝 축하 창     quit = 이어 갈 수 없어 조용히 끝낸다
 //  null = 버스·제목 화면처럼 안내를 숨길 때
 export function nextStep(c) {
   if (!c.playing || c.riding || c.weeding) return null;
   const el = (id, n, text, sel) => ({ id, n, text, kind: 'el', sel });
+  const still = (...a) => ({ ...el(...a), still: true });
   const spot = (id, n, text, go) => (c.moving ? { id: `${id}-walk`, n, text: '🚶 걸어가고 있어요…', kind: 'wait' } : { id, n, text, kind: 'spot', go });
   const wait = (id, n, text) => ({ id, n, text, kind: 'wait' });
   if (c.harvested) return { id: 'done', n: QUEST_TOTAL, text: '', kind: 'done' };
@@ -29,12 +30,11 @@ export function nextStep(c) {
   if (c.area === 'gunchung') {
     if (c.sheet !== 'gunchung') return spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
     if (c.phase === 'wait' || c.phase === 'count') return wait('issue', 3, '주민등록증을 만들고 있어요. 잠깐만 기다려 주세요');
-    if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>확인</b>을 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
+    if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>🚌 가기</b>를 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
     if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
-    if (c.phase === 'confirm') return el('confirm', 3, '캐릭터와 면이 맞으면 <b>확인</b>, 다시 고르려면 <b>취소</b>를 눌러요', '#gunchung-body .confirm-box .btns2');
     if (!c.who) return el('who', 3, '게임에서 쓸 <b>캐릭터</b>를 골라 눌러요', '#gunchung-body .who-grid');
-    if (c.picked) return el('apply', 3, '<b>🏠 주소지 이전</b>을 눌러 신청해요. 캐릭터나 면을 다시 골라도 돼요', '#gunchung-body [data-act="apply"], #gunchung-body .move-grid');
-    return el('pick', 3, '한 달 동안 지낼 <b>면</b>을 하나 골라 눌러요', '#gunchung-body .myeon-grid');
+    if (c.picked) return still('apply', 3, '이 면이 마음에 들면 <b>결정</b>을 눌러요. 다른 면을 눌러 구경해도 돼요', '#gunchung-body .county-map, #myeon-info, #gunchung-body .myeon-grid, #gunchung-body [data-act="rewho"], #gunchung-body [data-act="apply"]');
+    return still('pick', 3, c.closed ? '구름 낀 면은 아직 준비 중이에요. <b>색이 있는 면</b>을 눌러요' : '한 달 동안 지낼 <b>면</b>을 골라요. 지도에서 <b>색이 있는 면</b>을 눌러요', '#gunchung-body .county-map, #myeon-info, #gunchung-body .myeon-grid');
   }
   if (!c.region) {
     if (c.arriving) return wait('arrive', 1, '🚌 홍천군청 앞에 도착했어요. 버스에서 내리고 있어요');
