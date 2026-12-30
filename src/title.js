@@ -12,14 +12,18 @@ export function titleLayout(w, h) {
   return { art: w < h ? 'tall' : 'wide', slice, crop: slice ? crop : 0 };
 }
 
+// 파란 톱니바퀴. 게임 안 설정 버튼도 같은 그림이다. 첫 화면이 사라져도 남도록 색과 톱니의 id 를 따로 쓴다
+const blue = (id) => `<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="#3f86c9"/><stop offset="1" stop-color="#1c5796"/></linearGradient>`;
+const gear = (id) => `<circle r="38" fill="url(#${id}-i)" stroke="#fff" stroke-width="4"/><g id="${id}-k"><rect x="-6" y="-26" width="12" height="52" rx="4"/><rect x="-26" y="-6" width="52" height="12" rx="4"/></g><use href="#${id}-k" transform="rotate(45)"/><circle r="18"/><circle r="8" fill="#2a69aa"/>`;
+export const GEAR_ICON = `<svg viewBox="-40 -40 80 80" fill="#fff" aria-hidden="true"><defs>${blue('hud-i')}</defs>${gear('hud')}</svg>`;
 const DEFS = `<defs>
 <linearGradient id="ti-w" x2="0" y2="1"><stop stop-color="#d99a55"/><stop offset="1" stop-color="#a9652c"/></linearGradient>
 <linearGradient id="ti-b" x2="0" y2="1"><stop stop-color="#62cf3f"/><stop offset="1" stop-color="#22932a"/></linearGradient>
-<linearGradient id="ti-i" x2="0" y2="1"><stop stop-color="#3f86c9"/><stop offset="1" stop-color="#1c5796"/></linearGradient>
+${blue('ti-i')}
 <filter id="ti-s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dy="6" stdDeviation="5" flood-color="#3b2410" flood-opacity=".4"/></filter>
 </defs>`;
 const ICONS = `<g filter="url(#ti-s)" fill="#fff">
-<g id="title-settings" role="button" tabindex="0" aria-label="설정" transform="translate(77 0)"><circle cx="703" cy="74" r="50" fill="none" pointer-events="all"/><circle cx="703" cy="74" r="38" fill="url(#ti-i)" stroke="#fff" stroke-width="4"/><g transform="translate(703 74)"><g id="ti-k"><rect x="-6" y="-26" width="12" height="52" rx="4"/><rect x="-26" y="-6" width="52" height="12" rx="4"/></g><use href="#ti-k" transform="rotate(45)"/><circle r="18"/><circle r="8" fill="#2a69aa"/></g></g>
+<g id="title-settings" role="button" tabindex="0" aria-label="설정" transform="translate(77 0)"><circle cx="703" cy="74" r="50" fill="none" pointer-events="all"/><g transform="translate(703 74)">${gear('ti')}</g></g>
 <g id="title-friends" role="button" tabindex="0" aria-label="친구 초대하기"><circle cx="880" cy="74" r="50" fill="none" pointer-events="all"/><circle cx="880" cy="74" r="38" fill="url(#ti-i)" stroke="#fff" stroke-width="4"/><circle cx="861" cy="64" r="8"/><circle cx="899" cy="64" r="8"/><path d="M847 91Q847 75 861 75Q868 75 870 80V91ZM913 91Q913 75 899 75Q892 75 890 80V91Z"/><circle cx="880" cy="60" r="11" stroke="#2a69aa" stroke-width="3"/><path d="M860 97Q860 75 880 75Q900 75 900 97Z" stroke="#2a69aa" stroke-width="3"/></g>
 </g>`;
 const START = `<g id="intro-go" role="button" tabindex="0" aria-label="시작하기" filter="url(#ti-s)"><rect x="222" y="1306" width="502" height="172" rx="74" fill="url(#ti-w)" stroke="#7a4319" stroke-width="5"/><rect x="240" y="1322" width="466" height="138" rx="62" fill="#176d20"/><rect x="240" y="1322" width="466" height="126" rx="62" fill="url(#ti-b)" stroke="#b9f08f" stroke-width="4"/><path d="M270 1350Q300 1332 340 1332H600" stroke="#fff" stroke-opacity=".55" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M334 1354L386 1384L334 1414Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><g class="t"><text x="522" y="1409" font-size="72" fill="#fff" stroke="#1c7424" stroke-width="8">시작하기</text></g></g>`;
@@ -34,15 +38,26 @@ const wide = () => at(TITLE, 840, 190) + at(ICONS, 730, 0) + at(START, 348, -78,
 
 const ASK = '게임 주소를 복사해서<br>친구에게 전달해 주세요!';
 const DIALOGS = `
-<dialog data-dlg="settings" aria-labelledby="td-set"><h2 id="td-set">⚙️ 설정</h2><div class="lab">🔊 소리</div><div class="row" data-row="sound"></div><div class="lab">🖼️ 그래픽 품질</div><div class="row" data-row="quality"></div><button type="button" class="x">닫기</button></dialog>
 <dialog data-dlg="friends" aria-labelledby="td-fr"><h2 id="td-fr">👥 친구 초대하기</h2><p role="status">${ASK}</p><span class="url"></span><button type="button" class="go">📋 주소 복사하기</button><button type="button" class="x">닫기</button></dialog>
 <dialog data-dlg="guide" aria-labelledby="td-gd"><h2 id="td-gd">📖 게임 방법</h2><ul>
 <li><b>이동</b> 땅을 누르거나 방향키·왼쪽 아래 조이스틱</li><li><b>시점</b> 화면을 끌어서 돌리기, 두 손가락·휠로 확대</li>
 <li><b>농사</b> 🌱 재배 → 밭 갈기 → 퇴비 → 멀칭 → 심기 → 물 5~6번 → 수확</li><li><b>재료</b> 농협 종묘사에서 사기</li><li><b>팔기</b> 🧺 장터</li></ul>
 <p>처음이면 첫 수확까지 하나씩 알려 드려요.</p><p>더 좋은 게임을 만들려고 접속 수와 진행 단계를 이름 없이 세고 있어요.</p><button type="button" class="x">닫기</button></dialog>`;
 
-// sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
-export function createTitle({ host, onStart, sound, quality, gameUrl }) {
+// 고르는 줄 다시 그리기: [[값, 글자]…]
+function choices(el, list, now, pick) {
+  el.replaceChildren(...list.map(([v, text]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', String(v === now()));
+    b.onclick = () => { pick(v); for (const c of el.children) c.setAttribute('aria-pressed', String(c === b)); };
+    return b;
+  }));
+}
+// 설정의 소리·그래픽 품질 두 줄. 창(index.html #settings-dlg)은 첫 화면과 게임 안에서 함께 쓴다. sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
+export function settingRows(root, sound, quality) {
+  choices(root.querySelector('[data-row="sound"]'), [[true, '켜기'], [false, '끄기']], sound.get, sound.set);
+  choices(root.querySelector('[data-row="quality"]'), quality.options.map((q) => [q.id, q.name]), quality.get, quality.set);
+}
+export function createTitle({ host, onStart, onSettings, gameUrl }) {
   if (!document.getElementById('title-font')) document.head.insertAdjacentHTML('beforeend', '<link id="title-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
   host.innerHTML = '<div class="title-back"></div><canvas class="title-move" aria-hidden="true"></canvas><svg class="title-art title-scene" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><svg class="title-art title-ui" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="홍천 한 달 살이 첫 화면"></svg>' + DIALOGS;
   const back = host.querySelector('.title-back'), svg = host.querySelector('.title-ui'), scene = host.querySelector('.title-scene'), dlg = (n) => host.querySelector(`[data-dlg="${n}"]`);
@@ -73,20 +88,8 @@ export function createTitle({ host, onStart, sound, quality, gameUrl }) {
     back.style.backgroundImage = `url(${a.src})`;       // 그림이 닿지 않는 가장자리는 같은 그림을 흐리게 깐다
     if (id) document.getElementById(id)?.focus();
   }
-  // 고르는 줄 다시 그리기: [[값, 글자]…]
-  function row(name, list, now, pick) {
-    const el = host.querySelector(`[data-row="${name}"]`);
-    el.replaceChildren(...list.map(([v, text]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', String(v === now()));
-      b.onclick = () => { pick(v); for (const c of el.children) c.setAttribute('aria-pressed', String(c === b)); };
-      return b;
-    }));
-  }
   function open(name) {
-    if (name === 'settings') {
-      row('sound', [[true, '켜기'], [false, '끄기']], sound.get, sound.set);
-      row('quality', quality.options.map((q) => [q.id, q.name]), quality.get, quality.set);
-    }
+    if (name === 'settings') return onSettings();
     if (name === 'friends') status.innerHTML = ASK;
     dlg(name).showModal();
   }
@@ -108,7 +111,7 @@ export function createTitle({ host, onStart, sound, quality, gameUrl }) {
   addEventListener('resize', draw); draw();
   // 브라우저가 음악을 막았을 때: 버튼 대신 '화면을 눌러 주세요'를 먼저 보이고, 누르면 음악과 버튼이 함께 나온다
   function gate() {
-    if (started || host.querySelector('dialog[open]')) return;
+    if (started || document.querySelector('dialog[open]')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'title-gate'; b.innerHTML = '<span>🎵 화면을 눌러 주세요</span>';
     b.onclick = () => { b.remove(); host.classList.remove('gated'); };
     host.classList.add('gated'); host.append(b); b.focus({ preventScroll: true });
