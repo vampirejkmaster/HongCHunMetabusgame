@@ -943,7 +943,7 @@ function currentAction() {
   if (nearChief() && !tutorial.on) return ['💬 이장님과 이야기', talkChief];
   return null;
 }
-function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); }
+function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); syncBgm(); }
 
 let action = null;
 function updateAction(dt) {
@@ -1922,7 +1922,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   }
 });
 
-// ---------- 소리: 곳마다 다른 음악(sound.js 의 songFor), 9경의 산책 음악·물소리. 버스·쉬는 의자에는 음악이 없다 ----------
+// ---------- 소리: 곳마다 다른 음악(sound.js 의 songFor), 9경의 산책 음악·물소리 ----------
 let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
 let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
@@ -1936,7 +1936,7 @@ function syncBgm() {
   if (want && !bgm) bgm = NINE[at].sound.play();
   else if (!want && bgm) { bgm.stop(); bgm = null; }
   const p = player.root.position, near = Math.hypot(p.x - chickenShop.entrance.x, p.z - chickenShop.entrance.z);
-  sound.music(playing && !finale.on && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
+  sound.music(playing && !finale.on && !muted && !document.hidden ? (isResting() ? 'rest' : riding ? 'bus' : songFor(area, near, sound.song)) : null);      // 인트로 버스는 playing 전이라 첫 화면 음악이 이어진다
 }
 document.addEventListener('visibilitychange', syncBgm);
 const soundBtn = document.getElementById('btn-sound');      // 소리 버튼은 낚시 중과 9경에서만 보인다(style.css). 그 밖에는 설정 창에서 끈다
