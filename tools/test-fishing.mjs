@@ -101,6 +101,10 @@ console.log('gear OK');
   assert.equal(load({ ...old, owned: { kyunji: 1, worm: 7 } }, false).ready('river').ok, false, '견지대만 있으면 루어를 사야 한다');
   const back = load(g.snapshot(), true); assert.deepEqual([back.owned.kyunji, back.owned.worm, back.owned.maggot, back.bait], [1, 7, 4, 'maggot']); back.method = 'kyunji'; assert.equal(back.ready('river').method, 'kyunji', '다시 열면 쓴다');
   assert.equal(SHOP_CATS.river.some(([c]) => c === 'kyunji'), KYUNJI_OPEN); assert.equal(createGear({ points: 0 }).methodsFor('river').includes('kyunji'), KYUNJI_OPEN); assert.deepEqual(g.methodsFor('ice'), ['ice']);
+  // 견지대만 있으면 지그헤드 1개를 한 번만 받는다. 다시 켜도, 그 루어를 잃어도 또 받지 않는다
+  const only = { owned: { kyunji: 1, worm: 7 }, method: 'kyunji' }, p = load(only, false); assert(p.ready('river').msg.includes('준비 중')); assert.equal(p.giftLure(), true); assert.deepEqual([p.owned.jighead, p.colors.jighead.brown, p.owned.kyunji, p.owned.worm, p.method, p.ready('river').method], [1, 1, 1, 7, 'jighead', 'jighead']); assert.equal(p.giftLure(), false);
+  const q = load(p.snapshot(), false); assert.equal(q.owned.jighead, 1); q.loseLure('jighead', 'brown'); const z = load(q.snapshot(), false); assert.equal(z.giftLure(), false, '한 번만'); assert(z.ready('river').msg.includes('준비 중'));
+  assert.equal(load(old, false).giftLure(), false, '루어가 있으면 안 준다'); assert.equal(load({}, false).giftLure(), false, '견지대가 없으면 안 준다'); assert(!load({}, false).ready('river').msg.includes('견지')); assert.equal(load(only, true).giftLure(), false, '열려 있으면 안 준다');
   console.log('kyunji hide OK');
 }
 { const w = { points: 50 }; const g = createGear(w); assert.ok(g.buy('chum').ok); assert.equal(g.owned.chum, 10); assert.equal(w.points, 45); console.log('chum OK'); }

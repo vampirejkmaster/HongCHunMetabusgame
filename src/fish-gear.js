@@ -41,7 +41,7 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
   for (const id in LURE_COLORS) { colors[id] = Object.fromEntries(LURE_COLORS[id].map((c) => [c.id, 0])); color[id] = lureColor(id); }
   const eaten = Object.fromEntries(FOODS.map((f) => [f.id, 0]));
   const records = {};                         // { 어종: { cm, at } }
-  let method = 'minnow', bait = 'worm', wadersOn = false;
+  let method = 'minnow', bait = 'worm', wadersOn = false, gifted = false;
   const int = (x, max = 9999) => (Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0);
 
   // 고른 색이 0개면 목록에서 그다음 가진 색으로 바꾼다. 다 없으면 그대로 둔다
@@ -75,10 +75,18 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
   const hasRod = (m) => owned[m === 'ice' ? 'icerod' : m] > 0;
   const methodsFor = (place) => (place === 'ice' ? ['ice'] : kyunji ? ['minnow', 'jighead', 'kyunji'] : ['minnow', 'jighead']);
   const available = (place) => methodsFor(place).filter((m) => hasRod(m));
+  // 견지낚시를 숨긴 동안 견지대만 있고 루어가 없는 사람
+  const onlyKyunji = () => !kyunji && owned.kyunji > 0 && !available('river').length;
+  // 그런 사람에게 지그헤드 1개를 한 번만 준다. 주었으면 true
+  function giftLure() {
+    if (gifted || !onlyKyunji()) return false;
+    gifted = true; owned.jighead++; colors.jighead[lureColor('jighead')]++; settle('jighead'); method = 'jighead';
+    return true;
+  }
   // 이번에 던질 수 있는지. 방법을 지정하지 않으면 고른 방법(없으면 가진 것 중 하나)
   function ready(place) {
     const list = available(place);
-    if (!list.length) return { ok: false, msg: place === 'ice' ? '얼음낚싯대가 없어요. 매점에서 사 주세요' : '낚싯대가 없어요. 낚시터 매점에서 사 주세요' };
+    if (!list.length) return { ok: false, msg: place === 'ice' ? '얼음낚싯대가 없어요. 매점에서 사 주세요' : onlyKyunji() ? '견지낚시는 준비 중이에요. 매점에서 루어를 사 주세요' : '낚싯대가 없어요. 낚시터 매점에서 사 주세요' };
     const m = list.includes(method) ? method : list[0];
     if (!hasBait(m)) return { ok: false, msg: '미끼가 떨어졌어요. 매점에서 사 주세요' };
     return { ok: true, method: m };
@@ -102,7 +110,7 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
     const old = records[id]?.cm ?? 0;
     return { isNew: cm > old, old, save() { if (cm > (records[id]?.cm ?? 0)) records[id] = { cm, at }; } };
   }
-  const snapshot = () => ({ owned: { ...owned }, colors: JSON.parse(JSON.stringify(colors)), color: { ...color }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait, wadersOn });
+  const snapshot = () => ({ owned: { ...owned }, colors: JSON.parse(JSON.stringify(colors)), color: { ...color }, eaten: { ...eaten }, records: JSON.parse(JSON.stringify(records)), method, bait, wadersOn, gifted });
   // 웨이더 입기/벗기 (있어야 입을 수 있어요)
   function toggleWaders() {
     if (!(owned.waders > 0)) return { ok: false, on: false, msg: '웨이더가 없어요. 낚시터 매점에서 사 주세요' };
@@ -123,10 +131,10 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
     }
     if (methodsFor('river').includes(s.method)) method = s.method;
     if (BAITS[s.bait]) bait = s.bait;
-    wadersOn = s.wadersOn === true && owned.waders > 0;
+    wadersOn = s.wadersOn === true && owned.waders > 0; gifted = s.gifted === true;
   }
   return {
-    owned, colors, color, pickColor, eaten, records, buy, eat, ready, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
+    owned, colors, color, pickColor, eaten, records, buy, eat, ready, giftLure, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
     toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },
