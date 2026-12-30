@@ -59,7 +59,7 @@ import { covers, inFront, punchAt } from './fishing-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver, showPace } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
-import { createGear, GEAR } from './fish-gear.js';
+import { createGear, GEAR, KYUNJI_OPEN } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
 import { SPECIES, GOLD_REWARD, strengthOf } from './fish-data.js';
@@ -1629,7 +1629,7 @@ SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { retu
 const BOARD_R = 2;
 for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ area: a, board: true, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
 bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
-SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
+SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 const armed = new Set();
 function checkSpots() {
