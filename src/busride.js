@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { currentQuality } from './gfx.js';
 import { openSeat, mixed, skyOf } from './seat-view.js';
-import { townModel } from './house.js';
+import { buildTerminal } from './terminal.js';
 import { countryside, airborne, box, flat, many } from './scenery.js';
 
 const DURATION = 5000;
@@ -50,22 +50,6 @@ function cabin() {
   for (const x of [-3.75, -2.5, -1.25, 0, 1.25, 2.5, 3.75]) g.add(box(1.12, 0.18, 0.95, seat, x, 0.44, 0.02), box(1.12, 0.42, 0.14, seat, x, 0.66, 0.5), box(0.94, 0.26, 0.03, dark, x, 0.64, 0.585), box(1.12, 0.07, 0.18, trim, x, 0.9, 0.5), box(0.9, 0.35, 0.6, '#6f6456', x, 0.18, 0.05));
   return { g, straps };
 }
-// 글자가 적힌 판
-function board(text, w, h, x, y, z, back = '#fff6e0', ink = '#4a3520') {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w); const c = cv.getContext('2d'); c.fillStyle = back; c.fillRect(0, 0, 512, cv.height); c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `700 ${Math.min(cv.height * 0.66, 470 / text.length)}px sans-serif`; c.fillText(text, 256, cv.height * 0.54);
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); return m;
-}
-// 홍천터미널(인트로): 마을에 있는 터미널과 같은 모형(town-rules.js). 좌우를 뒤집어 대합실이 농부에 가려지지 않게 한다
-function terminal(x) {
-  const g = new THREE.Group(), hall = townModel('terminal', false); hall.scale.x = -1; g.add(hall);
-  g.add(flat(-9, 7, -3, 8.5, 0.05, '#b9b4a8'), box(13, 0.14, 4.6, '#cfc8b8', -2.4, 0.07, 0.9), box(13, 0.16, 0.16, '#efe9da', -2.4, 0.09, 3.2));      // 앞마당, 한 단 높은 승강장
-  for (const q of [-7.4, -4.4, -1.4, 1.6, 4.6]) g.add(flat(q - 0.07, q + 0.07, 3.7, 6.6, 0.07, '#f4efe2'));      // 버스가 서는 칸
-  g.add(box(3.2, 0.56, 0.1, '#6e5232', 0, 2.3, 1.64), board('홍천터미널', 3.06, 0.43, 0, 2.3, 1.7), box(1.7, 0.42, 0.08, '#2f7d74', -4.75, 2.72, 1.62), board('타는 곳', 1.5, 0.34, -4.75, 2.72, 1.67, '#2f7d74', '#ffffff'));
-  g.add(box(0.09, 2.3, 0.09, '#5b6670', 2.9, 1.15, 2.7), box(0.86, 0.62, 0.07, '#2f7d74', 2.9, 2.2, 2.7), board('버스', 0.74, 0.4, 2.9, 2.22, 2.75, '#2f7d74', '#ffffff'));      // 정류장 표지
-  for (const q of [-7.6, 2.2]) { g.add(box(1, 0.4, 0.5, '#8a6240', q, 0.34, 2.2)); for (const k of [-0.28, 0, 0.28]) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), new THREE.MeshStandardMaterial({ color: k ? '#e98a9c' : '#6fae4f', flatShading: true })); f.position.set(q + k, 0.66, 2.2); g.add(f); } }      // 꽃 화분
-  g.scale.setScalar(1.45); g.position.set(x, 0, -19.5); return g;
-}
 // 떠나온 도시(인트로): 촘촘한 창과 옥상, 가게 차양, 가로등과 신호등
 function city(x0, x1) {
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 64);
@@ -86,8 +70,8 @@ function buildRide(season, kind, intro, calm) {
   const L = LOOK[season], tint = tintOf(kind), low = currentQuality() === 'low', scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.3, 260), GROUND = -1.1;
   scene.background = skyOf(L.sky.map(tint)); scene.fog = kind === 'fog' ? new THREE.Fog(tint(L.sky[1]), 10, 95) : new THREE.Fog(tint(L.sky[1]), 60, 330);
   const dim = { rain: 0.72, cloud: 0.86, fog: 0.9 }[kind] ?? 1, sun = new THREE.DirectionalLight('#fff1d2', 2 * dim); sun.position.set(-5, 8, 6); scene.add(new THREE.HemisphereLight('#ffffff', '#9a9070', 1.75 * dim), sun);
-  const far = intro ? STOP : SPEED * DURATION / 1000, land = countryside(L, { x0: -50, x1: far + 55, low, tint, skip: (x, z = 0) => intro && (x < 34 || (z > -36 && Math.abs(x - STOP) < 16)) });
-  const hall = intro && terminal(STOP); if (intro) land.add(city(-45, 30), hall);
+  const far = intro ? STOP : SPEED * DURATION / 1000, land = countryside(L, { x0: -50, x1: far + 55, low, tint, skip: (x, z = 0) => intro && (x < 34 || (z > -36 && Math.abs(x - STOP) < 25)) });
+  const hall = intro && buildTerminal(L); if (intro) { hall.position.z = -27; land.add(city(-45, 30), hall); }
   land.position.y = GROUND; scene.add(land);
   const { g, straps } = cabin(), seat = new THREE.Group(); seat.rotation.y = Math.PI; g.add(seat); scene.add(g);
   const fall = kind === 'rain' ? ['rain', ['#dcebf5']] : kind === 'snow' ? ['snow', ['#ffffff']] : kind === 'fog' ? null : L.fall;
@@ -96,7 +80,7 @@ function buildRide(season, kind, intro, calm) {
   return {
     scene, camera, seat,
     // 세운 화면은 농부 뒤에 바짝, 눕힌 화면은 창이 여럿 보이게
-    fit(a) { const tall = a < 0.8; if (intro) hall.position.x = STOP + (tall ? 0.4 : -2);      // 눕힌 화면에서는 창기둥이 간판을 가리지 않게 조금 왼쪽
+    fit(a) { const tall = a < 0.8; if (intro) hall.position.x = STOP + (tall ? 0 : -3.4);      // 눕힌 화면에서는 창기둥이 간판을 가리지 않게 조금 왼쪽
       camera.fov = tall ? 50 : a < 1.3 ? 44 : 38; eye.set(tall ? 0.3 : 0.9, 2.05, tall ? 4 : 4.9); },
     update(t) {
       const m = calm ? 0 : t; land.position.x = -(calm ? stillAt(t, intro) : rideDistance(t, intro)); if (air) air.update(m);
