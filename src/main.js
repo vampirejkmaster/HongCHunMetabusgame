@@ -1707,7 +1707,7 @@ function questState() {
   const p = farm.state.plots[0], plot = farm.phase(0), need = needOf(plot, farm.state.items, farm.state.seeds, area === 'duchon' && trade.wallet.points >= CHEAP_TOOL);
   return {
     playing, riding, area, arriving: !!arriving, moving: !!target, busy: !!busy, weeding: weedI >= 0, sheet: sheetName,
-    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), who: gunchungUI._who(), tab: shop.tab, look: shop.look, sprinklerSeen: shop.sprinklerSeen,
+    region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), closed: gunchungUI._closed(), who: gunchungUI._who(), tab: shop.tab, look: shop.look, sprinklerSeen: shop.sprinklerSeen,
     near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
     need, broke: !!need && need.id !== 'tool' && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
   };

@@ -66,7 +66,7 @@ export function createTutorial({ state, place, go, onEnd }) {
     if (s.kind === 'el' || s.kind === 'hold') {
       const found = [...document.querySelectorAll(s.sel)];
       const main = found.at(-1);                   // 창 아래쪽에 있는 것이 지금 누를 버튼이다
-      if (main && (fresh || main !== open.at(-1))) { main.scrollIntoView({ block: main.offsetHeight > (main.closest('.sheet')?.clientHeight ?? innerHeight) ? 'start' : 'center' }); (main.matches('button') ? main : main.querySelector('button'))?.focus({ preventScroll: true }); }
+      if (main && !s.still && (fresh || main !== open.at(-1))) { main.scrollIntoView({ block: main.offsetHeight > (main.closest('.sheet')?.clientHeight ?? innerHeight) ? 'start' : 'center' }); (main.matches('button') ? main : main.querySelector('button'))?.focus({ preventScroll: true }); }
       open = found; r = rectOf(found);
     } else if (s.kind === 'spot') {                // 화면 밖에 있는 곳이면 가장자리에 붙여 보여 준다
       const [x, y] = place(s.go);
