@@ -22,8 +22,9 @@ const DAY = 86400000, noon = Date.parse('2026-12-30T12:00:00+09:00');
 }
 { // 놀던 사람 옮기기: 처음 한 번만. 저장된 값은 놀던 사람이어도 그대로 읽는다
   assert.equal(G.pctOf(G.readGrowth(undefined, true)), 80); assert.equal(G.readGrowth(undefined, false).xp, 0);
-  const kid = { xp: 4, day: G.kstDay(noon), got: 4 }; assert.deepEqual(G.readGrowth(JSON.parse(JSON.stringify(kid)), true), kid, '튜토리얼을 마치고 새로고침해도 80%로 뛰지 않는다');
-  assert.deepEqual(G.readGrowth({ xp: 1e9, day: 'x', got: -4 }, false), { xp: 1800, day: 0, got: 0 });
+  const kid = { xp: 4, day: G.kstDay(noon), got: 4 }; kid.charm = G.newCharm(); assert.deepEqual(G.readGrowth(JSON.parse(JSON.stringify(kid)), true), kid, '튜토리얼을 마치고 새로고침해도 80%로 뛰지 않는다');
+  assert.deepEqual(G.readGrowth({ xp: 1e9, day: 'x', got: -4, charm: { xp: -5, day: 3, once: ['greet', 'x'], sell: 999, sellLeft: 999 } }, false), { xp: 1800, day: 0, got: 0, charm: { ...G.newCharm(), day: 3, once: ['greet'], sell: 54, sellLeft: 39 } });
+  assert.deepEqual([[undefined, true], [undefined, false], [{ xp: 30, day: 1, got: 3 }, true], [{ xp: 30, day: 1, got: 3 }, false]].map(([s, old]) => { const g = G.readGrowth(s, old); return [G.pctOf(g), G.pctOf(g.charm), g.charm.xp]; }), [[80, 20, 140], [0, 0, 0], [5, 20, 140], [5, 0, 0]], '농사만 있는 저장에는 매력만 더한다');
   // 5분이던 때 심은 작물: 익은 것은 익은 채, 자라던 것은 남은 시간이 그대로. 두 번 옮기지 않는다
   const now = 5e6, old = { v: 4, landUnit: 2, owned: 3, seeds: { corn: 3 }, plots: [400, 200].map((ago) => ({ tilled: true, compost: now - 900, mulch: now - 800, t0: now - ago, crop: { id: 'corn', t0: now - ago, water: 5, off: true, pulled: true }, lv: 1, hv: 14 })) };
   const f = R.restore(old, now); assert.equal(R.phaseOf(f.plots[0], now), 'ripe'); assert.equal(R.remainOf(f.plots[1], now), 110); assert.equal(f.plots[0].hv, 7, '새 조건보다 많이 쌓은 것은 한 번 남긴다'); assert.equal(f.seeds.corn, 3); assert.equal(f.owned, 3);
@@ -52,13 +53,15 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
   f.items.mulch = 1; assert.equal(R.layMulch(f, 0, RIPE), false); f.items.compost = 1; assert(R.spreadCompost(f, 0, RIPE));
 }
 { // 밭 조건: 조건 안팎과 여러 칸
-  const buy = (owned, n, pct, points, out = 0) => { const f = R.newFarm(), w = { points }; f.owned = owned; return [R.buyPlots(f, n, w, out, pct), w.points, f.owned]; };
+  const buy = (owned, n, pct, points, out = 0, charm = 100) => { const f = R.newFarm(), w = { points }; f.owned = owned; return [R.buyPlots(f, n, w, out, pct, charm), w.points, f.owned]; };
   assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10].map((n) => [R.plotNeed(n), R.plotPrice(n)]), [[3, 100], [20, 800], [30, 1500], [40, 2500], [50, 4000], [60, 6000], [70, 8000], [80, 10000]]);
   assert.deepEqual(buy(2, 1, 2, 500), [false, 500, 2]); assert.deepEqual(buy(2, 1, 3, 500), [true, 400, 3]); assert.deepEqual(buy(2, 1, 3, 99), [false, 99, 2]);
   assert.deepEqual(buy(2, 2, 19, 5000), [false, 5000, 2], '마지막 칸의 조건까지'); assert.deepEqual(buy(2, 2, 20, 5000), [true, 4100, 4]); assert.deepEqual(buy(3, 1, 29, 5000, 1), [false, 5000, 3], '내놓은 밭도 센다');
   assert.deepEqual(buy(1, 1, 0, 100), [true, 0, 2]); assert.equal(G.lackOf(24, 30), '농사 30% 필요 (지금 24%)'); assert.equal(G.lackOf(30, 30), '');
-  const sp = (owned, pct, have = 0) => { const f = R.newFarm(); f.owned = owned; for (let k = 0; k < have; k++) f.sprk[k] = 1; return R.buySprinkler(f, { points: 500 }, 9, pct); };
-  assert.deepEqual([sp(2, 39), sp(2, 40), sp(2, 40, 1), sp(3, 40, 1), sp(4, 40, 1), sp(1, 99)], [-1, 0, -1, -1, 1, -1]);
+  const sp = (owned, pct, have = 0, charm = 20) => { const f = R.newFarm(); f.owned = owned; for (let k = 0; k < have; k++) f.sprk[k] = 1; return R.buySprinkler(f, { points: 500 }, 9, pct, charm); };
+  assert.deepEqual([sp(2, 39), sp(2, 40), sp(2, 40, 1), sp(3, 40, 1), sp(4, 40, 1), sp(1, 99)], [-1, 0, -1, -1, 1, -1]); assert.deepEqual([sp(2, 40, 0, 19), sp(2, 40, 0, 20)], [-1, 0], '스프링쿨러는 매력 20%부터');
+  assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10].map(R.plotCharm), [0, 0, 10, 20, 30, 40, 50, 60]); assert.deepEqual([buy(4, 1, 30, 1500, 0, 9), buy(4, 1, 30, 1500, 0, 10), buy(3, 2, 30, 5000, 0, 9)], [[false, 1500, 4], [true, 0, 5], [false, 5000, 3]]);
+  assert.equal(G.lackOf(24, 30, 5, 10), '농사 30% 필요 (지금 24%) · 매력 10% 필요 (지금 5%)'); assert.equal(G.lackOf(30, 30, 5, 10), '매력 10% 필요 (지금 5%)'); assert(!G.howTo(G.lackOf(30, 30, 5, 10)).includes('농사')); assert.equal(R.needText(20, 0), '농사 20%'); assert.equal(R.needText(0, 0), '');
 }
 { // 계절: 바뀌는 순간, 다른 계절 씨앗, 튜토리얼 중에 바뀌어도 이어진다
   assert.deepEqual(['spring', 'summer', 'autumn', 'winter'].map((s) => R.cropsInSeason(s).sort().join()), ['cabbage,cucumber,potato', 'corn,potato,pumpkin', 'cabbage,carrot,potato', 'garlic,greenonion,spinach']);
@@ -80,6 +83,18 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
     now += 640; for (const i of [0, 1]) w.points += R.harvest(f, i, now, () => 0.99, g).qty * 10;
   }
   assert(low > 300 && rounds <= 7, `${rounds}바퀴, 가장 적을 때 ${low}P`); console.log(`3번째 밭까지 ${rounds}바퀴(약 ${Math.round(rounds * 640 / 60)}분), 포인트는 ${low}P 아래로 내려가지 않는다`);
+}
+{ // 매력: 하루 한 번, 40개 묶음, 하루 54점, 나머지는 이어지고 넘친 것은 버린다
+  const c = G.newCharm(), day2 = Date.parse('2026-12-31T00:00:00+09:00');
+  assert.deepEqual(Object.keys(G.ONCE).flatMap((k) => [G.charmOnce(c, k, noon), G.charmOnce(c, k, noon)]), [9, 0, 9, 0, 9, 0]);
+  assert.deepEqual([39, 1, 85, 34].map((n) => G.charmPile(c, 'sell', n, noon)), [0, 18, 36, 0]); assert.deepEqual([c.xp, c.sellLeft], [81, 39]);
+  assert.equal(G.charmPile(c, 'sell', 99, noon), 0, '하루치를 채운 뒤'); assert.equal(c.sellLeft, 18, '넘친 묶음은 버리고 나머지만');
+  assert.deepEqual([G.charmSeen(c, day2).once, G.charmSeen(c, day2).sellLeft], [[], 18]); assert.equal(G.charmOnce(c, 'greet', day2 - 1), 0); assert.equal(G.charmOnce(c, 'greet', day2), 9, '한국 0시에 바뀐다'); assert.equal(G.charmPile(c, 'sell', 22, day2), 18, '어제 나머지와 이어진다');
+  assert.deepEqual(G.readGrowth(JSON.parse(JSON.stringify({ ...G.newGrowth(5), charm: c })), true).charm, c, '저장했다 읽어도 같다');
+  c.xp = 1795; assert.equal(G.charmOnce(c, 'story', day2), 5, '실제로 오른 만큼만'); assert.equal(G.pctOf(c), 100);
+}
+{ // 첫 퀘스트의 첫 수확: 물을 안 준 채 껐다 켜도 팔 수 있는 '중'
+  const g = G.newGrowth(); for (const w of [0, 2, 5]) assert.equal(cut(g, w, () => 0.99, (p, f) => R.firstCare(f, 0)).box.grade, 1); assert.equal(cut(g, 0, () => 0.99).box.grade, 0);
 }
 // 머리 위 이름표는 밭 안내 글을 덮지 않게 비켜 올라간다
 {

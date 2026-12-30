@@ -29,6 +29,8 @@ check(a2.log.findLast((m) => m.t === 'mk-list').mail.some((m) => m.pts === 45), 
 await send(a2, { t: 'mk-get', ack: a2.log.findLast((m) => m.t === 'mk-list').mail.map((m) => m.id) });
 await send(a2, { t: 'mk-get' });
 check(a2.log.findLast((m) => m.t === 'mk-list').mail.length === 0, 'acked mail is gone');
+await send(a2, { t: 'mk-list', rid: 'e2e' + u + '3', id: 'cabbage', nm: '배추', grade: 0, qty: 4, price: 5 });
+check(a2.log.some((m) => m.t === 'mk-res' && !m.ok && /새로고침/.test(m.msg)), 'old screen: low grade crop refused with a refresh message');
 await send(z, { t: 'mk-get' });
 check(!z.log.some((m) => m.t === 'mk-list'), 'other rooms have no market');
 process.exit(ok ? 0 : 1);

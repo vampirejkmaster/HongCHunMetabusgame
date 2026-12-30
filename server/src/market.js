@@ -17,6 +17,8 @@ export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한
 // 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. src/market-rules.js 와 같은 값
 export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
 export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic', 'spinach', 'greenonion'];
+// 하 품질 작물은 사고팔 수 없고 창고에서 기부만 한다. 물고기와 등급 없는 옛 낱개는 팔 수 있다. src/market-rules.js 와 같은 규칙
+export const isLow = (id, grade) => grade === 0 && CROP_IDS.includes(id);
 // 많이 팔면 값 내리기: 일반 시장의 떠돌이 상인은 한 사람의 같은 작물을 하루(한국 시간) 100개까지 제값, 200개까지 0.7배, 그 뒤 0.5배로 산다. src/market-rules.js 와 같은 값
 export const BULK_FULL = 100, BULK_MID = 200;
 export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이미 상인에게 판 개수
@@ -86,6 +88,7 @@ function run(kv, pid, name, req, now) {
       if (!rentals(kv, fairRound(now)).some((r) => r.pid === pid)) return no('이번 5일장 좌판을 신청하지 않았어요. 홍천군청 좌판 창구에서 신청해 주세요');
     }
     if (typeof id !== 'string' || !/^[a-z]{2,16}$/.test(id) || typeof req.nm !== 'string' || !/^[가-힣]{1,8}$/.test(req.nm) || !(int(grade) >= -1 && grade <= 3) || !(int(qty) >= 1 && qty <= QTY_MAX) || !(int(price) >= PRICE_MIN && price <= PRICE_MAX)) return no('내놓을 수 없는 물건이에요');
+    if (isLow(id, grade)) return no('하 품질 작물은 이제 팔 수 없어요. 게임을 새로고침하면 창고에서 기부할 수 있어요');      // 새 화면은 스스로 막으므로 옛 화면만 이 말을 본다. 물건은 창고로 돌아간다
     const cur = listings(kv);
     if (cur.filter((l) => l.pid === pid && venueOf(l) === venue).length >= MAX_MY_LISTINGS) return no(`한 번에 ${MAX_MY_LISTINGS}칸까지만 내놓을 수 있어요`);
     if (cur.length >= MAX_LISTINGS) return no('장터가 가득 찼어요');
@@ -97,6 +100,7 @@ function run(kv, pid, name, req, now) {
     const n = int(req.n);
     if (!l || !(n >= 1)) return no('이미 팔린 물건이에요');
     if (l.pid === pid) return no('내 물건은 살 수 없어요');
+    if (isLow(l.crop, l.grade)) return no('하 품질 작물은 이제 사고팔 수 없어요');
     if (venueOf(l) === 'fair' && !marketClock(now).open) return no('5일장이 닫혀 있어요');
     if (LATE_ITEMS.includes(l.crop) && !(int(req.v) >= 2)) return no('새로 나온 작물이에요. 게임을 새로고침하면 살 수 있어요');
     const k = Math.min(n, l.qty);
@@ -164,7 +168,7 @@ export function merchantSweep(kv, now) {
   let next = null;
   const fairOpen = marketClock(now).open;
   for (const l of listings(kv)) {
-    if (l.price > limitOf(l) || (venueOf(l) === 'fair' && !fairOpen)) continue;
+    if (isLow(l.crop, l.grade) || l.price > limitOf(l) || (venueOf(l) === 'fair' && !fairOpen)) continue;
     const due = merchantDue(l);
     if (due > now) { next = next === null ? due : Math.min(next, due); continue; }
     kv.delete(`mk:${l.lid}`);
@@ -174,7 +178,7 @@ export function merchantSweep(kv, now) {
       pts = bulkPay(l.price, l.qty, sold); kv.put(key, sold + l.qty);
     }
     const less = pts < l.qty * l.price ? ' (오늘 많이 팔아 값이 내렸어요)' : '';
-    out.push({ to: l.pid, mail: addMail(kv, l.pid, { pts, text: `🧺 ${l.nm} ${l.qty}개를 떠돌이 상인이 사 갔어요 +${pts}P${less}` }, now) });
+    out.push({ to: l.pid, mail: addMail(kv, l.pid, { pts, n: l.qty, text: `🧺 ${l.nm} ${l.qty}개를 떠돌이 상인이 사 갔어요 +${pts}P${less}` }, now) });
   }
   return { out, next };
 }
@@ -182,7 +186,7 @@ export function merchantSweep(kv, now) {
 // 다음에 가상 상인이 사 갈 시각(ms), 없으면 null
 export function nextDue(kv, now) {
   const fairOpen = marketClock(now).open;
-  const d = listings(kv).filter((l) => l.price <= limitOf(l) && (venueOf(l) === 'general' || fairOpen)).map(merchantDue);
+  const d = listings(kv).filter((l) => !isLow(l.crop, l.grade) && l.price <= limitOf(l) && (venueOf(l) === 'general' || fairOpen)).map(merchantDue);
   return d.length ? Math.max(now + 1000, Math.min(...d)) : null;
 }
 export function purge(kv, now) { for (const [k] of [...kv.list({ prefix: 'sold:' })]) if (Number(k.split(':')[1]) < dayOf(now)) kv.delete(k); const keep = fairRound(now) - 3; for (const [k] of [...kv.list({ prefix: 'rent:' })]) if (Number(k.split(':')[1]) < keep) kv.delete(k); for (const [k, v] of [...kv.list({ prefix: 'rid:' })]) if (now - v.at > RID_KEEP_MS) kv.delete(k); }

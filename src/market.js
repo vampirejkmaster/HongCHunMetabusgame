@@ -2,15 +2,15 @@
 // 안전장치: 물건·포인트는 요청을 보내는 순간 먼저 빼고(pending), 서버가 결과를 알려 주면 정산한다.
 // 연결이 끊겨도 pending 은 저장돼 있다가 다시 접속하면 같은 번호(rid)로 다시 보낸다. 서버는 같은 rid 를 두 번 처리하지 않는다.
 import { ITEMS } from './items.js';
-import { marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS } from './market-rules.js';
+import { marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS, isLow } from './market-rules.js';
 import { LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
-import { PLOT_COUNT, LAND_UNIT, landHv, plotNeed } from './farm-rules.js';
+import { PLOT_COUNT, LAND_UNIT, landHv, plotNeed, plotCharm } from './farm-rules.js';
 import { lackOf } from './growth-rules.js';
 
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
 
-export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold, onListed, onLand }) {
+export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold, onTraded, onListed, onLand }) {
   let pending = [];      // { rid, t:'mk-list'|'mk-buy'|'mk-cancel', ... }
   let seen = [];         // 이미 정산한 우편 번호 (같은 우편을 두 번 받지 않게)
   let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], sold = {}, venue = 'fair';
@@ -35,7 +35,8 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
   // 지금 장소의 거래가 열려 있는지: 5일장은 장날 저녁 30분만, 일반 시장은 언제나
   const clock = () => (venue === 'general' ? { open: true, ms: 0 } : fairClock());
   const myRent = () => rent.find((r) => r.mine) || null;
-  const sellable = () => farm.warehouse().filter((e) => (ITEMS[e.id].kind === 'crop' || ITEMS[e.id].kind === 'fish') && ITEMS[e.id].live);
+  const sellable = () => farm.warehouse().filter((e) => (ITEMS[e.id].kind === 'crop' || ITEMS[e.id].kind === 'fish') && ITEMS[e.id].live && !isLow(e.id, e.grade));
+  const hasLow = () => farm.warehouse().some((e) => isLow(e.id, e.grade));      // 팔 수 없고 기부만 하는 '하' 작물이 창고에 있는지
 
   // 서버에 접속했을 때: 못 끝낸 요청을 다시 보내고 장터 목록·우편을 받는다
   function sync() {
@@ -56,6 +57,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
     }
     if (!Number.isInteger(qty) || qty < 1 || qty > QTY_MAX || !Number.isInteger(price) || price < PRICE_MIN || price > PRICE_MAX) return { ok: false, msg: `개수는 1~${QTY_MAX}, 가격은 ${PRICE_MIN}~${PRICE_MAX}P예요` };
     if (items.filter((l) => l.mine && l.venue === venue).length + pending.filter((o) => o.t === 'mk-list' && (o.venue ?? 'fair') === venue).length >= MAX_MY_LISTINGS) return { ok: false, msg: `한 번에 ${MAX_MY_LISTINGS}칸까지만 내놓을 수 있어요` };
+    if (isLow(id, grade)) return { ok: false, msg: '하 품질 작물은 팔 수 없어요. 📦 창고에서 기부해요' };
     if (!farm.takeItem(id, grade, qty)) return { ok: false, msg: '창고에 물건이 모자라요' };
     addPending({ rid: rid(), t: 'mk-list', venue, id, grade, qty, price });
     return { ok: true, msg: '장터에 내놓는 중이에요…' };
@@ -101,8 +103,8 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
   // ---- 🏢 부동산 게시판: 밭 내놓기·사기·거두기 (장이 닫혀 있어도 돼요) ----
   // 내놓았거나 사는 중인 밭: 가진 밭에 더해 몇 번째 밭인지 센다
   const landsOut = () => lands.filter((l) => l.mine).length + pending.filter((o) => o.t === 'mk-land-list' || o.t === 'mk-land-buy').length;
-  // 다음 밭을 사는 데 농사 %가 모자라면 그 말. 서버는 농사 %를 모르므로 이 기기에서만 본다. 내놓은 밭을 거둘 때는 보지 않는다
-  const landLack = () => lackOf(farm.pct, plotNeed(farm.owned + landsOut() + 1));
+  // 다음 밭을 사는 데 농사 %나 매력 %가 모자라면 그 말. 서버는 그 %를 모르므로 이 기기에서만 본다. 내놓은 밭을 거둘 때는 보지 않는다
+  const landLack = () => { const nth = farm.owned + landsOut() + 1; return lackOf(farm.pct, plotNeed(nth), farm.charmPct, plotCharm(nth)); };
   const landRoom = () => farm.owned + pending.filter((o) => o.t === 'mk-land-buy' || o.t === 'mk-land-cancel').length < PLOT_COUNT;
   function landList(i, price) {
     if (!connected()) return { ok: false, msg: '부동산 게시판은 서버에 연결돼야 열려요' };
@@ -179,16 +181,21 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       if (d.ok && d.got) { farm.giveItem(d.got.id, d.got.grade, d.got.qty); notify(`🧺 ${ITEMS[d.got.id]?.name ?? '물건'} ${d.got.qty}개를 거둬들였어요`); } else notify(`🧺 ${d.msg}`);
     }
   }
+  // n: 떠돌이 상인이 사 간 개수(서버가 적는다). 사용자끼리 사고판 것에는 없다
   function applyMail(mail) {
+    let traded = 0, last = '';
     for (const m of Array.isArray(mail) ? mail : []) {
       if (!m || typeof m.id !== 'string') continue;
       if (!ack.includes(m.id)) ack.push(m.id);
       if (seen.includes(m.id) || !Number.isInteger(m.pts) || m.pts < 0) continue;
       seen.push(m.id); if (seen.length > 60) seen.shift();
       wallet.points += m.pts; if (m.pts) onSold?.(String(m.text ?? ''));
-      notify(typeof m.text === 'string' ? m.text.slice(0, 80) : `🧺 +${m.pts}P`);
+      notify(last = typeof m.text === 'string' ? m.text.slice(0, 80) : `🧺 +${m.pts}P`);
+      if (Number.isInteger(m.n) && m.n > 0 && m.n <= QTY_MAX) traded += m.n;
       onChange();
     }
+    const more = traded && onTraded?.(traded);
+    if (more) notify(last + more);
     if (ack.length) setTimeout(refresh, 400);
   }
 
@@ -201,5 +208,5 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       .map((o) => (o.t === 'mk-land-list' && o.u !== LAND_UNIT ? { ...o, hv: landHv(o.lv, o.hv), u: LAND_UNIT } : o));   // 옛 점수로 저장된 밭
     seen = (Array.isArray(s?.seen) ? s.seen : []).filter((x) => typeof x === 'string').slice(-60);
   }
-  return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, soldToday: (id) => (Number.isInteger(sold[id]) ? sold[id] : 0), snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get landsOut() { return landsOut(); }, get landLack() { return landLack(); }, get pending() { return pending; } };
+  return { get hasLow() { return hasLow(); }, list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, soldToday: (id) => (Number.isInteger(sold[id]) ? sold[id] : 0), snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get landsOut() { return landsOut(); }, get landLack() { return landLack(); }, get pending() { return pending; } };
 }

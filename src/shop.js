@@ -1,5 +1,5 @@
 // 종묘사: 두촌농협에 들어가면 열리는 창. 포인트로 퇴비·멀칭 비닐·작물 씨앗·도구를 산다.
-import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, yieldOf, sprinklerCount, sprinklerRoom, sprinklerSpot, SPRK_NEED, SPRK_SEC, TILL_SEC_HAND } from './farm-rules.js';
+import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, yieldOf, sprinklerCount, sprinklerRoom, sprinklerSpot, SPRK_NEED, SPRK_CHARM, needText, SPRK_SEC, TILL_SEC_HAND } from './farm-rules.js';
 import { opensIn, SEASON_KO } from './game-season.js';
 import { lackOf } from './growth-rules.js';
 
@@ -15,7 +15,7 @@ const BEST_TOOL = 'hoe';
 export function createShop(farm, trade, body, toast, onChange, getSeason = () => 'summer') {
   const owned = (it) => (it.sprinkler ? sprinklerCount(farm.state) : it.crop ? farm.state.seeds[it.crop] : farm.state.items[it.id]);
   // 스프링쿨러를 살 수 없는 까닭(포인트 말고). 살 수 있으면 ''
-  const sprinklerLack = () => (lackOf(farm.pct, SPRK_NEED) ? `🌱 ${lackOf(farm.pct, SPRK_NEED)}` : sprinklerSpot(farm.state) < 0 ? '🚜 가진 밭 2칸에 1개씩 놓을 수 있어요. 지금은 놓을 자리가 없어요' : '');
+  const sprinklerLack = () => (lackOf(farm.pct, SPRK_NEED, farm.charmPct, SPRK_CHARM) ? `🌱 ${lackOf(farm.pct, SPRK_NEED, farm.charmPct, SPRK_CHARM)}` : sprinklerSpot(farm.state) < 0 ? '🚜 가진 밭 2칸에 1개씩 놓을 수 있어요. 지금은 놓을 자리가 없어요' : '');
   function buy(it) {
     if (it.sprinkler) {                                  // 밭 사이에 바로 설치된다
       if (sprinklerLack()) return sprinklerLack();
@@ -31,7 +31,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
     return `${it.emoji} ${it.name}을(를) 샀어요 (-${it.price}P)`;
   }
   function detail(it) {
-    if (it.sprinkler) return ` · 물을 저절로 줘요 · 농사 ${SPRK_NEED}%부터 · 가진 것 ${sprinklerCount(farm.state)}/${sprinklerRoom(farm.owned)}개`;
+    if (it.sprinkler) return ` · 물을 저절로 줘요 · ${needText(SPRK_NEED, SPRK_CHARM)}부터 · 가진 것 ${sprinklerCount(farm.state)}/${sprinklerRoom(farm.owned)}개`;
     if (it.crop) return ` · 수확 ${yieldOf(it.crop)}개`;
     return '';
   }

@@ -276,17 +276,17 @@ console.log('farm rules OK');
 }
 {
   const g = R.newFarm(); const w = { points: 1250 };
-  assert.equal(R.buySprinkler(g, w, 100, 39), -1, '농사 40%부터'); assert.equal(R.buySprinkler(g, w, 100, 40), 0); assert.equal(w.points, 750); assert.equal(R.buySprinkler(g, w, 100, 40), -1, '밭 2칸에 1개'); g.owned = 10;
+  assert.equal(R.buySprinkler(g, w, 100, 39, 20), -1, '농사 40%부터'); assert.equal(R.buySprinkler(g, w, 100, 40, 20), 0); assert.equal(w.points, 750); assert.equal(R.buySprinkler(g, w, 100, 40, 20), -1, '밭 2칸에 1개'); g.owned = 10;
   assert(R.sprinklerOn(g, 0, 101) && R.sprinklerOn(g, 1, 101) && !R.sprinklerOn(g, 2, 101));
   g.items.compost = g.items.mulch = 1; g.seeds.corn = 1; R.till(g, 0, 100); R.spreadCompost(g, 0, 101);
   layQ(g, 0, 101 + R.COMPOST_SEC + 1); R.plant(g, 0, 'corn', 200, 'summer');
   assert.equal(R.water(g, 0, 210), false, '스프링쿨러가 있으면 직접 물을 못 준다');
   g.plots[0].crop.wk = Infinity;
   const b = R.harvest(g, 0, 200 + R.SPROUT_SEC + R.growSecOf('corn') + 1, () => 0.99); assert.equal(b.grade, 2);   // 자동 물 5번 → 상
-  R.buySprinkler(g, w, 100, 40); assert.equal(w.points, 250); assert.equal(R.buySprinkler(g, w, 100, 40), -1, '포인트 부족');
-  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 9999 }, 5, 100), -1, '최대 5개');
+  R.buySprinkler(g, w, 100, 40, 20); assert.equal(w.points, 250); assert.equal(R.buySprinkler(g, w, 100, 40, 20), -1, '포인트 부족');
+  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 9999 }, 5, 100, 20), -1, '최대 5개');
   R.expire(g, 1 + R.SPRK_SEC); assert.deepEqual(g.sprk, [null, null, null, null, null], '10일 뒤 사라짐');
-  const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5, 40); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
+  const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5, 40, 20); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
 }
 // 썩었는지의 판단(단추·이름표)이 실제 수확 결과와 같다: 스프링쿨러 켜짐·꺼짐·익은 뒤 꺼짐
 for (const water of [9, 10]) for (const [name, on, off] of [['꺼짐', false, false], ['켜짐', true, false], ['익은 뒤 꺼짐', true, true]]) {

@@ -12,7 +12,7 @@ export const COMPOST_KEEP_SEC = 5 * DAY;   // 뿌린 퇴비는 심기 전까지 
 export const SPRK_SEC = 10 * DAY;  // 스프링쿨러는 설치하고 게임 시간 10일 뒤에 사라진다
 export const SPRK_PRICE = 500;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
-export const SPRK_NEED = 40;       // 스프링쿨러를 살 수 있는 농사 %
+export const SPRK_NEED = 40, SPRK_CHARM = 20;       // 스프링쿨러를 살 수 있는 농사 %, 매력 %
 export const sprinklerRoom = (owned) => Math.floor(owned / 2);   // 가진 밭으로 놓을 수 있는 스프링쿨러 수
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 땅 등급에 따라 최상)
 export const WEED_CHANCE = 0.10;                           // 심을 때 잡초가 날 확률
@@ -96,10 +96,12 @@ export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', nam
 export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭마다 시간(t0)을 따로 잰다
 export const START_PLOTS = 2;      // 새로 시작하는 사용자가 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const MIN_PLOTS = 1;        // 저장된 농장의 최소 밭 수. 밭 1개로 시작했던 기존 사용자는 그대로 1개를 유지한다
-// n번째 밭의 값(P)과 있어야 하는 농사 %. 앞의 두 칸은 처음 받은 밭 (밭이 1개뿐인 옛 사용자의 2번째 밭은 조건 없이 100P)
-const PLOT_PRICE = [100, 100, 100, 800, 1500, 2500, 4000, 6000, 8000, 10000], PLOT_NEED = [0, 0, 3, 20, 30, 40, 50, 60, 70, 80];
+// n번째 밭의 값(P)과 있어야 하는 농사 %·매력 %. 앞의 두 칸은 처음 받은 밭 (밭이 1개뿐인 옛 사용자의 2번째 밭은 조건 없이 100P)
+const PLOT_PRICE = [100, 100, 100, 800, 1500, 2500, 4000, 6000, 8000, 10000], PLOT_NEED = [0, 0, 3, 20, 30, 40, 50, 60, 70, 80], PLOT_CHARM = [0, 0, 0, 0, 10, 20, 30, 40, 50, 60];
 export const plotPrice = (nth) => PLOT_PRICE[nth - 1];
 export const plotNeed = (nth) => PLOT_NEED[nth - 1] ?? 0;
+export const plotCharm = (nth) => PLOT_CHARM[nth - 1] ?? 0;
+export const needText = (farm, charm) => [farm && `농사 ${farm}%`, charm && `매력 ${charm}%`].filter(Boolean).join(' · ');
 export const plotsCost = (owned, n) => Array.from({ length: n }, (_, k) => plotPrice(owned + k + 1)).reduce((a, b) => a + b, 0);
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
 // lv: 땅 등급(0 일반 땅), hv: 이 등급에서 쌓은 점수·횟수 (밭을 사고팔 때 함께 따라간다)
@@ -233,11 +235,11 @@ export function pullWeeds(f, i, now, taps = WEED_PERFECT, random = Math.random) 
 // ---- 스프링쿨러: 밭 2개(i=2k, 2k+1) 사이에 하나. 켜져 있는 동안 자동으로 물을 준다 ----
 export const sprinklerOn = (f, i, now) => { const t = f.sprk[Math.floor(i / 2)]; return t !== null && t !== undefined && now - t < SPRK_SEC; };
 export const sprinklerCount = (f) => f.sprk.filter((t) => t !== null).length;
-// 사면 가진 밭 두 칸 사이의 비어 있는 첫 자리에 바로 설치된다. 농사 40%부터, 가진 밭 2칸당 1개. 설치한 자리 번호를 돌려준다
+// 사면 가진 밭 두 칸 사이의 비어 있는 첫 자리에 바로 설치된다. 농사 40%·매력 20%부터, 가진 밭 2칸당 1개. 설치한 자리 번호를 돌려준다
 export const sprinklerSpot = (f) => f.sprk.findIndex((t, k) => t === null && k < sprinklerRoom(f.owned));
-export function buySprinkler(f, wallet, now, pct = 0) {
+export function buySprinkler(f, wallet, now, pct = 0, charm = 0) {
   const k = sprinklerSpot(f);
-  if (k < 0 || pct < SPRK_NEED || wallet.points < SPRK_PRICE) return -1;
+  if (k < 0 || pct < SPRK_NEED || charm < SPRK_CHARM || wallet.points < SPRK_PRICE) return -1;
   wallet.points -= SPRK_PRICE; f.sprk[k] = now;
   return k;
 }
@@ -256,6 +258,8 @@ export function hurry(f, i, now, sec) {
   p.crop.t0 -= left - sec;
   return true;
 }
+// 첫 퀘스트의 첫 수확만: 물을 덜 준 채 게임을 껐다 켜도 '중'은 나오게 한다. '하'는 팔 수 없어서 첫 판매가 막힌다
+export function firstCare(f, i) { const c = f.plots[i]?.crop; if (c) c.water = Math.max(c.water, 3); }
 // 품질을 정하는 물의 양: 스프링쿨러가 켜져 있으면 직접 준 횟수와 상관없이 SPRK_WATER
 const waterOf = (f, i, now) => (sprinklerOn(f, i, now) ? SPRK_WATER : f.plots[i].crop?.water ?? 0);
 // 지금 거두면 썩은 것인지 (수확 단추와 이름표도 이것을 쓴다)
@@ -296,9 +300,9 @@ export function decay(f, now) {
 // ---- 부동산: 밭 사기·내놓기 ----
 // 새 밭 n 개를 산다 (값은 wallet.points 에서). 성공하면 true
 // out: 게시판에 내놓은 내 밭 수. 잠깐 내놓아 싸게 사거나 10개를 넘기지 못하게 값과 한도에 함께 센다
-// pct: 내 농사 %. 여러 칸을 한 번에 사면 마지막 칸의 조건까지 본다
-export function buyPlots(f, n, wallet, out = 0, pct = 0) {
-  if (!Number.isInteger(n) || n < 1 || f.owned + out + n > PLOT_COUNT || pct < plotNeed(f.owned + out + n)) return false;
+// pct·charm: 내 농사 %와 매력 %. 여러 칸을 한 번에 사면 마지막 칸의 조건까지 본다
+export function buyPlots(f, n, wallet, out = 0, pct = 0, charm = 0) {
+  if (!Number.isInteger(n) || n < 1 || f.owned + out + n > PLOT_COUNT || pct < plotNeed(f.owned + out + n) || charm < plotCharm(f.owned + out + n)) return false;
   const cost = plotsCost(f.owned + out, n);
   if (wallet.points < cost) return false;
   wallet.points -= cost;

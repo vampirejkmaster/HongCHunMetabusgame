@@ -11,7 +11,7 @@ import { createFarm, CROPS } from './farm.js';
 import { isInSeason, cropsInSeason, yieldOf, LAND_MAX, WATER_MAX, ROT_WATER, SHOP, START_PLOTS } from './farm-rules.js';
 import { GRADES, mulchBroken } from './farm-rules.js';
 import { gameSeason, daysLeft, weekNo, WEEK_MS, SEASON_KO } from './game-season.js';
-import { readGrowth } from './growth-rules.js';
+import { readGrowth, rankOf, pctOf, howTo, charmOnce, charmPile } from './growth-rules.js';
 import { createGrowthUI } from './growth-ui.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
@@ -181,10 +181,10 @@ const applyFaceNames = () => {
   document.getElementById('coop-title').textContent = `🏪 ${bname('coop')} 종묘사`; document.getElementById('estate-title').textContent = `🏢 ${bname('estate')}`;   // 창 제목도 내 면 이름으로
 };
 farm.restore(save.data.farm);
-// 농사 배움이 생기기 전부터 놀던 사람은 80%에서 시작하고 바뀐 점을 한 번 알린다(news). 새로 온 사람과 첫 퀘스트 중인 사람은 0
-{ const old = !save.data.growth && save.data.quest !== 'on' && !!(residence.region || farm.owned !== START_PLOTS || farm.state.plots.some((p) => p.lv || p.hv));
-  farm.growth = readGrowth(save.data.growth, old);
-  if (!save.data.growth) save.write({ farm: farm.snapshot(), growth: farm.growth, ...(old ? { news: true } : {}) }); }
+// 농사 배움·매력이 생기기 전부터 놀던 사람은 농사 80%·매력 20%에서 시작하고 바뀐 점을 한 번 알린다(news: true 모두, 'charm' 매력만). 새로 온 사람과 첫 퀘스트 중인 사람은 0
+{ const had = save.data.growth, old = save.data.quest !== 'on' && !!(residence.region || farm.owned !== START_PLOTS || farm.state.plots.some((p) => p.lv || p.hv));
+  farm.growth = readGrowth(had, old);
+  if (!had?.charm) save.write({ farm: farm.snapshot(), growth: farm.growth, ...(old ? { news: had && save.data.news !== true ? 'charm' : true } : {}) }); }
 const seasonNow = () => gameSeason(Date.now());      // 씨앗과 심기는 지금 계절을 그때그때 본다. weather.season 은 게임을 켰을 때의 풍경
 const homes = createHomes(scene, weather.season);
 // 집터: 서버가 정해 주기 전(또는 혼자 놀기)에는 저장해 둔 번호, 없으면 아이디로 정한 번호
@@ -197,7 +197,7 @@ refundTickets(save, trade.wallet);
 let lesson = null;        // 따라 하기 중인 일의 상태 { easy, listed, kept }
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
-  notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onLand: () => visit.tally('land'), onListed: (kind) => { visit.tally('list'); if (lesson) lesson.listed = true; finishTodo(kind === 'fish' ? 'fish' : 'list'); }, onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onTraded: (n) => charmText(charmPile(farm.growth.charm, 'sell', n, Date.now())), onLand: () => visit.tally('land'), onListed: (kind) => { visit.tally('list'); if (lesson) lesson.listed = true; finishTodo(kind === 'fish' ? 'fish' : 'list'); }, onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -573,7 +573,14 @@ let hello = null;         // 첫인사 중 { at: 몇 번째 말, lines, who }. �
 let chiefGoal = false;    // 이장을 눌러 걸어가는 중
 const chiefDist = () => Math.hypot(player.root.position.x - chief.at.x, player.root.position.z - chief.at.z);
 const nearChief = () => area === 'duchon' && chief.here && chiefDist() < TALK_R;
-function talkChief() { visit.tally('chief'); const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); }
+// 매력이 오른 만큼을 알림 글로. 오르지 않았으면 ''
+function charmText(got) {
+  if (!got) return '';
+  saveAllSoon(); if (sheetName === 'growth') growthUI.render();
+  return `<br>💛 매력 <b>+${got}점</b> (지금 ${pctOf(farm.growth.charm)}%)`;
+}
+const charmFor = (what) => charmText(charmOnce(farm.growth.charm, what, Date.now()));
+function talkChief() { visit.tally('chief'); const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); const up = save.data.quest !== 'on' && charmFor('chief'); if (up) toast(`💬 이장님과 이야기했어요${up}`, 3000); }
 function updateChief(dt) {
   if (chiefGoal && (!target || chiefDist() < 2.4)) { chiefGoal = false; if (nearChief()) { cancelTarget(); talkChief(); } }
   chief.setRegion(residence.region); chief.update(dt, save.data.quest === 'on', playing && area === 'duchon' ? player.root.position : null, chiefGoal);
@@ -585,10 +592,10 @@ function eldersDist(x, z) { return elders.distance(x, z); }
 const needGreeting = () => playing && area === 'duchon' && !elders.greeted && nearElders;
 function greetElders() {
   elders.greet(); player.bow(2.4); player.holdBow(false);
-  toast('🙇 안녕하세요, 어르신! 이제 지나가도 돼요', 2200);
+  const up = charmFor('greet'); toast(`🙇 안녕하세요, 어르신! 이제 지나가도 돼요${up}`, up ? 3200 : 2200);
 }
 // 인사한 뒤 곁을 지나가다 가끔 붙잡힌다: 한동안(랜덤) 못 움직이고 이야기를 듣다가, 정중히 인사하고 빠져나온다
-let caught = null;        // { left: 남은 초 }
+let caught = null;        // { left: 남은 초, heard: 이야기를 끝까지 들었는지 }
 let caughtOnce = false;   // 처음 붙잡힐 때는 첫 이야기부터 들려준다
 let catchCool = 0, catchZone = false;
 const escapeBox = document.createElement('div');
@@ -609,6 +616,7 @@ function tryEscape(i) {
   elders.shout(GRAB_AGAIN); elders.startStory(); player.bow(0.6);
   toast(`😠 "${GRAB_AGAIN}" 다시 붙잡혔어요`, 2600);
 }
+// 이야기를 듣는 도중에는 언제든 빠져나갈 수 있다(벌 없음). 끝까지 들으면 매력이 오른다
 function releaseCaught() {
   if (!caught) return;
   caught = null; catchCool = CATCH_COOLDOWN; escapeBox.classList.add('hidden');
@@ -622,6 +630,7 @@ function updateElderGate(dt) {
   escapeBox.classList.toggle('hidden', !(caught && caught.left <= 0 && !sheetName));
   if (caught) {
     caught.left = Math.max(0, caught.left - dt);
+    if (!caught.left && !caught.heard) { caught.heard = true; const up = charmFor('story'); if (up) toast(`👂 어르신 이야기를 끝까지 들었어요${up}`, 3600); }
     player.holdBow(true);
     facing = Math.atan2(elders.center.x - p.x, elders.center.z - p.z);
   } else if (playing && area === 'duchon' && elders.greeted && !tutorial.on) {
@@ -629,7 +638,7 @@ function updateElderGate(dt) {
     if (inZone && !catchZone && catchCool <= 0 && Math.random() < CATCH_CHANCE) {
       caught = { left: caughtSeconds() }; cancelTarget(); keys.clear(); standUp();
       elders.startStory(caughtOnce ? -1 : 0); caughtOnce = true;
-      toast('😮 어르신이 손을 붙잡으셨어요! 이야기를 끝까지 들어야 해요', 3600);
+      toast('😮 어르신이 손을 붙잡으셨어요! 끝까지 들으면 좋아하세요<br>바쁘면 아래 단추로 빠져나가도 돼요', 3600);
     }
     catchZone = inZone;
   } else catchZone = false;
@@ -811,7 +820,7 @@ function autoGo(msg, goal) {
   }, 1800);
 }
 const needShop = (what) => autoGo(`${what} 없어요.<br><b>${bname('coop')}</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
-const needEstate = () => (market.landLack ? toast(`🔒 다음 밭: <b>${market.landLack}</b><br>작물을 거두면 농사를 배워요`, 3200) : autoGo(`🔒 잠긴 밭이에요.<br>밭은 <b>${bname('estate')}</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => estate.entrance));
+const needEstate = () => (market.landLack ? toast(`🔒 다음 밭: <b>${market.landLack}</b><br>${howTo(market.landLack)}`, 3200) : autoGo(`🔒 잠긴 밭이에요.<br>밭은 <b>${bname('estate')}</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => estate.entrance));
 
 // 🟨 지금 일하는 밭 표시: 밭 가까이 가면 그 밭 둘레에 노란 테두리가 깜빡여요 (행동 버튼도 이 밭 기준)
 const joyPad = document.getElementById('fish-pad');
@@ -899,7 +908,7 @@ function currentAction() {
   if (area === 'festival') return tableAction(fest.market);
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
-    if (caught.left > 0) return [`⏳ 어르신 이야기 듣는 중… ${Math.ceil(caught.left)}초`, () => {}, 'polite'];
+    if (caught.left > 0) return [`🙇 중간에 빠져나가기 (이야기 ${Math.ceil(caught.left)}초 남음)`, releaseCaught, 'polite'];
     return null;                                                   // 듣는 시간이 지나면 아래 선택지 창이 뜬다
   }
   if (area === 'duchon' && needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
@@ -931,13 +940,14 @@ function currentAction() {
       } else toast('물은 더 줄 수 없어요', 1200);
     }];
     if (ph === 'ripe') return [farm.rotten(i) ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
+      if (tutorial.on && !tutorial.guide) farm.firstCare(i);
       const box = farm.harvest(i);
       if (box) player.act('Harvest', { rate: 1.3 });
       if (box && !box.rotten) { visit.tally('harvest'); sound.play('harvest'); }
       harvestView.show(box);
       if (box && tutorial.on && !tutorial.guide) { questHarvested = true; saveAll(); save.write({ quest: 'done' }); }
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
-      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})${box.xp.got ? ` · 🌱 배움 +${box.xp.got}` : ''}` + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
+      else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})${box.xp.got ? ` · 🌱 배움 +${box.xp.got}` : ''}${box.grade === 0 ? '<br>🎁 하 품질은 팔 수 없어요. 📦 창고에서 기부해요' : ''}` + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
       if (box?.landUp === LAND_MAX) { farm.celebrate(i); player.emote(1); }
       if (box?.xp.rank) setTimeout(() => { growthUI.celebrate(box.xp.rank); sound.play('harvest'); if (!busy) player.emote(1); }, 1500);
       if (box?.xp.full) setTimeout(() => toast('📚 오늘 배울 수 있는 만큼 다 배웠어요. 내일 또 배워요', 3200), box.xp.rank ? 6200 : 2800);
@@ -995,10 +1005,12 @@ const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); s
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
-const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
+const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'), (id, n) => {
+  if (farm.takeItem(id, 0, n)) toast(`🎁 ${ITEMS[id].name} ${n}개를 우리 면 나눔 창고에 기부했어요. 고마워요!${charmText(charmPile(farm.growth.charm, 'give', n, Date.now()))}`, 3000);
+});
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), seasonNow);
-const growthUI = createGrowthUI({ farm, getName: () => mp.name, labels: document.getElementById('labels'), button: document.getElementById('growth-btn'), body: document.getElementById('growth-body'), card: document.getElementById('rank-up') });
+const growthUI = createGrowthUI({ farm, hasChief: () => chief.here, getName: () => mp.name, labels: document.getElementById('labels'), button: document.getElementById('growth-btn'), body: document.getElementById('growth-body'), card: document.getElementById('rank-up') });
 document.getElementById('growth-btn').addEventListener('click', () => toggleSheet('growth'));
 document.getElementById('growth-close').addEventListener('click', () => setSheet(null));
 const SHEETS = { growth: document.getElementById('growth-panel'), todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, region: document.getElementById('region-panel'), name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
@@ -1099,7 +1111,7 @@ function moveHome(slot) {
 const mp = createMultiplayer({
   scene, getGround: () => standH, onToast: toast,
   onStatus: (st) => { showMp(st); homes.set('me', mySlot, st.name); },
-  lot: () => mySlot, who: () => residence.who, onLot: moveHome,
+  lot: () => mySlot, who: () => residence.who, rank: () => rankOf(farm.growth), onLot: moveHome,
   onHome: (id, slot, name) => { if (validSlot(slot) && slot !== mySlot) homes.set(id, slot, name); },
   onHomeGone: (id) => { homes.remove(id); neighborFarms.drop(id); },
   onOpen: () => market.sync(), onMarket: (d) => market.onMessage(d),
@@ -1128,7 +1140,7 @@ function renderRegions() {
   goOfficeBtn.disabled = atOffice;
 }
 function goRegion(id) {
-  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   if (area === 'myfarm' && id === residence.region) leaveMyFarm(); else boardTo(id);
 }
 goHomeBtn.addEventListener('click', () => goRegion(residence.region));
@@ -1401,7 +1413,7 @@ document.getElementById('catch-save').addEventListener('click', async () => {
 // 5일장 장터(별도 맵)로 가기. 거래 서버는 두촌면 방을 그대로 써요
 function travelBazaar() {
   if (riding) return;
-  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   riding = true;
   setSheet(null); cancelTarget(); keys.clear();
   playBusRide(faceName(), '홍천 5일장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterBazaar(); });
@@ -1422,7 +1434,7 @@ function enterBazaar() {
 // 5일장이 닫힌 날의 장터: 일반 시장(재래시장)으로 가기. 같은 거래 장부를 쓰고 시세만 5일장의 80%예요
 function travelGMarket() {
   if (riding) return;
-  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   riding = true;
   setSheet(null); cancelTarget(); keys.clear();
   playBusRide(faceName(), '홍천 시장', { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterGMarket(); });
@@ -1595,7 +1607,7 @@ function updateNine(dt) {
 // 내 개인 농장(별도 맵)으로 가기. 두촌면 안에서 부르는 길이라 버스 연출 없이 바로 가요
 function travelMyFarm() {
   if (riding) return;
-  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   stopAutoShop();
   area = 'myfarm';
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
@@ -1805,9 +1817,10 @@ setInterval(() => { if (playing && save.data.todo) doneNow(todoState()).forEach(
 let todoGoal = null;      // { area, at() } 도착해서 걸어갈 자리
 function goTodo(id) {
   if (riding || arriving) return;
-  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   if (busy) { toast('⏳ 하던 밭일을 마치고 가요', 1600); return; }
   const have = (kind) => market.sellable().some((e) => ITEMS[e.id].kind === kind);
+  if (id === 'list' && !have('crop') && market.hasLow) { toast('🧺 하 품질 작물은 팔 수 없어요. 물을 5~6번 주고 거두면 팔 수 있는 작물이 나와요', 3600); return; }
   if (id === 'list' && !have('crop')) { toast('🧺 창고에 팔 수확물이 없어요. 밭에서 거둔 뒤 다시 눌러 주세요', 3200); return; }
   if (id === 'fish' && !have('fish')) { toast('🐟 창고에 물고기가 없어요. 낚시터에서 잡아 <b>창고에 넣기</b>를 누른 뒤 다시 와요', 3600); return; }
   if (id === 'trout' && iceBroke()) { toast('💰 낚싯대와 미끼를 살 포인트가 모자라요. 수확물을 먼저 팔아 봐요', 3400); return; }
@@ -1816,7 +1829,7 @@ function goTodo(id) {
     estateUI.openBuy();
     const { canBuy, cost, lack } = estateUI.state, short = cost - trade.wallet.points;
     if (!canBuy) { toast('🚜 밭을 모두 가지고 있어요. 더 살 밭이 없어요', 3000); return; }
-    if (lack) { toast(`🌱 다음 밭: <b>${lack}</b><br>작물을 거두면 농사를 배워요. 오른쪽 위 <b>🌱 농사</b>에서 볼 수 있어요`, 4200); return; }
+    if (lack) { toast(`🌱 다음 밭: <b>${lack}</b><br>${howTo(lack)}. 오른쪽 위 <b>🌱 농사</b>에서 볼 수 있어요`, 4200); return; }
     if (short > 0) { toast(`💰 다음 밭은 <b>${cost}P</b>예요. <b>${short}P</b>가 더 필요해요.<br>작물이나 물고기를 시장에 팔면 모을 수 있어요`, 4200); return; }
   }
   setSheet(null); stopAutoShop(); todoGoal = null; todoPick = id; todo.refresh();
@@ -1915,6 +1928,7 @@ function showRefund() {
 function showNews() {
   if (!save.data.news) return;
   const dlg = document.getElementById('news-dlg');
+  if (save.data.news === 'charm') { dlg.querySelector('h2').textContent = '💛 매력이 생겼어요'; dlg.querySelectorAll('[data-old]').forEach((e) => e.remove()); }      // 농사 이야기는 이미 읽은 사람
   dlg.addEventListener('keydown', (e) => e.stopPropagation());
   dlg.addEventListener('click', (e) => { if (e.target.closest('button')) dlg.close(); });
   dlg.addEventListener('close', () => save.write({ news: false }), { once: true });
