@@ -1,211 +1,148 @@
-// 버스를 타고 이동할 때 5초 동안 보여 주는 "창밖 풍경" 장면. 그림 파일 없이 그 자리에서 그려요.
+// 버스를 타고 이동할 때 5초 동안 보여 주는 장면: 창가 자리에 앉은 내 농부의 뒷모습과 창밖으로 지나가는 홍천 풍경(3D, scenery.js).
 // 지금 계절(봄·여름·가을·겨울)과 날씨(맑음·흐림·안개·비·눈)에 맞는 풍경이 나오고, "바로 이동" 버튼으로 건너뛸 수 있어요.
+import * as THREE from 'three';
+import { currentQuality } from './gfx.js';
+import { openSeat, mixed, skyOf } from './seat-view.js';
+import { townModel } from './house.js';
+import { countryside, airborne, box, flat, many } from './scenery.js';
 
 const DURATION = 5000;
-const INTRO_DURATION = 6500;
+const INTRO_DURATION = 6500, INTRO_TEXT = [0.3, 0.82];      // 인트로에서 글이 바뀌는 때(전체를 1로)
+const SPEED = 9, INTRO_SPEED = 15;      // 버스가 1초에 가는 거리
 
-const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`; };
-
-// 계절별 풍경. ridge: 먼 산→가까운 산, trees: 나무 모양과 색
+// 계절별 풍경. ridge: 먼 산→가까운 산, crowns: 가로수, woods: 숲, field: 논밭
 const LOOK = {
-  spring: { skyTop: '#cfe6f0', skyBot: '#f4f9e8', sun: '#fffbe0', ridge: ['#c3d3c0', '#93bb86', '#5f9a5a'], river: ['#bfe0e8', '#7fb3c9'], bank: '#6aa05a', trunk: '#5a4630', crowns: ['#f2b8cc', '#b7da86', '#f7dbe4'], shape: 'round', fall: 'petal', warm: 'rgba(255,230,200,.10)', cap: '꽃이 피는 산과 천천히 흐르는 홍천강' },
-  summer: { skyTop: '#a9d6ee', skyBot: '#e9f6ee', sun: '#fffbe6', ridge: ['#a8c4a8', '#5f9a58', '#2f6f3f'], river: ['#8cc4d8', '#4f8fb0'], bank: '#3f7a3f', trunk: '#4a3a28', crowns: ['#4f8f45', '#3f7a3a', '#5f9f4f'], shape: 'round', fall: null, warm: 'rgba(255,240,200,.08)', cap: '푸르른 산과 시원하게 흐르는 홍천강' },
-  autumn: { skyTop: '#f6c9a0', skyBot: '#fff1d2', sun: '#fff8dc', ridge: ['#d9b98a', '#c58a4a', '#a8532c'], river: ['#f2c98f', '#8fb6c4'], bank: '#7a5a2e', trunk: '#4a3626', crowns: ['#d9822b', '#c4452d', '#e2b233'], shape: 'round', fall: 'leaf', warm: 'rgba(255,170,90,.16)', cap: '단풍 든 산과 고요한 홍천강' },
-  winter: { skyTop: '#dfe8f0', skyBot: '#f4f7fa', sun: '#fffdf4', ridge: ['#d4dde6', '#b7c4d0', '#93a5b5'], river: ['#cfe0e8', '#8fb0c0'], bank: '#eef3f6', trunk: '#4a3a2c', crowns: ['#2f4a31', '#35523a', '#2b4430'], shape: 'pine', fall: 'snow', warm: 'rgba(210,225,255,.10)', cap: '눈 덮인 산과 고요한 홍천강' },
+  spring: { sky: ['#9fd0ea', '#f4f9e8'], ridge: ['#a9c4b4', '#8fb884', '#6da263'], river: ['#e4f4f6', '#7fb3c9'], bank: '#86b765', trunk: '#6a5038', crowns: ['#f2b8cc', '#f7d3de', '#f0a9c2'], woods: ['#9ccb74', '#b7da86', '#7fb865'], field: ['#a6c877', '#8f7350', '#b9d48a'], fall: ['petal', ['#f7c6d6', '#fde4ec', '#ffffff']], cap: '꽃이 피는 산과 천천히 흐르는 홍천강' },
+  summer: { sky: ['#6fbdea', '#e9f6ee'], ridge: ['#8fb7a4', '#5f9a5c', '#3f8048'], river: ['#d8f0f4', '#4f97b8'], bank: '#6aa84f', trunk: '#5a4630', crowns: ['#5f9f45', '#4f8f42', '#74b04f'], woods: ['#4f8f45', '#3f7a3a', '#5f9f4f'], field: ['#7fbf52', '#6fb048', '#95c95f'], fall: null, cap: '푸르른 산과 시원하게 흐르는 홍천강' },
+  autumn: { sky: ['#8cc0dc', '#fff0d2'], ridge: ['#c4a88c', '#c58a4f', '#a8623a'], river: ['#f8e6c4', '#6fa0b4'], bank: '#b09a55', trunk: '#5a4230', crowns: ['#e08a30', '#c94f30', '#e6b83a'], woods: ['#d9822b', '#c4452d', '#e2b233'], field: ['#e2b84a', '#d9a83c', '#c99a48'], fall: ['leaf', ['#d9822b', '#c4452d', '#e2b233']], cap: '단풍 든 산과 고요한 홍천강' },
+  winter: { sky: ['#b4cbdd', '#f4f7fa'], ridge: ['#cdd8e2', '#b9c8d4', '#a3b5c2'], river: ['#ffffff', '#93b6c8'], bank: '#eef3f6', trunk: '#6a584a', crowns: ['#ffffff'], woods: ['#5a7a62', '#6f8f7a', '#4c6c58'], field: ['#f7fafc', '#e6edf2', '#dde6ec'], fall: ['snow', ['#ffffff']], bare: true, pine: true, snowy: true, cap: '눈 덮인 산과 고요한 홍천강' },
 };
 // 인트로 전용: 계절·날씨와 상관없이 늘 맑고 경쾌한 여행 풍경
-LOOK.intro = { skyTop: '#6fc0f0', skyBot: '#e6f6ff', sun: '#fffbe0', ridge: ['#a6d8b0', '#6cbf6c', '#3f9f4c'], river: ['#8fe0f2', '#4fb4dc'], bank: '#5fb352', trunk: '#6a4a30', crowns: ['#5fc255', '#7fd262', '#4fb04c'], shape: 'round', fall: 'petal', warm: 'rgba(255,246,200,.10)', cap: '푸른 산과 반짝이는 홍천강' };
+LOOK.intro = { ...LOOK.summer, sky: ['#5fb8ee', '#e6f6ff'], cap: '푸른 산과 반짝이는 홍천강' };
 const CAP_BY_KIND = { rain: '빗소리 속의 산과 홍천강', snow: '소복소복 눈 내리는 산과 홍천강', fog: '안개 낀 고요한 산과 홍천강' };
+// 날씨를 풍경 색에 섞는다
+const tintOf = (kind) => { const m = { rain: ['#8f9ca4', 0.45], cloud: ['#9aa8b0', 0.22], fog: ['#e2e6e7', 0.35], snow: ['#f4f7fa', 0.35] }[kind]; return (q) => (m ? mixed(q, ...m) : q); };
+
+// 인트로에서 지나온 거리: 도착이 가까워지면 점점 느려져 터미널 앞에 멈춘다
+const SLOW_AT = INTRO_DURATION / 1000 * 0.62;
+export function rideDistance(t, intro) {
+  if (!intro) return t * SPEED;
+  const all = INTRO_DURATION / 1000, d = Math.min(all, Math.max(0, t)) - SLOW_AT;
+  return INTRO_SPEED * (d <= 0 ? t : SLOW_AT + d - d * d / (2 * (all - SLOW_AT)));
+}
+const STOP = rideDistance(INTRO_DURATION / 1000, true);
+// 동작 줄이기: 풍경이 흐르지 않고, 인트로만 글이 바뀔 때 도시 → 들판 → 터미널로 한 번씩 바뀐다
+const stillAt = (t, intro) => (!intro || t < INTRO_TEXT[0] * INTRO_DURATION / 1000 ? 0 : t < INTRO_TEXT[1] * INTRO_DURATION / 1000 ? STOP * 0.62 : STOP);
+
+// 버스 안: 창이 있는 벽, 천장과 손잡이, 창을 보는 자리
+function cabin() {
+  const g = new THREE.Group(), wall = '#efe3c9', trim = '#b98a58', seat = '#4d8a86', dark = '#3f7370', Z = -1.35;
+  g.add(box(16, 0.85, 0.16, wall, 0, 0.325, Z), box(16, 0.09, 0.3, trim, 0, 0.78, Z + 0.06), box(16, 0.7, 0.16, wall, 0, 3.75, Z), box(16, 0.08, 0.2, trim, 0, 3.42, Z + 0.03));
+  g.add(many(new THREE.BoxGeometry(0.16, 2.7, 0.16), new THREE.MeshStandardMaterial({ color: wall, roughness: 0.9 }), [-7.75, -4.65, -1.55, 1.55, 4.65, 7.75].map((x) => [x, 2.1, Z])));
+  g.add(box(16, 0.12, 9, '#f6ecd6', 0, 4.1, 2.4, { emissive: '#a89c84' }), box(16, 0.1, 9, '#8a7a68', 0, -0.05, 2.4));
+  // 유리에 비친 빛
+  const glint = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.1, depthWrite: false });
+  for (const [x, w] of [[-0.75, 0.3], [-0.38, 0.1], [2.3, 0.24], [-3.2, 0.24]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.56), glint); m.position.set(x, 2.1, Z + 0.02); m.geometry.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0.35, 0, 0, 0)); g.add(m); }
+  // 손잡이 봉과 고리
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 16, 8).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.4 })); rail.position.set(0, 3.7, -0.45); g.add(rail);
+  const straps = [-3.3, -2.2, -1.05, -0.1, 0.85, 1.8, 2.9].map((x) => { const s = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 14), new THREE.MeshStandardMaterial({ color: '#f3c14b', roughness: 0.6 })); s.position.set(x, 3.7, -0.45); s.add(box(0.05, 0.3, 0.02, '#6b5a48', 0, -0.15, 0)); ring.position.y = -0.39; s.add(ring); g.add(s); return s; });
+  // 창을 보는 자리: 방석, 등받이, 머리맡 덮개
+  for (const x of [-3.75, -2.5, -1.25, 0, 1.25, 2.5, 3.75]) g.add(box(1.12, 0.18, 0.95, seat, x, 0.44, 0.02), box(1.12, 0.42, 0.14, seat, x, 0.66, 0.5), box(0.94, 0.26, 0.03, dark, x, 0.64, 0.585), box(1.12, 0.07, 0.18, trim, x, 0.9, 0.5), box(0.9, 0.35, 0.6, '#6f6456', x, 0.18, 0.05));
+  return { g, straps };
+}
+// 글자가 적힌 판
+function board(text, w, h, x, y, z, back = '#fff6e0', ink = '#4a3520') {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w); const c = cv.getContext('2d'); c.fillStyle = back; c.fillRect(0, 0, 512, cv.height); c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `700 ${Math.min(cv.height * 0.66, 470 / text.length)}px sans-serif`; c.fillText(text, 256, cv.height * 0.54);
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); return m;
+}
+// 홍천터미널(인트로): 마을에 있는 터미널과 같은 모형(town-rules.js). 좌우를 뒤집어 대합실이 농부에 가려지지 않게 한다
+function terminal(x) {
+  const g = new THREE.Group(), hall = townModel('terminal', false); hall.scale.x = -1; g.add(hall);
+  g.add(flat(-9, 7, -3, 8.5, 0.05, '#b9b4a8'), box(13, 0.14, 4.6, '#cfc8b8', -2.4, 0.07, 0.9), box(13, 0.16, 0.16, '#efe9da', -2.4, 0.09, 3.2));      // 앞마당, 한 단 높은 승강장
+  for (const q of [-7.4, -4.4, -1.4, 1.6, 4.6]) g.add(flat(q - 0.07, q + 0.07, 3.7, 6.6, 0.07, '#f4efe2'));      // 버스가 서는 칸
+  g.add(box(3.2, 0.56, 0.1, '#6e5232', 0, 2.3, 1.64), board('홍천터미널', 3.06, 0.43, 0, 2.3, 1.7), box(1.7, 0.42, 0.08, '#2f7d74', -4.75, 2.72, 1.62), board('타는 곳', 1.5, 0.34, -4.75, 2.72, 1.67, '#2f7d74', '#ffffff'));
+  g.add(box(0.09, 2.3, 0.09, '#5b6670', 2.9, 1.15, 2.7), box(0.86, 0.62, 0.07, '#2f7d74', 2.9, 2.2, 2.7), board('버스', 0.74, 0.4, 2.9, 2.22, 2.75, '#2f7d74', '#ffffff'));      // 정류장 표지
+  for (const q of [-7.6, 2.2]) { g.add(box(1, 0.4, 0.5, '#8a6240', q, 0.34, 2.2)); for (const k of [-0.28, 0, 0.28]) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), new THREE.MeshStandardMaterial({ color: k ? '#e98a9c' : '#6fae4f', flatShading: true })); f.position.set(q + k, 0.66, 2.2); g.add(f); } }      // 꽃 화분
+  g.scale.setScalar(1.45); g.position.set(x, 0, -19.5); return g;
+}
+// 떠나온 도시(인트로): 촘촘한 창과 옥상, 가게 차양, 가로등과 신호등
+function city(x0, x1) {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const c = cv.getContext('2d'); c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 64);
+  for (const [q, x, y, w, h] of [['#d4d2cc', 10, 12, 44, 40], ['#5f7482', 14, 16, 17, 32], ['#6d8493', 34, 16, 17, 32], ['#93a9b5', 14, 16, 17, 9], ['#c6c3bb', 7, 52, 50, 5]]) { c.fillStyle = q; c.fillRect(x, y, w, h); }
+  const g = new THREE.Group(), one = new THREE.BoxGeometry(1, 1, 1), paint = () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }), tall = [[], [], []], tops = [], tanks = [], shops = [], awnings = [], H = [9.6, 14.4, 19.2], W = 6.2, D = 6;
+  for (const [z, gap, off] of [[-17, 7, 0], [-28, 7.4, 3]]) for (let x = x0 + off, i = 0; x < x1; x += gap, i++) {
+    const k = (i * 2 + (z < -20 ? 2 : 0)) % 3, wall = ['#b3aca2', '#98a0a8', '#b59a88', '#a5a9a2', '#8c939c'][(i * 3 + k) % 5]; tall[k].push([x, H[k] / 2 + 2.6, z, W, H[k], D, 0, wall]);
+    tops.push([x, H[k] + 2.75, z, W + 0.4, 0.34, D + 0.4, 0, '#7f8388'], [x, 2.6, z, W + 0.3, 0.26, D + 0.3, 0, '#d8d3c8']); tanks.push([x - 1.4, H[k] + 3.5, z, 1.5, 1.2, 1.5, 0, '#c2b27a'], [x + 1.5, H[k] + 3.3, z, 1.2, 0.8, 1.6, 0, '#9aa0a5']);
+    if (z > -20) { shops.push([x, 1.3, z, W, 2.6, D, 0, '#6d6a68'], [x - 1.5, 1.2, z + D / 2, 2.4, 1.7, 0.1, 0, '#8fb0bd'], [x + 1.5, 1.2, z + D / 2, 2.4, 1.7, 0.1, 0, '#8fb0bd']); awnings.push([x, 2.32, z + D / 2 + 0.45, W - 0.5, 0.16, 1, 0, ['#b5584a', '#4f7f8f', '#c79a48', '#6f8a5a'][i % 4]]); }
+  }
+  tall.forEach((l, k) => { if (!l.length) return; const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, H[k] / 2.4); map.anisotropy = 4; const m = paint(); m.map = map; g.add(many(one, m, l)); });
+  const lamps = []; for (let x = x0 + 4; x < x1; x += 11) lamps.push([x, 2.6, -8, 0.13, 5.2, 0.13, 0, '#5c646b'], [x + 0.7, 5.15, -8, 1.5, 0.1, 0.12, 0, '#5c646b'], [x + 1.35, 5.05, -8, 0.6, 0.1, 0.26, 0, '#fff0c0']);
+  const light = 11; lamps.push([light, 2.4, -7.6, 0.15, 4.8, 0.15, 0, '#4c5359'], [light, 4.5, -7.5, 1.7, 0.56, 0.3, 0, '#33383c']); ['#d8503f', '#e8b53a', '#4fb070'].forEach((q, i) => lamps.push([light - 0.52 + i * 0.52, 4.5, -7.33, 0.34, 0.34, 0.08, 0, q]));
+  g.add(...[tops, tanks, shops, awnings, lamps].map((l) => many(one, paint(), l)), flat(x0 - 60, x1 + 3, -60, -5.6, 0.2, '#a19f9a')); return g;
+}
+
+function buildRide(season, kind, intro, calm) {
+  const L = LOOK[season], tint = tintOf(kind), low = currentQuality() === 'low', scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.3, 260), GROUND = -1.1;
+  scene.background = skyOf(L.sky.map(tint)); scene.fog = kind === 'fog' ? new THREE.Fog(tint(L.sky[1]), 10, 95) : new THREE.Fog(tint(L.sky[1]), 60, 330);
+  const dim = { rain: 0.72, cloud: 0.86, fog: 0.9 }[kind] ?? 1, sun = new THREE.DirectionalLight('#fff1d2', 2 * dim); sun.position.set(-5, 8, 6); scene.add(new THREE.HemisphereLight('#ffffff', '#9a9070', 1.75 * dim), sun);
+  const far = intro ? STOP : SPEED * DURATION / 1000, land = countryside(L, { x0: -50, x1: far + 55, low, tint, skip: (x, z = 0) => intro && (x < 34 || (z > -36 && Math.abs(x - STOP) < 16)) });
+  if (intro) land.add(city(-45, 30), terminal(STOP + 0.4));
+  land.position.y = GROUND; scene.add(land);
+  const { g, straps } = cabin(), seat = new THREE.Group(); seat.rotation.y = Math.PI; g.add(seat); scene.add(g);
+  const fall = kind === 'rain' ? ['rain', ['#dcebf5']] : kind === 'snow' ? ['snow', ['#ffffff']] : kind === 'fog' ? null : L.fall;
+  const air = fall && airborne(...fall, fall[0] === 'rain' ? 220 : 90, [-13, 13, -1.2, 7, -15, -2.2], fall[0] === 'rain' ? -7 : -5); if (air) scene.add(air.mesh);
+  const eye = new THREE.Vector3();
+  return {
+    scene, camera, seat,
+    // 세운 화면은 농부 뒤에 바짝, 눕힌 화면은 창이 여럿 보이게
+    fit(a) { const tall = a < 0.8; camera.fov = tall ? 50 : a < 1.3 ? 44 : 38; eye.set(tall ? 0.3 : 0.9, 2.05, tall ? 4 : 4.9); },
+    update(t) {
+      const m = calm ? 0 : t; land.position.x = -(calm ? stillAt(t, intro) : rideDistance(t, intro)); if (air) air.update(m);
+      camera.position.copy(eye); camera.position.y += Math.sin(m * 7.3) * 0.006 + Math.sin(m * 2.1) * 0.01; camera.lookAt(eye.x, 1.75, -6);
+      straps.forEach((s, i) => { s.rotation.z = Math.sin(m * 2.6 + i * 0.5) * 0.07; });
+    },
+  };
+}
 
 export function playBusRide(fromName, toName, env = {}) {
   const intro = !!env.intro;
   const season = intro ? 'intro' : (LOOK[env.season] ? env.season : 'autumn');
   const kind = intro ? 'clear' : (env.kind || 'clear');
-  const L = LOOK[season];                 // 처음 접속할 때의 인트로: 끝에 홍천터미널에 서행하며 도착
-  const DUR = intro ? INTRO_DURATION : DURATION;
-  // 날씨를 풍경 색에 섞는다
-  const grey = '#9aa8b0', white = '#f4f7fa', fogc = '#e6e9ea';
-  const tint = (c, k) => (k === 'rain' ? mix(c, grey, 0.5) : k === 'cloud' ? mix(c, grey, 0.25) : k === 'fog' ? mix(c, fogc, 0.55) : k === 'snow' ? mix(c, white, 0.35) : mix(c, c, 0));
-  const fall = kind === 'rain' ? 'rain' : kind === 'snow' ? 'snow' : kind === 'fog' ? null : L.fall;
+  const DUR = intro ? INTRO_DURATION : DURATION;      // 처음 접속할 때의 인트로: 끝에 홍천터미널에 서행하며 도착
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;      // 동작 줄이기: 풍경이 흐르지 않는다
 
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'busride';
-    const cv = document.createElement('canvas');
+    wrap.style.opacity = '0';
     const cap = document.createElement('div');
     cap.className = 'busride-cap';
     cap.innerHTML = '<b></b><span></span>';
     cap.querySelector('b').textContent = intro ? '답답한 도시를 떠나는 중' : `${fromName} → ${toName}`;
-    cap.querySelector('span').textContent = intro ? '홍천행 버스' : (CAP_BY_KIND[kind] || L.cap);
+    cap.querySelector('span').textContent = intro ? '홍천행 버스' : (CAP_BY_KIND[kind] || LOOK[season].cap);
     const skip = document.createElement('button');
     skip.type = 'button'; skip.className = 'busride-skip'; skip.textContent = intro ? '건너뛰기 ⏩' : '⏩ 바로 이동';
-    wrap.append(cv, cap, skip);
+    wrap.append(cap, skip);
     document.body.append(wrap);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = (cv.width = Math.round(window.innerWidth * dpr)), H = (cv.height = Math.round(window.innerHeight * dpr));
-    const g = cv.getContext('2d');
-    const start = performance.now();
-    let done = false, raf;
+    const start = performance.now(), close = openSeat(wrap, () => buildRide(season, kind, intro, calm), () => (performance.now() - start) / 1000);
+    let done = false, fresh = false, arrived = false, raf, timer;
+    const say = (b, span) => { cap.querySelector('b').textContent = b; cap.querySelector('span').textContent = span; };
 
-    const ridge = (t, speed, base, amp, color, seed) => {
-      g.fillStyle = color;
-      g.beginPath(); g.moveTo(0, H);
-      for (let x = 0; x <= W; x += 8 * dpr) {
-        const u = (x / W) * 4 + t * speed + seed;
-        const y = base - amp * (0.55 * Math.sin(u) + 0.3 * Math.sin(u * 2.3 + 1.7) + 0.15 * Math.sin(u * 5.1));
-        g.lineTo(x, y);
-      }
-      g.lineTo(W, H); g.closePath(); g.fill();
-    };
-
-    let swayT = 0;
-    function tree(x, baseY, s, i) {
-      const sw = intro ? Math.sin(swayT * 2.2 + i * 1.7) * 4 * s : 0;     // 바람에 흔들리는 나무
-      g.fillStyle = L.trunk;
-      g.fillRect(x - 3 * s, baseY - 30 * s, 6 * s, 40 * s);
-      const c = tint(L.crowns[i % L.crowns.length], kind);
-      g.fillStyle = c;
-      if (L.shape === 'round') {
-        g.beginPath(); g.arc(x + sw, baseY - 62 * s, 32 * s, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(x - 18 * s + sw, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.arc(x + 18 * s + sw, baseY - 46 * s, 22 * s, 0, Math.PI * 2); g.fill();
-      } else {
-        g.beginPath(); g.moveTo(x - 26 * s, baseY - 20 * s); g.lineTo(x, baseY - 100 * s); g.lineTo(x + 26 * s, baseY - 20 * s); g.fill();
-        g.fillStyle = 'rgba(250,252,255,.92)';                         // 가지 위에 눈
-        g.beginPath(); g.moveTo(x - 12 * s, baseY - 68 * s); g.lineTo(x, baseY - 100 * s); g.lineTo(x + 12 * s, baseY - 68 * s); g.closePath(); g.fill();
-      }
-    }
-
-    // 처음 2초 남짓: 회색 도시에서 출발해 점점 맑고 푸른 풍경으로 (도시 → 홍천)
-    const smooth = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
-    function urban(t, p) {
-      const u = 1 - smooth((p - 0.08) / 0.3);
-      if (u <= 0.01) return;
-      g.fillStyle = `rgba(150,156,162,${0.78 * u})`; g.fillRect(0, 0, W, H);            // 흐릿한 회색 빛
-      const gy = H * 0.7;
-      for (let i = 0; i < 9; i++) {                                                       // 빌딩들이 뒤로 스쳐 간다
-        const bw = (70 + (i * 37) % 60) * dpr, bh = (H * 0.28) + ((i * 53) % 120) * dpr;
-        const x = W - (((t * 0.28 + i / 9) % 1) * (W + 200 * dpr)) + 80 * dpr;
-        g.fillStyle = `rgba(${96 + (i % 3) * 14},${100 + (i % 3) * 14},${108 + (i % 3) * 14},${u})`;
-        g.fillRect(x, gy - bh, bw, bh + H * 0.1);
-        g.fillStyle = `rgba(240,225,170,${0.5 * u})`;
-        for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) g.fillRect(x + (8 + c * 20) * dpr, gy - bh + (12 + r * 26) * dpr, 10 * dpr, 12 * dpr);
-      }
-      g.fillStyle = `rgba(90,94,100,${u})`; g.fillRect(0, gy + H * 0.08, W, H * 0.3);   // 회색 도로
-    }
-    // 시원한 바람: 가로로 스치는 얇은 흰 줄
-    function wind(t, p) {
-      const a = smooth((p - 0.25) / 0.3) * 0.5;
-      if (a <= 0) return;
-      g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 1.5 * dpr;
-      for (let i = 0; i < 9; i++) {
-        const x = W - (((t * (0.5 + (i % 3) * 0.2) + i * 0.173) % 1) * (W + 160 * dpr)) + 80 * dpr;
-        const y = H * (0.18 + (i * 0.061) % 0.45);
-        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 40 * dpr, y - 6 * dpr, x + 90 * dpr, y); g.stroke();
-      }
-    }
-    // 홍천터미널: 오른쪽에서 천천히 들어와 멈춘다
-    let arrived = false, fresh = false;
-    function terminal(p) {
-      const q = Math.max(0, Math.min(1, (p - 0.5) / 0.42));
-      const e = 1 - Math.pow(1 - q, 2.2);
-      if (q <= 0) return;
-      const gy = H * 0.68 + H * 0.1;                 // 강둑 윗선
-      const bw = Math.min(W * 0.62, 420 * dpr), bh = bw * 0.42;
-      const x = W * 1.05 - (W * 1.05 - W * 0.2) * e;
-      g.fillStyle = tint('#f1e3c4', kind); g.fillRect(x, gy - bh, bw, bh);
-      g.fillStyle = tint('#b5543a', kind);
-      g.beginPath(); g.moveTo(x - 12 * dpr, gy - bh); g.lineTo(x + bw / 2, gy - bh - bh * 0.32); g.lineTo(x + bw + 12 * dpr, gy - bh); g.closePath(); g.fill();
-      g.fillStyle = tint('#8fb7c9', kind);
-      for (let i = 0; i < 3; i++) g.fillRect(x + bw * (0.1 + i * 0.3), gy - bh * 0.78, bw * 0.2, bh * 0.36);
-      g.fillStyle = '#5a3d28'; g.fillRect(x + bw * 0.42, gy - bh * 0.34, bw * 0.16, bh * 0.34);
-      g.fillStyle = '#fff6e0'; g.beginPath(); g.roundRect(x + bw * 0.16, gy - bh - bh * 0.2, bw * 0.68, bh * 0.2, 6 * dpr); g.fill();
-      g.fillStyle = '#4a3520'; g.font = `700 ${Math.round(bh * 0.14)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('홍천터미널', x + bw / 2, gy - bh - bh * 0.1);
-      if (p > 0.82 && !arrived) { arrived = true; cap.querySelector('b').textContent = '홍천터미널'; cap.querySelector('span').textContent = '도착했어요'; }
-    }
-
-    function particles(t) {
-      if (!fall) return;
-      const n = fall === 'rain' ? 90 : 70;
-      for (let i = 0; i < n; i++) {
-        const sp = fall === 'rain' ? 900 : fall === 'snow' ? 70 : 90;
-        const y = ((i * 97) % H + t * sp * dpr * (0.7 + (i % 5) * 0.12)) % (H + 20) - 10;
-        const x = (((i * 53) % W) - t * (fall === 'rain' ? 120 : 110) * dpr * (0.5 + (i % 4) * 0.2) + Math.sin(t * 1.3 + i) * 18 * dpr + W * 4) % (W + 20) - 10;
-        if (fall === 'rain') { g.strokeStyle = 'rgba(220,235,245,.55)'; g.lineWidth = dpr; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4 * dpr, y + 16 * dpr); g.stroke(); }
-        else if (fall === 'snow') { g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y, (1.6 + (i % 3)) * dpr, 0, Math.PI * 2); g.fill(); }
-        else {
-          g.fillStyle = fall === 'leaf' ? ['#d9822b', '#c4452d', '#e2b233'][i % 3] : ['#f7c6d6', '#fde4ec', '#ffffff'][i % 3];
-          g.save(); g.translate(x, y); g.rotate(t * 1.5 + i); g.beginPath(); g.ellipse(0, 0, 5 * dpr, 2.6 * dpr, 0, 0, Math.PI * 2); g.fill(); g.restore();
-        }
-      }
-    }
-
-    function draw(now) {
-      const p = Math.min(1, (now - start) / DUR);
-      let t = (now - start) / 1000;
-      if (intro) {                                   // 도착이 가까워지면 점점 느려져 터미널 앞에 멈춘다
-        const T = DUR / 1000, s0 = T * 0.62, d = Math.max(0, t - s0), Ls = T - s0;
-        t = t <= s0 ? t : s0 + d - (d * d) / (2 * Ls);
-      }
-      swayT = t;
-      // 하늘
-      const sky = g.createLinearGradient(0, 0, 0, H * 0.6);
-      sky.addColorStop(0, tint(L.skyTop, kind)); sky.addColorStop(1, tint(L.skyBot, kind));
-      g.fillStyle = sky; g.fillRect(0, 0, W, H);
-      // 해 (맑거나 약간 흐릴 때만)
-      if (kind === 'clear' || kind === 'cloud') {
-        const a = kind === 'clear' ? 1 : 0.45;
-        const sg = g.createRadialGradient(W * 0.72, H * 0.3, 4, W * 0.72, H * 0.3, H * 0.28);
-        sg.addColorStop(0, `rgba(255,248,220,${a})`); sg.addColorStop(0.25, `rgba(255,236,190,${0.7 * a})`); sg.addColorStop(1, 'rgba(255,236,190,0)');
-        g.fillStyle = sg; g.fillRect(0, 0, W, H);
-      }
-      // 먼 산 → 가까운 산
-      ridge(t, 0.05, H * 0.52, H * 0.09, tint(L.ridge[0], kind), 0);
-      ridge(t, 0.11, H * 0.58, H * 0.11, tint(L.ridge[1], kind), 2);
-      ridge(t, 0.24, H * 0.64, H * 0.12, tint(L.ridge[2], kind), 5);
-      // 강
-      const ry = H * 0.68, rh = H * 0.1;
-      const rg = g.createLinearGradient(0, ry, 0, ry + rh);
-      rg.addColorStop(0, tint(L.river[0], kind)); rg.addColorStop(1, tint(L.river[1], kind));
-      g.fillStyle = rg; g.fillRect(0, ry, W, rh);
-      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2 * dpr;
-      for (let i = 0; i < 22; i++) {
-        const x = ((i * 137 + t * 32 * (1 + (i % 3) * 0.5)) % (W + 80)) - 40;
-        const y = ry + 6 * dpr + ((i * 53) % (rh - 10 * dpr));
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 26 * dpr, y); g.stroke();
-      }
-      // 강둑과 스쳐 가는 나무
-      g.fillStyle = tint(L.bank, kind); g.fillRect(0, ry + rh, W, H - ry - rh);
-      for (let i = 0; i < 7; i++) {
-        const x = W - (((t * 0.4 + i / 7) % 1) * (W + 200 * dpr)) + 100 * dpr;
-        tree(x, ry + rh, (0.8 + (i % 3) * 0.25) * dpr, i);
-      }
-      if (intro && !arrived && p > 0.3 && !fresh) { fresh = true; cap.querySelector('b').textContent = '시원한 바람 부는 홍천으로'; cap.querySelector('span').textContent = CAP_BY_KIND[kind] || L.cap; }
-      if (intro) { terminal(p); wind(t, p); urban(t, p); }
-      particles(t);
-      // 버스 안: 창틀, 창기둥, 앞 좌석, 따뜻한 빛
-      g.fillStyle = 'rgba(70,45,30,.92)';
-      const f = 22 * dpr;
-      g.fillRect(0, 0, W, f); g.fillRect(0, H - H * 0.17, W, H * 0.17);
-      g.fillRect(0, 0, f, H); g.fillRect(W - f, 0, f, H);
-      const px = W * 0.55 + Math.sin(t * 0.7) * 3 * dpr;
-      g.fillRect(px, 0, 14 * dpr, H);
-      g.fillStyle = 'rgba(40,28,22,.95)';
-      g.beginPath(); g.roundRect(W * 0.08, H - H * 0.26, W * 0.3, H * 0.2, 16 * dpr); g.fill();
-      g.fillStyle = L.warm; g.fillRect(0, 0, W, H);
-      if (kind === 'rain') { g.fillStyle = 'rgba(40,55,70,.18)'; g.fillRect(0, 0, W, H); }
+    function tick(now) {
+      const p = Math.min(1, Math.max(0, now - start) / DUR);
+      if (intro && !fresh && p > INTRO_TEXT[0]) { fresh = true; say('시원한 바람 부는 홍천으로', LOOK.intro.cap); }
+      if (intro && !arrived && p > INTRO_TEXT[1]) { arrived = true; say('홍천터미널', '도착했어요'); }
       // 들어오고 나가는 페이드
-      const fade = Math.min(1, p / 0.08, (1 - p) / 0.1);
-      wrap.style.opacity = String(Math.max(0, fade));
+      wrap.style.opacity = String(Math.max(0, Math.min(1, p / 0.08, (1 - p) / 0.1)));
       cap.style.opacity = String(Math.max(0, Math.min(1, (p - 0.1) / 0.12, (0.92 - p) / 0.08)));
-      if (p < 1 && !done) raf = requestAnimationFrame(draw); else finish();
+      if (p < 1 && !done) raf = requestAnimationFrame(tick); else finish();
     }
     function finish() {
-      if (done) return; done = true; cancelAnimationFrame(raf);
-      wrap.remove(); resolve();
+      if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(timer);
+      close(); wrap.remove(); resolve();
     }
     skip.addEventListener('click', (e) => { e.stopPropagation(); finish(); });
-    raf = requestAnimationFrame(draw);
+    raf = requestAnimationFrame(tick); timer = setTimeout(finish, DUR);      // 느린 기기에서 화면이 밀려도 제시간에 도착한다
   });
 }

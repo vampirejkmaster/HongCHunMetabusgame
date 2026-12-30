@@ -74,6 +74,7 @@ import { LIGHTS, QUALITY, readLights, lightsNow } from './gfx-rules.js';
 import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
+import { initSeatView, drawSeat } from './seat-view.js';
 import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
 import { roomFor } from './rooms.js';
@@ -1245,7 +1246,7 @@ const relNow = () => releaseInfo(Date.now());
 let relNo = -1, goldSeat = null, goldNextMove = 0;
 const releaseEl = document.getElementById('fish-release');
 const waterView = createUnderwater(document.getElementById('fish-water'), renderer, () => Math.min(1, sun.intensity / 1.6), () => (quality === 'low' ? 0.8 : 1));
-const harvestView = createHarvestView(document.getElementById('harvest-view'), renderer, () => ({ who: residence.who, band: finaleSeen() }), calm);
+const harvestView = createHarvestView(document.getElementById('harvest-view'), renderer, () => ({ who: residence.who, band: finaleSeen() }), calm); initSeatView(renderer, () => ({ who: residence.who, band: finaleSeen() }));      // 버스·쉬는 의자 장면
 function syncRelease() {
   const on = playing && area === 'festival';
   releaseEl.classList.toggle('hidden', !on);
@@ -1998,7 +1999,7 @@ function frame() {
   fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); harvestView.update(dt, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), farm.state.plots.find((q) => q.crop)?.crop.id); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (settingsDlg.open) lightUI.sync();
-  if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (finale.on || drawSeat()) { /* 완주 장면이나 버스·쉬는 의자 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   endCatchShow();
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
