@@ -41,7 +41,19 @@ const DIALOGS = `
 <li><b>농사</b> 🌱 재배 → 밭 갈기 → 퇴비 → 멀칭 → 심기 → 물 5~6번 → 수확</li><li><b>재료</b> 농협 종묘사에서 사기</li><li><b>팔기</b> 🧺 장터</li></ul>
 <p>처음이면 첫 수확까지 하나씩 알려 드려요.</p><p>더 좋은 게임을 만들려고 접속 수와 진행 단계를 이름 없이 세고 있어요.</p><button type="button" class="x">닫기</button></dialog>`;
 
-// sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
+// 고르는 줄 다시 그리기: [[값, 글자]…]
+function choices(el, list, now, pick) {
+  el.replaceChildren(...list.map(([v, text]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', String(v === now()));
+    b.onclick = () => { pick(v); for (const c of el.children) c.setAttribute('aria-pressed', String(c === b)); };
+    return b;
+  }));
+}
+// 설정의 소리·그래픽 품질 두 줄. 게임 안 설정 창(main.js)도 함께 쓴다. sound: { get(), set(켜기) } · quality: { options: [{ id, name }], get(), set(id) }
+export function settingRows(root, sound, quality) {
+  choices(root.querySelector('[data-row="sound"]'), [[true, '켜기'], [false, '끄기']], sound.get, sound.set);
+  choices(root.querySelector('[data-row="quality"]'), quality.options.map((q) => [q.id, q.name]), quality.get, quality.set);
+}
 export function createTitle({ host, onStart, sound, quality, gameUrl }) {
   if (!document.getElementById('title-font')) document.head.insertAdjacentHTML('beforeend', '<link id="title-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
   host.innerHTML = '<div class="title-back"></div><canvas class="title-move" aria-hidden="true"></canvas><svg class="title-art title-scene" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><svg class="title-art title-ui" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="홍천 한 달 살이 첫 화면"></svg>' + DIALOGS;
@@ -73,20 +85,8 @@ export function createTitle({ host, onStart, sound, quality, gameUrl }) {
     back.style.backgroundImage = `url(${a.src})`;       // 그림이 닿지 않는 가장자리는 같은 그림을 흐리게 깐다
     if (id) document.getElementById(id)?.focus();
   }
-  // 고르는 줄 다시 그리기: [[값, 글자]…]
-  function row(name, list, now, pick) {
-    const el = host.querySelector(`[data-row="${name}"]`);
-    el.replaceChildren(...list.map(([v, text]) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-pressed', String(v === now()));
-      b.onclick = () => { pick(v); for (const c of el.children) c.setAttribute('aria-pressed', String(c === b)); };
-      return b;
-    }));
-  }
   function open(name) {
-    if (name === 'settings') {
-      row('sound', [[true, '켜기'], [false, '끄기']], sound.get, sound.set);
-      row('quality', quality.options.map((q) => [q.id, q.name]), quality.get, quality.set);
-    }
+    if (name === 'settings') settingRows(dlg(name), sound, quality);
     if (name === 'friends') status.innerHTML = ASK;
     dlg(name).showModal();
   }

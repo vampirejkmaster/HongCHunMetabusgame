@@ -81,8 +81,6 @@ html, body {
 }
 .top-right { top: max(16px, env(safe-area-inset-top)); right: 16px; }
 .top-right2 { top: max(16px, env(safe-area-inset-top)); right: 70px; }
-.top-right3 { top: max(16px, env(safe-area-inset-top)); right: 124px; }
-.top-right4 { top: max(10px, env(safe-area-inset-top)); right: 142px; }
 
 .bottom-menu {
   position: fixed;
@@ -161,7 +159,13 @@ html, body {
 .crop-card b { display: block; font-size: 16px; }
 .crop-card small { color: var(--ink-soft); font-size: 12px; }
 
-/* ---------- 빛 효과 창 ---------- */
+/* ---------- 설정 창 ---------- */
+#btn-sound { visibility: hidden; }      /* 낚시 중(.fish-focus)과 9경(.nine-peek)에서만 보인다 */
+#btn-settings.muted::after { content: '🔇'; position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 50%; background: var(--cream); font-size: 12px; line-height: 20px; }
+#settings-panel .lab { margin-top: 10px; font-size: 13px; font-weight: 700; }
+#settings-panel .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 5px; }
+#settings-panel .row button { min-height: 44px; border: 0; border-radius: 12px; background: var(--cream-dim); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+#settings-panel .row [aria-pressed="true"] { background: var(--green); color: #fff; font-weight: 700; }
 .light-row { width: 100%; min-height: 44px; margin-top: 5px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 0; border-radius: 12px; padding: 5px 10px; background: var(--cream-dim); font: inherit; color: var(--ink); cursor: pointer; }
 .light-row b { display: block; font-size: 13px; }
 .light-row small { font-size: 11px; color: var(--ink-soft); }
@@ -254,7 +258,6 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .round-btn { width: 36px; height: 36px; font-size: 15px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
 .top-right { top: max(10px, env(safe-area-inset-top)); right: 10px; }
   .top-right2 { top: max(10px, env(safe-area-inset-top)); right: 54px; }
-  .top-right3 { top: max(10px, env(safe-area-inset-top)); right: 98px; }
 
 .bottom-menu { bottom: max(10px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 20px)); padding: 4px 6px; box-shadow: 0 3px 10px rgba(40, 35, 20, 0.16); }
 .bottom-menu button { font-size: 10.5px; padding: 2px 6px; gap: 0; }
@@ -521,7 +524,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .fish-focus #hud > :not(#weather-pill, #btn-sound), .fish-focus #fish-best, .fish-focus #fish-pad, .fish-focus #fish-wear, .fish-focus #act-btn { visibility: hidden; }
 .fish-focus #weather-pill { top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 66px); }
 .fish-focus #weather-pill span { display: none; }
-.fish-focus #btn-sound { right: 10px; }
+.fish-focus #btn-sound { right: 10px; visibility: visible; }
 .fish-focus #fish-msg { left: 10px; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 42px); transform: none; width: fit-content; max-width: 100%; margin: 0 auto; word-break: keep-all; }
 .fish-focus #fish-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
 @media (orientation: portrait) { body:not(.fish-focus):not(.sheet-open):has(#fish-hud:not(.hidden)) .toast { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 214px); } }      /* 조이스틱과 캐스팅·웨이더 버튼에 글이 가리지 않게 그 위로 */

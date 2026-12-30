@@ -69,7 +69,7 @@ import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
 import { currentQuality, saveQuality, applyQuality } from './gfx.js';
-import { LIGHTS, QUALITY, nextQuality, readLights, lightsNow } from './gfx-rules.js';
+import { LIGHTS, QUALITY, readLights, lightsNow } from './gfx-rules.js';
 import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
 import { playBusRide } from './busride.js';
@@ -91,7 +91,7 @@ import { createElders, GATE_R, NEAR_R } from './elders.js';
 import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
-import { createTitle } from './title.js';
+import { createTitle, settingRows } from './title.js';
 import { createTitleMusic } from './title-music.js';
 import { createSound, songFor } from './sound.js';
 import { createReelSound } from './reel-sound.js';
@@ -133,16 +133,12 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 80 });
 scene.add(sun, sun.target);
-// 그래픽 품질(낮음·보통·높음): 화면 배율과 그림자 해상도·범위. 위쪽 🖼️ 버튼으로 바꾸고 기기에 저장해요
+// 그래픽 품질(낮음·보통·높음): 화면 배율과 그림자 해상도·범위. ⚙️ 설정에서 바꾸고 기기에 저장해요
 let quality = currentQuality();
 applyQuality(renderer, sun, quality);
 function setQuality(id) { quality = id; saveQuality(quality); applyQuality(renderer, sun, quality); }
-document.getElementById('btn-quality').addEventListener('click', () => {
-  setQuality(nextQuality(quality));
-  toast(`🖼️ 그래픽 품질: ${QUALITY[quality].name}`, 1600);
-});
 
-// 빛 효과: ✨ 버튼에서 하나씩 켜고 끈다. 기기에 저장해요
+// 빛 효과: ⚙️ 설정에서 하나씩 켜고 끈다. 기기에 저장해요
 let savedLights = null; try { savedLights = localStorage.getItem('hc.lights.v2'); } catch { /* 저장 불가면 기본값 */ }
 const lightPick = readLights(savedLights), lightOn = lightsNow(lightPick, gameHourNow());
 const syncLights = () => { Object.assign(lightOn, lightsNow(lightPick, gameHourNow(), NINE[area]?.zone.lights, weather.kind === 'fog' && area !== 'gunchung' && area !== 'chulleong'), gazeNow() > 0.6 && { motes: false }); weather.setMist(lightOn.fog); };   // 밤·아침·날씨·9경에 맞춰 저절로 켜고 끈다. 군청 안과 철정리에는 안개를 깔지 않는다
@@ -971,14 +967,17 @@ const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), () => weather.season);
-const SHEETS = { todo: document.getElementById('todo-panel'), light: document.getElementById('light-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { todo: document.getElementById('todo-panel'), settings: document.getElementById('settings-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+// 제목 화면 설정과 게임 안 설정이 같은 값을 읽고 바꾼다
+const SOUND_ROW = { get: () => !muted, set: (on) => setMuted(!on) };
+const QUALITY_ROW = { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality };
 let sheetName = null;
 function setSheet(name) {
   sheetName = name;
   if (name !== 'estate') mp.ledger(false);
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
   if (name === 'ticket') ticketUI.render();
-  if (name === 'light') lightUI.render();
+  if (name === 'settings') { settingRows(SHEETS.settings, SOUND_ROW, QUALITY_ROW); lightUI.render(); SHEETS.settings.scrollTop = 0; }
   if (name === 'todo') todo.render();
   if (name === 'coop') shop.open();
   document.body.classList.toggle('sheet-open', !!name);
@@ -1004,8 +1003,8 @@ function setSheet(name) {
   if (name === 'fishshop') fishShop.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
-document.getElementById('btn-light').addEventListener('click', () => toggleSheet('light'));
-document.getElementById('light-close').addEventListener('click', () => setSheet(null));
+document.getElementById('btn-settings').addEventListener('click', () => toggleSheet('settings'));
+document.getElementById('settings-close').addEventListener('click', () => setSheet(null));
 document.getElementById('todo-close').addEventListener('click', () => setSheet(null));
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
@@ -1882,8 +1881,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   startEl.classList.remove('hidden');
   const title = createTitle({
     host: startEl, onStart, gameUrl: new URL('.', location.href).href,
-    sound: { get: () => !muted, set: (on) => setMuted(!on) },
-    quality: { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality },
+    sound: SOUND_ROW, quality: QUALITY_ROW,
   });
   titleSong = createTitleMusic('./assets/music/title.mp3', title.gate);
   function onStart() {
@@ -1916,10 +1914,11 @@ function syncBgm() {
   sound.music(playing && !finale.on && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
 }
 document.addEventListener('visibilitychange', syncBgm);
-const soundBtn = document.getElementById('btn-sound');
+const soundBtn = document.getElementById('btn-sound'), settingsBtn = document.getElementById('btn-settings');      // 소리 버튼은 낚시 중과 9경에서만 보인다(style.css). 그 밖에는 설정 창에서 끈다
 function showSound() {
   soundBtn.textContent = muted ? '🔇' : '🔊';
   soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  settingsBtn.classList.toggle('muted', muted); settingsBtn.setAttribute('aria-label', muted ? '설정 (소리 꺼짐)' : '설정');
 }
 function setMuted(v) {
   muted = v; sound.enable(!v); showSound(); syncBgm();
@@ -1973,7 +1972,7 @@ function frame() {
   updateAction(dt);
   fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); harvestView.update(dt, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), farm.state.plots.find((q) => q.crop)?.crop.id); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
-  syncLights(); if (sheetName === 'light') lightUI.sync();
+  syncLights(); if (sheetName === 'settings') lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   endCatchShow();
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);

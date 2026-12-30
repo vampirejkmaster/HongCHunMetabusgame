@@ -22,7 +22,6 @@ export function pickQuality({ mobile = false, cores = 4, dpr = 1 } = {}) {
   if (mobile) return cores >= 8 && dpr >= 2.5 ? 'mid' : 'low';
   return cores >= 6 ? 'high' : 'mid';
 }
-export const nextQuality = (q) => QUALITY_ORDER[(QUALITY_ORDER.indexOf(q) + 1) % QUALITY_ORDER.length];
 export const isQuality = (q) => Object.prototype.hasOwnProperty.call(QUALITY, q);
 
 // 빛 효과(src/lights.js). on: 늘 켜 두는 기본 효과, auto: 때와 곳에 따라 저절로 켜지고 꺼지는 것. 직접 누르면 그 값이 먼저다
