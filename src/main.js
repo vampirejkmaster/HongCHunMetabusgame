@@ -89,6 +89,8 @@ import { refundOf, refundTickets } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
+import { createChief } from './chief.js';
+import { CHIEFS, CHIEF_AT, TALK_R, helloSpot, needsHello } from './chief-talk.js';
 import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
@@ -206,6 +208,7 @@ const fr = createFishRiver(scene);                       // 홍천강 낚시터(
 const fest = createFestival(scene, createCharacter, player, gear);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
+const chief = createChief(scene);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
@@ -401,6 +404,7 @@ const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x
 const standH = (x, z) => groundH(x, z) - (area === 'duchon' && world.isWater(x, z) ? 0.15 : area === 'fishing' ? fr.sink(x, z) : 0);
 // 지금 있는 곳에서 지나갈 수 없는 것들
 const solidsNow = () => solidsOf(area, {
+  chief: chief.here && CHIEF_AT,
   homes: homes.list(), boxes: farm.state.storage.boxes.length, nature: world.nature, fields: farm.plots.slice(0, farm.owned),
   compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop, river: fr.solids,
 });
@@ -416,6 +420,7 @@ const screenAt = (x, y, z) => { const { at } = NINE[area].zone, v = new THREE.Ve
 function handleTap(cx, cy) {
   if (!playing || busy || weedI >= 0) return;
   if (NINE[area]?.zone.onTap?.(NINE[area].walk, screenAt, cx, cy)) return;      // 팔봉산: 봉우리 깨우기
+  chiefGoal = false;
   if (NINE[area]) { peekWalk(); return; }                       // 9경 산책은 저절로 걷는다
   pointer.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
@@ -440,6 +445,11 @@ function handleTap(cx, cy) {
   if (area === 'hongcheon') {
     const bh = raycaster.intersectObjects(hc.root.children, true).find((h) => h.object.userData.spot === 'board');
     if (bh) { cancelTarget(); setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
+  }
+  if (area === 'duchon' && chief.here && raycaster.intersectObject(chief.root, true).length) {      // 이장: 가까우면 바로 말하고, 멀면 앞까지 걸어간다
+    cancelTarget();
+    if (nearChief()) talkChief(); else { setTarget(CHIEF_AT.x + 1.2, CHIEF_AT.z + 1.5); chiefGoal = true; }
+    return;
   }
   const board = area === 'bazaar' ? bazaar.board : area === 'gmarket' ? gmarket.board : null;
   if (board && raycaster.intersectObject(board.group, true).length) {          // 시세 게시판·안내원: 가까우면 바로 열고, 멀면 앞까지 걸어간다
@@ -548,6 +558,16 @@ function leaveTable() {
   camYaw = tableView.yaw; camPitch = tableView.pitch; camDist = tableView.dist;
 }
 function standUp() { if (!sitting) return; sitting = false; player.sit(false); leaveTable(); if (seatHole) { seatHole.mine = false; seatHole = null; fishing.reset(); camYaw = holeView.yaw; camPitch = holeView.pitch; camDist = holeView.dist; holeView = null; } }
+
+// ---------- 이장: 처음 온 사람에게 인사하고, 그 뒤로는 눌렀을 때만 말한다 ----------
+let hello = null;         // 첫인사 중 { at: 몇 번째 말, lines, who }. 말과 순서는 chief-talk.js, tutorial-steps.js
+let chiefGoal = false;    // 이장을 눌러 걸어가는 중
+const nearChief = () => area === 'duchon' && chief.here && Math.hypot(player.root.position.x - CHIEF_AT.x, player.root.position.z - CHIEF_AT.z) < TALK_R;
+function talkChief() { const p = player.root.position; standUp(); facing = Math.atan2(CHIEF_AT.x - p.x, CHIEF_AT.z - p.z); chief.talk(); }
+function updateChief(dt) {
+  if (chiefGoal && !target) { chiefGoal = false; if (nearChief()) talkChief(); }
+  chief.setRegion(residence.region); chief.update(dt);
+}
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
 let nearElders = false;   // 인사 구역 안에 있는 중
@@ -919,6 +939,7 @@ function currentAction() {
   if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
   if (area === 'myfarm' && Math.hypot(p.x - MF_EXIT.x, p.z - MF_EXIT.z) < 4) return [`🏡 ${faceName()}으로 돌아가기`, leaveMyFarm];
+  if (nearChief() && !tutorial.on) return ['💬 이장님과 이야기', talkChief];
   return null;
 }
 function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); }
@@ -1051,13 +1072,13 @@ function showMp({ status, count, name, channel }) {
   mpState.innerHTML = status === 'online' ? `지금 이 마을 <b>${channel ?? 1}채널</b>에 <b>${count}명</b>이 있어요(한 채널에 최대 10명, 5일장에서는 모든 채널 사람을 만나요). 친구에게 이 게임 링크를 보내 같은 지역에 들어오면 만날 수 있어요.`
     : status === 'solo' ? '지금은 혼자 놀기예요. 친구와 만나는 서버에 연결되지 않았어요.' : esc(MP_TEXT[status] || '');
 }
-// 서버가 다른 자리를 정해 주면 집과 밭을 옮긴다. 아직 옛 집터에 서 있으면 함께 옮긴다
+// 서버가 다른 자리를 정해 주면 집과 밭을 옮긴다. 아직 옛 집터에 서 있으면 함께 옮긴다. 이장의 첫인사를 듣는 중이면 이장 앞에서 자리만 바꾼다
 function moveHome(slot) {
   if (!validSlot(slot) || slot === mySlot) return;
   const p = player.root.position;
-  const atHome = area === 'duchon' && Math.hypot(p.x - LOTS[mySlot].x, p.z - LOTS[mySlot].z) < 7;
+  const greeting = hello?.at < 2, atHome = greeting || area === 'duchon' && Math.hypot(p.x - LOTS[mySlot].x, p.z - LOTS[mySlot].z) < 7;
   mySlot = slot; homes.set('me', slot, mp.name);
-  if (atHome) { const to = spawnPoint(); cancelTarget(); p.set(to.x, groundH(to.x, to.z), to.z); placeCamera(true); }
+  if (atHome) { const to = greeting ? helloSpot(slot) : spawnPoint(); cancelTarget(); p.set(to.x, groundH(to.x, to.z), to.z); if (greeting) facing = Math.atan2(CHIEF_AT.x - to.x, CHIEF_AT.z - to.z); placeCamera(true); }
   saveAll();
 }
 const mp = createMultiplayer({
@@ -1103,11 +1124,13 @@ function enterRegion(r) {
   applyFaceNames();
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
   player.root.visible = true;
-  const start = area === 'hongcheon' ? { x: HC.cx + HC_DOOR.x, z: HC.cz + HC_DOOR.z } : area === 'chulleong' ? CL_SPAWN : spawnPoint();
+  hello = area === 'duchon' && needsHello(save.data, r.id, farm.state) ? { at: 0, lines: CHIEFS[r.id].hello, who: `${r.name} 이장님` } : null;      // 처음 도착했으면 내 집 대신 이장 앞에 내린다
+  chiefGoal = false;
+  const start = area === 'hongcheon' ? { x: HC.cx + HC_DOOR.x, z: HC.cz + HC_DOOR.z } : area === 'chulleong' ? CL_SPAWN : hello ? helloSpot(mySlot) : spawnPoint();
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null);
   standUp(); elders.reset(); nearElders = false;
   player.root.position.set(start.x, groundH(start.x, start.z), start.z);
-  facing = Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
+  facing = hello ? Math.atan2(CHIEF_AT.x - start.x, CHIEF_AT.z - start.z) : Math.PI; player.root.rotation.y = facing;                 // 홍천읍은 군청(북쪽)을 바라보고 선다
   camYaw = Math.PI;
   if (area === 'chulleong') { camDist = 30; camPitch = 0.6; viewIndex = 1; }
   else if (area === 'hongcheon') { camYaw = BUS_VIEW.yaw; camDist = BUS_VIEW.dist; camPitch = BUS_VIEW.pitch; viewIndex = 1; }   // 내리는 모습이 보이게. 내린 뒤 HC_VIEW 로 돌아간다
@@ -1126,6 +1149,7 @@ function enterRegion(r) {
     hc.traffic.arrive(() => { player.root.visible = true; setTarget(HC_SPAWN.x, HC_SPAWN.z); setArriving('walk'); });
   }
   refreshFarmUI();
+  if (hello) { chief.wave(); return; }
   toast(area === 'chulleong'
     ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
     : area === 'hongcheon'
@@ -1711,7 +1735,7 @@ function questState() {
     playing, riding, area, arriving: !!arriving, moving: !!target, busy: !!busy, weeding: weedI >= 0, sheet: sheetName,
     region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), closed: gunchungUI._closed(), who: gunchungUI._who(), tab: shop.tab, look: shop.look, sprinklerSeen: shop.sprinklerSeen,
     near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
-    need, broke: !!need && need.id !== 'tool' && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
+    hello, need, broke: !!need && need.id !== 'tool' && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
   };
 }
 const tutorial = createTutorial({
@@ -1729,6 +1753,7 @@ const tutorial = createTutorial({
     if (go === 'plot' || go === 'newplot') { focusPlot = go === 'plot' ? 0 : lesson.from; const v = farm.plots[focusPlot]; setTarget(v.x, v.z + FIELD.d / 2 + 0.3); return; }
     const [x, , z] = QUEST_AT[go](); setTarget(x, z);
   },
+  onNext() { if (++hello.at === 2) save.write({ hello: true }); },      // 둘째 말까지 들었으면 새로고침해도 다시 하지 않는다
   onEnd(finished, sell) {
     farm.setCalm(false); saveAll(); save.write({ quest: 'done' }); startTodo();
     if (finished) visit('done');
@@ -1950,6 +1975,7 @@ function frame() {
   houseLook(isNightNow(), seasonscape.cover, dt);
   mp.update(dt);
   updateElderGate(dt);
+  updateChief(dt);
   const slow = dt * (catchShow ? showPace(catchShow.real, calm) : 1), held = fishing.frozen ? 0 : slow;      // 히트스톱: 사람과 물속 창도 낚싯줄과 함께 멈춘다. 잡은 순간에는 느리게 흐른다
   if (playing) {
     updatePlayer(held);
@@ -1988,6 +2014,7 @@ function frame() {
   fest.updateLabels(camera, playing && area === 'festival', player.root.position);
   elders.updateLabels(camera, playing && area === 'duchon');
   coopStaff.updateLabels(camera, playing && area === 'duchon', player.root.position);
+  chief.updateLabels(camera, playing && area === 'duchon');
   neighborFarms.updateLabels(camera, playing && area === 'duchon', player.root.position);
   hc.updateLabels(camera, playing && area === 'hongcheon');
   if (area === 'hongcheon') hc.traffic.update(dt);
@@ -2003,7 +2030,7 @@ frame();
 // 자동 시험용. 공개된 게임에서는 만들지 않는다(콘솔로 포인트를 바꾸지 못하게)
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
-  player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
+  player, farm, homes, elders, chief, coopStaff, places, neighborFarms, trade, camera, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   fishing, reelSound, gear, fr, lair, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
   get caught() { return caught; },
