@@ -1,18 +1,10 @@
 // 농사 배움 화면: 내 머리 위 두 줄(명칭·이름), "내 성장" 창, 명칭이 오를 때의 축하, 바뀐 점 안내. 셈은 growth-rules.js 에 있다
 import * as THREE from 'three';
-import { TITLES, XP_DAY, XP_PCT, rankOf, toneOf, leftToday } from './growth-rules.js';
+import { TITLES, XP_DAY, XP_PCT, rankOf, toneOf, leftToday, liftOver } from './growth-rules.js';
 import { PLOT_COUNT, SPRK_NEED, plotNeed } from './farm-rules.js';
 
 // 이 %가 되면 새로 할 수 있는 일
 const opens = (pct) => { const n = pct && Array.from({ length: PLOT_COUNT }, (_, k) => k + 1).find((k) => plotNeed(k) === pct); return n ? `${n}번째 밭${pct === SPRK_NEED ? '과 스프링쿨러를' : '을'}` : ''; };
-
-// 이름표가 밭 안내 글을 덮지 않으려면 올라갈 높이(px). 상자는 { x: 가운데, y: 아래, w, h }.
-// lifted: 이미 올라가 있으면 조금 더 멀어져야 내려온다(경계에서 떨지 않게)
-export function liftOver({ x, y, w, h }, boxes, lifted) {
-  const pad = lifted ? 10 : 2; let at = y;
-  for (const b of [...boxes].sort((a, c) => c.y - a.y)) if (Math.abs(b.x - x) < (b.w + w) / 2 + pad && at > b.y - b.h - pad && at - h < b.y + pad) at = b.y - b.h - 4;
-  return y - at;
-}
 
 // getName(): 내 이름
 export function createGrowthUI({ farm, getName, labels, button, body, card }) {

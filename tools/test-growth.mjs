@@ -79,7 +79,7 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
 }
 // 머리 위 이름표는 밭 안내 글을 덮지 않게 비켜 올라간다
 {
-  const { liftOver } = await import('../src/growth-ui.js');
+  const { liftOver } = await import('../src/growth-rules.js');
   const tag = { x: 195, y: 340, w: 80, h: 30 }, plot = { x: 195, y: 335, w: 300, h: 18 }, clear = (t, up, b) => t.y - up <= b.y - b.h || t.y - up - t.h >= b.y;
   assert.equal(liftOver(tag, [], false), 0); assert.equal(liftOver(tag, [{ ...plot, y: 200 }], false), 0, '떨어져 있으면 그대로'); assert.equal(liftOver(tag, [{ ...plot, x: 500 }], false), 0, '옆으로 비켜 있으면 그대로');
   assert(clear(tag, liftOver(tag, [plot], false), plot)); const next = { ...plot, y: 300 }, up = liftOver(tag, [next, plot], false); assert(clear(tag, up, plot) && clear(tag, up, next), '뒤쪽 밭의 글도 덮지 않는다');
