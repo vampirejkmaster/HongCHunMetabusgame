@@ -56,7 +56,7 @@ export function createMinimap(canvas, tagEl) {
   let zi = 0;
   canvas.addEventListener('click', () => { zi = (zi + 1) % zooms.length; });
 
-  function draw(player, camYaw, plots, homes) {
+  function draw(player, camYaw, plots, homes, chief) {
     const px = player.position.x, pz = player.position.z;
     const s = (SIZE * dpr) / 2 / zooms[zi].r;       // 지도 1칸이 화면 몇 픽셀인지
     const c = (SIZE * dpr) / 2;
@@ -82,7 +82,7 @@ export function createMinimap(canvas, tagEl) {
 
     // 장소 표시 (지도를 돌려도 그림은 똑바로)
     g.font = `${13 * dpr}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const l of [...PLACES, ...homes.map((h) => ({ ...h, emoji: h.key === 'me' ? '🏡' : '🏠' }))]) {
+    for (const l of [...PLACES, ...homes.map((h) => ({ ...h, emoji: h.key === 'me' ? '🏡' : '🏠' })), ...(chief ? [{ x: chief.x, z: chief.z, emoji: '🧑‍🌾' }] : [])]) {
       const [x, y] = to(l.x, l.z);
       if (Math.hypot(x - c, y - c) < c - 10 * dpr) g.fillText(l.emoji, x, y);
     }

@@ -1,0 +1,50 @@
+// 이장이 도는 마을 한 바퀴: node tools/test-chief-walk.mjs
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+const three = new URL('../vendor/three.module.js', import.meta.url).href;
+register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c);`));
+const pen = new Proxy(() => pen, { get: () => pen, set: () => true });
+globalThis.document = { createElement: () => ({ getContext: () => pen, style: {} }), getElementById: () => ({ appendChild() {} }) }; globalThis.location = { search: '?quality=low' };
+const { CHIEF_AT, LAP_SEC, WALKS, hasChief, walkAt } = await import('../src/chief-talk.js');
+const { LOTS, LOT_HALF } = await import('../src/lots.js');
+const { inRiver } = await import('../src/roads.js');
+const { solidsOf, blocked } = await import('../src/solids.js');
+const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
+
+assert.ok(WALKS.every(hasChief)); assert.ok(nature.length > 20);
+assert.ok(LAP_SEC > 160 && LAP_SEC < 190, `한 바퀴 ${LAP_SEC}초`);
+
+// 집 10채가 다 있어도 건물·나무·집터·시냇물에 닿지 않고, 어르신께 인사하는 구역 밖으로 돌고, 순간 이동하지 않는다
+const S = solidsOf('duchon', { homes: LOTS.map((l, i) => ({ ...l, key: i ? `n${i}` : 'me' })), boxes: 12, nature });
+const lot = (p) => Math.min(...LOTS.map((l) => Math.hypot(Math.max(0, Math.abs(p.x - l.x) - LOT_HALF.w), Math.max(0, Math.abs(p.z - l.z) - LOT_HALF.d))));
+const stops = []; let gap = 9, before = walkAt(-0.1);
+for (let t = 0; t < LAP_SEC; t += 0.1) {
+  const p = walkAt(t), at = `(${p.x.toFixed(1)}, ${p.z.toFixed(1)})`;
+  assert.ok(!blocked(S, p.x, p.z), `막힌 곳 ${at}`); assert.ok(!inRiver(p.x, p.z), `시냇물 ${at}`); assert.ok(Math.hypot(p.x + 12.5, p.z - 17) > 5.6, `어르신 ${at}`);
+  assert.ok(Math.hypot(p.x - before.x, p.z - before.z) < 0.11, `순간 이동 ${at}`);
+  gap = Math.min(gap, lot(p));
+  if (p.act && !before.act) stops.push(p);
+  before = p;
+}
+assert.ok(gap > 0.25, `집터까지 ${gap}`);
+assert.equal(stops.length + (walkAt(-0.1).act ? 1 : 0), 5); assert.ok(stops.some((p) => p.act === 'stretch') && stops.some((p) => p.act === 'waist'));
+assert.deepEqual(walkAt(0), { x: CHIEF_AT.x, z: CHIEF_AT.z, rot: CHIEF_AT.rot, act: 'stretch' });      // 첫 퀘스트 때 서 있던 자리도 지나간다
+
+// 시각이 같으면 자리도 같고, 한 바퀴 뒤에는 제자리
+const now = 1798621200; const a = walkAt(now), b = walkAt(now + LAP_SEC * 7); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01);
+// 누르면 멈추고, 10초 뒤나 내가 떠나면 다시 걷고, 늦은 만큼 따라잡는다. 앞을 막고 서 있어도 3초 뒤에는 지나간다
+const { createChief } = await import('../src/chief.js');
+let clock = now - (now % LAP_SEC) + 14; const realNow = Date.now; Date.now = () => clock * 1000;      // 첫 자리에서 막 걷기 시작한 때
+const c = createChief({ add() {} }); c.setRegion('duchon');
+const FAR = { x: 40, z: 0 }, run = (sec, me, o = {}) => { for (let i = 0; i < Math.round(sec * 20); i++) { clock += 0.05; c.update(0.05, !!o.stay, me, !!o.called); } }, spot = () => ({ x: c.at.x, z: c.at.z }), far = (p, q) => Math.hypot(p.x - q.x, p.z - q.z), behind = () => far(c.at, walkAt(clock));
+run(1, FAR, { stay: true }); assert.ok(!c.walks); assert.ok(far(c.at, CHIEF_AT) < 1e-9);
+run(1, null); run(1, FAR); assert.ok(c.walks); assert.ok(behind() < 0.01);
+let p = spot(); run(4, FAR, { called: true }); assert.ok(far(p, c.at) < 0.01, '부르면 멈춘다');
+const beside = { x: p.x + 1.5, z: p.z }; c.talk(); run(9.5, beside); assert.ok(far(p, c.at) < 0.01, '이야기하는 동안 서 있는다'); assert.ok(Math.abs(c.at.rot - Math.PI / 2) < 0.05, '나를 본다');
+run(2, beside); assert.ok(far(p, c.at) > 0.5, '10초 뒤에는 다시 걷는다'); run(60, FAR); assert.ok(behind() < 0.3, '따라잡는다');
+clock += LAP_SEC * 3 + 40; run(0.1, FAR); assert.ok(behind() < 0.2, '오래 쉬었다 오면 지금 자리로');
+c.talk(); run(0.05, beside); run(1, FAR); p = spot(); run(1, FAR); assert.ok(far(p, c.at) > 0.5 || walkAt(clock).act, '내가 떠나면 바로 걷는다');
+clock += LAP_SEC - (clock % LAP_SEC) + 200; clock = clock - (clock % LAP_SEC) + 14; run(1, null); run(0.1, FAR);
+p = walkAt(clock + 0.8); run(2.5, p); const stuck = spot(); assert.ok(far(stuck, p) < 1 && far(stuck, p) > 0.3, '앞에 사람이 있으면 기다린다'); run(4, p); assert.ok(far(stuck, c.at) > 2, '그래도 비키지 않으면 지나간다');
+Date.now = realNow;
+console.log(`chief walk ok (한 바퀴 ${LAP_SEC.toFixed(0)}초, 집터까지 ${gap.toFixed(2)}칸)`);
