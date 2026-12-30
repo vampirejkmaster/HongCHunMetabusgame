@@ -30,10 +30,7 @@ function fits(id, g) {
   });
 }
 assert.deepEqual(Object.keys(CROP_FILES), Object.keys(R.CROPS), '모든 작물에 모형이 있다');
-// 시금치·대파 모형은 그래픽부서가 만드는 중. 없는 동안은 farm.js 의 간단한 모양이 보인다. 파일이 생기면 저절로 함께 시험한다
-const LATE = ['spinach', 'greenonion'];
 for (const [id, file] of Object.entries(CROP_FILES)) {
-  if (LATE.includes(id) && !fs.existsSync(new URL('../' + file, import.meta.url))) { console.log(`${id}: 모형 아직 없음`); continue; }
   const { size, g, tris } = read(file); assert(size <= 150000, `${file} ${size}`); assert.equal(g.materials.length, 1); fits(id, g);
   for (let i = 0; i < 5; i++) { const n = tris(`${id}_${i}`); assert(n > 0 && n <= 600, `${id}_${i} 세모 ${n}`); const o = g.nodes.find((q) => q.name === `${id}_${i}`); assert(!o.translation && !o.rotation && !o.scale, '여러 포기를 한 번에 그릴 때 마디의 자리는 쓰이지 않는다'); }
   for (const i of [2, 3, 4]) { const top = (n) => g.accessors[g.meshes[g.nodes.find((o) => o.name === n).mesh].primitives[0].attributes.POSITION].max[1], full = `${id}_${i}`, low = `${full}_low`; assert(tris(low) <= 190 && tris(low) < tris(full) * 0.5, `${low} 세모 ${tris(low)} / ${tris(full)}`); assert(Math.abs(top(low) / top(full) - 1) < 0.15, `${low} 의 키가 다르다: 그림자가 어긋난다`); }
