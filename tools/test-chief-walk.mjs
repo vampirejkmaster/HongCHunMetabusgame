@@ -32,7 +32,7 @@ assert.deepEqual(walkAt(0), { x: CHIEF_AT.x, z: CHIEF_AT.z, rot: CHIEF_AT.rot, r
 
 // 시각이 같으면 자리도 같고, 한 바퀴 뒤에는 제자리
 const now = 1798621200; const a = walkAt(now), b = walkAt(now + LAP_SEC * 7); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01);
-// 누르면 멈추고, 10초 뒤나 내가 떠나면 다시 걷고, 늦은 만큼 따라잡는다. 앞을 막고 서 있어도 3초 뒤에는 지나간다
+// 누르면 멈추고, 10초 뒤나 내가 떠나면 다시 걷고, 늦은 만큼 따라잡는다. 길에 서 있으면 옆으로 비켜 돌아간다
 const { createChief } = await import('../src/chief.js');
 let clock = now - (now % LAP_SEC) + 14; const realNow = Date.now; Date.now = () => clock * 1000;      // 첫 자리에서 막 걷기 시작한 때
 const c = createChief({ add() {} }); c.setRegion('duchon');
@@ -45,6 +45,7 @@ run(2, beside); assert.ok(far(p, c.at) > 0.5, '10초 뒤에는 다시 걷는다'
 clock += LAP_SEC * 3 + 40; run(0.1, FAR); assert.ok(behind() < 0.2, '오래 쉬었다 오면 지금 자리로');
 c.talk(); run(0.05, beside); run(1, FAR); p = spot(); run(1, FAR); assert.ok(far(p, c.at) > 0.5 || walkAt(clock).rest, '내가 떠나면 바로 걷는다');
 clock += LAP_SEC - (clock % LAP_SEC) + 200; clock = clock - (clock % LAP_SEC) + 14; run(1, null); run(0.1, FAR);
-p = walkAt(clock + 0.8); run(2.5, p); const stuck = spot(); assert.ok(far(stuck, p) < 1 && far(stuck, p) > 0.3, '앞에 사람이 있으면 기다린다'); run(4, p); assert.ok(far(stuck, c.at) > 2, '그래도 비키지 않으면 지나간다');
+p = walkAt(clock + 3); let close = 9, jump = 0; for (let i = 0; i < 100; i++) { const q = spot(); run(0.05, p); close = Math.min(close, far(c.at, p)); jump = Math.max(jump, far(q, c.at)); }
+assert.ok(close > 0.6, `사람을 뚫고 지나간다 ${close}`); assert.ok(jump < 0.12, `옆으로 튄다 ${jump}`); run(3, FAR); assert.ok(behind() < 0.01, '길로 돌아온다');
 Date.now = realNow;
 console.log(`chief walk ok (한 바퀴 ${LAP_SEC.toFixed(0)}초, 집터까지 ${gap.toFixed(2)}칸)`);

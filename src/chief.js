@@ -4,7 +4,7 @@ import { heightAt } from './world.js';
 import { createChief as createModel } from './chief-model.js';
 import { CHIEF_AT, LAP_SEC, TALK_R, WALKS, hasChief, nextLine, walkAt } from './chief-talk.js';
 
-const SAY_SEC = 6, WAIT_SEC = 10, BLOCK_SEC = 3, MOVES = ['stretch', 'twist'];      // 말풍선이 떠 있는 시간 / 이야기한 뒤 서 있는 시간 / 앞에 사람이 있으면 기다리는 시간(그 뒤에는 지나간다)
+const ASIDE = 0.9, SAY_SEC = 6, WAIT_SEC = 10, MOVES = ['stretch', 'twist'];      // 사람에게서 떨어져 지나가는 너비 / 말풍선이 떠 있는 시간 / 이야기한 뒤 서 있는 시간 / 멈춘 곳에서 하는 운동
 
 export function createChief(scene) {
   const at = { ...CHIEF_AT }, v = new THREE.Vector3();
@@ -12,7 +12,7 @@ export function createChief(scene) {
   bubble.className = 'speech'; bubble.style.display = 'none'; bubble.style.wordBreak = 'keep-all';
   document.getElementById('labels').appendChild(bubble);
   let id = null, body = null, last = '', left = 0, hi = false;      // hi: 모형이 오면 손을 흔든다
-  let walks = false, mine = 0, seen = 0, wait = 0, front = 0, moves = 0;      // moves: 멈춘 곳에서 한 운동 수. mine: 이장이 따라가는 시각. 멈추면 늦어지고, 다시 걸으면 조금 빨리 걸어 지금 시각을 따라잡는다
+  let walks = false, mine = 0, seen = 0, wait = 0, moves = 0, ox = 0, oz = 0;      // moves: 멈춘 곳에서 한 운동 수. ox·oz: 사람을 비켜 길에서 벗어난 만큼. mine: 이장이 따라가는 시각. 멈추면 늦어지고, 다시 걸으면 조금 빨리 걸어 지금 시각을 따라잡는다
   return {
     get here() { return id !== null; },
     get at() { return at; },
@@ -24,7 +24,7 @@ export function createChief(scene) {
     setRegion(region) {
       const next = hasChief(region) ? region : null;
       if (next === id) return;
-      body?.dispose(); body = null; id = next; left = 0; last = ''; hi = false; wait = 0; moves = 0; at.rot = null;
+      body?.dispose(); body = null; id = next; left = 0; last = ''; hi = false; wait = 0; moves = 0; ox = oz = 0; at.rot = null;
       if (!id) return;
       body = createModel(id);
       scene.add(body.root);
@@ -44,19 +44,26 @@ export function createChief(scene) {
       if (!walks) Object.assign(at, CHIEF_AT);
       else {
         const old = walkAt(mine);
-        front = !old.rest && d < 1 && dx * Math.sin(old.rot) + dz * Math.cos(old.rot) > d * 0.5 ? front + dt : 0;
         if (!me || real < 0 || real > 5) mine = now;                                             // 안 보고 있던 동안의 일은 건너뛴다
-        else if (!talking && !(front > 0 && front < BLOCK_SEC)) { speed = !old.rest && now - mine > 0.2 ? 1.5 : 1; mine = Math.min(now, mine + real * speed); }
+        else if (!talking) { speed = !old.rest && now - mine > 0.2 ? 1.5 : 1; mine = Math.min(now, mine + real * speed); }
         if (now - mine > LAP_SEC) mine += LAP_SEC;
-        const p = walkAt(mine); at.x = p.x; at.z = p.z; turn = p.rot;
+        const p = walkAt(mine); turn = p.rot;
         rest = p.rest; if (rest) speed = 0;
+        if (!me) ox = oz = 0;
+        else if (speed) {                                                                       // 길에 사람이 서 있으면 옆으로 비켜 돌아간다
+          const sin = Math.sin(p.rot), cos = Math.cos(p.rot), mx = me.x - p.x, mz = me.z - p.z, ahead = mx * sin + mz * cos, side = mx * cos - mz * sin;
+          const go = ahead > -0.8 && ahead < 2.2 && Math.abs(side) < ASIDE ? side - (side < -0.01 ? -ASIDE : ASIDE) : 0;
+          const vx = go * cos - ox, vz = -go * sin - oz, v = Math.hypot(vx, vz), k = v ? Math.min(1, 0.7 * speed * dt / v) : 0;
+          ox += vx * k; oz += vz * k; if (dt && k) turn = Math.atan2(sin * speed + vx * k / dt, cos * speed + vz * k / dt);
+        }
+        at.x = p.x + ox; at.z = p.z + oz;
       }
       if (talking && me) turn = Math.atan2(dx, dz);
       const off = at.rot === null ? 0 : Math.atan2(Math.sin(turn - at.rot), Math.cos(turn - at.rot)); at.rot = at.rot === null ? turn : at.rot + off * Math.min(1, dt * 6);
       body.root.position.set(at.x, heightAt(at.x, at.z), at.z); body.root.rotation.y = at.rot;
       body.walk(speed);
       if (!rest) moves = 0;
-      else if (!talking && !body.exercising && Math.abs(off) < 0.1 && moves < MOVES.length) body[MOVES[moves++]]();      // 돌아선 뒤 하나씩 이어서 한다
+      else if (!talking && !body.exercising && Math.abs(off) < 0.8 && moves < MOVES.length) body[MOVES[moves++]]();      // 거의 돌아서면 바로 시작한다(늦으면 손에 든 물건이 잠깐 나타났다 사라진다)
       if (hi && body.root.children.length) { hi = false; body.wave(); }
       body.update(dt);
     },
