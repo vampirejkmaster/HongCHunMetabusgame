@@ -536,9 +536,9 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
   .fish-low #fish-jerk { right: calc(50% + 11px); bottom: calc(var(--low) + 10px); width: 68px; height: 68px; }
   .fish-low #fish-side { left: 14px; bottom: calc(var(--low) + 14px); flex-direction: row; align-items: center; }
   .fish-low #fish-chum { order: 1; margin-left: auto; }
-  .fish-low #fish-gauge { top: auto; bottom: calc(var(--low) + 105px + var(--win)); flex-direction: row; align-items: center; gap: 8px; width: max(290px, calc(var(--win) * 1.55)); z-index: 1; }
+  .fish-low #fish-gauge { top: auto; bottom: calc(var(--low) + 105px + var(--win)); flex-direction: row; align-items: center; width: min(calc(var(--win) * 1.55 + 32px), calc(100vw - 16px)); z-index: 1; }      /* 물속 창보다 양쪽으로 16px씩 넓다 */
   .fish-low #fish-gauge .zones { flex: 1; }
-  .fish-low #fish-dist { order: 1; min-width: 56px; font-size: 15px; white-space: nowrap; }
+  .fish-low #fish-dist { position: absolute; right: 26px; top: calc(100% + 38px); font-size: 15px; white-space: nowrap; }      /* 물속 창 안 오른쪽 위 */
   .fish-low #fish-head { position: absolute; left: 64px; right: 34px; top: calc(100% + 12px); padding: 1px 8px; }
   /* 안내 글: 물속 창 바로 위, 싸울 때는 줄 막대 바로 위. 아래가 고정돼 두 줄이면 위로 늘어난다 */
   .fish-low #fish-msg { top: auto; bottom: calc(var(--low) + 102px + var(--win)); padding: 6px 10px; border-radius: 16px; z-index: 1; }
