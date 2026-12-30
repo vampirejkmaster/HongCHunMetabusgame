@@ -6,15 +6,23 @@ import { PLOT_COUNT, SPRK_NEED, plotNeed } from './farm-rules.js';
 // 이 %가 되면 새로 할 수 있는 일
 const opens = (pct) => { const n = pct && Array.from({ length: PLOT_COUNT }, (_, k) => k + 1).find((k) => plotNeed(k) === pct); return n ? `${n}번째 밭${pct === SPRK_NEED ? '과 스프링쿨러를' : '을'}` : ''; };
 
+// 이름표가 밭 안내 글을 덮지 않으려면 올라갈 높이(px). 상자는 { x: 가운데, y: 아래, w, h }.
+// lifted: 이미 올라가 있으면 조금 더 멀어져야 내려온다(경계에서 떨지 않게)
+export function liftOver({ x, y, w, h }, boxes, lifted) {
+  const pad = lifted ? 10 : 2; let at = y;
+  for (const b of [...boxes].sort((a, c) => c.y - a.y)) if (Math.abs(b.x - x) < (b.w + w) / 2 + pad && at > b.y - b.h - pad && at - h < b.y + pad) at = b.y - b.h - 4;
+  return y - at;
+}
+
 // getName(): 내 이름
 export function createGrowthUI({ farm, getName, labels, button, body, card }) {
   const tag = document.createElement('div'), titleEl = document.createElement('small'), nameEl = document.createElement('b');
   tag.className = 'tag my-tag'; tag.style.display = 'none'; tag.append(titleEl, nameEl); labels.append(tag);
   const v = new THREE.Vector3(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-  let timer = 0;
+  let timer = 0, lift = 0, seen = 0;      // seen: 이름표를 마지막으로 보인 때(ms)
   card.addEventListener('click', () => card.classList.add('hidden'));
   return {
-    updateLabel(camera, show, p, home) {      // home: 마을과 내 농장. 여기서만 버튼이 보인다
+    updateLabel(camera, show, p, home, plots = []) {      // home: 마을과 내 농장. 여기서만 버튼이 보인다. plots: 보이는 밭 안내 글의 상자
       const rank = rankOf(farm.growth);
       set(titleEl, TITLES[rank]); set(nameEl, getName()); titleEl.dataset.tone = toneOf(rank); titleEl.hidden = !rank;
       set(button, `🌱 농사 ${farm.pct}%`);
@@ -22,7 +30,11 @@ export function createGrowthUI({ farm, getName, labels, button, body, card }) {
       v.set(p.x, p.y + 2.25, p.z).project(camera);
       const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       tag.style.display = vis ? '' : 'none';
-      if (vis) tag.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;
+      if (!vis) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth, y = (-v.y * 0.5 + 0.5) * window.innerHeight, t = performance.now(), dt = t - seen; seen = t;
+      const want = plots.length ? liftOver({ x, y, w: tag.offsetWidth, h: tag.offsetHeight }, plots, lift > 1) : 0;
+      lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);      // 부드럽게 오르내린다. 막 나타났으면 바로 그 자리
+      tag.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
     },
     render() {
       const g = farm.growth, pct = farm.pct, rank = rankOf(g), left = leftToday(g, Date.now());

@@ -77,4 +77,12 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
   }
   assert(low > 300 && rounds <= 7, `${rounds}바퀴, 가장 적을 때 ${low}P`); console.log(`3번째 밭까지 ${rounds}바퀴(약 ${Math.round(rounds * 640 / 60)}분), 포인트는 ${low}P 아래로 내려가지 않는다`);
 }
+// 머리 위 이름표는 밭 안내 글을 덮지 않게 비켜 올라간다
+{
+  const { liftOver } = await import('../src/growth-ui.js');
+  const tag = { x: 195, y: 340, w: 80, h: 30 }, plot = { x: 195, y: 335, w: 300, h: 18 }, clear = (t, up, b) => t.y - up <= b.y - b.h || t.y - up - t.h >= b.y;
+  assert.equal(liftOver(tag, [], false), 0); assert.equal(liftOver(tag, [{ ...plot, y: 200 }], false), 0, '떨어져 있으면 그대로'); assert.equal(liftOver(tag, [{ ...plot, x: 500 }], false), 0, '옆으로 비켜 있으면 그대로');
+  assert(clear(tag, liftOver(tag, [plot], false), plot)); const next = { ...plot, y: 300 }, up = liftOver(tag, [next, plot], false); assert(clear(tag, up, plot) && clear(tag, up, next), '뒤쪽 밭의 글도 덮지 않는다');
+  const edge = { ...tag, y: 335 + 30 + 5 }; assert.equal(liftOver(edge, [plot], false), 0); assert(liftOver(edge, [plot], true) > 0, '올라간 것은 조금 더 멀어져야 내려온다(떨림 방지)');
+}
 console.log('농사 배움 시험 통과');

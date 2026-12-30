@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import * as R from './farm-rules.js';
 import { newGrowth, pctOf } from './growth-rules.js';
-import { FIELD } from './lots.js';
+import { FIELD, fieldDist } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
 import { LAND_GRADES } from './estate-rules.js';
 import { RIDGES, RIDGE_H, tornMulch } from './mulch-rules.js';
@@ -279,11 +279,11 @@ export function createFarm(scene, onChange, onWeeds) {
     scene.add(field.group);
     meshes.push(...field.meshes);
     const label = document.createElement('div');
-    label.className = 'tag';
+    label.className = 'tag plot-tag';
     label.style.display = 'none';
     labelsEl.appendChild(label);
     const crop = cropView(); scene.add(crop.group);
-    return { i, x: 0, y: 0, z: 0, field, label, crop, stage: -1 };
+    return { i, x: 0, y: 0, z: 0, field, label, crop, stage: -1, shift: 0 };
   });
 
   // 밭은 내 개인 농장(myfarm.js)의 정해진 자리에 놓인다
@@ -360,14 +360,24 @@ export function createFarm(scene, onChange, onWeeds) {
   }
 
   const v3 = new THREE.Vector3();
-  // 가까이 있는 칸의 글자만 띄운다
+  // 가까이 있는 칸의 글자만 띄운다. 앞에 선 밭의 글은 화면 밖으로 잘리지 않게 안쪽으로 민다. 보이는 글의 상자들을 돌려준다(이름표가 비켜 가게)
+  let labelsAt = 0;
   function updateLabels(camera, show, near) {
+    const t = performance.now(), ease = Math.exp(-(t - labelsAt) / 80), boxes = []; labelsAt = t;
+    const here = views.slice(0, state.owned).reduce((a, b) => (fieldDist(b, near) < fieldDist(a, near) ? b : a));
     for (const v of views) {
       v3.set(v.x, v.y + (v.stage >= 3 ? 2.1 : 0.9), v.z).project(camera);
       const vis = show && v.i < state.owned && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
       v.label.style.display = vis ? '' : 'none';
-      if (vis) v.label.style.transform = `translate(-50%, -100%) translate(${(v3.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v3.y * 0.5 + 0.5) * window.innerHeight}px)`;
+      if (!vis) continue;
+      const x = (v3.x * 0.5 + 0.5) * window.innerWidth, y = (-v3.y * 0.5 + 0.5) * window.innerHeight, w = v.label.offsetWidth, on = v === here && fieldDist(v, near) < 0.9, edge = w / 2 + 4;
+      const want = on ? Math.max(edge, Math.min(window.innerWidth - edge, x)) - x : 0;
+      v.shift = want + (v.shift - want) * ease;
+      v.label.classList.toggle('here', on);
+      v.label.style.transform = `translate(-50%, -100%) translate(${x + v.shift}px, ${y}px)`;
+      boxes.push({ x: x + v.shift, y, w, h: v.label.offsetHeight });
     }
+    return boxes;
   }
 
   // 동작은 규칙에 맡기고, 성공하면 저장·화면 갱신을 알린다

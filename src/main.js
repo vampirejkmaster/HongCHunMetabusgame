@@ -2042,7 +2042,7 @@ function frame() {
   syncLights(); if (settingsDlg.open) lightUI.sync();
   if (finale.on || drawSeat()) { /* 완주 장면이나 버스·쉬는 의자 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   endCatchShow();
-  farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
+  const plotBoxes = farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
@@ -2062,7 +2062,7 @@ function frame() {
   if (area === 'hongcheon') hc.traffic.update(dt);
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
-  growthUI.updateLabel(camera, playing && !riding && !NINE[area] && !fishing.active && !catchShow && !isResting() && !finale.on, player.root.position, area === 'duchon' || area === 'myfarm');
+  growthUI.updateLabel(camera, playing && !riding && !NINE[area] && !fishing.active && !catchShow && !isResting() && !finale.on, player.root.position, area === 'duchon' || area === 'myfarm', plotBoxes);
   if (tutorial.on && !tutorial.guide) farm.swapSeeds(seasonNow());      // 첫 퀘스트 중에는 처음 받은 씨앗이 늘 지금 계절 것이 되게
   tutorial.tick(); walkTodo();
   if (tutorial.step?.id === 'growing') farm.hurry(0, QUEST_GROW_SEC);
