@@ -6,6 +6,7 @@ import { createFarmer } from './farmer.js';
 import { cleanName, autoName, NAME_MAX } from './names.js';
 import { getUserId } from './save.js';
 import { whoOf } from './residence.js';
+import { uncounted } from './visit.js';
 
 export const MP_CONFIG = {
   server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
@@ -106,7 +107,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&who=${who ? who() : ''}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&who=${who ? who() : ''}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}${uncounted() ? '&nc=1' : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };
@@ -135,6 +136,18 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     s.onclose = () => { clearInterval(lping); if (lws === s) lws = null; };
   }
 
+  // 혼자 있는 곳(내 농장·9경)에서 여는 연결: 관리자 화면의 '지금 접속'에 세기만 하고 아무것도 주고받지 않는다. at 이 비면 닫는다
+  let sws = null, sping = 0, stimer = 0;
+  function solo(at) {
+    clearInterval(sping); clearTimeout(stimer);
+    if (sws) { sws.onclose = null; try { sws.close(); } catch {} sws = null; }
+    if (!at || !server || uncounted()) return;
+    let s, opened = false; try { s = new WebSocket(`${server}/room/solo?id=${id}&at=${at}`); } catch { return; }
+    sws = s;
+    s.onopen = () => { opened = true; sping = setInterval(() => { try { s.send('ping'); } catch {} }, PING_MS * 2); };
+    s.onclose = (ev) => { clearInterval(sping); if (ev.code !== 4000) stimer = setTimeout(() => solo(at), opened ? 10000 : 300000); };      // 4000: 다른 창에서 다시 접속함
+  }
+
   function sendPos(force) {
     if (!ws || ws.readyState !== 1) return;
     const now = performance.now();
@@ -155,8 +168,9 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     seatTaken(x, z) { return [...remotes.values()].some((r) => r.ch.sitting && Math.hypot(r.tx - x, r.tz - z) < 0.6); },
     get channel() { return ws && ws.readyState === 1 ? myCh : null; },
     // 지역(방)에 들어간다. 같은 방이면 그대로 둔다.
-    setRoom(r) {
-      ledger(false);
+    // at: 방이 없는 곳이면 어디인지('farm' 내 농장, 'nine' 9경)
+    setRoom(r, at = 'etc') {
+      ledger(false); solo(r ? '' : at);
       if (!server) { setStatus('solo'); return; }
       if (!r) { room = null; myCh = null; stopped = true; clearTimeout(timer); clearInterval(pingT); if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; } clearRemotes(); setStatus('solo'); return; }   // 방 없는 지역은 혼자 둘러본다
       if (r === room && ws && ws.readyState <= 1) return;
