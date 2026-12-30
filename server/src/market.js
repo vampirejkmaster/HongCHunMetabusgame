@@ -5,11 +5,11 @@ export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99, MAX_MY_LISTINGS = 5, M
 export const MERCHANT_SEC = [60, 120], MERCHANT_LIMIT = 1.0;
 export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
- sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
+ sogari: 40, kkeokji: 18, pirami: 4, galgyeoni: 6, kkuri: 20, megi: 28, moraemuji: 10, ayu: 24, shiri: 8, trout: 16, ginseng: 60 };
 export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작물을 넣을 때 BASE_PRICE 에도 한 줄 더할 것)
 export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 // 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
-export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
+export const LAND_PRICE_MIN = 1, LAND_PRICE_MAX = 9999, MAX_MY_LANDS = 3, MAX_LANDS = 100;
 // 🪧 5일장 좌판 대여(홍천군청 창구): 5일장 한 회차마다 STALL_MAX 명까지, 한 자리 STALL_PRICE P. src/market-rules.js 와 같은 값
 export const STALL_MAX = 10, STALL_PRICE = 450;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)

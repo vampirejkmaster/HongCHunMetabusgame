@@ -1,17 +1,17 @@
 // 🐟 물고기 도감·잡히는 규칙. THREE·DOM 을 쓰지 않는다 (시험: node tools/test-fishing.mjs). 모든 크기·확률·값은 임시.
 // 어종 id 는 영문 소문자 2~16자(장터 서버가 그렇게만 받는다). 크기는 cm.
 export const SPECIES = {
-  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.9, price: 20, color: '#c9a64a', spot: '#5a4a24' },
-  kkeokji: { name: '꺽지', min: 12, max: 28, power: 0.45, price: 9, color: '#8c8a5a', spot: '#3d3d28' },
-  pirami: { name: '피라미', min: 8, max: 16, power: 0.12, price: 2, color: '#b9c7cf', spot: '#e0745a' },
-  galgyeoni: { name: '갈겨니', min: 9, max: 20, power: 0.2, price: 3, color: '#a3b2a0', spot: '#d9c07a' },
-  kkuri: { name: '끄리', min: 25, max: 50, power: 0.6, price: 10, color: '#aebdc4', spot: '#6f7f88' },
-  megi: { name: '메기', min: 30, max: 70, power: 0.75, price: 14, color: '#5d5a4e', spot: '#2e2d26' },
-  moraemuji: { name: '모래무지', min: 12, max: 25, power: 0.3, price: 5, color: '#c7b78a', spot: '#7a6a40' },
-  ayu: { name: '은어', min: 15, max: 30, power: 0.35, price: 12, color: '#b7c9a0', spot: '#e2c04e' },
-  shiri: { name: '쉬리', min: 6, max: 12, power: 0.1, price: 4, color: '#9fb7c9', spot: '#c97a5a' },
-  trout: { name: '무지개송어', min: 25, max: 50, power: 0.5, price: 8, color: '#b9b8c4', spot: '#d9647a' },
-  ginseng: { name: '인삼송어', min: 40, max: 70, power: 0.75, price: 30, color: '#d9a07a', spot: '#a85a3a' },
+  sogari: { name: '쏘가리', min: 25, max: 55, power: 0.9, price: 40, color: '#c9a64a', spot: '#5a4a24' },
+  kkeokji: { name: '꺽지', min: 12, max: 28, power: 0.45, price: 18, color: '#8c8a5a', spot: '#3d3d28' },
+  pirami: { name: '피라미', min: 8, max: 16, power: 0.12, price: 4, color: '#b9c7cf', spot: '#e0745a' },
+  galgyeoni: { name: '갈겨니', min: 9, max: 20, power: 0.2, price: 6, color: '#a3b2a0', spot: '#d9c07a' },
+  kkuri: { name: '끄리', min: 25, max: 50, power: 0.6, price: 20, color: '#aebdc4', spot: '#6f7f88' },
+  megi: { name: '메기', min: 30, max: 70, power: 0.75, price: 28, color: '#5d5a4e', spot: '#2e2d26' },
+  moraemuji: { name: '모래무지', min: 12, max: 25, power: 0.3, price: 10, color: '#c7b78a', spot: '#7a6a40' },
+  ayu: { name: '은어', min: 15, max: 30, power: 0.35, price: 24, color: '#b7c9a0', spot: '#e2c04e' },
+  shiri: { name: '쉬리', min: 6, max: 12, power: 0.1, price: 8, color: '#9fb7c9', spot: '#c97a5a' },
+  trout: { name: '무지개송어', min: 25, max: 50, power: 0.5, price: 16, color: '#b9b8c4', spot: '#d9647a' },
+  ginseng: { name: '인삼송어', min: 40, max: 70, power: 0.75, price: 60, color: '#d9a07a', spot: '#a85a3a' },
   goldginseng: { name: '황금인삼송어', min: 70, max: 95, power: 1, price: 0, color: '#f2c94c', spot: '#e0a21a' },
 };
 export const GOLD_REWARD = 1000;         // 황금 인삼 송어를 잡으면 받는 포인트

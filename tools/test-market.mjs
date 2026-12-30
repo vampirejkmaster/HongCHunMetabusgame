@@ -19,7 +19,7 @@ for (const id of Object.keys(CROPS)) assert.equal(MR.BASE_PRICE[id], CROPS[id].b
 assert.deepEqual(MR.CROP_IDS, Object.keys(CROPS), '품질 값이 붙는 작물 목록');
 for (const id of [...Object.keys(MR.BASE_PRICE), 'zzz']) for (const grade of [-1, 0, 1, 2, 3]) for (const venue of ['fair', 'general']) assert.equal(MK.limitOf({ crop: id, grade, venue }), MR.merchantPrice(id, grade, venue), `${id} ${grade} ${venue} 상인 값`);
 assert.deepEqual([-1, 0, 1, 2, 3].map((g) => MR.merchantPrice('corn', g, 'general')), [10, 9, 10, 11, 13], '하 0.9 · 중 1 · 상 1.1 · 최상 1.25배');
-assert.deepEqual([0, 3].map((g) => MR.merchantPrice('sogari', g, 'general')), [20, 20], '물고기는 품질을 안 따진다');
+assert.deepEqual([0, 3].map((g) => MR.merchantPrice('sogari', g, 'general')), [40, 40], '물고기는 품질을 안 따진다');
 // 시간표: 한국 시간 닷새마다 18:00부터 30분 (첫 장날 12/18)
 const kst = (h, m) => Date.UTC(2026, 11, 18, h - 9, m);
 const kstD = (d, h, m) => Date.UTC(2026, 11, d, h - 9, m);

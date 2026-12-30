@@ -43,6 +43,6 @@ export const OPEN_RULE_TEXT = '닷새마다 저녁 6시부터 30분';
 // 시세(개당 P). 작물 값은 farm-rules.js 의 basePrice 와 같아야 한다
 export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
- sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
+ sogari: 40, kkeokji: 18, pirami: 4, galgyeoni: 6, kkuri: 20, megi: 28, moraemuji: 10, ayu: 24, shiri: 8, trout: 16, ginseng: 60 };
 // 떠돌이 상인이 쳐주는 개당 값(이 값 이하로 내놓으면 사 간다). server/src/market.js 의 limitOf 와 같은 식
 export const merchantPrice = (id, grade, venue) => Math.max(1, Math.round((BASE_PRICE[id] ?? 8) * MERCHANT_LIMIT * venueRate(venue) * (CROP_IDS.includes(id) ? GRADE_RATE[grade] ?? 1 : 1)));

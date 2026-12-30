@@ -3,7 +3,8 @@ import { CROPS, PLOT_COUNT, plotPrice, plotsCost, phaseOf, yieldOf } from './far
 import { LAND_GRADES, LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
 
 export function createEstateUI(farm, market, wallet, bodyEl, toast) {
-  let tab = 'buy', qty = 1, price = 10;
+  let tab = 'buy', qty = 1, price = 100;
+  const priceBtn = (d) => `<button data-p="${d}" aria-label="${Math.abs(d)}P ${d < 0 ? '내리기' : '올리기'}">${d < 0 ? '−' : '＋'}${d % 1000 ? Math.abs(d) : '천'}</button>`;
   const free = () => PLOT_COUNT - farm.owned;
   const out = () => market.lands.filter((l) => l.mine).length + market.pending.filter((o) => o.t === 'mk-land-list').length;   // 내놓은 내 밭도 값에 함께 센다
   const canBuy = () => free() - out();
@@ -36,7 +37,7 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
         : '<p class="hint">지금 올라온 밭이 없어요.</p>';
     } else {
       html += `<p class="hint">작물을 심어 둔 밭은 내놓을 수 없어요. 팔리면 포인트가 우편으로 들어와요. (최대 ${MAX_MY_LANDS}개)</p>
-        <div class="srow"><span>가격</span><button data-p="-5">−</button><b>${price}P</b><button data-p="5">＋</button></div>`;
+        <div class="srow"><span>가격</span><b>${price}P</b></div><div class="srow">${[-1000, -100, -10, 10, 100, 1000].map(priceBtn).join('')}</div>`;
       const now = Date.now() / 1000, st = farm.state;
       for (let i = 0; i < farm.owned; i++) {
         const p = st.plots[i], ph = phaseOf(p, now), ok = farm.canSellPlot(i);
