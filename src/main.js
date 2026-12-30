@@ -59,7 +59,7 @@ import { covers, inFront, punchAt } from './fishing-rules.js';
 import { SKIP_AFTER, PHOTO_AT, zoomAt, smallOf, showOver, showPace } from './fish-show-rules.js';
 import { createFishing } from './fishing.js';
 import { createWeedGame } from './weedgame.js';
-import { createGear, GEAR } from './fish-gear.js';
+import { createGear, GEAR, KYUNJI_OPEN } from './fish-gear.js';
 import { createFishUI, createFishShop } from './fish-ui.js';
 import { drawCatchCard, saveCardImage } from './fish-card.js';
 import { SPECIES, GOLD_REWARD, strengthOf } from './fish-data.js';
@@ -1607,7 +1607,8 @@ function enterFishArea(id) {
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
-  toast(area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
+  const gift = area === 'fishing' && gear.giftLure(); if (gift) saveAll();
+  toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
 // 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
@@ -1629,7 +1630,7 @@ SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { retu
 const BOARD_R = 2;
 for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ area: a, board: true, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
 bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
-SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast('🎣 낚시터 매점이에요. 낚싯대와 미끼를 골라 보세요', 2200); fishShop.show('river'); setSheet('fishshop'); } });
+SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 const armed = new Set();
 function checkSpots() {

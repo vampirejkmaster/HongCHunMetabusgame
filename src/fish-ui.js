@@ -1,6 +1,6 @@
 // 🎣 낚시 창들: 낚시터 고르기(장소) · 장비 고르기 · 어종 기록, 그리고 낚시터 매점.
 import { SPOTS, SPECIES, METHODS, BAITS, fishIds } from './fish-data.js';
-import { GEAR, SHOP_CATS } from './fish-gear.js';
+import { GEAR, SHOP_CATS, KYUNJI_OPEN } from './fish-gear.js';
 import { LURE_COLORS, lurePic } from './lure-colors.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -35,7 +35,7 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
     const box = el('div', 'fish-pick');
     if (step === 'root') {
       box.append(el('div', 'fish-banner', '🧊 꽁꽁낚시터는 사계절 내내 열려 있어요!'));
-      box.append(pickBtn('🏞️ 홍천강', '하류·중류·상류에서 쏘가리·견지낚시', () => { step = 'river'; render(); }));
+      box.append(pickBtn('🏞️ 홍천강', `하류·중류·상류에서 ${KYUNJI_OPEN ? '쏘가리·견지낚시' : '쏘가리 루어낚시'}`, () => { step = 'river'; render(); }));
       box.append(pickBtn('🧊 꽁꽁축제 가기', '얼음구멍에서 송어낚시 · 황금 인삼 송어에 도전!', () => travel('ice')));
     } else {
       box.append(pickBtn('← 뒤로', '낚시터 종류 다시 고르기', () => { step = 'root'; render(); }));
@@ -46,7 +46,7 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
   }
   function gearTab() {
     const box = el('div', 'fish-pick');
-    const list = getArea() === 'festival' ? ['ice'] : ['minnow', 'jighead', 'kyunji'];
+    const list = gear.methodsFor(getArea() === 'festival' ? 'ice' : 'river');
     const have = (m) => gear.owned[m === 'ice' ? 'icerod' : m];
     for (const m of list) {
       const owned = have(m) > 0, cur = gear.method === m || (m === 'ice');
