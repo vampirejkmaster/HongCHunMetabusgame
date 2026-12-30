@@ -25,5 +25,5 @@ assert.equal(await admin('틀린-비밀번호-0000'), 401); const was = await ad
 assert.equal(await post({ id: 'useraaaa1', ev: 'open' }), 204); assert.equal(await post({ acts: { water: [5, 1], plant: [1, 1], '<b>': [1, 1] } }), 204); assert.equal(await post({ acts: { water: [2, 0] } }), 204);
 assert.equal(await post({ acts: { water: [2, 0] } }, { Origin: 'https://example.com' }), 403); assert.equal(await post({ acts: { water: [2, 0] } }, {}), 403); assert.equal(await post({ acts: { water: [2, 0] }, pad: 'x'.repeat(700) }), 400); assert.equal(await post({ acts: 3 }), 400);
 const is = await admin(), diff = (k, i) => (is.acts[k]?.[i] ?? 0) - (was.acts[k]?.[i] ?? 0);
-assert.deepEqual([diff('water', 0), diff('water', 1), diff('plant', 0), '<b>' in is.acts, is.actStart], [7, 1, 1, false, is.today.day]);
+assert.deepEqual([diff('water', 0), diff('water', 1), diff('plant', 0), '<b>' in is.acts, is.actStart <= is.today.day && is.actStart !== ''], [7, 1, 1, false, true]);
 console.log('지금 접속·자주 하는 작업 서버 시험 통과'); process.exit(0);

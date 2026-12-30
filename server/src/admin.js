@@ -43,7 +43,7 @@ select{font:inherit;min-height:46px;border-radius:12px;border:2px solid #a98d62;
 <section id="view" class="hidden"><div class="top"><h1>접속 기록</h1><button type="button" id="again">새로고침</button></div>
 <p class="note" id="when"></p><div class="big"><div><b id="v"></b><span>오늘 접속</span></div><div><b id="n"></b><span>오늘 처음 온</span></div><div><b id="t"></b><span>총 접속자</span></div></div>
 <h2>지금 접속 <span id="nowsum"></span></h2><div class="wide"><table><thead><tr><th>곳</th><th>사람</th></tr></thead><tbody id="now"></tbody></table></div><p class="note" id="nowmsg"></p>
-<h2>자주 하는 작업</h2><label for="actday">날짜</label><select id="actday"></select><p class="note" id="actmsg"></p><div class="wide" id="actbox"><table><thead><tr><th>작업</th><th>횟수</th><th>한 기기</th></tr></thead><tbody id="acts"></tbody></table></div>
+<h2>자주 하는 작업</h2><label for="actday">날짜</label><select id="actday"></select><p class="note" id="actmsg"></p><div class="wide" id="actbox"><table><thead><tr><th>작업</th><th>횟수</th><th>기기 수</th></tr></thead><tbody id="acts"></tbody></table></div>
 <h2>처음 온 사람은 어디까지 했나</h2><div class="wide"><table><thead><tr><th>단계</th><th>수</th><th>비율</th></tr></thead><tbody id="steps"></tbody></table></div>
 <h2>날짜별 기록</h2><p class="note">날짜를 누르면 그날의 접속 로그가 아래에 나와요. 시작, 끝, 판매는 그날 처음 온 사람이 지금까지 한 것이에요.</p><div class="wide"><table><thead><tr><th>날짜</th><th>접속</th><th>처음</th><th>시작</th><th>끝</th><th>판매</th></tr></thead><tbody id="days"></tbody></table></div>
 <h2 id="logh"></h2><div class="wide"><table><thead><tr><th>시각</th><th>기기</th><th>구분</th></tr></thead><tbody id="log"></tbody></table></div>
@@ -64,7 +64,7 @@ function showActs(d) {
   const opts = [...new Set([d.today.day, d.logDay, ...d.days.map((x) => x.day)])].sort().reverse(), on = !!d.actStart && d.logDay >= d.actStart;
   $('actday').replaceChildren(...opts.map((x) => { const o = document.createElement('option'); o.value = x; o.textContent = x + (d.actStart && x >= d.actStart ? '' : ' (기록 시작 전)'); o.selected = x === d.logDay; return o; }));
   $('actbox').classList.toggle('hidden', !on);
-  $('actmsg').textContent = on ? d.actStart + '부터 기록. 5분쯤 모아서 보내기 때문에 조금 늦게 나와요. 한 기기는 그 작업을 한 번이라도 한 기기 수예요.' : '이날은 작업 기록을 시작하기 전이에요. 0번이라는 뜻이 아니에요.';
+  $('actmsg').textContent = on ? d.actStart + '부터 기록. 5분쯤 모아서 보내기 때문에 조금 늦게 나와요. 기기 수는 그 작업을 한 번이라도 한 휴대폰·PC의 수예요.' : '이날은 작업 기록을 시작하기 전이에요. 0번이라는 뜻이 아니에요.';
   $('acts').replaceChildren(...Object.entries(ACTS).map(([k, s]) => [s, ...(d.acts[k] ?? [0, 0])]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).map(([s, n, dev]) => { const r = row([s, n.toLocaleString('ko-KR'), dev.toLocaleString('ko-KR')]); if (!n) for (const c of r.children) c.className = 'zero'; return r; }));
 }
 async function load() {
