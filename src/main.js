@@ -91,7 +91,7 @@ import { createElders, GATE_R, NEAR_R } from './elders.js';
 import { caughtSeconds, CATCH_CHANCE, CATCH_COOLDOWN, ESCAPES, FREE_CHANCE, GRAB_AGAIN } from './elder-talk.js';
 import { farmLook } from './farm-rules.js';
 import { createSeedRing } from './seed-ring.js';
-import { createTitle, settingRows } from './title.js';
+import { createTitle, settingRows, GEAR_ICON } from './title.js';
 import { createTitleMusic } from './title-music.js';
 import { createSound, songFor } from './sound.js';
 import { createReelSound } from './reel-sound.js';
@@ -967,7 +967,7 @@ const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), () => weather.season);
-const SHEETS = { todo: document.getElementById('todo-panel'), settings: document.getElementById('settings-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 // 제목 화면 설정과 게임 안 설정이 같은 값을 읽고 바꾼다
 const SOUND_ROW = { get: () => !muted, set: (on) => setMuted(!on) };
 const QUALITY_ROW = { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality };
@@ -977,7 +977,6 @@ function setSheet(name) {
   if (name !== 'estate') mp.ledger(false);
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
   if (name === 'ticket') ticketUI.render();
-  if (name === 'settings') { settingRows(SHEETS.settings, SOUND_ROW, QUALITY_ROW); lightUI.render(); SHEETS.settings.scrollTop = 0; }
   if (name === 'todo') todo.render();
   if (name === 'coop') shop.open();
   document.body.classList.toggle('sheet-open', !!name);
@@ -1003,8 +1002,20 @@ function setSheet(name) {
   if (name === 'fishshop') fishShop.render();
 }
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
-document.getElementById('btn-settings').addEventListener('click', () => toggleSheet('settings'));
-document.getElementById('settings-close').addEventListener('click', () => setSheet(null));
+// 설정 창 하나를 첫 화면과 게임 안에서 함께 쓴다
+const settingsDlg = document.getElementById('settings-dlg'), settingsBtn = document.getElementById('btn-settings');
+function openSettings(inGame) {
+  settingsDlg.classList.toggle('in-game', inGame);
+  settingRows(settingsDlg, SOUND_ROW, QUALITY_ROW); if (inGame) lightUI.render();
+  settingsDlg.showModal(); settingsDlg.scrollTop = 0;
+}
+settingsBtn.innerHTML = GEAR_ICON;
+settingsBtn.addEventListener('click', () => { setSheet(null); openSettings(true); });
+settingsDlg.addEventListener('keydown', (e) => e.stopPropagation());      // 창에서 누른 방향키·스페이스로 농부가 움직이거나 낚싯줄을 던지지 않게
+settingsDlg.addEventListener('click', (e) => {      // 바깥을 눌러도 닫힌다. 창 안의 빈 곳은 그대로 둔다
+  const r = settingsDlg.getBoundingClientRect(), out = e.target === settingsDlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  if (out || e.target.closest('.x')) settingsDlg.close();
+});
 document.getElementById('todo-close').addEventListener('click', () => setSheet(null));
 document.getElementById('farm-close').addEventListener('click', () => setSheet(null));
 document.getElementById('warehouse-close').addEventListener('click', () => setSheet(null));
@@ -1881,7 +1892,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   startEl.classList.remove('hidden');
   const title = createTitle({
     host: startEl, onStart, gameUrl: new URL('.', location.href).href,
-    sound: SOUND_ROW, quality: QUALITY_ROW,
+    onSettings: () => openSettings(false),
   });
   titleSong = createTitleMusic('./assets/music/title.mp3', title.gate);
   function onStart() {
@@ -1914,7 +1925,7 @@ function syncBgm() {
   sound.music(playing && !finale.on && !riding && !isResting() && !muted && !document.hidden ? songFor(area, near, sound.song) : null);
 }
 document.addEventListener('visibilitychange', syncBgm);
-const soundBtn = document.getElementById('btn-sound'), settingsBtn = document.getElementById('btn-settings');      // 소리 버튼은 낚시 중과 9경에서만 보인다(style.css). 그 밖에는 설정 창에서 끈다
+const soundBtn = document.getElementById('btn-sound');      // 소리 버튼은 낚시 중과 9경에서만 보인다(style.css). 그 밖에는 설정 창에서 끈다
 function showSound() {
   soundBtn.textContent = muted ? '🔇' : '🔊';
   soundBtn.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
@@ -1972,7 +1983,7 @@ function frame() {
   updateAction(dt);
   fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); harvestView.update(dt, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), farm.state.plots.find((q) => q.crop)?.crop.id); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
-  syncLights(); if (sheetName === 'settings') lightUI.sync();
+  syncLights(); if (settingsDlg.open) lightUI.sync();
   if (finale.on) { /* 완주 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   endCatchShow();
   farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
