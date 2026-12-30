@@ -9,6 +9,7 @@ export const CHIEF_FILES = {
   hwachon: 'assets/models/chief_hwachon.glb',
   nam: 'assets/models/chief_nam.glb',
 };
+const BODY = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);      // 손을 흔들고 숙일 때까지 몸 전체가 들어가는 둘레(모형 크기 기준)
 const SIZE = 1.17;                    // farmer.js 의 SIZE 와 같다
 // 모형을 못 받았을 때 대신 설 캐릭터의 옷
 const STAND_IN = {
@@ -27,7 +28,7 @@ export function createChief(region) {
     if (gone) { disposeModel(g.scene); return; }
     const model = g.scene; model.scale.setScalar(SIZE);
     model.traverse((o) => {
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.castShadow = true; o.boundingSphere = BODY; }      // 화면 밖이거나 다른 장면이면 그리지 않는다
       if (o.name.startsWith('Face')) faces[o.name.slice(4)] = o;
     });
     mixer = new THREE.AnimationMixer(model);
