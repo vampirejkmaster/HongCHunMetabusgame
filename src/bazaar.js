@@ -18,7 +18,7 @@ const SHOUTS = ['골라골라! 싸다 싸!', '뻥이요~ 💥', '홍천 찰옥�
 const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#6bb34f', '#c8554a'];
 export const SELLER_STALLS = 10;                      // 좌판 대여 한 회차 최대 인원(STALL_MAX)과 같아야 해요. 5칸씩 두 줄
 const ROW_Z = 3.9, STEP = 4.3;
-const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8' };
+const CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8', spinach: '#3f8a3a', greenonion: '#a9cf7a' };
 const AWN = { w: 3.75, back: [2.74, -0.95], front: [2.27, 1.28] };      // 늘어진 천막의 뒤·앞 [높이, 깊이]
 const AWNING = ['#d9534f', '#3f7fbf', '#e0a83a', '#4f9a6a', '#9a6bd9'];
 

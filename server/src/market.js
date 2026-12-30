@@ -3,9 +3,10 @@
 export const MARKET = { startMs: Date.parse('2026-12-18T18:00:00+09:00'), everyDays: 5, openMin: 30 };
 export const PRICE_MIN = 1, PRICE_MAX = 99, QTY_MAX = 99, MAX_MY_LISTINGS = 5, MAX_LISTINGS = 300;
 export const MERCHANT_SEC = [60, 120], MERCHANT_LIMIT = 1.0;
-export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
+export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12, spinach: 11, greenonion: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
  sogari: 40, kkeokji: 18, pirami: 4, galgyeoni: 6, kkuri: 20, megi: 28, moraemuji: 10, ayu: 24, shiri: 8, trout: 16, ginseng: 60 };
+export const LATE_ITEMS = ['spinach', 'greenonion'];   // 나중에 생긴 물건. 이것을 모르는 옛 화면(mk-buy 에 v 가 없다)이 사면 값만 내고 물건을 못 받으므로 거절한다
 export const DEFAULT_BASE = 8;   // 표에 없는 새 작물의 시세 (새 작물을 넣을 때 BASE_PRICE 에도 한 줄 더할 것)
 export const basePrice = (id) => BASE_PRICE[id] ?? DEFAULT_BASE;
 // 🏢 부동산 게시판: 밭을 사고파는 목록. 장이 열려 있지 않아도 언제든 거래할 수 있다. src/estate-rules.js 와 같은 값
@@ -15,7 +16,7 @@ export const STALL_MAX = 10, STALL_PRICE = 450;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
 // 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. src/market-rules.js 와 같은 값
 export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
-export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic'];
+export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic', 'spinach', 'greenonion'];
 // 많이 팔면 값 내리기: 일반 시장의 떠돌이 상인은 한 사람의 같은 작물을 하루(한국 시간) 100개까지 제값, 200개까지 0.7배, 그 뒤 0.5배로 산다. src/market-rules.js 와 같은 값
 export const BULK_FULL = 100, BULK_MID = 200;
 export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이미 상인에게 판 개수
@@ -97,6 +98,7 @@ function run(kv, pid, name, req, now) {
     if (!l || !(n >= 1)) return no('이미 팔린 물건이에요');
     if (l.pid === pid) return no('내 물건은 살 수 없어요');
     if (venueOf(l) === 'fair' && !marketClock(now).open) return no('5일장이 닫혀 있어요');
+    if (LATE_ITEMS.includes(l.crop) && !(int(req.v) >= 2)) return no('새로 나온 작물이에요. 게임을 새로고침하면 살 수 있어요');
     const k = Math.min(n, l.qty);
     l.qty -= k;
     if (l.qty <= 0) kv.delete(`mk:${req.lid}`); else kv.put(`mk:${req.lid}`, l);

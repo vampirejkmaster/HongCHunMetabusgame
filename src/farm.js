@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import * as R from './farm-rules.js';
+import { newGrowth, pctOf } from './growth-rules.js';
 import { FIELD } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
 import { LAND_GRADES } from './estate-rules.js';
@@ -235,7 +236,22 @@ function garlicPlant(stage, i) {
   }
   return s;
 }
-const PLANTS = { corn: cornPlant, potato: potatoPlant, cabbage: cabbagePlant, cucumber: cucumberPlant, pumpkin: pumpkinPlant, carrot: carrotPlant, garlic: garlicPlant };
+// 시금치: 땅에 붙어 둥글게 퍼지는 짙은 잎
+function spinachPlant(stage, i) {
+  const s = new THREE.Group(), n = [0, 3, 6, 9][stage], size = [0, 0.16, 0.28, 0.38][stage];
+  if (!stage) { const sd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 5, 4), M.cabSeed); sd.position.y = 0.03; s.add(sd); }
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i; s.add(flat(size, size * 0.55, k % 2 ? M.leafDark : M.leaf, Math.cos(a) * size * 0.45, 0.08 + (k % 3) * 0.05, Math.sin(a) * size * 0.45, -a, 0.35)); }
+  return s;
+}
+// 대파: 곧게 선 둥근 잎과 하얀 밑동
+function greenonionPlant(stage, i) {
+  const s = new THREE.Group(), n = [0, 2, 3, 4][stage], h = [0, 0.3, 0.65, 1][stage];
+  if (!stage) { const sd = new THREE.Mesh(new THREE.SphereGeometry(0.04, 5, 4), M.cabSeed); sd.position.y = 0.03; s.add(sd); }
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + i, b = new THREE.Mesh(new THREE.ConeGeometry(0.045, h, 6), k % 2 ? M.garlicG : M.leafDark); b.position.set(Math.cos(a) * 0.07, h / 2 + 0.05, Math.sin(a) * 0.07); b.rotation.set(Math.sin(a) * 0.16, 0, -Math.cos(a) * 0.16); s.add(b); }
+  if (stage === 3) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.22, 7), M.garlicW); w.position.y = 0.1; s.add(w); }
+  return s;
+}
+const PLANTS = { corn: cornPlant, potato: potatoPlant, cabbage: cabbagePlant, cucumber: cucumberPlant, pumpkin: pumpkinPlant, carrot: carrotPlant, garlic: garlicPlant, spinach: spinachPlant, greenonion: greenonionPlant };
 
 export function buildCrop(stage, id = 'corn') {
   const g = new THREE.Group();
@@ -253,7 +269,7 @@ export function buildCrop(stage, id = 'corn') {
 export const cropView = () => createCropView(SPOTS, RIDGE_TOP, buildCrop);
 
 export function createFarm(scene, onChange, onWeeds) {
-  let state = R.newFarm();
+  let state = R.newFarm(), growth = newGrowth();      // growth: 농사 배움(growth-rules.js). 저장은 농장과 따로 한다
   const labelsEl = document.getElementById('labels');
   const now = () => Date.now() / 1000;   // 실제 시간 기준: 창을 닫아도 계속 진행된다
 
@@ -284,7 +300,7 @@ export function createFarm(scene, onChange, onWeeds) {
     wild: () => '🌿 돌·풀밭 · 밭갈기 필요',
     cleared: () => '💩 퇴비 필요',
     composting: (p, t) => `⏳ 퇴비 ${Math.ceil(R.remainOf(p, t))}초`,
-    composted: (p, t) => (R.mulchBroken(p, t) ? `${R.PESTS[p.pest].emoji} ${R.PESTS[p.pest].name}가 멀칭을 망쳤어요 · 고치기` : '⬛ 멀칭 필요 (퇴비 유지 중)'),
+    composted: (p, t) => (R.mulchBroken(p, t) ? `${R.PESTS[p.pest].emoji} ${R.PESTS[p.pest].name}가 멀칭을 망쳤어요 · 고치기` : '⬛ 멀칭 필요'),
     mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
     mulched: () => '🌱 심기 가능',
     planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
@@ -375,10 +391,14 @@ export function createFarm(scene, onChange, onWeeds) {
     weedy: (i) => R.weedy(state.plots[i], now()),
     sprinklerOn: (i) => R.sprinklerOn(state, i, now()),
     rotten: (i) => R.rotten(state, i, now()),
-    buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now()); if (k >= 0) onChange(); return k; },
-    harvest: act((i) => R.harvest(state, i, now(), luck)),
+    buySprinkler: (wallet) => { const k = R.buySprinkler(state, wallet, now(), pctOf(growth)); if (k >= 0) onChange(); return k; },
+    harvest: act((i) => R.harvest(state, i, now(), luck, growth)),
+    swapSeeds: act((season) => R.swapSeeds(state, season)),
+    get growth() { return growth; },
+    set growth(g) { growth = g; },
+    get pct() { return pctOf(growth); },
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
-    buyPlots: act((n, wallet, out) => R.buyPlots(state, n, wallet, out)),
+    buyPlots: act((n, wallet, out) => R.buyPlots(state, n, wallet, out, pctOf(growth))),
     canSellPlot: (i) => R.canSellPlot(state, i, now()),
     takePlot: act((i) => R.takePlot(state, i, now())),
     givePlot: act((land) => R.givePlot(state, land, now())),

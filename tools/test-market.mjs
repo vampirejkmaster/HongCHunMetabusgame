@@ -213,27 +213,34 @@ for (let lv = 0; lv < 4; lv++) for (let hv = 0; hv < 45; hv++) assert.equal(MK.l
   assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-cancel', rid: 'land0014', lid: l2 }, closed).res.ok, true);
 }
 {
+  // 나중에 생긴 작물: 옛 화면(v 없음)이 사면 거절해 값을 돌려받게 한다. 새 화면은 산다
+  const kv = fakeKv(), at = kst(3, 0); MK.handle(kv, 'A', '가', { t: 'mk-list', venue: 'general', rid: 'late0001', id: 'spinach', nm: '시금치', grade: 1, qty: 2, price: 11 }, at); const { lid } = MK.listings(kv)[0];
+  assert.match(MK.handle(kv, 'B', '나', { t: 'mk-buy', rid: 'late0002', lid, n: 1 }, at).res.msg, /새로고침/); assert.equal(MK.listings(kv)[0].qty, 2);
+  assert.equal(MK.handle(kv, 'B', '나', { t: 'mk-buy', rid: 'late0003', lid, n: 1, v: 2 }, at).res.got.id, 'spinach');
+  assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'late0004', price: 9999, lv: 0, hv: 0 }, at).res.ok, true); assert.equal(MK.handle(kv, 'A', '가', { t: 'mk-land-list', rid: 'late0005', price: 10000, lv: 0, hv: 0 }, at).res.ok, false);
+}
+{
   // 규칙: 밭 사기 · 내놓기 · 받기
   const f = FR.newFarm(), w = { points: 205 }, t0 = 1000;
-  f.owned = 1;   // 밭 1개에서 시작하는 경우(기존 사용자)로 규칙을 본다
-  assert.equal(FR.buyPlots(f, 3, w), false, '205P 로 3개(100+100+200P)는 못 산다');
-  assert.equal(FR.buyPlots(f, 2, w), true); assert.deepEqual([f.owned, w.points], [3, 5]);
-  assert.equal(FR.buyPlots(f, 8, { points: 99999 }), false, '최대 10개');
-  assert.deepEqual([3, 4, 9, 10].map(FR.plotPrice), [100, 200, 700, 800]); assert.equal(FR.plotsCost(2, 8), 3600, '3~10번째를 한 번에 사도 하나씩 산 값과 같다');
-  { const g = FR.newFarm(), w2 = { points: 1000 }; g.owned = 4; assert.equal(FR.buyPlots(g, 1, w2, 3), true); assert.equal(w2.points, 400, '내놓은 밭 3개를 함께 세어 8번째 값 600P'); assert.equal(FR.buyPlots(g, 3, { points: 99999 }, 3), false, '내놓은 밭까지 합쳐 10개를 못 넘는다'); assert.equal(FR.buyPlots(g, 2, { points: 99999 }, 3), true); }
+  f.owned = 1; const buy = (g, n, wallet, out) => FR.buyPlots(g, n, wallet, out, 100);   // 밭 1개에서 시작하는 경우(기존 사용자)로 규칙을 본다
+  assert.equal(buy(f, 3, w), false, '205P 로 3개(100+100+800P)는 못 산다');
+  assert.equal(buy(f, 2, w), true); assert.deepEqual([f.owned, w.points], [3, 5]);
+  assert.equal(buy(f, 8, { points: 99999 }), false, '최대 10개');
+  assert.deepEqual([3, 4, 9, 10].map(FR.plotPrice), [100, 800, 8000, 10000]); assert.equal(FR.plotsCost(2, 8), 32900, '3~10번째를 한 번에 사도 하나씩 산 값과 같다');
+  { const g = FR.newFarm(), w2 = { points: 7000 }; g.owned = 4; assert.equal(buy(g, 1, w2, 3), true); assert.equal(w2.points, 1000, '내놓은 밭 3개를 함께 세어 8번째 값 6,000P'); assert.equal(buy(g, 3, { points: 99999 }, 3), false, '내놓은 밭까지 합쳐 10개를 못 넘는다'); assert.equal(buy(g, 2, { points: 99999 }, 3), true); }
   f.plots[1].lv = 1; f.plots[1].hv = 3;
   FR.till(f, 2, t0); f.plots[2].compost = t0 - 100; f.plots[2].mulch = t0 - 100; f.plots[2].crop = { id: 'corn', t0, water: 0, off: false };
   assert.equal(FR.canSellPlot(f, 2, t0 + 5), false, '심어 둔 밭은 못 내놓는다');
   assert.deepEqual(FR.takePlot(f, 1, t0), { lv: 1, hv: 3 }); assert.equal(f.owned, 2); assert.equal(f.plots.length, 10);
   assert.equal(f.plots[1].crop.id, 'corn', '뒤 밭이 한 칸 당겨진다');
-  assert.equal(FR.givePlot(f, { lv: 2, hv: 9 }), true); assert.deepEqual([f.owned, f.plots[2].lv, f.plots[2].hv], [3, 2, 9]);
+  assert.equal(FR.givePlot(f, { lv: 2, hv: 6 }), true); assert.deepEqual([f.owned, f.plots[2].lv, f.plots[2].hv], [3, 2, 6]);
   const one = FR.newFarm(); one.owned = 1; assert.equal(FR.canSellPlot(one, 0, t0), false, '마지막 하나는 못 내놓는다');
   const full = FR.newFarm(); full.owned = 10; assert.equal(FR.givePlot(full, {}), false);
 }
 {
   // 클라이언트: 내놓는 순간 밭이 빠지고, 거절되면 돌려받는다 / 살 때 포인트가 먼저 빠지고 못 사면 환불
   const f = FR.newFarm(); f.owned = 3;
-  const api = { get owned() { return f.owned; }, takePlot: (i) => FR.takePlot(f, i, 0), givePlot: (l) => FR.givePlot(f, l), warehouse: () => [], takeItem() {}, giveItem() {} };
+  let pct = 19; const api = { get pct() { return pct; }, get owned() { return f.owned; }, takePlot: (i) => FR.takePlot(f, i, 0), givePlot: (l) => FR.givePlot(f, l), warehouse: () => [], takeItem() {}, giveItem() {} };
   const wallet = { points: 40 }, sent = [], notes = []; let room = 'market';
   const m = createMarket({ farm: api, wallet, send: (x) => { sent.push(x); return true; }, getRoom: () => room, notify: (x) => notes.push(x), onChange() {} });
   assert.equal(m.landList(1, 10).ok, true); assert.equal(f.owned, 2, '내놓는 순간 밭이 빠진다');
@@ -242,6 +249,7 @@ for (let lv = 0; lv < 4; lv++) for (let hv = 0; hv < 45; hv++) assert.equal(MK.l
   m.onMessage({ t: 'mk-res', rid: op.rid, ok: false, msg: '내놓을 수 없는 밭이에요' });
   assert.equal(f.owned, 3, '거절되면 돌려받는다');
   m.onMessage({ t: 'mk-list', open: false, ms: 1, items: [], lands: [{ lid: 'x1', seller: '가', mine: false, price: 30, lv: 2, hv: 5 }], mail: [] });
+  assert.match(m.landBuy('x1').msg, /농사 20% 필요 \(지금 19%\)/, '4번째 밭은 농사 20%부터'); assert.equal(wallet.points, 40); pct = 20;
   assert.equal(m.landBuy('x1').ok, true); assert.equal(wallet.points, 10, '사는 순간 포인트가 빠진다');
   m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: false, msg: '이미 팔린 밭이에요' });
   assert.equal(wallet.points, 40, '못 사면 환불');
@@ -249,6 +257,8 @@ for (let lv = 0; lv < 4; lv++) for (let hv = 0; hv < 45; hv++) assert.equal(MK.l
   m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true, land: { lv: 2, hv: 5 }, cost: 30 });
   assert.deepEqual([f.owned, f.plots[3].lv, f.plots[3].hv, wallet.points], [4, 2, 5, 10], '산 밭은 등급 그대로 받는다');
   assert.equal(m.landBuy('x1').ok, false, '이미 목록에서 사라진 밭');
+  pct = 0; m.onMessage({ t: 'mk-list', open: false, ms: 1, items: [], lands: [{ lid: 'mine1', mine: true, price: 30, lv: 0, hv: 0 }], mail: [] }); assert.equal(m.landCancel('mine1').ok, true, '내놓은 밭을 거두는 데는 조건이 없다');
+  m.onMessage({ t: 'mk-res', rid: m.pending.at(-1).rid, ok: true, land: { lv: 0, hv: 0 } }); assert.equal(f.owned, 5);
   room = 'hongcheon'; assert.equal(m.landList(1, 10).ok, false, '서버에 연결 안 되면 못 내놓는다');
 }
 console.log('market OK');

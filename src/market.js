@@ -4,7 +4,8 @@
 import { ITEMS } from './items.js';
 import { marketClock, PRICE_MIN, PRICE_MAX, QTY_MAX, MAX_MY_LISTINGS, STALL_PRICE, STALL_MAX, COMPLAINT_LEN, MAX_COMPLAINTS } from './market-rules.js';
 import { LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
-import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
+import { PLOT_COUNT, LAND_UNIT, landHv, plotNeed } from './farm-rules.js';
+import { lackOf } from './growth-rules.js';
 
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
@@ -26,7 +27,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
     : op.t === 'mk-land-list' ? { t: op.t, rid: op.rid, price: op.price, lv: op.lv, hv: op.hv, u: LAND_UNIT }
     : op.t === 'mk-stall-rent' ? { t: op.t, rid: op.rid, slot: op.slot }
     : op.t === 'mk-complaint' ? { t: op.t, rid: op.rid, text: op.text }
-    : op.t === 'mk-buy' ? { t: op.t, rid: op.rid, lid: op.lid, n: op.n } : { t: op.t, rid: op.rid, lid: op.lid });
+    : op.t === 'mk-buy' ? { t: op.t, rid: op.rid, lid: op.lid, n: op.n, v: 2 } : { t: op.t, rid: op.rid, lid: op.lid });
 
   const connected = () => getRoom() === 'market';
   // 5일장 마당이 열렸는지 (장날 저녁 30분). 거래 자체는 5일장이 아닐 때도 일반 시장에서 늘 돼요
@@ -98,6 +99,10 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
   }
 
   // ---- 🏢 부동산 게시판: 밭 내놓기·사기·거두기 (장이 닫혀 있어도 돼요) ----
+  // 내놓았거나 사는 중인 밭: 가진 밭에 더해 몇 번째 밭인지 센다
+  const landsOut = () => lands.filter((l) => l.mine).length + pending.filter((o) => o.t === 'mk-land-list' || o.t === 'mk-land-buy').length;
+  // 다음 밭을 사는 데 농사 %가 모자라면 그 말. 서버는 농사 %를 모르므로 이 기기에서만 본다. 내놓은 밭을 거둘 때는 보지 않는다
+  const landLack = () => lackOf(farm.pct, plotNeed(farm.owned + landsOut() + 1));
   const landRoom = () => farm.owned + pending.filter((o) => o.t === 'mk-land-buy' || o.t === 'mk-land-cancel').length < PLOT_COUNT;
   function landList(i, price) {
     if (!connected()) return { ok: false, msg: '부동산 게시판은 서버에 연결돼야 열려요' };
@@ -113,6 +118,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
     if (!connected()) return { ok: false, msg: '부동산 게시판에 연결되지 않았어요' };
     if (!l) return { ok: false, msg: '이미 팔린 밭이에요' };
     if (!landRoom()) return { ok: false, msg: `밭은 최대 ${PLOT_COUNT}개까지 가질 수 있어요` };
+    if (landLack()) return { ok: false, msg: `🌱 ${landLack()}` };
     if (l.price > wallet.points) return { ok: false, msg: `포인트가 부족해요 (${l.price}P 필요)` };
     wallet.points -= l.price;
     addPending({ rid: rid(), t: 'mk-land-buy', lid, cost: l.price });
@@ -195,5 +201,5 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       .map((o) => (o.t === 'mk-land-list' && o.u !== LAND_UNIT ? { ...o, hv: landHv(o.lv, o.hv), u: LAND_UNIT } : o));   // 옛 점수로 저장된 밭
     seen = (Array.isArray(s?.seen) ? s.seen : []).filter((x) => typeof x === 'string').slice(-60);
   }
-  return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, soldToday: (id) => (Number.isInteger(sold[id]) ? sold[id] : 0), snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get pending() { return pending; } };
+  return { list, buy, cancel, landList, landBuy, landCancel, onMessage, sync, refresh, sellable, clock, fairClock, rentStall, complain, setVenue: (v) => { venue = v === 'general' ? 'general' : 'fair'; }, itemsOf: (v) => items.filter((l) => (l.venue === 'general' ? 'general' : 'fair') === v), get venue() { return venue; }, get rent() { return rent; }, get myRent() { return myRent(); }, get complaints() { return complaints; }, soldToday: (id) => (Number.isInteger(sold[id]) ? sold[id] : 0), snapshot, restore, connected, get items() { return items; }, get lands() { return lands; }, get landsOut() { return landsOut(); }, get landLack() { return landLack(); }, get pending() { return pending; } };
 }

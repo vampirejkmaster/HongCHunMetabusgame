@@ -1,16 +1,19 @@
 // 농사 5단계 규칙, 시간·가격 상수, 보관함. THREE 를 쓰지 않는다 (시험: node tools/test-farm-rules.mjs).
 import { ITEMS } from './items.js';
 import { GAME_DAY_MS } from './game-time.js';
+import { pctOf, learn } from './growth-rules.js';
 
 // ---- 시간(초). 수확까지 걸리는 시간(GROW)은 아직 미정이라 임시 값 ----
 export const TILL_SEC = 4, TILL_SEC_HAND = 10;   // 밭갈기: 도구 / 맨손
 const DAY = GAME_DAY_MS / 1000;    // 게임 하루(실제 48분)를 초로
 export const WEED_DAYS = 3;        // 밭을 갈거나 수확하거나 손댄 뒤 이만큼(게임 일) 심지 않으면 초기 상태(돌·풀밭, 퇴비·멀칭도 사라짐)로 돌아간다
 export const WEED_SEC = WEED_DAYS * DAY;   // 게임 3일 = 실제 2시간 24분
-export const COMPOST_KEEP_SEC = 5 * DAY;   // 퇴비는 한 번 뿌리면 게임 시간 5일 동안 다시 안 뿌려도 된다 (퇴비 단계를 건너뛴다)
+export const COMPOST_KEEP_SEC = 5 * DAY;   // 뿌린 퇴비는 심기 전까지 게임 시간 5일 동안 남는다. 수확하면 퇴비·멀칭이 없어져 다시 한다
 export const SPRK_SEC = 10 * DAY;  // 스프링쿨러는 설치하고 게임 시간 10일 뒤에 사라진다
 export const SPRK_PRICE = 500;     // 스프링쿨러 한 개 값(P)
 export const SPRK_MAX = 5;         // 밭 2개당 1개(밭 10개면 5개)까지
+export const SPRK_NEED = 40;       // 스프링쿨러를 살 수 있는 농사 %
+export const sprinklerRoom = (owned) => Math.floor(owned / 2);   // 가진 밭으로 놓을 수 있는 스프링쿨러 수
 export const SPRK_WATER = 5;       // 스프링쿨러가 대 주는 물의 양(5번 = 품질 '상', 땅 등급에 따라 최상)
 export const WEED_CHANCE = 0.10;                           // 심을 때 잡초가 날 확률
 export const WEED_TIME = 2;                                // 잡초뽑기 제한 시간(초)
@@ -20,36 +23,38 @@ export const WEED_OK_DOWN = 0.5;                           // 적당히 뽑았�
 export const WEED_GROW_LO = 0.25, WEED_GROW_HI = 0.75;   // 작물이 자라는 시간의 이만큼 지났을 때 잡초가 난다
 export const COMPOST_SEC = 9;      // 흰색 → 초록 → 흑갈색 (임시)
 export const MULCH_SEC = 10;
-// 멀칭은 한 번 하면 밭이 초기화되기 전까지 유지된다. 다만 멀칭을 끝낸 직후(그리고 수확한 직후)부터 이 확률로 동물이 망가뜨려 둬서 "멀칭 고치기"(멀칭 비닐 1장)가 필요하다
+// 멀칭은 작물 하나를 거둘 때까지 유지된다. 다만 멀칭을 끝낸 직후부터 이 확률로 동물이 망가뜨려 둬서 "멀칭 고치기"(멀칭 비닐 1장)가 필요하다
 export const MULCH_HIT_CHANCE = 0.10;
 export const PESTS = { mole: { name: '두더지', emoji: '🕳️', does: '밭을 파헤쳤어요' }, rat: { name: '쥐', emoji: '🐀', does: '비닐을 갉아먹었어요' }, cat: { name: '고양이', emoji: '🐈', does: '비닐을 건드려 놨어요' } };
 export const SPROUT_SEC = 10;      // 심은 뒤 자라기 시작할 때까지. 이 동안 물을 줄 수 있다
 export const WATER_MAX = 10;       // 물은 10번까지 줄 수 있다. 10번을 다 주면 작물이 썩는다 (아래 gradeOf)
-export const SEASON_YIELD = 1.5;   // 제철에 심었을 때 수확량 배수 (계절은 자라는 시간에 영향을 주지 않는다)
 
 // 작물 카드. 새 작물은 여기에 한 줄 + items.js 카드 + farm.js 모양(buildCrop) + crop-model.js 3D 모형을 더한다. 모든 값은 임시.
-// growSec: 자라는 시간(초), yield: 제철이 아닐 때 수확량, seasons: 제철(심을 때의 계절), seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
+// growSec: 자라는 시간(초), yield: 수확량, seasons: 씨앗을 팔고 심을 수 있는 계절, seedPrice: 종묘사 씨앗값, basePrice: 장터 기본 시세(P)
 // 자라는 시간·수확량·씨앗값은 모든 작물이 같다. 시세는 market-rules.js · server/src/market.js 와 같아야 한다
-const SAME = { yield: 10, growSec: 300, seedPrice: 20 };
+const GROW_SEC = 600;
+const SAME = { yield: 12, growSec: GROW_SEC, seedPrice: 30 };
 export const CROPS = {
   corn: { name: '옥수수', boxName: '홍천옥수수', emoji: '🌽', basePrice: 10, seasons: ['summer'], ...SAME },
-  potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', basePrice: 10, seasons: ['summer', 'autumn'], ...SAME },   // 초가을 수확
-  cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', basePrice: 12, seasons: ['autumn'], ...SAME },
-  // 계절 작물 추가: 봄 오이, 여름 호박, 가을 당근, 겨울 마늘 (값은 모두 임시)
+  potato: { name: '감자', boxName: '홍천감자', emoji: '🥔', basePrice: 10, seasons: ['spring', 'summer', 'autumn'], ...SAME },
+  cabbage: { name: '배추', boxName: '홍천배추', emoji: '🥬', basePrice: 12, seasons: ['spring', 'autumn'], ...SAME },
   cucumber: { name: '오이', boxName: '홍천오이', emoji: '🥒', basePrice: 11, seasons: ['spring'], ...SAME },
   pumpkin: { name: '호박', boxName: '홍천호박', emoji: '🎃', basePrice: 12, seasons: ['summer'], ...SAME },
   carrot: { name: '당근', boxName: '홍천당근', emoji: '🥕', basePrice: 10, seasons: ['autumn'], ...SAME },
   garlic: { name: '마늘', boxName: '홍천마늘', emoji: '🧄', basePrice: 12, seasons: ['winter'], ...SAME },   // 멀칭 비닐을 뚫고 올라오는 겨울 작물
+  // 새 작물은 늘 맨 뒤에 더한다: 이웃에게 밭 모습을 보낼 때 이 순서의 번호를 쓴다
+  spinach: { name: '시금치', boxName: '홍천시금치', emoji: '🍃', basePrice: 11, seasons: ['winter'], ...SAME },
+  greenonion: { name: '대파', boxName: '홍천대파', emoji: '🧅', basePrice: 12, seasons: ['winter'], ...SAME },
 };
 
 export const isInSeason = (id, season) => CROPS[id].seasons.includes(season);
-// 지금 계절에 제철인 작물 아이디들 (농협 직원 추천·종묘사 정렬에 쓴다)
+// 이 계절에 씨앗을 사고 심을 수 있는 작물 아이디들. 맨 앞이 처음 주는 씨앗이 된다
 export const cropsInSeason = (season) => Object.keys(CROPS).filter((id) => isInSeason(id, season));
 // ---- 땅 등급 4단계: 일반 땅(0) → 조금 기름진 땅(1) → 매우 기름진 땅(2) → 황금빛 땅(3). 퇴비를 주고 거둘 때마다 작물 품질에 따라 점수가 쌓이고, 점수가 차면 한 단계 오른다. 실제 시간 7일 동안 수확이 없으면 한 단계 내려가요 (일반 땅 밑으론 안 내려가요) ----
 export const LAND_MAX = 3;
 export const LAND_POINTS = [1, 2, 3, 4];          // 수확 한 번의 점수: 품질 하 1 · 중 2 · 상 3 · 최상 4 (퇴비를 줘야 심을 수 있으니 수확은 모두 퇴비 수확이다. 썩어서 버린 수확은 점수 없음)
-// 다음 단계로 오르는 조건: 일반→조금 품질 점수 15점 · 조금→매우 '상' 이상 15번 · 매우→황금빛 '최상' 15번. 조건에 못 미친 수확은 0 (쌓인 것은 줄지 않는다)
-export const LAND_NEED = [15, 15, 15];
+// 다음 단계로 오르는 조건: 일반→조금 품질 점수 8점 · 조금→매우 '상' 이상 8번 · 매우→황금빛 '최상' 8번. 농사 %로 낮아지기 전의 품질로 센다. 조건에 못 미친 수확은 0 (쌓인 것은 줄지 않는다)
+export const LAND_NEED = [8, 8, 8];
 export const landGain = (lv, grade) => (lv === 0 ? LAND_POINTS[grade] ?? 0 : grade >= lv + 1 ? 1 : 0);
 export const LAND_UNIT = 2;                       // hv 를 세는 방법의 번호. 1(또는 없음) = 옛 점수제(15/30/45점). server/src/market.js 와 같은 값
 export const landHv = (lv, hv) => Math.floor(hv * ([1, 1 / 2, 1 / 3][lv] ?? 0) + 1e-9);   // 옛 점수를 채운 비율 그대로 새 횟수로. server/src/market.js 와 같은 식
@@ -57,7 +62,7 @@ export const landGoal = (p) => (p.lv >= LAND_MAX ? '' : `${p.lv === 1 ? '상 이
 export const LAND_DECAY_SEC = 7 * 86400;          // 이 시간 동안 수확이 없으면 한 단계 하락
 export const LAND_BEST = [0.1, 0.2, 0.35, 0.5];  // 땅 등급별로 물 5~6번일 때 최상이 나올 확률 (땅 등급은 자라는 시간을 바꾸지 않는다)
 export const growSecOf = (id) => CROPS[id].growSec;
-export const yieldOf = (id, off) => (off ? CROPS[id].yield : Math.floor(CROPS[id].yield * SEASON_YIELD));
+export const yieldOf = (id) => CROPS[id].yield;
 
 // ---- 품질 4등급. 상인이 쳐주는 값의 배율은 market-rules.js 의 GRADE_RATE ----
 export const GRADES = ['하', '중', '상', '최상'];
@@ -72,11 +77,13 @@ export function gradeOf(water, random = Math.random, best = LAND_BEST[0]) {
   if (water <= 6) return random() < best ? 3 : 2;
   return random() < OVERWATER_BAD_CHANCE ? 0 : 1;
 }
+// 농사 %: 상·최상은 이 %만큼 배워야 언제나 나온다. 그 전에는 (농사 % ÷ 80) 확률로만 나오고 아니면 중. 100%면 최상 확률이 10%p 오른다
+export const SKILL_FULL = 80, MASTER_BEST = 0.1;
 
 // ---- 종묘사 (값은 임시) ----
 export const SHOP = [
-  { id: 'compost', name: '퇴비', emoji: '💩', price: 5, cat: 'fert' },
-  { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 5, cat: 'fert' },
+  { id: 'compost', name: '퇴비', emoji: '💩', price: 10, cat: 'fert' },
+  { id: 'mulch', name: '멀칭 비닐', emoji: '⬛', price: 10, cat: 'fert' },
   ...Object.entries(CROPS).map(([id, c]) => ({ id: `seed:${id}`, crop: id, name: `${c.name}씨앗`, emoji: c.emoji, price: c.seedPrice, cat: 'seed' })),
   { id: 'shovel', name: '삽', emoji: '🛠️', price: 5, tool: true, breakRate: 0.3, cat: 'tool' },
   { id: 'fork', name: '쇠스랑', emoji: '🔱', price: 10, tool: true, breakRate: 0.2, cat: 'tool' },
@@ -89,8 +96,10 @@ export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', nam
 export const PLOT_COUNT = 10;      // 가질 수 있는 밭의 최대 수. 밭마다 시간(t0)을 따로 잰다
 export const START_PLOTS = 2;      // 새로 시작하는 사용자가 처음 가진 밭 수 (나머지는 부동산에서 산다)
 export const MIN_PLOTS = 1;        // 저장된 농장의 최소 밭 수. 밭 1개로 시작했던 기존 사용자는 그대로 1개를 유지한다
-// n번째 밭의 값(P): 3번째 100P 부터 하나마다 100P 씩 올라 10번째 800P (밭이 1개뿐인 옛 사용자의 2번째 밭도 100P)
-export const plotPrice = (nth) => Math.max(1, nth - START_PLOTS) * 100;
+// n번째 밭의 값(P)과 있어야 하는 농사 %. 앞의 두 칸은 처음 받은 밭 (밭이 1개뿐인 옛 사용자의 2번째 밭은 조건 없이 100P)
+const PLOT_PRICE = [100, 100, 100, 800, 1500, 2500, 4000, 6000, 8000, 10000], PLOT_NEED = [0, 0, 3, 20, 30, 40, 50, 60, 70, 80];
+export const plotPrice = (nth) => PLOT_PRICE[nth - 1];
+export const plotNeed = (nth) => PLOT_NEED[nth - 1] ?? 0;
 export const plotsCost = (owned, n) => Array.from({ length: n }, (_, k) => plotPrice(owned + k + 1)).reduce((a, b) => a + b, 0);
 // seed: 돌·풀이 놓이는 자리를 정하는 수. t0: 이번 농사를 시작한 때
 // lv: 땅 등급(0 일반 땅), hv: 이 등급에서 쌓은 점수·횟수 (밭을 사고팔 때 함께 따라간다)
@@ -119,7 +128,7 @@ export function newFarm() {
 const growOf = (c) => growSecOf(c.id);
 // 뿌려 둔 퇴비가 아직 유효한지: 멀칭·작물이 올라간 뒤엔 그대로, 그 전엔 5일 안에서만
 const compostOk = (p, now) => p.compost !== null && (!!p.crop || now - p.compost < COMPOST_KEEP_SEC);
-// 동물이 망가뜨린 멀칭인지. 멀칭을 끝낸 직후(pestAt = 멀칭 시작 + MULCH_SEC)부터, 수확 때 굴린 것은 수확한 직후부터 망가져 있다
+// 동물이 망가뜨린 멀칭인지. 멀칭을 끝낸 직후(pestAt = 멀칭 시작 + MULCH_SEC)부터 망가져 있다
 export const mulchBroken = (p, now) => !!p.pest && now >= p.pestAt;
 const rollPest = (p, at, random) => { delete p.pest; delete p.pestAt; if (random() < MULCH_HIT_CHANCE) { p.pest = Object.keys(PESTS)[Math.floor(random() * 3) % 3]; p.pestAt = at; } };
 export function phaseOf(p, now) {
@@ -197,12 +206,12 @@ export function layMulch(f, i, now, random = Math.random) {
   rollPest(p, now + MULCH_SEC, random);          // 멀칭이 끝나는 순간부터 10% 확률로 망가져 있다
   return true;
 }
-// season: 지금 계절(spring summer autumn winter). 제철이 아니면 off
+// season: 지금 계절(spring summer autumn winter). 그 계절 작물만 심을 수 있다
 export function plant(f, i, id, now, season = 'summer', random = Math.random) {
   const p = f.plots[i];
-  if (!CROPS[id] || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
-  f.seeds[id]--; p.crop = { id, t0: now, water: 0, off: !isInSeason(id, season) };
-  // 25% 확률로만 잡초가 나고, 나면 자라는 시간의 25~75% 사이 무작위 시점에 난다
+  if (!CROPS[id] || !isInSeason(id, season) || phaseOf(p, now) !== 'mulched' || !(f.seeds[id] > 0)) return false;
+  f.seeds[id]--; p.crop = { id, t0: now, water: 0 };
+  // WEED_CHANCE 확률로만 잡초가 나고, 나면 자라는 시간의 25~75% 사이 무작위 시점에 난다
   if (random() < WEED_CHANCE) p.crop.wk = now + SPROUT_SEC + growOf(p.crop) * (WEED_GROW_LO + (WEED_GROW_HI - WEED_GROW_LO) * random());
   return true;
 }
@@ -217,16 +226,18 @@ export function pullWeeds(f, i, now, taps = WEED_PERFECT, random = Math.random) 
   const r = weedResult(taps);
   if (r === 'fail') return r;
   p.crop.pulled = true;
+  if (r === 'perfect') p.crop.clean = true;       // 깨끗이 뽑은 것도 수확할 때 배움이 된다
   if (r === 'ok' && random() < WEED_OK_DOWN) p.crop.wdn = true;
   return r;
 }
 // ---- 스프링쿨러: 밭 2개(i=2k, 2k+1) 사이에 하나. 켜져 있는 동안 자동으로 물을 준다 ----
 export const sprinklerOn = (f, i, now) => { const t = f.sprk[Math.floor(i / 2)]; return t !== null && t !== undefined && now - t < SPRK_SEC; };
 export const sprinklerCount = (f) => f.sprk.filter((t) => t !== null).length;
-// 사면 비어 있는 첫 자리(밭 두 칸 사이)에 바로 설치된다. 밭을 몇 개 가졌든 살 수 있다. 설치한 자리 번호를 돌려준다
-export function buySprinkler(f, wallet, now) {
-  const k = f.sprk.findIndex((t) => t === null);
-  if (k < 0 || wallet.points < SPRK_PRICE) return -1;
+// 사면 가진 밭 두 칸 사이의 비어 있는 첫 자리에 바로 설치된다. 농사 40%부터, 가진 밭 2칸당 1개. 설치한 자리 번호를 돌려준다
+export const sprinklerSpot = (f) => f.sprk.findIndex((t, k) => t === null && k < sprinklerRoom(f.owned));
+export function buySprinkler(f, wallet, now, pct = 0) {
+  const k = sprinklerSpot(f);
+  if (k < 0 || pct < SPRK_NEED || wallet.points < SPRK_PRICE) return -1;
   wallet.points -= SPRK_PRICE; f.sprk[k] = now;
   return k;
 }
@@ -249,23 +260,27 @@ export function hurry(f, i, now, sec) {
 const waterOf = (f, i, now) => (sprinklerOn(f, i, now) ? SPRK_WATER : f.plots[i].crop?.water ?? 0);
 // 지금 거두면 썩은 것인지 (수확 단추와 이름표도 이것을 쓴다)
 export const rotten = (f, i, now) => waterOf(f, i, now) >= ROT_WATER;
-// 수확하면 박스 하나. 시간 안에 거뒀으므로 돌·풀 없이 퇴비부터 다시 한다
+// 수확하면 박스 하나. 퇴비와 멀칭이 없어지고, 돌·풀 없이 퇴비부터 다시 한다. 배움(grow)도 이때 한꺼번에 얻는다
+// 배움: 퇴비 1 + 멀칭 1 + 수확 1(썩으면 0) + 직접 물 5~6번이면 1 + 잡초를 깨끗이 뽑았으면 1
 // 물을 10번 다 줬으면 썩어서 보관함에 넣지 못하고 { rotten: true, crop } 를 돌려준다
-export function harvest(f, i, now, random = Math.random) {
+export function harvest(f, i, now, random = Math.random, grow = null) {
   const p = f.plots[i];
   if (phaseOf(p, now) !== 'ripe') return null;
-  const { id, off } = p.crop;
-  let grade = gradeOf(waterOf(f, i, now), random, LAND_BEST[p.lv]);
-  const weedDown = grade > 0 && (weedy(p, now) || p.crop.wdn === true);          // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
+  const { id, water: hand, clean } = p.crop, auto = sprinklerOn(f, i, now), amount = waterOf(f, i, now), pct = grow ? pctOf(grow) : 100;
+  const roll = random(), base = gradeOf(amount, () => roll, LAND_BEST[p.lv]);          // 땅 등급을 셀 품질: 농사 %와 상관없다
+  let grade = gradeOf(amount, () => roll, LAND_BEST[p.lv] + (grow && pct >= 100 ? MASTER_BEST : 0));
+  if (grade >= 2 && random() >= Math.min(1, pct / SKILL_FULL)) grade = 1;
+  const weeds = weedy(p, now) || p.crop.wdn === true, weedDown = grade > 0 && weeds;   // 잡초를 안 뽑았으면 한 단계 내려간다 (최상이어도)
   if (weedDown) grade--;
-  const box = { crop: id, grade, qty: yieldOf(id, off), ...(weedDown ? { weedDown: true } : {}) };
+  const box = { crop: id, grade, qty: yieldOf(id), ...(weedDown ? { weedDown: true } : {}) };
   if (grade >= 0) f.storage.boxes.push(box);
-  p.crop = null; p.t0 = now;                          // 멀칭은 그대로 남는다(퇴비는 5일 동안 건너뛴다). 3일 안에 다시 심지 않으면 밭이 초기화된다
-  p.lh = now;                                         // 수확하면 7일을 다시 센다
-  rollPest(p, now, random); const pest = p.pest ?? null;   // 남아 있는 멀칭도 수확한 직후부터 10% 확률로 두더지·쥐·고양이가 망가뜨린다
-  if (grade < 0) return { rotten: true, crop: id, ...(pest ? { pest } : {}) };
-  if (p.lv < LAND_MAX) { p.hv += landGain(p.lv, grade); if (p.hv >= LAND_NEED[p.lv]) { p.lv++; p.hv = 0; box.landUp = p.lv; } }
-  return pest ? { ...box, pest } : box;
+  p.crop = p.compost = p.mulch = null; delete p.pest; delete p.pestAt;
+  p.t0 = p.lh = now;                                  // 3일 안에 다시 심지 않으면 밭이 초기화된다. 땅 등급이 내려가는 7일도 다시 센다
+  const xp = grow && learn(grow, 2 + (grade >= 0) + (!auto && (hand === 5 || hand === 6)) + (clean === true), now * 1000);
+  if (grade < 0) return { rotten: true, crop: id, ...(xp ? { xp } : {}) };
+  const landGrade = Math.max(0, base - (base > 0 && weeds)), out = xp ? { ...box, xp } : { ...box };      // 창고에는 xp·landUp 을 남기지 않는다
+  if (p.lv < LAND_MAX) { p.hv += landGain(p.lv, landGrade); if (p.hv >= LAND_NEED[p.lv]) { p.lv++; p.hv = 0; out.landUp = p.lv; } }
+  return out;
 }
 
 // 7일 동안 수확이 없던 땅은 한 단계씩 내려간다. 내려간 밭 수
@@ -281,8 +296,9 @@ export function decay(f, now) {
 // ---- 부동산: 밭 사기·내놓기 ----
 // 새 밭 n 개를 산다 (값은 wallet.points 에서). 성공하면 true
 // out: 게시판에 내놓은 내 밭 수. 잠깐 내놓아 싸게 사거나 10개를 넘기지 못하게 값과 한도에 함께 센다
-export function buyPlots(f, n, wallet, out = 0) {
-  if (!Number.isInteger(n) || n < 1 || f.owned + out + n > PLOT_COUNT) return false;
+// pct: 내 농사 %. 여러 칸을 한 번에 사면 마지막 칸의 조건까지 본다
+export function buyPlots(f, n, wallet, out = 0, pct = 0) {
+  if (!Number.isInteger(n) || n < 1 || f.owned + out + n > PLOT_COUNT || pct < plotNeed(f.owned + out + n)) return false;
   const cost = plotsCost(f.owned + out, n);
   if (wallet.points < cost) return false;
   wallet.points -= cost;
@@ -309,6 +325,14 @@ export function givePlot(f, land, now = Date.now() / 1000) {
   const lv = Math.max(0, Math.min(LAND_MAX, land?.lv | 0));
   f.plots[f.owned] = newPlot(lv, Math.max(0, Math.min(Math.max(0, (LAND_NEED[lv] ?? 1) - 1), land?.hv | 0)), lv > 0 ? now : null);   // 받은 날부터 7일을 센다
   f.owned++;
+  return true;
+}
+
+// 첫 퀘스트를 하는 동안: 가진 씨앗이 모두 다른 계절 것이면 지금 계절 씨앗으로 바꿔 준다 (계절이 바뀌는 때에 시작해도 막히지 않게). 바꿨으면 true
+export function swapSeeds(f, season) {
+  const ids = Object.keys(CROPS), n = ids.reduce((sum, id) => sum + f.seeds[id], 0), now = cropsInSeason(season);
+  if (!n || now.some((id) => f.seeds[id] > 0)) return false;
+  for (const id of ids) f.seeds[id] = id === now[0] ? n : 0;
   return true;
 }
 
@@ -373,7 +397,7 @@ export function giveItem(f, id, grade, n) {
 }
 
 // ---- 저장 ----
-export const snapshot = (f) => ({ v: 4, landUnit: LAND_UNIT, ...JSON.parse(JSON.stringify(f)) });
+export const snapshot = (f) => ({ v: 4, landUnit: LAND_UNIT, growSec: GROW_SEC, ...JSON.parse(JSON.stringify(f)) });
 export function restore(snap, now) {
   const f = newFarm();
   if (!snap || typeof snap !== 'object') return f;
@@ -408,12 +432,13 @@ export function restore(snap, now) {
   }
   f.owned = Math.max(MIN_PLOTS, int(snap.owned ?? MIN_PLOTS, PLOT_COUNT));   // 저장이 있으면 그 수 그대로(기존 사용자는 1개 유지)
   f.sprk = f.sprk.map((_, k) => time(snap.sprk?.[k]));
+  const slower = snap.growSec === GROW_SEC ? 0 : GROW_SEC - 300;      // 5분이던 때 심은 작물은 남은 시간이 그대로이게 심은 때를 앞당긴다
   f.plots = f.plots.map((blank, i) => {
     const s = snap.plots?.[i];
     if (!s) return blank;
     const c = s.crop;
     const crop = c && CROPS[c.id] && Number.isFinite(c.t0)
-      ? { id: c.id, t0: Math.min(c.t0, now), water: int(c.water, WATER_MAX), off: c.off === true, ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}), ...(c.wdn ? { wdn: true } : {}) } : null;
+      ? { id: c.id, t0: Math.min(c.t0, now) - slower, water: int(c.water, WATER_MAX), ...(Number.isFinite(c.wk) ? { wk: c.wk } : {}), ...(c.pulled ? { pulled: true } : {}), ...(c.wdn ? { wdn: true } : {}), ...(c.clean ? { clean: true } : {}) } : null;
     const lv = int(s.lv, LAND_MAX), hv0 = int(snap.v === 3 ? s.hv * 1.5 : s.hv);
     const hv = Math.min(snap.landUnit === LAND_UNIT ? hv0 : landHv(lv, hv0), Math.max(0, (LAND_NEED[lv] ?? 1) - 1));
     return { tilled: s.tilled === true, seed: int(s.seed), t0: time(s.t0), compost: time(s.compost), mulch: time(s.mulch), crop, lv, hv, lh: s.lv > 0 ? time(s.lh) ?? now : time(s.lh), ...(PESTS[s.pest] && Number.isFinite(s.pestAt) ? { pest: s.pest, pestAt: s.pestAt } : {}) };
