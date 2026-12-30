@@ -9,12 +9,16 @@ const DAY = 86400000, noon = Date.parse('2026-12-30T12:00:00+09:00');
 { // 하루 상한은 한국 날짜로 바뀌고, 100%에서 멈춘다. 명칭은 10%마다 한 번
   const g = G.newGrowth(); assert.equal(G.titleOf(g), ''); let full = 0;
   for (let k = 0; k < 40; k++) if (G.learn(g, 5, noon).full) full++;
-  assert.deepEqual([g.xp, G.leftToday(g, noon), full, G.pctOf(g)], [150, 0, 1, 8]);
+  assert.deepEqual([g.xp, G.leftToday(g, noon), full, G.pctOf(g)], [150, 0, 1, 21]);
   assert.equal(G.leftToday(g, Date.parse('2026-12-30T23:59:59+09:00')), 0); assert.equal(G.leftToday(g, Date.parse('2026-12-31T00:00:00+09:00')), 150);
-  assert.equal(G.learn(g, 29, noon + DAY).rank, 0); assert.deepEqual(G.learn(g, 1, noon + DAY), { got: 1, rank: 1, full: false }); assert.equal(G.titleOf(g), '걸음마');
+  assert.equal(G.learn(g, 89, noon + DAY).rank, 0); assert.deepEqual(G.learn(g, 1, noon + DAY), { got: 1, rank: 3, full: false }); assert.equal(G.titleOf(g), '흙냄새 나는');
   let t = noon + DAY; const ranks = []; while (g.xp < G.XP_FULL) { const r = G.learn(g, 5, t += DAY / 20); if (r.rank) ranks.push(r.rank); }
-  assert.deepEqual(ranks, [2, 3, 4, 5, 6, 7, 8, 9, 10]); assert.equal(G.titleOf(g), '농부 그랜드마스터'); assert.equal(G.learn(g, 5, t + DAY).got, 0);
+  assert.deepEqual(ranks, [4, 5, 6, 7, 8, 9, 10]); assert.equal(G.titleOf(g), '농부 그랜드마스터'); assert.equal(G.learn(g, 5, t + DAY).got, 0);
   assert.equal(G.TITLES.length, 11); assert.deepEqual([1, 3, 4, 7, 8, 9, 10].map(G.toneOf), ['gray', 'gray', 'green', 'green', 'blue', 'blue', 'gold']);
+}
+{ // 갈수록 어려워지는 표: 구간 끝 누적, 각 %의 바로 앞과 그 점수
+  assert.deepEqual([10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(G.xpAt), [60, 140, 240, 370, 530, 720, 940, 1190, 1470, 1800]); assert.equal(G.VETERAN_XP, 1190);
+  for (let p = 1; p <= 100; p++) assert.deepEqual([G.xpAt(p) - 1, G.xpAt(p)].map((xp) => G.pctOf({ xp })), [p - 1, p]);
 }
 { // 놀던 사람 옮기기: 처음 한 번만. 저장된 값은 놀던 사람이어도 그대로 읽는다
   assert.equal(G.pctOf(G.readGrowth(undefined, true)), 80); assert.equal(G.readGrowth(undefined, false).xp, 0);
@@ -36,7 +40,7 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
   const f = ready('corn'); f.plots[0].crop.wk = 5; assert.equal(R.pullWeeds(f, 0, 100, 9), 'perfect'); assert.equal(R.restore(R.snapshot(f), 200).plots[0].crop.clean, true, '깨끗이 뽑은 것이 저장된다');
 }
 { // 품질: 농사 %만큼만 상·최상. 땅 등급은 스킬 전 품질로
-  const seq = (...v) => () => v.shift(), at = (pct) => G.newGrowth(pct * 18);
+  const seq = (...v) => () => v.shift(), at = (pct) => G.newGrowth(G.xpAt(pct));
   assert.equal(cut(at(0), 5, () => 0).box.grade, 1); assert.equal(cut(at(0), 5, () => 0).f.plots[0].hv, 4, '땅에는 최상으로 센다');
   assert.equal(cut(at(40), 5, seq(0.5, 0.49)).box.grade, 2); assert.equal(cut(at(40), 5, seq(0.5, 0.5)).box.grade, 1); assert.equal(cut(at(80), 5, seq(0.5, 0.999)).box.grade, 2);
   assert.equal(cut(at(99), 5, seq(0.15, 0)).box.grade, 2); const top = cut(at(100), 5, seq(0.15, 0)); assert.equal(top.box.grade, 3); assert.equal(top.f.plots[0].hv, 3, '100%의 덤도 땅에는 세지 않는다');

@@ -1,11 +1,14 @@
 // 농사 배움: 경험치, 퍼센트, 명칭. THREE·DOM 을 쓰지 않는다 (시험: node tools/test-growth.mjs)
 // 저장은 농장과 따로 save.data.growth 에 둔다 { xp, day, got }. day: 마지막으로 배운 한국 날짜 번호, got: 그날 배운 점수
-export const XP_FULL = 1800, XP_PCT = 18;   // 100% = 1,800점, 1% = 18점
+// 1% 올리는 데 드는 점수. 10%마다 하나이고 갈수록 어렵다. 합 1,800점
+export const XP_STEPS = [6, 8, 10, 13, 16, 19, 22, 25, 28, 33];
+export const xpAt = (pct) => XP_STEPS.reduce((sum, n, k) => sum + n * Math.max(0, Math.min(10, pct - k * 10)), 0);   // 그 %가 되는 점수
+export const XP_FULL = xpAt(100);
 export const XP_DAY = 150;                  // 하루(한국 날짜)에 배울 수 있는 점수
-export const VETERAN_XP = 1440;             // 이 기능 전부터 놀던 사람은 80%에서 시작한다
+export const VETERAN_XP = xpAt(80);             // 이 기능 전부터 놀던 사람은 80%에서 시작한다
 export const TITLES = ['', '걸음마', '호미가 어색한', '흙냄새 나는', '농부 티가 좀 나는', '밥값 하는', '이웃이 비결을 묻는', '밭에서 사는', '농부 같은', '홍천이 알아주는', '농부 그랜드마스터'];   // 10%마다 하나
 export const newGrowth = (xp = 0) => ({ xp, day: 0, got: 0 });
-export const pctOf = (g) => Math.min(100, Math.floor(g.xp / XP_PCT));
+export const pctOf = (g) => { let pct = 0; while (pct < 100 && g.xp >= xpAt(pct + 1)) pct++; return pct; };
 export const rankOf = (g) => Math.floor(pctOf(g) / 10);
 export const titleOf = (g) => TITLES[rankOf(g)];
 // 머리 위 명칭의 색: 10%대부터 회색, 40% 초록, 80% 파랑, 100% 금색

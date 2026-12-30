@@ -1,6 +1,6 @@
 // 농사 배움 화면: 내 머리 위 두 줄(명칭·이름), "내 성장" 창, 명칭이 오를 때의 축하, 바뀐 점 안내. 셈은 growth-rules.js 에 있다
 import * as THREE from 'three';
-import { TITLES, XP_DAY, XP_PCT, rankOf, toneOf, leftToday, liftOver } from './growth-rules.js';
+import { TITLES, XP_DAY, xpAt, rankOf, toneOf, leftToday, liftOver } from './growth-rules.js';
 import { PLOT_COUNT, SPRK_NEED, plotNeed } from './farm-rules.js';
 
 // 이 %가 되면 새로 할 수 있는 일
@@ -34,9 +34,9 @@ export function createGrowthUI({ farm, getName, labels, button, body, card }) {
       body.innerHTML = `<p class="grow-who"><b data-tone="${toneOf(rank)}"></b><span></span></p>
         <div class="grow-line"><b>농사 ${pct}%</b><div class="grow-bar" role="progressbar" aria-label="농사" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
         <p class="hint">${rank < 10 ? `다음 명칭 <b>${TITLES[rank + 1]}</b>까지 <b>${(rank + 1) * 10 - pct}%</b> 남았어요` : '🏆 가장 높은 명칭이에요. 최상 작물이 더 잘 나와요'}</p>
-        ${pct < 100 ? `<p class="hint">오늘 남은 배움 <b>${left}점</b> / ${XP_DAY}점${left ? '' : ' · 내일 또 배워요'}</p>` : ''}
+        ${pct < 100 ? `<p class="hint">농사 ${pct + 1}%까지 <b>${xpAt(pct + 1) - g.xp}점</b> 남았어요</p><p class="hint">오늘 남은 배움 <b>${left}점</b> / ${XP_DAY}점${left ? '' : ' · 내일 또 배워요'}</p>` : ''}
         ${next ? `<p class="hint">🔓 농사 ${next}%가 되면 ${opens(next)} 살 수 있어요</p>` : ''}
-        <p class="hint small">거둘 때 한꺼번에 배워요: 퇴비 1점, 멀칭 1점, 수확 1점. 물을 직접 5~6번 주면 1점, 잡초를 깨끗이 뽑으면 1점을 더 배워요. ${XP_PCT}점이 1%예요. 농사 %가 높을수록 상·최상 작물이 잘 나와요.</p>`;
+        <p class="hint small">거둘 때 한꺼번에 배워요: 퇴비 1점, 멀칭 1점, 수확 1점. 물을 직접 5~6번 주면 1점, 잡초를 깨끗이 뽑으면 1점을 더 배워요. 농사 %가 높아질수록 1%를 올리는 데 점수가 더 많이 들어요. 농사 %가 높을수록 상·최상 작물이 잘 나와요.</p>`;
       body.querySelector('.grow-who b').textContent = TITLES[rank]; body.querySelector('.grow-who span').textContent = getName();
     },
     // 새 명칭 축하: 4.5초 뒤 저절로 사라지고, 누르면 바로 닫힌다. 게임을 막지 않는다
