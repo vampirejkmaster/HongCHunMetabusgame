@@ -57,7 +57,7 @@ export function settingRows(root, sound, quality) {
   choices(root.querySelector('[data-row="sound"]'), [[true, '켜기'], [false, '끄기']], sound.get, sound.set);
   choices(root.querySelector('[data-row="quality"]'), quality.options.map((q) => [q.id, q.name]), quality.get, quality.set);
 }
-export function createTitle({ host, onStart, onSettings, gameUrl }) {
+export function createTitle({ host, onStart, onSettings, onInvite, gameUrl }) {
   if (!document.getElementById('title-font')) document.head.insertAdjacentHTML('beforeend', '<link id="title-font" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
   host.innerHTML = '<div class="title-back"></div><canvas class="title-move" aria-hidden="true"></canvas><svg class="title-art title-scene" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg><svg class="title-art title-ui" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="홍천 한 달 살이 첫 화면"></svg>' + DIALOGS;
   const back = host.querySelector('.title-back'), svg = host.querySelector('.title-ui'), scene = host.querySelector('.title-scene'), dlg = (n) => host.querySelector(`[data-dlg="${n}"]`);
@@ -97,6 +97,7 @@ export function createTitle({ host, onStart, onSettings, gameUrl }) {
     let ok = false;
     try { await navigator.clipboard.writeText(gameUrl); ok = true; }
     catch { getSelection().selectAllChildren(url); try { ok = document.execCommand('copy'); } catch { /* 아래 안내로 */ } }
+    if (ok) onInvite?.();
     status.innerHTML = ok ? '✅ 복사했어요!<br>카톡이나 문자에 붙여 넣어 주세요.' : '복사가 안 됐어요.<br>아래 주소를 길게 눌러 복사해 주세요.';
   }
   let started = false;

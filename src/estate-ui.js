@@ -2,7 +2,7 @@
 import { CROPS, PLOT_COUNT, plotPrice, plotsCost, phaseOf, yieldOf } from './farm-rules.js';
 import { LAND_GRADES, LAND_PRICE_MIN, LAND_PRICE_MAX, MAX_MY_LANDS } from './estate-rules.js';
 
-export function createEstateUI(farm, market, wallet, bodyEl, toast) {
+export function createEstateUI(farm, market, wallet, bodyEl, toast, onBuy) {
   let tab = 'buy', qty = 1, price = 10;
   const free = () => PLOT_COUNT - farm.owned;
   const out = () => market.lands.filter((l) => l.mine).length + market.pending.filter((o) => o.t === 'mk-land-list').length;   // 내놓은 내 밭도 값에 함께 센다
@@ -60,7 +60,7 @@ export function createEstateUI(farm, market, wallet, bodyEl, toast) {
     else if (d.p) price = Math.min(LAND_PRICE_MAX, Math.max(LAND_PRICE_MIN, price + Number(d.p)));
     else if (d.buy !== undefined) {
       const paid = cost();
-      if (farm.buyPlots(qty, wallet, out())) { toast(`🏢 밭 ${qty}개를 샀어요! 이제 밭이 ${farm.owned}개예요 (-${paid}P)`, 2600); qty = 1; }
+      if (farm.buyPlots(qty, wallet, out())) { onBuy?.(); toast(`🏢 밭 ${qty}개를 샀어요! 이제 밭이 ${farm.owned}개예요 (-${paid}P)`, 2600); qty = 1; }
       else toast('밭을 살 수 없어요 (포인트가 모자라거나 이미 최대예요)', 2000);
     } else if (d.sell !== undefined) { const r = market.landList(Number(d.sell), price); toast(r.msg, 2400); }
     else if (d.landbuy) toast(market.landBuy(d.landbuy).msg, 2200);

@@ -9,7 +9,8 @@ import { adminPage, checkPassword } from './admin.js';
 
 const VILLAGES = ['duchon', 'hwachon', 'naechon', 'seoseok', 'yeonggwimi', 'nam', 'seo', 'bukbang', 'nae'];   // 면 id (src/regions.js)
 // 방 이름: 면마다 마을 방 v-<면>, 모두 모이는 장터 market, 홍천읍·낚시터. 옛 이름 duchon 은 장터와 같은 저장소를 쓴다(장부를 옮기지 않으려고)
-const ROOM_IDS = new Set(['duchon', 'market', 'hongcheon', 'fishing', 'festival', ...VILLAGES.map((v) => 'v-' + v)]);
+// solo: 내 농장·9경처럼 혼자 있는 곳. 아무것도 주고받지 않고 관리자 화면의 '지금 접속'에 세기만 한다
+const ROOM_IDS = new Set(['duchon', 'market', 'hongcheon', 'fishing', 'festival', 'solo', ...VILLAGES.map((v) => 'v-' + v)]);
 const STORE_OF = (room) => (room === 'market' ? 'duchon' : room);
 const ORIGINS = new Set([                                          // 이 게임 주소에서 온 접속만 받는다 (무료 한도를 남이 쓰지 못하게)
   'https://vampirejkmaster.github.io',
@@ -23,6 +24,7 @@ const IDLE_MS = 10000;                                             // 접속하�
 const FARM_GAP_MS = 500;                                           // 밭 모습 메시지 최소 간격
 const FARM_RE = /^[0-~]{6}$/;                                      // 밭 6칸 = 글자 6개
 const NAME_GAP_MS = 2000;                                          // 이름 바꾸기 최소 간격
+const ALIVE_MS = 150000;                                           // 이 시간 동안 ping 도 위치도 없으면 '지금 접속'에 세지 않는다 (화면을 끈 휴대폰, 끊긴 연결)
 const MK_GAP_MS = 250;                                             // 장터 요청 최소 간격
 
 async function publicId(secret, salt = 'hc:') {                                  // 비밀 아이디는 저장·전달하지 않고, 해시 앞부분만 "겉 아이디"로 쓴다
@@ -31,12 +33,13 @@ async function publicId(secret, salt = 'hc:') {                                 
 }
 
 const shortBody = async (req, max) => { const n = Number(req.headers.get('Content-Length')); return n > 0 && n <= max ? req.text() : ''; };      // 길이를 안 밝히거나 긴 것은 읽지 않는다
-// 접속자 기록: 게임이 보내는 한 낱말. 진짜 게임 주소에서 온 것만 센다 (시험용: --var STATS_ORIGIN:http://localhost:8080)
+// 접속자 기록: 게임이 보내는 한 낱말({ id, ev }) 또는 모아 둔 작업 횟수({ acts }, 아이디 없음). 진짜 게임 주소에서 온 것만 센다 (시험용: --var STATS_ORIGIN:http://localhost:8080)
+const counted = (req, env) => { const o = req.headers.get('Origin') || ''; return o === 'https://vampirejkmaster.github.io' || (!!o && o === env.STATS_ORIGIN); };
 async function visit(req, env) {
-  const origin = req.headers.get('Origin') || '';
-  if (origin !== 'https://vampirejkmaster.github.io' && origin !== env.STATS_ORIGIN) return new Response('origin not allowed', { status: 403 });
-  const text = await shortBody(req, 200);
+  if (!counted(req, env)) return new Response('origin not allowed', { status: 403 });
+  const text = await shortBody(req, 600);
   let d; try { d = JSON.parse(text); } catch { d = null; }
+  if (d?.acts && typeof d.acts === 'object') { await statsRoom(env).acts(d.acts); return new Response(null, { status: 204 }); }
   if (!/^[a-z0-9]{8,24}$/.test(typeof d?.id === 'string' ? d.id : '') || typeof d.ev !== 'string') return new Response('bad visit', { status: 400 });
   await statsRoom(env).visit(await publicId(d.id, 'stats:'), d.ev);      // 게임 속 이웃에게 보이는 겉 아이디와 이어지지 않게 다른 번호를 쓴다
   return new Response(null, { status: 204 });
@@ -47,6 +50,9 @@ async function adminData(req, env) {
   const ip = req.headers.get('CF-Connecting-IP') || '', net = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip;      // IPv6 는 한 집이 주소를 수없이 바꿀 수 있어 앞부분으로 묶는다
   const r = await statsRoom(env).admin(d?.pw, await publicId(net, 'ip:'), typeof d?.day === 'string' ? d.day : '');
   if (r.bad) return new Response(null, { status: r.bad });
+  // 비밀번호가 맞을 때만 방마다 묻는다. 대답이 없는 방은 null 로 두어 화면에 알린다
+  const stores = [...new Set([...ROOM_IDS].map(STORE_OF))];
+  r.now = ST.countPlaces(await Promise.all(stores.map((s) => env.ROOMS.get(env.ROOMS.idFromName(s)).who().catch(() => null))));
   return Response.json(r, { headers: { 'Cache-Control': 'no-store' } });
 }
 const statsRoom = (env) => env.ROOMS.get(env.ROOMS.idFromName('stats'));      // 방 이름 목록에 없어 게임에서는 들어갈 수 없는 저장소
@@ -75,6 +81,18 @@ export class Room extends DurableObject {
   }
 
   visit(dev, ev) { ST.record(this.ctx.storage.kv, dev, ev, Date.now()); }
+  acts(acts) { ST.addActs(this.ctx.storage.kv, acts, Date.now()); }
+  // 지금 이 방에 있는 사람 [겉 아이디, 곳, 들어온 때]. 관리자 화면을 열 때만 부르고, 겉 아이디는 겹친 사람을 빼는 데만 쓴다
+  who() {
+    const now = Date.now(), out = [];
+    for (const w of this.ctx.getWebSockets()) {
+      const a = w.deserializeAttachment();
+      if (!a || a.gone || a.skip || w.readyState !== 1 || !(a.has || a.room === 'solo')) continue;
+      if (now - Math.max(a.at, a.last, this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() ?? 0) > ALIVE_MS) continue;
+      out.push([a.pid, ST.placeOf(a.room, a.x, a.solo), a.at]);
+    }
+    return out;
+  }
   async admin(pw, who, day) {
     const kv = this.ctx.storage.kv, now = Date.now(), bad = await checkPassword(kv, pw, this.env.ADMIN_PASSWORD, who, now);
     return bad ? { bad } : ST.report(kv, now, day);
@@ -106,12 +124,12 @@ export class Room extends DurableObject {
     // 채널: 정원(10명)이 차지 않은 가장 앞 채널로. 지난번 채널에 자리가 있으면 그대로 돌려보낸다
     const counts = new Map();
     for (const x of others) if (!x.led) counts.set(x.ch, (counts.get(x.ch) || 0) + 1);
-    const led = u.searchParams.get('led') === '1';                 // 장부 전용 연결(부동산 게시판 등): 자리·채널을 차지하지 않고 위치도 안 보낸다
+    const room = u.pathname.slice(6), led = room === 'solo' || u.searchParams.get('led') === '1';                 // 장부 전용 연결(부동산 게시판 등): 자리·채널을 차지하지 않고 위치도 안 보낸다
     const ch = led ? -1 : pickChannel(counts, u.searchParams.has('ch') ? Number(u.searchParams.get('ch')) : NaN);
     const full = !led && (ch === null || (ip && others.filter((x) => x.ip === ip && !x.led).length >= (Number(this.env.MAX_PER_IP) || MAX_PER_IP)));   // 시험용: --var MAX_PER_IP:50
     // 집터는 마을 방(v-<면>, 옛 duchon)에서만, 채널마다 따로 나눠 준다(채널당 10채). 동기 저장소(kv)라 정원 확인과 접속 수락 사이에 다른 접속이 끼어들지 않는다
     let lot = null;
-    const room = u.pathname.slice(6), village = room === 'duchon' || room.startsWith('v-');
+    const village = room === 'duchon' || room.startsWith('v-');
     if (!full && !led && village && u.searchParams.get('nolot') !== '1') {
       const kv = this.ctx.storage.kv, pre = `lot:${ch}:`;
       const records = new Map([...kv.list({ prefix: pre })].map(([k, v]) => [k.slice(pre.length), v]));
@@ -131,7 +149,7 @@ export class Room extends DurableObject {
       server.close(4001, 'full');
       return new Response(null, { status: 101, webSocket: client });
     }
-    server.serializeAttachment({ room, led, pid, name, who, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
+    server.serializeAttachment({ skip: u.searchParams.get('nc') === '1' || !counted(req, this.env), solo: (u.searchParams.get('at') || '').slice(0, 8), room, led, pid, name, who, lot, ch, x: 0, z: 0, ry: 0, has: false, last: 0, lastHi: 0, lastName: 0, ip, at: now });
     const players = others.filter((a) => a.has && a.ch === ch)
       .map((a) => ({ id: a.pid, name: a.name, who: a.who, lot: a.lot, ch: a.ch, x: a.x, z: a.z, ry: a.ry, s: a.s || 0, farm: a.farm || '' }));
     server.send(JSON.stringify({ t: 'hello', you: pid, name, lot, ch, players }));
@@ -151,7 +169,7 @@ export class Room extends DurableObject {
   webSocketMessage(ws, message) {
     if (typeof message !== 'string' || message.length > MK.MSG_MAX) return;
     let d; try { d = JSON.parse(message); } catch { return; }
-    const a = ws.deserializeAttachment(); if (!a || a.gone) return;
+    const a = ws.deserializeAttachment(); if (!a || a.gone || a.room === 'solo') return;
     const now = Date.now();
     if (typeof d.t === 'string' && d.t.startsWith('mk-')) { this.market(ws, a, d, now); return; }
     if (d.t === 'pos') {

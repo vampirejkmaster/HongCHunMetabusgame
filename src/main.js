@@ -73,7 +73,7 @@ import { currentQuality, saveQuality, applyQuality } from './gfx.js';
 import { LIGHTS, QUALITY, readLights, lightsNow } from './gfx-rules.js';
 import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
-import { playBusRide } from './busride.js';
+import { playBusRide as rideBus } from './busride.js';
 import { initSeatView, drawSeat } from './seat-view.js';
 import { inAppNotice } from './inapp.js';
 import { createMultiplayer } from './multiplayer.js';
@@ -189,7 +189,7 @@ refundTickets(save, trade.wallet);
 let lesson = null;        // 따라 하기 중인 일의 상태 { easy, listed, kept }
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
-  notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onListed: (kind) => { if (lesson) lesson.listed = true; finishTodo(kind === 'fish' ? 'fish' : 'list'); }, onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
+  notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onLand: () => visit.act('land'), onListed: (kind) => { visit.act('list'); if (lesson) lesson.listed = true; finishTodo(kind === 'fish' ? 'fish' : 'list'); }, onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
 });
 market.restore(save.data.market);
 const gear = createGear(trade.wallet);
@@ -318,7 +318,7 @@ let focusPlot = -1;       // 눌러서 고른 밭 칸 (행동 버튼의 대상)
 let weedI = -1;           // 잡초뽑기 미니게임 중인 밭 번호(-1이면 아님)
 const weedGame = createWeedGame({ onDone: (taps) => {
   const i = weedI; weedI = -1; if (i < 0) return;
-  const r = farm.pullWeeds(i, taps);
+  const r = farm.pullWeeds(i, taps); if (r === 'perfect' || r === 'ok') visit.act('weed');
   if (r === 'perfect') toast('🌿 잡초를 완벽하게 뽑았어요! 품질이 내려가지 않아요', 2600);
   else if (r === 'ok') toast('🌱 적당히 뽑았어요 · 뿌리가 남아 품질이 내려갈 수도 있어요', 3000);
   else if (r === 'fail') toast('😵 잡초가 안 뽑혔어요. 다시 도전해 보세요', 2400);
@@ -565,7 +565,7 @@ let hello = null;         // 첫인사 중 { at: 몇 번째 말, lines, who }. �
 let chiefGoal = false;    // 이장을 눌러 걸어가는 중
 const chiefDist = () => Math.hypot(player.root.position.x - chief.at.x, player.root.position.z - chief.at.z);
 const nearChief = () => area === 'duchon' && chief.here && chiefDist() < TALK_R;
-function talkChief() { const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); }
+function talkChief() { visit.act('chief'); const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); }
 function updateChief(dt) {
   if (chiefGoal && (!target || chiefDist() < 2.4)) { chiefGoal = false; if (nearChief()) { cancelTarget(); talkChief(); } }
   chief.setRegion(residence.region); chief.update(dt, save.data.quest === 'on', playing && area === 'duchon' ? player.root.position : null, chiefGoal);
@@ -900,10 +900,10 @@ function currentAction() {
   if (i >= 0) {
     const ph = farm.phase(i);
     if (ph === 'wild') return ['⛏️ 밭 갈기', () => startTill(i)];
-    if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); else player.act('Plant', { rate: 1.3 }); }];
+    if (ph === 'cleared') return ['💩 퇴비 뿌리기', () => { if (!farm.spreadCompost(i)) needShop('퇴비가'); else { visit.act('compost'); player.act('Plant', { rate: 1.3 }); } }];
     if (ph === 'composted') {
       const hit = mulchBroken(farm.state.plots[i], Date.now() / 1000);   // 동물이 망가뜨린 멀칭은 비닐 1장으로 고친다
-      return [hit ? '🔧 멀칭 고치기' : '⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); else { player.act('Plant', { rate: 1.3 }); if (hit) toast('🔧 멀칭을 새로 고쳤어요', 1600); } }];
+      return [hit ? '🔧 멀칭 고치기' : '⬛ 멀칭하기', () => { if (!farm.layMulch(i)) needShop('멀칭 비닐이'); else { visit.act('mulch'); player.act('Plant', { rate: 1.3 }); if (hit) toast('🔧 멀칭을 새로 고쳤어요', 1600); } }];
     }
     if (ph === 'mulched') {
       const id = seedChoice();
@@ -911,14 +911,14 @@ function currentAction() {
       const c = CROPS[id];
       return [`🌱 ${c.emoji}${c.name} 심기${isInSeason(id, weather.season) ? '' : ' (비제철)'}`, () => {
         if (!farm.plant(i, id, weather.season)) { needShop('씨앗이'); return; }
-        player.act('Plant', { rate: 1.3 });
+        visit.act('plant'); player.act('Plant', { rate: 1.3 });
         if (!isInSeason(id, weather.season)) toast(`🍂 제철이 아니라 ${yieldOf(id, true)}개만 거둬요 (제철이면 ${yieldOf(id, false)}개)`, 2600);
       }];
     }
     if ((ph === 'planting' || ph === 'growing' || ph === 'ripe') && farm.weedy(i)) return ['🌿 잡초뽑기', () => startWeed(i)];   // 잡초가 났으면 먼저 뽑는다
     if (ph === 'planting' || ph === 'growing') return [`💧 물 주기 (${farm.state.plots[i].crop.water}/${WATER_MAX})`, () => {
       if (farm.water(i)) {
-        player.act('Water', { rate: 1.6 });
+        visit.act('water'); player.act('Water', { rate: 1.6 });
         const bonus = snacks.useWaterSave() && farm.water(i);   // 찐옥수수·메밀전병 혜택: 한 번 눌러도 두 번 줘요
         toast((bonus ? '🌽 간식 힘! 물이 두 번 줘졌어요<br>' : '') + waterToast(farm.state.plots[i].crop.water), 1800);
       } else toast('물은 더 줄 수 없어요', 1200);
@@ -926,7 +926,7 @@ function currentAction() {
     if (ph === 'ripe') return [farm.rotten(i) ? '🤢 썩은 작물 치우기' : '🧺 수확하기', () => {
       const box = farm.harvest(i);
       if (box) player.act('Harvest', { rate: 1.3 });
-      if (box && !box.rotten) sound.play('harvest');
+      if (box && !box.rotten) { visit.act('harvest'); sound.play('harvest'); }
       harvestView.show(box);
       if (box && tutorial.on && !tutorial.guide) { questHarvested = true; saveAll(); save.write({ quest: 'done' }); }
       if (box?.rotten) toast(`🤢 물을 너무 많이 줘서 ${CROPS[box.crop].name}이(가) 썩었어요. 보관할 수 없어요`, 3200);
@@ -944,7 +944,7 @@ function currentAction() {
   if (nearChief() && !tutorial.on) return ['💬 이장님과 이야기', talkChief];
   return null;
 }
-function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); syncBgm(); }
+function startRest() { visit.act('rest'); if (!sitting) sitDown(); cancelTarget(); keys.clear(); playRest(weather.season); syncBgm(); }
 
 let action = null;
 function updateAction(dt) {
@@ -976,7 +976,7 @@ const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
 const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementById('gunchung-body'), document.getElementById('gunchung-title'), toast,
   { residence, nickname: () => mp.name, goHome: (id) => boardTo(id), onIssued: () => { saveAll(); player.setWho(residence.who); showEmoteFaces(); mp.rejoin(); } });
-const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
+const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast, () => visit.act('land'));
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, (id) => { refreshHud(); saveAllSoon(); setSheet(null); seatedAt()?.serve(id); });
@@ -1160,6 +1160,7 @@ function enterRegion(r) {
 }
 // 버스를 타고 내 면이나 군청으로 간다. 다른 면으로는 가지 않는다
 let riding = false;
+const playBusRide = (from, to, o) => { if (!o.intro) visit.act('bus'); return rideBus(from, to, o); };
 const placeName = () => (area === 'hongcheon' ? '홍천읍' : area === 'gunchung' ? '홍천군청' : area === 'chulleong' ? '철정리' : area === 'myfarm' ? '내 농장' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : NINE[area] ? NINE[area].zone.name : faceName());
 function boardTo(id) {
   if (riding || !residence.canEnter(id)) return;
@@ -1306,6 +1307,7 @@ const fishing = createFishing({
 let pendingCard = null;
 // 잡은 물고기를 들어 보이는 장면(3D 모형이 있는 어종만). 카드는 끝날 때 한 번만 나온다
 function landFish(r) {
+  visit.act(r.place === 'ice' ? 'ice' : 'river');
   if (!r.gold) { farm.giveItem(r.id, r.grade, 1); saveAll(); }      // 잡자마자 창고에 넣는다. 카드가 뜬 채 나가도 사라지지 않게
   if (sitting) player.sit(false);      // 얼음 구멍 앞에서는 잠깐 일어나 들어 보이고, 끝나면 다시 앉는다
   player.fish('catch'); const show = startFishShow(player, r, strengthOf(r.id, r.cm));
@@ -1521,11 +1523,11 @@ function enterNine(id, short) {
   facing = zone.yaw; player.root.rotation.y = facing; camYaw = facing;
   camDist = 6.5; camPitch = zone.pitch; lookAt = -Infinity; wheelSpin = 0;      // 길가 나무가 화면을 가리지 않게 가까이
   refreshHud(); viewIndex = 1;
-  armed.clear(); mp.setRoom(roomFor(area));
+  armed.clear(); mp.setRoom(roomFor(area), 'nine');
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
   hud.classList.remove('hidden');
-  NINE[id].show(short); paused = false; playing = true; placeCamera(true); sound.rewind();
+  visit.act('nine'); NINE[id].show(short); paused = false; playing = true; placeCamera(true); sound.rewind();
   toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 수첩 버튼이 나와요', 5000);
 }
 function leaveNine() {
@@ -1586,7 +1588,7 @@ function travelMyFarm() {
   player.root.position.set(MF_SPAWN.x, 0, MF_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
   camDist = 18; camPitch = 0.75; viewIndex = 1;
-  armed.clear(); mp.setRoom(null); myfarm.show(); myfarm.setOwned(farm.owned);   // 개인 농장은 나 혼자 — 다른 사람(다른 면 포함)이 내 농장에 보이지 않게 방을 나간다
+  armed.clear(); mp.setRoom(null, 'farm'); myfarm.show(); myfarm.setOwned(farm.owned);   // 개인 농장은 나 혼자 — 다른 사람(다른 면 포함)이 내 농장에 보이지 않게 방을 나간다
   showPlace('🚜 내 개인 농장');
   document.getElementById('minimap-wrap').classList.add('hidden');
   playing = true; placeCamera(true);
@@ -1678,7 +1680,7 @@ emoteMenu.append(...EMOTES.map((e, i) => {
     if (busy) { toast('⏳ 밭을 다 갈고 나서 인사해요', 1400); return; }
     const p = player.root.position;
     if (!sitting) { cancelTarget(); facing = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); }   // 표정이 보이게 화면 쪽으로 돌아선다
-    player.emote(i); mp.wave(i); toast(e.say);
+    player.emote(i); mp.wave(i); visit.act('hi'); toast(e.say);
   });
   return b;
 }));
@@ -1908,7 +1910,7 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   startEl.classList.remove('hidden');
   const title = createTitle({
     host: startEl, onStart, gameUrl: new URL('.', location.href).href,
-    onSettings: () => openSettings(false),
+    onSettings: () => openSettings(false), onInvite: () => visit.act('invite'),
   });
   titleSong = createTitleMusic('./assets/music/title.mp3', title.gate);
   function onStart() {

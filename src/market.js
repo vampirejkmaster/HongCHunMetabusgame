@@ -9,7 +9,7 @@ import { PLOT_COUNT, LAND_UNIT, landHv } from './farm-rules.js';
 const rid = () => Array.from({ length: 10 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const SEND_GAP = 300;    // 서버가 요청 사이 간격을 요구한다(250ms)
 
-export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold, onListed }) {
+export function createMarket({ farm, wallet, send, getRoom, notify, onChange, onSold, onListed, onLand }) {
   let pending = [];      // { rid, t:'mk-list'|'mk-buy'|'mk-cancel', ... }
   let seen = [];         // 이미 정산한 우편 번호 (같은 우편을 두 번 받지 않게)
   let items = [], lands = [], serverOpen = null, ack = [], rent = [], complaints = [], sold = {}, venue = 'fair';
@@ -153,7 +153,7 @@ export function createMarket({ farm, wallet, send, getRoom, notify, onChange, on
       return;
     }
     if (op.t === 'mk-land-buy') {
-      if (d.ok && d.land && farm.givePlot(d.land)) notify(`🏢 밭을 샀어요 -${d.cost ?? op.cost}P`);
+      if (d.ok && d.land && farm.givePlot(d.land)) { onLand?.(); notify(`🏢 밭을 샀어요 -${d.cost ?? op.cost}P`); }
       else { wallet.points += op.cost; notify(`🏢 ${d.msg || '밭을 사지 못했어요'}`); }
       return;
     }
