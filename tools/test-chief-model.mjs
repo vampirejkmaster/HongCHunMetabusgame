@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const three = new URL('../vendor/three.module.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c);`));
-const { createChief, CHIEF_FILES } = await import('../src/chief-model.js');
+const { createChief, CHIEF_FILES, CHIEF_SEC } = await import('../src/chief-model.js');
 const { REGIONS } = await import('../src/regions.js');
 
 const gltf = (file) => { const b = readFileSync(new URL('../' + file, import.meta.url)); assert.equal(b.toString('latin1', 0, 4), 'glTF'); return { size: b.length, ...JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) }; };
@@ -13,10 +13,10 @@ assert.deepEqual(Object.keys(CHIEF_FILES).sort(), ['duchon', 'hwachon', 'nam']);
 for (const [id, file] of Object.entries(CHIEF_FILES)) {
   const g = gltf(file), nodes = g.nodes.map((n) => n.name);
   assert.ok(REGIONS.some((r) => r.id === id && r.myeon), `${id} 는 입주하는 면`);
-  assert.ok(g.size <= 620e3, `${file} 620KB 이하`);
+  assert.ok(g.size <= 660e3, `${file} 660KB 이하`);
   assert.deepEqual(bones(g), bones(farmer), '농부와 같은 뼈');
-  assert.deepEqual(g.animations.map((a) => a.name).sort(), ['Bow', 'Idle', 'Wave']);
-  assert.ok(nodes.includes('FaceBasic') && nodes.includes('FaceHappy'), '표정 둘');
+  assert.deepEqual(g.animations.map((a) => a.name).sort(), ['Bow', 'Idle', 'Stretch', 'Twist', 'Walk', 'Wave']);
+  assert.ok(nodes.includes('FaceBasic') && nodes.includes('FaceHappy'), '표정 둘'); assert.ok(nodes.includes('Held'), '손에 든 것은 따로 숨길 수 있다');
   const tris = g.meshes.flatMap((m) => m.primitives).reduce((s, p) => s + g.accessors[p.indices].count / 3, 0);
   assert.ok(tris <= 8000, `${file} 세모 ${tris}`);
 }
@@ -24,11 +24,14 @@ for (const id of ['seoseok', 'hongcheon-eup', 'toString', undefined]) assert.equ
 
 // Node 에서는 파일을 받지 못하므로 모두 대신 서는 캐릭터가 된다
 for (const id of Object.keys(CHIEF_FILES)) {
-  const c = createChief(id); c.wave(); c.bow(); c.update(0.016);             // 오기 전에 불러도 된다
+  const c = createChief(id); c.wave(); c.bow(); c.walk(true); c.twist(); assert.ok(c.exercising); c.update(0.016);             // 오기 전에 불러도 된다
   for (let i = 0; i < 200 && !c.root.children.length; i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(c.root.children.length, 1, '대신 서는 캐릭터'); assert.equal(c.ready, false);
   c.wave(); c.bow(); for (let i = 0; i < 200; i++) c.update(0.016);
-  c.dispose(); c.update(0.016); c.wave(); assert.equal(c.root.children.length, 0);
+  // 걷기와 운동도 멈추지 않는다. 운동은 정해진 때에 끝나고, 걷거나 인사하면 그만둔다
+  for (const k of ['stretch', 'twist']) { c[k](); c.update(CHIEF_SEC[k] - 0.1); assert.ok(c.exercising); c.update(0.2); assert.ok(!c.exercising); assert.ok(Math.abs(c.root.children[0].rotation.x) < 1e-6, '똑바로 선다'); }
+  c.stretch(); c.walk(true); assert.ok(!c.exercising); c.walk(true); c.update(0.016); c.twist(); c.wave(); assert.ok(!c.exercising); c.walk(false);
+  c.dispose(); c.update(0.016); c.walk(true); c.stretch(); c.wave(); assert.equal(c.root.children.length, 0);
 }
 const left = createChief('nam'); left.dispose(); await new Promise((r) => setTimeout(r, 300));
 assert.equal(left.root.children.length, 0, '받는 동안 떠나면 아무도 세우지 않는다');
