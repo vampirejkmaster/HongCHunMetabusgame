@@ -73,9 +73,9 @@ for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) 
 console.log('fishing OK');
 
 // ---- 장비·기록 ----
-import { createGear, GEAR, FOODS } from '../src/fish-gear.js';
-{
-  const w = { points: 100 }, g = createGear(w);
+import { createGear, GEAR, FOODS, SHOP_CATS, KYUNJI_OPEN } from '../src/fish-gear.js';
+{ // 견지낚시를 연 상태(true)로 시험한다. 숨긴 상태는 바로 아래
+  const w = { points: 100 }, g = createGear(w, true);
   assert.equal(g.ready('river').ok, false); assert.equal(g.ready('ice').ok, false);
   assert(g.buy('minnow').ok); assert.equal(w.points, 70); assert.equal(g.ready('river').method, 'minnow');
   assert(g.buy('kyunji').ok); assert.equal(g.buy('kyunji').ok, false, '견지대는 하나만');
@@ -87,13 +87,22 @@ import { createGear, GEAR, FOODS } from '../src/fish-gear.js';
   assert.equal(g.useBait('ice'), 'icebait'); assert.equal(g.owned.icebait, 9);
   assert.equal(g.onSnap('kyunji', null, () => 0), false); assert.equal(g.onSnap('minnow', 'tiger', () => 0.5), false); assert.equal(g.onSnap('minnow', 'tiger', () => 0.1), true); assert.equal(g.owned.minnow, 0);
   const r1 = g.record('sogari', 31.2); assert(r1.isNew); r1.save(); assert(!g.record('sogari', 30).isNew); assert(g.record('sogari', 31.3).isNew);
-  const h = createGear({ points: 0 }); h.restore(JSON.parse(JSON.stringify(g.snapshot()))); assert.deepEqual(h.snapshot(), g.snapshot());
+  const h = createGear({ points: 0 }, true); h.restore(JSON.parse(JSON.stringify(g.snapshot()))); assert.deepEqual(h.snapshot(), g.snapshot());
   h.restore({ owned: { minnow: -4, kyunji: 'x' }, records: { 'A<b>': { cm: 5 }, sogari: { cm: 999 }, megi: { cm: 40.04 } }, method: 'zz' });
   assert.equal(h.owned.minnow, 0); assert.equal(h.records.megi.cm, 40); assert(!('A<b>' in h.records)); assert(h.records.sogari.cm < 300, '이상한 크기는 무시');
   const e = createGear({ points: 5 }); assert(e.eat('ramyeon').ok === true); assert.equal(e.eat('troutgrill').ok, false);
   for (const f of FOODS) assert(f.price >= 1 && f.price <= 20);
 }
 console.log('gear OK');
+{ // 견지낚시를 숨긴 동안: 고를 수 없고 루어로 이어지며, 산 물건은 저장에 남아 다시 열면 쓴다
+  const old = { owned: { minnow: 1, kyunji: 1, worm: 7, maggot: 4 }, method: 'kyunji', bait: 'maggot' }, load = (s, open) => { const g = createGear({ points: 0 }, open); g.restore(JSON.parse(JSON.stringify(s))); return g; };
+  const g = load(old, false); assert.deepEqual(g.methodsFor('river'), ['minnow', 'jighead']); assert.equal(g.method, 'minnow'); assert.equal(g.ready('river').method, 'minnow');
+  assert.equal(load({ ...old, owned: { ...old.owned, minnow: 0, jighead: 2 } }, false).ready('river').method, 'jighead', '지그헤드만 있어도 이어진다');
+  assert.equal(load({ ...old, owned: { kyunji: 1, worm: 7 } }, false).ready('river').ok, false, '견지대만 있으면 루어를 사야 한다');
+  const back = load(g.snapshot(), true); assert.deepEqual([back.owned.kyunji, back.owned.worm, back.owned.maggot, back.bait], [1, 7, 4, 'maggot']); back.method = 'kyunji'; assert.equal(back.ready('river').method, 'kyunji', '다시 열면 쓴다');
+  assert.equal(SHOP_CATS.river.some(([c]) => c === 'kyunji'), KYUNJI_OPEN); assert.equal(createGear({ points: 0 }).methodsFor('river').includes('kyunji'), KYUNJI_OPEN); assert.deepEqual(g.methodsFor('ice'), ['ice']);
+  console.log('kyunji hide OK');
+}
 { const w = { points: 50 }; const g = createGear(w); assert.ok(g.buy('chum').ok); assert.equal(g.owned.chum, 10); assert.equal(w.points, 45); console.log('chum OK'); }
 { // 웨이더: 한 번만 살 수 있고, 물속에서 던지면 큰 고기가 더 자주 나온다
   const w = { points: 500 }; const g = createGear(w);

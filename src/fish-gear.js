@@ -15,8 +15,10 @@ export const GEAR = {
   icerod: { name: '얼음낚싯대', emoji: '🎣', price: 20, cat: 'ice', method: 'ice', desc: '얼음구멍용 짧은 낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
   icebait: { name: '송어 미끼 10개', emoji: '🪱', price: 8, cat: 'ice', pack: 10, bait: 'icebait', desc: '송어가 좋아하는 미끼' },
 };
+// 견지낚시를 나중에 열 때까지 화면에서 숨긴다. true 로 바꾸면 다시 열린다(산 견지대·미끼는 숨긴 동안에도 저장에 남는다)
+export const KYUNJI_OPEN = false;
 export const SHOP_CATS = {
-  river: [['sogari', '🎣 쏘가리낚시'], ['kyunji', '🎣 견지낚시'], ['chum', '🍚 떡밥'], ['wear', '🥾 웨이더·헤드랜턴']],
+  river: [['sogari', '🎣 쏘가리낚시'], ...(KYUNJI_OPEN ? [['kyunji', '🎣 견지낚시']] : []), ['chum', '🍚 떡밥'], ['wear', '🥾 웨이더·헤드랜턴']],
   ice: [['ice', '🧊 낚시용품']],
 };
 // 꽁꽁축제 먹거리: 하나가 시장의 가게 하나다(fest-market.js). 실제 축제 매점을 확인한 목록이 아니라 겨울 축제 먹거리 일반을 본뜬 임시 메뉴예요
@@ -33,7 +35,7 @@ const RECORD_MAX = 200;
 
 const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '을' : '를'; };
 const eun = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c % 28 !== 0 ? '은' : '는'; };
-export function createGear(wallet) {
+export function createGear(wallet, kyunji = KYUNJI_OPEN) {
   const owned = Object.fromEntries(Object.keys(GEAR).map((k) => [k, 0]));
   const colors = {}, color = {};              // 루어를 색마다 센 것(합계는 늘 owned 와 같다)과 고른 색
   for (const id in LURE_COLORS) { colors[id] = Object.fromEntries(LURE_COLORS[id].map((c) => [c.id, 0])); color[id] = lureColor(id); }
@@ -71,7 +73,7 @@ export function createGear(wallet) {
   // 지금 쓸 수 있는 낚시 방법(장비가 있어야 하고 미끼가 필요한 것은 미끼도 있어야 한다)
   const hasBait = (m) => (m === 'kyunji' ? owned.worm + owned.maggot > 0 : m === 'ice' ? owned.icebait > 0 : true);
   const hasRod = (m) => owned[m === 'ice' ? 'icerod' : m] > 0;
-  const methodsFor = (place) => (place === 'ice' ? ['ice'] : ['minnow', 'jighead', 'kyunji']);
+  const methodsFor = (place) => (place === 'ice' ? ['ice'] : kyunji ? ['minnow', 'jighead', 'kyunji'] : ['minnow', 'jighead']);
   const available = (place) => methodsFor(place).filter((m) => hasRod(m));
   // 이번에 던질 수 있는지. 방법을 지정하지 않으면 고른 방법(없으면 가진 것 중 하나)
   function ready(place) {
@@ -119,12 +121,12 @@ export function createGear(wallet) {
     for (const [id, r] of Object.entries(s.records && typeof s.records === 'object' ? s.records : {}).slice(0, RECORD_MAX)) {
       if (/^[a-z]{2,16}$/.test(id) && Number.isFinite(r?.cm) && r.cm > 0 && r.cm < 300) records[id] = { cm: Math.round(r.cm * 10) / 10, at: Number.isFinite(r.at) ? r.at : 0 };
     }
-    if (['minnow', 'jighead', 'kyunji'].includes(s.method)) method = s.method;
+    if (methodsFor('river').includes(s.method)) method = s.method;
     if (BAITS[s.bait]) bait = s.bait;
     wadersOn = s.wadersOn === true && owned.waders > 0;
   }
   return {
-    owned, colors, color, pickColor, eaten, records, buy, eat, ready, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
+    owned, colors, color, pickColor, eaten, records, buy, eat, ready, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
     toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },
