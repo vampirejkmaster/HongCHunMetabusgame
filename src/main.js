@@ -1010,7 +1010,7 @@ const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-b
 });
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), seasonNow);
-const growthUI = createGrowthUI({ farm, hasChief: () => chief.here, getName: () => mp.name, labels: document.getElementById('labels'), button: document.getElementById('growth-btn'), body: document.getElementById('growth-body'), card: document.getElementById('rank-up') });
+const growthUI = createGrowthUI({ farm, hasChief: () => chief.here, landsOut: () => market.landsOut, getName: () => mp.name, labels: document.getElementById('labels'), button: document.getElementById('growth-btn'), body: document.getElementById('growth-body'), card: document.getElementById('rank-up') });
 document.getElementById('growth-btn').addEventListener('click', () => toggleSheet('growth'));
 document.getElementById('growth-close').addEventListener('click', () => setSheet(null));
 const SHEETS = { growth: document.getElementById('growth-panel'), todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, region: document.getElementById('region-panel'), name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };

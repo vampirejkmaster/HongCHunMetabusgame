@@ -7,8 +7,8 @@ import { PLOT_COUNT, SPRK_NEED, SPRK_CHARM, plotNeed, plotCharm, needText } from
 const plotAt = (pct) => pct && Array.from({ length: PLOT_COUNT }, (_, k) => k + 1).find((k) => plotNeed(k) === pct);
 const opens = (pct) => { const n = plotAt(pct); return n ? `${n}번째 밭${pct === SPRK_NEED ? '과 스프링쿨러를' : '을'}` : ''; };
 
-// getName(): 내 이름      hasChief(): 내 면에 이장이 있는지
-export function createGrowthUI({ farm, hasChief, getName, labels, button, body, card }) {
+// getName(): 내 이름      hasChief(): 내 면에 이장이 있는지      landsOut(): 게시판에 내놓은 내 밭 수(부동산과 같은 셈)
+export function createGrowthUI({ farm, hasChief, landsOut, getName, labels, button, body, card }) {
   const tag = document.createElement('div'), titleEl = document.createElement('small'), nameEl = document.createElement('b');
   tag.className = 'tag my-tag'; tag.style.display = 'none'; tag.append(titleEl, nameEl); labels.append(tag);
   const v = new THREE.Vector3(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
@@ -31,7 +31,7 @@ export function createGrowthUI({ farm, hasChief, getName, labels, button, body, 
     },
     render() {
       const g = farm.growth, pct = farm.pct, rank = rankOf(g), left = leftToday(g, Date.now());
-      const nth = farm.owned + 1, charm = farm.charmPct, c = charmSeen(g.charm, Date.now()), row = (name, got) => `<li><span>${name}</span><b>${got}</b></li>`;
+      const nth = farm.owned + landsOut() + 1, charm = farm.charmPct, c = charmSeen(g.charm, Date.now()), row = (name, got) => `<li><span>${name}</span><b>${got}</b></li>`;
       const pile = (name, { every, pts, day }, had, left) => row(`${name} ${every}개마다 +${pts}점 <small>(지금 ${left}개 모임)</small>`, `${had}/${day}점`);
       body.innerHTML = `<p class="grow-who"><b data-tone="${toneOf(rank)}"></b><span></span></p>
         <div class="grow-line"><b>농사 ${pct}%</b><div class="grow-bar" role="progressbar" aria-label="농사" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div></div>
