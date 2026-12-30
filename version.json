@@ -1,10 +1,13 @@
 {
- "version": "2ee13b73dd",
+ "version": "9523021481",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
   "src/character.js",
   "src/chicken.js",
+  "src/chief-model.js",
+  "src/chief-talk.js",
+  "src/chief.js",
   "src/chulleong-data.js",
   "src/chulleong-lanes-data.js",
   "src/chulleong-roads-data.js",
