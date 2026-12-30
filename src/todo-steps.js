@@ -26,7 +26,7 @@ export function sellStep(c, ack) {
   return el('sell', 5, `<b>내놓기</b>를 누르면 끝! 모두 팔리면 <b>${c.qty * c.price}P</b>쯤 받아요`, '#trade-body [data-sell]');
 }
 
-// 부동산에서 밭 사기. c.bought: 이번에 새 밭을 샀는지      c.more: 밭 하나에서 더 거두는 개수
+// 부동산에서 밭 사기. c.bought: 이번에 새 밭을 샀는지      c.more: 밭 하나에서 더 거두는 개수      c.lack: 농사 %가 모자랄 때의 말
 export const LAND_TOTAL = 6;
 export function landStep(c, ack) {
   if (c.riding || !c.playing) return null;
@@ -40,6 +40,7 @@ export function landStep(c, ack) {
   if (c.sheet !== 'estate') return spot(c, 'estate', 1, '밭을 더 사려면 <b>부동산</b>으로 가요', 'estate');
   if (c.tab !== 'buy') return el('land-tab', 1, '<b>밭 사기</b>를 눌러요', '#estate-body [data-tab="buy"]');
   if (!ack.has('shape')) return el('shape', 2, `초록 칸은 <b>내 밭</b>, 노란 칸은 <b>이번에 살 밭</b>이에요. 밭이 하나 늘면 한 번에 <b>${c.more}개</b>를 더 거둬요`, '#estate-body .plot-shape', { next: true });
+  if (c.lack) return el('less', 3, `밭 ${c.qty}개: <b>${c.lack}</b>. <b>−</b>를 눌러 줄여요`, '#estate-body .srow');
   if (c.cost > c.points) return el('less', 3, `밭 ${c.qty}개는 <b>${c.cost}P</b>라서 포인트가 모자라요. <b>−</b>를 눌러 줄여요`, '#estate-body .srow');
   if (!ack.has('count')) return el('count', 3, `밭 <b>${c.qty}개</b>에 <b>${c.cost}P</b>예요. 처음에는 1개면 충분해요<small>내 포인트 ${c.points}P · 다 정했으면 다음을 눌러요</small>`, '#estate-body .srow', { next: true });
   return el('land-buy', 4, `<b>밭 ${c.qty}개 사기</b>를 눌러요. ${c.cost}P를 내면 바로 내 밭이 돼요`, '#estate-body [data-buy]');

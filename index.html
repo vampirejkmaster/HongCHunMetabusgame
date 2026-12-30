@@ -47,6 +47,7 @@
     <div id="minimap-wrap">
       <canvas id="minimap" width="132" height="132" aria-label="미니맵"></canvas>
       <div id="place-tag" class="tag-static">📍 들판</div>
+      <button id="growth-btn" type="button" aria-haspopup="true">🌱 농사 0%</button>
     </div>
     <div id="map-credit">지도: 국토지리정보원·국토교통부 GIS건물통합정보 등, CC BY · 도로 자료 이용조건 확인 필요</div>
     <button class="round-btn top-right" id="btn-help" aria-label="도움말">❔</button>
@@ -78,6 +79,27 @@
     <div class="sheet-head"><b>📌 홍천에서 해 볼 일</b><button id="todo-close" class="x" aria-label="닫기">✕</button></div>
     <div id="todo-body"></div>
   </section>
+
+  <!-- 내 성장 창 (src/growth-ui.js) -->
+  <section id="growth-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🌱 내 성장</b><button id="growth-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="growth-body"></div>
+  </section>
+  <div id="rank-up" class="hidden" role="status"></div>
+
+  <!-- 농사 방법이 바뀐 것을 전부터 놀던 사람에게 한 번 알린다 -->
+  <dialog id="news-dlg" aria-labelledby="news-title">
+    <h2 id="news-title">🌱 농사가 새로워졌어요</h2>
+    <ul>
+      <li><b>농사 80%에서 시작해요</b>그동안 농사지은 것을 배움으로 쳐 드렸어요. 명칭은 '농부 같은'이에요.</li>
+      <li><b>작물마다 퇴비와 비닐을 새로 해요</b>거두면 퇴비와 비닐이 없어져요. 10분 자라고, 언제나 12개를 거둬요.</li>
+      <li><b>그 계절 작물만 심어요</b>농협은 이번 계절 씨앗만 팔아요. 남은 씨앗은 그 계절에 심으면 돼요.</li>
+      <li><b>버는 돈이 달라져요</b>한 번 심는 데 50P(씨앗 30, 퇴비 10, 비닐 10)가 들어요. 물고기 값은 2배가 됐어요.</li>
+      <li><b>새 밭과 스프링쿨러에 조건이 생겼어요</b>농사 %와 포인트가 모두 있어야 사요. 이미 가진 것은 그대로예요.</li>
+    </ul>
+    <p>자라던 작물, 포인트, 씨앗은 그대로 있어요.</p>
+    <button type="button" class="go">알겠어요</button>
+  </dialog>
 
   <!-- 버스표 환불 안내: 표를 가지고 있던 사람에게 한 번 -->
   <dialog id="refund-dlg" aria-labelledby="refund-title">
