@@ -22,6 +22,14 @@ export function bedDepth(id, x, z) {
   const t = Math.min(1, e / (halfOf(R, x) * 0.6)), mid = D.run + (D.riffle - D.run) * riffleAt(id, x) + (D.pool - D.run) * poolAt(id, x);
   return mid * t * t * (3 - 2 * t) * (1 - 0.15 * noise(x * 0.3, 3, z * 0.3));
 }
+// 버튼으로 던지는 거리(m). power: 힘 게이지 0~1, wet(d): 그 거리가 물인가. 물이 아니면 0. 끝까지 채웠는데 그 자리가 땅이면 거기서 가장 가까운 물로 옮긴다
+export const CAST = { least: 3, most: 30, full: 0.99 };
+export function castReach(power, wet) {
+  const far = Math.min(CAST.most - 0.01, CAST.least + (CAST.most - CAST.least) * power);      // 0.01: 딱 30이면 반올림 때문에 '너무 멀어요'에 걸릴 수 있다
+  if (power < CAST.full) return wet(far) ? far : 0;
+  for (let d = far; d >= CAST.least; d -= 0.5) if (wet(d)) return d;
+  return 0;
+}
 export const CHEST = 1;                                                              // 아무리 깊어도 가슴까지만 잠긴다(m)
 // 부딪히는 것 { x, z, r }: 나무 밑동과 큰 돌. 작은 돌은 밟고 지나간다
 export const solidsIn = (at) => [...at.trees.map((t) => ({ x: t.x, z: t.z, r: 0.3 * t.k })), ...at.rocks.filter((o) => o.k > 0.75).map((o) => ({ x: o.x, z: o.z, r: o.k * 0.85 }))];

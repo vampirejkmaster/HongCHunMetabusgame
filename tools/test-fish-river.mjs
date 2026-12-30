@@ -1,6 +1,6 @@
 // 홍천강 낚시터: 물 그물이 물가 선에 맞는지, 물살이 구간마다 다른지, 돌과 나무가 제자리인지. node tools/test-fish-river.mjs
 import assert from 'node:assert/strict';
-import { REACH, X0, X1, edgeOf, halfOf, midOf, layout, riverGrid, bedDepth, DEPTH, solidsIn } from '../src/fish-river-rules.js';
+import { REACH, X0, X1, edgeOf, halfOf, midOf, layout, riverGrid, bedDepth, DEPTH, solidsIn, CAST, castReach } from '../src/fish-river-rules.js';
 
 import { riffleAt, poolAt } from '../src/sogari-den-rules.js';
 import { step } from '../src/solids.js';
@@ -40,3 +40,10 @@ for (const [id, R] of Object.entries(REACH)) {      // 수심: 물 밖 0, 여울
   assert(crossed >= 27, `${id}: 29곳 가운데 ${crossed}곳만 건넜다`); console.log(`${id}: 가장 깊은 곳 ${deepest.toFixed(1)}m, 여울 ${riffle.toFixed(1)}m, 건넌 곳 ${crossed}/29`);
 }
 assert(white.up > white.mid && white.mid > white.down, '상류일수록 흰 물결이 많다'); assert(X0 < X1);
+// 던지기: 힘을 채울수록 멀리 가고, 끝까지 채우면 가장 멀리 간다(끝에서 코앞에 떨어지던 버그)
+{ let was = CAST.least; for (let i = 0; i <= 1000; i++) { const d = castReach(i / 1000, () => true); assert(d >= was && d - was < 0.1, `힘 ${i / 10}%: ${was} → ${d}`); was = d; } assert(was > CAST.most - 0.1 && was < CAST.most); }
+for (const [id, R] of Object.entries(REACH)) for (let x = -60; x <= 60; x += 5) {
+  const z = midOf(R, x) + halfOf(R, x) + 0.3, wet = (d) => edgeOf(R, x, z - d) < 0, full = castReach(1, wet), width = 2 * halfOf(R, x);
+  assert(wet(full) && full > Math.min(CAST.most, width) - 0.6, `${id} ${x}: 끝까지 채우면 ${full}m`);      // 상류처럼 30m가 건너편 땅이면 건너편 물가
+}
+assert(Math.abs(castReach(1, (d) => d < 12) - 12) <= 0.5 && castReach(0.98, (d) => d < 12) === 0 && castReach(1, () => false) === 0);
