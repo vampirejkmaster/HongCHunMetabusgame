@@ -15,8 +15,9 @@ export function needOf(phase, items, seeds, canTool = true) {
   return null;
 }
 
-// c: 지금 상태(main.js 의 questState). 돌려주는 값 { id, n, text, kind, sel?, go? }
+// c: 지금 상태(main.js 의 questState). 돌려주는 값 { id, n, text, kind, sel?, go?, who? }
 //  el   = sel 로 고른 화면 버튼만 누를 수 있다(still: 창을 저절로 스크롤하지 않는다)      spot = 게임 속 그 자리에 "여기를 누르세요" 버튼(go)을 띄운다
+//  talk = 이장(who)의 말을 읽고 다음을 누른다. 화면을 어둡게 하지 않는다
 //  wait = 기다리는 동안 아무것도 누를 수 없다        done = 끝 축하 창     quit = 이어 갈 수 없어 조용히 끝낸다
 //  null = 버스·제목 화면처럼 안내를 숨길 때
 export function nextStep(c) {
@@ -43,7 +44,9 @@ export function nextStep(c) {
   if (c.need && c.broke) return { id: 'quit', n: 0, text: '', kind: 'quit' };
 
   if (c.area === 'duchon') {
+    if (c.hello?.at < 2) return { id: `hello-${c.hello.at}`, n: 5, text: c.hello.lines[c.hello.at], kind: 'talk', who: c.hello.who, next: true };
     if (c.need) {
+      if (c.hello && c.sheet !== 'coop' && c.need.id === 'compost') return { ...spot('coop', 5, c.hello.lines[2], 'coop'), ...(!c.moving && { who: c.hello.who }) };
       if (c.sheet !== 'coop') return spot('coop', 5, '농사 재료를 사러 <b>농협</b>에 가요', 'coop');
       if (c.tab !== c.need.tab) return el('tab', 5, c.need.id === 'tool' ? '이번에는 밭을 갈 농기구를 사요. <b>도구</b> 칸을 눌러요' : `<b>${c.need.tab === 'fert' ? '비료' : '씨앗'}</b> 칸을 눌러요`, `#shop-body [data-tab="${c.need.tab}"]`);
       if (c.need.id === 'tool') return c.look ? el('buy-tool', 5, '설명을 읽고 <b>사기</b>를 눌러요. 다른 농기구도 보려면 <b>다른 도구 보기</b>를 눌러요', '#shop-body .tool-look')

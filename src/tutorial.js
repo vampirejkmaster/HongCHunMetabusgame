@@ -3,9 +3,9 @@ import { nextStep, QUEST_TOTAL } from './tutorial-steps.js';
 
 const GAME_KEYS = /^(Arrow|Key[WASD]$)/;
 const PAD = 6;
-// state(): 지금 상태 · place(go): 그 자리의 화면 좌표 [x, y] · go(name): 그곳으로 가기 · onEnd(done, sell): 끝났을 때. sell 은 팔러 가기를 골랐는지
+// state(): 지금 상태 · place(go): 그 자리의 화면 좌표 [x, y] · go(name): 그곳으로 가기 · onNext(): 첫 퀘스트에서 다음을 눌렀을 때 · onEnd(done, sell): 끝났을 때. sell 은 팔러 가기를 골랐는지
 // start(guide): 다음 할 일 따라 하기(todo-steps.js). guide = { title, total, state(), next(state, ack), card(): { title, html, go, later }, onEnd(done, go) }. 없으면 첫 퀘스트
-export function createTutorial({ state, place, go, onEnd }) {
+export function createTutorial({ state, place, go, onNext, onEnd }) {
   const root = document.createElement('div');
   root.id = 'quest'; root.className = 'hidden';
   root.innerHTML = '<i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><div class="q-ring"></div>'
@@ -22,7 +22,7 @@ export function createTutorial({ state, place, go, onEnd }) {
   const nextBtn = say.querySelector('.q-next'), quitBtn = say.querySelector('.q-quit'), questCard = done.innerHTML;
   let on = false, step = null, open = [], guide = null, ack = new Set();          // open: 지금 누를 수 있는 요소들
 
-  const focusables = () => [...open, ...(guide && step?.kind !== 'done' ? [step?.next && nextBtn, quitBtn].filter(Boolean) : [])].flatMap((e) => (e.matches('button') ? [e] : [...e.querySelectorAll('button')])).filter((b) => !b.disabled);
+  const focusables = () => [...open, ...(step?.kind !== 'done' ? [step?.next && nextBtn, guide && quitBtn].filter(Boolean) : [])].flatMap((e) => (e.matches('button') ? [e] : [...e.querySelectorAll('button')])).filter((b) => !b.disabled);
   const box = (e, x, y, w, h) => { e.style.cssText = `left:${x}px;top:${y}px;width:${Math.max(0, w)}px;height:${Math.max(0, h)}px`; };
   // 구멍 r 만 남기고 네 조각으로 덮는다. r 이 없으면 전체를 덮는다
   function cover(r) {
@@ -41,7 +41,7 @@ export function createTutorial({ state, place, go, onEnd }) {
     return r.bottom > r.top && r.right > r.left ? r : null;
   }
   function enter(s) {
-    sayN.textContent = `${guide?.title ?? '📜 첫 퀘스트'} ${s.n}/${guide?.total ?? QUEST_TOTAL}`;
+    sayN.textContent = `${s.who ? `${s.who} · ` : ''}${guide?.title ?? '📜 첫 퀘스트'} ${s.n}/${guide?.total ?? QUEST_TOTAL}`;
     nextBtn.hidden = !s.next;
     root.dataset.kind = s.kind; root.dataset.step = s.id;
     if (s.kind === 'done') {
@@ -77,11 +77,11 @@ export function createTutorial({ state, place, go, onEnd }) {
     cover(r);
     ring.style.display = r ? '' : 'none';
     if (r) box(ring, r.left, r.top, r.right - r.left, r.bottom - r.top);
-    // 말풍선: 창이 열려 있으면 창 위에, 아니면 밝은 곳의 위아래 가운데 넓은 쪽에. 그 밖에는 화면 위쪽
+    // 말풍선: 창이 열려 있으면 창 위에, 아니면 밝은 곳의 위아래 가운데 넓은 쪽에. 그 밖에는 화면 위쪽(눕힌 화면에서 이장이 말할 때는 얼굴을 가리지 않게 아래쪽)
     const h = say.offsetHeight, sheet = r && open[0].closest('.sheet')?.getBoundingClientRect().top;
     if (s.kind === 'spot') spotBtn.style.top = `${Math.max(70 + h + 14 + spotBtn.offsetHeight, parseFloat(spotBtn.style.top))}px`;
     if (s.kind === 'hold' || s.kind === 'watch') { say.style.top = ''; return; }      // 낚시 화면을 가리지 않는 자리(style.css)
-    say.style.top = `${sheet > h + 18 ? sheet - h - 10 : !r ? 70 : r.top >= innerHeight - r.bottom ? Math.max(8, r.top - h - 14) : Math.min(innerHeight - h - 8, r.bottom + 14)}px`;
+    say.style.top = `${s.kind === 'talk' && innerHeight <= 480 ? innerHeight - h - 8 : sheet > h + 18 ? sheet - h - 10 : !r ? 70 : r.top >= innerHeight - r.bottom ? Math.max(8, r.top - h - 14) : Math.min(innerHeight - h - 8, r.bottom + 14)}px`;
   }
   // 키보드: 게임 키는 막고, Tab·Enter 는 지금 누를 버튼에만 듣게 한다
   function onKey(e) {
@@ -94,7 +94,7 @@ export function createTutorial({ state, place, go, onEnd }) {
   }
   spotBtn.addEventListener('click', () => { if (step?.kind === 'spot') go(step.go); });
   done.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) end(true, b.matches('.intro-go')); });
-  nextBtn.addEventListener('click', () => { if (step?.next) ack.add(step.id); });
+  nextBtn.addEventListener('click', () => { if (!step?.next) return; if (guide) ack.add(step.id); else onNext(); });
   quitBtn.addEventListener('click', () => { if (guide) end(false); });
   // 밝은 곳을 누르면 넘어가는 단계. 창이 다시 그려지기 전에 먼저 본다
   addEventListener('click', (e) => { if (on && step?.tap && open.some((b) => b.contains(e.target))) ack.add(step.id); }, true);

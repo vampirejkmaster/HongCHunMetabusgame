@@ -721,7 +721,9 @@ body:has(#fish-hud:not(.hidden)) #todo-pill { top: calc(max(10px, env(safe-area-
 #todo-body small { word-break: keep-all; }
 /* 따라 하기: 다음 할 일(todo-steps.js) */
 #quest[data-guide] { z-index: 31; }      /* 잡은 물고기 카드보다 위 */
-#quest:not([data-guide]) .q-btns { display: none; }
+#quest:not([data-guide]) .q-quit, #quest:not([data-guide]):not([data-kind="talk"]) .q-btns { display: none; }
+#quest[data-kind="talk"] .q-shade { background: none; }      /* 이장이 보이게 어둡게 하지 않는다. 누르는 것은 그대로 막는다 */
+@media (max-height: 480px) { #quest[data-kind="talk"] .q-say { width: min(460px, calc(100% - 24px)); } }
 .q-say p small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-soft); }
 .q-btns { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 4px; }
 .q-btns button { pointer-events: auto; min-height: 44px; padding: 6px 16px; border: 0; background: none; color: var(--ink-soft); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }

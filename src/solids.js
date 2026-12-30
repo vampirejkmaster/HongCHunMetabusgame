@@ -69,7 +69,7 @@ const STATIC = {
   ],
 };
 
-// live: 지금 그 자리에 있는 것만 막는다 { homes, boxes, fields, compost, mulch, stalls, shop, nature, river }
+// live: 지금 그 자리에 있는 것만 막는다 { chief, homes, boxes, fields, compost, mulch, stalls, shop, nature, river }
 export function solidsOf(area, live = {}) {
   const list = [...(STATIC[area] ?? [])];
   if (area === 'duchon') {
@@ -78,6 +78,7 @@ export function solidsOf(area, live = {}) {
       list.push(...rects(h, [[house.x, house.z, 3.2, 2.6], [chair.x, chair.z, 0.8, 0.7]]), ...dots(h, [[fan.x, fan.z, 0.25], [house.x + 1.5, house.z + 1.9, 0.1]]));
       if (h.key === 'me' && live.boxes) { const n = Math.min(live.boxes, 6); list.push(...rects(h, [[boxes.x, boxes.z - 1.6 + (n - 1) * 0.325, 0.6, n * 0.65]])); }
     }
+    if (live.chief) list.push(...dots(live.chief, [[0, 0, 0.35]]));
     list.push(...(live.nature ?? []));                                                             // 나무·바위 (world.js 가 심은 자리)
   }
   if (area === 'myfarm') {
