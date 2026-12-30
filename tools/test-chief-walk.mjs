@@ -23,12 +23,12 @@ for (let t = 0; t < LAP_SEC; t += 0.1) {
   assert.ok(!blocked(S, p.x, p.z), `막힌 곳 ${at}`); assert.ok(!inRiver(p.x, p.z), `시냇물 ${at}`); assert.ok(Math.hypot(p.x + 12.5, p.z - 17) > 5.6, `어르신 ${at}`);
   assert.ok(Math.hypot(p.x - before.x, p.z - before.z) < 0.11, `순간 이동 ${at}`);
   gap = Math.min(gap, lot(p));
-  if (p.act && !before.act) stops.push(p);
+  if (p.rest && !before.rest) stops.push(p);
   before = p;
 }
 assert.ok(gap > 0.25, `집터까지 ${gap}`);
-assert.equal(stops.length + (walkAt(-0.1).act ? 1 : 0), 5); assert.ok(stops.some((p) => p.act === 'stretch') && stops.some((p) => p.act === 'waist'));
-assert.deepEqual(walkAt(0), { x: CHIEF_AT.x, z: CHIEF_AT.z, rot: CHIEF_AT.rot, act: 'stretch' });      // 첫 퀘스트 때 서 있던 자리도 지나간다
+assert.equal(stops.length + (walkAt(-0.1).rest ? 1 : 0), 5);
+assert.deepEqual(walkAt(0), { x: CHIEF_AT.x, z: CHIEF_AT.z, rot: CHIEF_AT.rot, rest: true });      // 첫 퀘스트 때 서 있던 자리도 지나간다
 
 // 시각이 같으면 자리도 같고, 한 바퀴 뒤에는 제자리
 const now = 1798621200; const a = walkAt(now), b = walkAt(now + LAP_SEC * 7); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.01);
@@ -43,7 +43,7 @@ let p = spot(); run(4, FAR, { called: true }); assert.ok(far(p, c.at) < 0.01, '�
 const beside = { x: p.x + 1.5, z: p.z }; c.talk(); run(9.5, beside); assert.ok(far(p, c.at) < 0.01, '이야기하는 동안 서 있는다'); assert.ok(Math.abs(c.at.rot - Math.PI / 2) < 0.05, '나를 본다');
 run(2, beside); assert.ok(far(p, c.at) > 0.5, '10초 뒤에는 다시 걷는다'); run(60, FAR); assert.ok(behind() < 0.3, '따라잡는다');
 clock += LAP_SEC * 3 + 40; run(0.1, FAR); assert.ok(behind() < 0.2, '오래 쉬었다 오면 지금 자리로');
-c.talk(); run(0.05, beside); run(1, FAR); p = spot(); run(1, FAR); assert.ok(far(p, c.at) > 0.5 || walkAt(clock).act, '내가 떠나면 바로 걷는다');
+c.talk(); run(0.05, beside); run(1, FAR); p = spot(); run(1, FAR); assert.ok(far(p, c.at) > 0.5 || walkAt(clock).rest, '내가 떠나면 바로 걷는다');
 clock += LAP_SEC - (clock % LAP_SEC) + 200; clock = clock - (clock % LAP_SEC) + 14; run(1, null); run(0.1, FAR);
 p = walkAt(clock + 0.8); run(2.5, p); const stuck = spot(); assert.ok(far(stuck, p) < 1 && far(stuck, p) > 0.3, '앞에 사람이 있으면 기다린다'); run(4, p); assert.ok(far(stuck, c.at) > 2, '그래도 비키지 않으면 지나간다');
 Date.now = realNow;

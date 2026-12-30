@@ -27,23 +27,23 @@ export const hasChief = (id) => Object.hasOwn(CHIEFS, id);
 export const CHIEF_AT = { x: 2, z: 20.5, rot: 0.15 };
 export const TALK_R = 3;
 
-// 🚶 마을 한 바퀴. 첫 퀘스트를 마친 사람에게는 이장이 이 길을 돈다. 네 번째 칸이 없으면 지나가고, 있으면 그 운동을 하며 쉰다
+// 🚶 마을 한 바퀴. 첫 퀘스트를 마친 사람에게는 이장이 이 길을 돈다. 세 번째 칸이 true 인 곳에서는 멈춰서 기지개와 허리 돌리기를 한다
 // 자리를 시각으로 계산하므로 서버 없이도 모두에게 거의 같은 곳에 보인다. 집터·건물·나무·시냇물에 닿지 않는지는 시험이 잰다
 export const WALKS = ['duchon'];      // 걷는 이장이 있는 면
 const REST_SEC = 12, SPEED = 1;       // 한 곳에서 쉬는 시간(초), 걷는 빠르기(칸/초)
-const ROUTE = [[CHIEF_AT.x, CHIEF_AT.z, 'stretch'], [4, 15], [0, 7.5], [-3.5, 5.6, 'waist'], [8, 3, 'stretch'], [10.5, 8], [16, 12], [19.5, 14], [20.5, 22.5, 'waist'], [20.5, 40, 'stretch'], [7, 41], [7, 22]];
+const ROUTE = [[CHIEF_AT.x, CHIEF_AT.z, true], [4, 15], [0, 7.5], [-3.5, 5.6, true], [8, 3, true], [10.5, 8], [16, 12], [19.5, 14], [20.5, 22.5, true], [20.5, 40, true], [7, 41], [7, 22]];
 const legs = [];
 let lap = 0;
-ROUTE.forEach(([x, z, act], i) => {
+ROUTE.forEach(([x, z, rest], i) => {
   const [nx, nz] = ROUTE[(i + 1) % ROUTE.length], len = Math.hypot(nx - x, nz - z);
-  if (act) legs.push({ at: lap, sec: REST_SEC, x, z, dx: 0, dz: 0, rot: CHIEF_AT.rot, act }), lap += REST_SEC;
-  legs.push({ at: lap, sec: len / SPEED, x, z, dx: (nx - x) / len * SPEED, dz: (nz - z) / len * SPEED, rot: Math.atan2(nx - x, nz - z), act: null }), lap += len / SPEED;
+  if (rest) legs.push({ at: lap, sec: REST_SEC, x, z, dx: 0, dz: 0, rot: CHIEF_AT.rot, rest: true }), lap += REST_SEC;
+  legs.push({ at: lap, sec: len / SPEED, x, z, dx: (nx - x) / len * SPEED, dz: (nz - z) / len * SPEED, rot: Math.atan2(nx - x, nz - z), rest: false }), lap += len / SPEED;
 });
 export const LAP_SEC = lap;
-// sec(1970년부터 센 초)에 이장이 있는 곳. act 가 있으면 멈춰서 운동하는 중
+// sec(1970년부터 센 초)에 이장이 있는 곳. rest 면 멈춰서 운동하는 중
 export function walkAt(sec) {
   const t = ((sec % LAP_SEC) + LAP_SEC) % LAP_SEC, l = legs.findLast((g) => g.at <= t), k = t - l.at;
-  return { x: l.x + l.dx * k, z: l.z + l.dz * k, rot: l.rot, act: l.act };
+  return { x: l.x + l.dx * k, z: l.z + l.dz * k, rot: l.rot, rest: l.rest };
 }
 
 // 처음 도착한 사람이 내리는 자리(이장에서 옆으로, 앞으로). 같은 때 온 이웃과 겹치지 않게 집터 번호마다 다르다. 좁은 화면에서 이장이 잘리지 않게 옆으로 2칸을 넘지 않는다
