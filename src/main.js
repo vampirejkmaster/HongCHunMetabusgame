@@ -911,7 +911,7 @@ function currentAction() {
       const c = CROPS[id];
       return [`🌱 ${c.emoji}${c.name} 심기${isInSeason(id, weather.season) ? '' : ' (비제철)'}`, () => {
         if (!farm.plant(i, id, weather.season)) { needShop('씨앗이'); return; }
-        visit.tally('plant'); player.act('Plant', { rate: 1.3 });
+        player.act('Plant', { rate: 1.3 });
         if (!isInSeason(id, weather.season)) toast(`🍂 제철이 아니라 ${yieldOf(id, true)}개만 거둬요 (제철이면 ${yieldOf(id, false)}개)`, 2600);
       }];
     }
@@ -976,7 +976,7 @@ const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
 const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementById('gunchung-body'), document.getElementById('gunchung-title'), toast,
   { residence, nickname: () => mp.name, goHome: (id) => boardTo(id), onIssued: () => { saveAll(); player.setWho(residence.who); showEmoteFaces(); mp.rejoin(); } });
-const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast, () => visit.tally('land'));
+const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
 const chickenUI = createChickenUI(trade, document.getElementById('chicken-body'), toast, (id) => { refreshHud(); saveAllSoon(); setSheet(null); seatedAt()?.serve(id); });
@@ -1093,6 +1093,7 @@ const mp = createMultiplayer({
   onFarm: (id, slot, look) => { if (validSlot(slot) && slot !== mySlot && typeof look === 'string') neighborFarms.set(id, slot, look); },
 });
 const visit = createVisit(mp.server, mp.id);      // 접속자 수 세기 (관리자만 본다)
+for (const [k, name] of [['plant', 'plant'], ['buyPlots', 'land']]) { const run = farm[k]; farm[k] = (...a) => { const ok = run(...a); if (ok) visit.tally(name); return ok; }; }      // 심기와 밭 사기는 된 것만 센다
 homes.set('me', mySlot, mp.name);
 showMp({ status: mp.enabled ? 'connecting' : 'solo', count: 1, name: mp.name });
 mpPill.addEventListener('click', () => { nameInput.value = mp.name; toggleSheet('name'); });
