@@ -562,7 +562,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 @keyframes myeon-up { from { transform: none; filter: none; } }
 .county .move-btn { min-height: 44px; padding: 3px 2px; line-height: 1.2; }
 .county .hint.small { margin: 4px 0; }
-.county .move-detail { box-sizing: border-box; min-height: 100px; margin: 0 0 6px; }      /* 고를 때마다 아래 단추가 움직이지 않게 */
+.county .move-detail { box-sizing: border-box; min-height: 121px; margin: 0 0 6px; }      /* 고를 때마다 아래 단추가 움직이지 않게 */
 .move-btn.closed { background: #dedbd1; border-color: #c9c6bc; color: #5f5c52; }
 .move-btn.closed.sel { border-color: #6d6a60; }
 .move-btn small { display: block; font-size: 11px; }
@@ -570,11 +570,11 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .move-detail .src { display: block; font-size: 11px; color: var(--ink-soft); }
 .county-foot { position: sticky; bottom: 0; padding: 4px 0 10px; background: var(--cream); }
 .county-foot > div { display: flex; gap: 8px; }
-.county-foot .primary { flex: 1; min-height: 44px; margin: 0; }
+.county-foot .primary { flex: 1; min-height: 44px; margin: 0; padding: 0 8px; white-space: nowrap; }
 .move-who { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 4px; border: 0; border-radius: 14px; background: var(--cream-dim); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.25; text-align: left; cursor: pointer; }
 .move-who img { border-radius: 50%; background: #dfe9d2; }
 .move-warn { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #8a4b12; word-break: keep-all; }
-@media (max-height: 700px) { .county-map { max-height: 26vh; } }
+@media (max-height: 700px) { .county-map { max-height: 26vh; } .county .move-detail { min-height: 100px; } }
 @media (max-height: 480px) {      /* 눕히면 지도는 왼쪽, 소개와 결정은 오른쪽. 튜토리얼 안내는 그 옆에 */
   .sheet.county { left: auto; right: 10px; transform: none; width: min(600px, calc(100% - 210px)); max-height: calc(100dvh - 20px); }
   .county #gunchung-body { display: grid; grid-template-columns: 1.35fr 1fr; column-gap: 12px; }
@@ -582,6 +582,9 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
   .county-map { max-height: 46vh; }
   .county .myeon-grid { grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); }
   .county .move-btn { font-size: 13px; }
+  .county-foot .primary { padding: 0 2px; font-size: 13px; }
+  .move-who { gap: 4px; padding-right: 6px; font-size: 11px; }
+  .move-who img { width: 28px; height: 28px; }
   body:has(.county:not(.hidden)) .q-say { left: 10px; top: 60px !important; width: 180px; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .county-map .up.pop { animation: none; } }

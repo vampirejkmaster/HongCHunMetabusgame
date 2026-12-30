@@ -81,12 +81,12 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
   // 그림지도와 이름 단추는 같은 일을 한다. 화면 읽기와 키보드는 이름 단추를 쓴다
   function mapView() {
     const pm = picked ? myeonOf(picked) : null, isPop = pop; pop = false;
-    const shape = (s) => {
-      const m = myeonOf(s.id), up = s.id === picked, c = COLORS[!m ? 'office' : !m.open ? 'locked' : up ? 'picked' : 'open'], sub = !m ? '지금 여기' : m.open ? '' : '준비 중', [x, y] = s.label;
-      return `<g${m ? ` data-pick="${s.id}"` : ''} class="${up ? `up${isPop ? ' pop' : ''}` : ''}">${up ? `<path d="${s.d}" fill="${c.side}" stroke="${c.side}" transform="translate(0 7)"/>` : ''}<path d="${s.d}" fill="${c.fill}" stroke="${COLORS.line}"/><text x="${x}" y="${sub ? y : y + 4}" fill="${c.text}">${esc(s.name)}${sub && `<tspan x="${x}" dy="1.2em">${sub}</tspan>`}</text></g>`;
-    };
-    // 고른 면은 맨 위에 그려야 이웃 면에 가리지 않는다
-    return `<div><svg class="county-map${pm?.open ? ' has-up' : ''}" viewBox="${VIEW}" aria-hidden="true">${[...SHAPES].sort((a, b) => (a.id === picked) - (b.id === picked)).map(shape).join('')}</svg>
+    const color = (s) => COLORS[!myeonOf(s.id) ? 'office' : !myeonOf(s.id).open ? 'locked' : s.id === picked ? 'picked' : 'open'];
+    const land = (s) => `<path d="${s.d}" fill="${color(s).fill}" stroke="${COLORS.line}"${myeonOf(s.id) ? ` data-pick="${s.id}"` : ''}/>`;
+    const label = (s) => { const m = myeonOf(s.id), sub = !m ? '여기' : m.open ? '' : '준비 중', [x, y] = s.label; return `<text x="${x}" y="${sub ? y : y + 4}" fill="${color(s).text}">${esc(s.name)}${sub && `<tspan x="${x}" dy="1.2em">${sub}</tspan>`}</text>`; };
+    const rest = SHAPES.filter((s) => s.id !== picked), up = SHAPES.find((s) => s.id === picked);
+    // 이름은 모든 면을 그린 뒤에, 고른 면은 맨 나중에 그려야 이웃에 가리지 않는다
+    return `<div><svg class="county-map${pm?.open ? ' has-up' : ''}" viewBox="${VIEW}" aria-hidden="true"><g>${rest.map(land).join('')}${rest.map(label).join('')}</g>${up ? `<g class="up${isPop ? ' pop' : ''}"><path d="${up.d}" fill="${color(up).side}" stroke="${color(up).side}" transform="translate(0 7)"/>${land(up)}${label(up)}</g>` : ''}</svg>
       <p class="hint small">📍 지금 있는 곳은 홍천읍이에요 · 실제 경계와 다른 그림지도</p></div>
       <div class="move-detail" id="myeon-info">${!pm ? '👆 지도에서 색이 있는 면을 눌러 보세요. 어떤 곳인지 알려 드려요.'
         : !pm.open ? `<b>${esc(pm.name)}</b> · 준비 중<br>${CLOSED_MSG}`
