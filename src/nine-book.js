@@ -10,10 +10,10 @@ export function countOf(zones, getRecord) {
 }
 
 export function createNineBook({ zones, getRecord, onGo, seen, onFinale, home, onHome }) {
-  const button = document.createElement('button'); button.type = 'button'; button.className = 'region-btn open nine-btn';
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'region-btn nine-btn';
   const dlg = document.createElement('dialog'); dlg.className = 'nine-book'; dlg.setAttribute('aria-labelledby', 'nine-book-title'); document.body.append(dlg);
   const emoji = (z) => z.button.split(' ')[0];
-  const refresh = () => { const c = countOf(zones, getRecord); button.textContent = `📖 홍천 9경 수첩 ${c.done}/${c.of}`; };
+  const refresh = () => { const c = countOf(zones, getRecord); button.innerHTML = `📖 홍천 9경 수첩 ${c.done}/${c.of}<small>아홉 풍경을 골라 걸어요</small>`; };
   const pieces = (z, r) => z.items.map((o, i) => (r.items.includes(i) ? `<i>${o.emoji}</i>` : '<i class="off">·</i>')).join('');
 
   function cover(focusId) {

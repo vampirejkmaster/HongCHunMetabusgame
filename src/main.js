@@ -82,9 +82,9 @@ import { TODOS, TODO_REWARD, doneNow, donePast, cleanTodo, nextTodo } from './to
 import { ITEMS } from './items.js';
 import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL, landStep, LAND_TOTAL } from './todo-steps.js';
 import { createSave, TAB_KEY, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
-import { createResidence, BLOCK_MSG, TRANSFER_COST, faceImg } from './residence.js';
+import { createResidence, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
-import { createTickets, createTicketUI } from './tickets.js';
+import { refundOf, refundTickets } from './tickets.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
@@ -166,8 +166,7 @@ player.root.position.set(27, heightAt(27, 17), 17);
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
 const farm = createFarm(scene, () => { refreshFarmUI(); saveAllSoon(); }, () => { if (area === 'myfarm' && playing) toast('🌿 밭에 잡초가 났어요! 잡초뽑기로 뽑지 않으면 수확 품질이 한 단계 내려가요', 4200); });
-let curFace = residence.region || 'duchon';              // 지금 있는 면(모든 면이 두촌면 지도를 똑같이 써요)
-const curR = () => REGIONS.find((x) => x.id === curFace) || REGIONS.find((x) => x.id === 'duchon');
+const curR = () => REGIONS.find((x) => x.id === (residence.region ?? 'hongcheon-eup'));      // 돌아갈 곳: 내 면. 입주 전이면 군청 앞(모든 면이 두촌면 지도를 똑같이 써요)
 const faceName = () => curR().name;
 const bname = (id) => buildingName(faceName(), id);       // 건물 이름 = 내 면 + 건물 종류
 const applyFaceNames = () => {
@@ -182,6 +181,7 @@ const spawnPoint = () => ({ x: LOTS[mySlot].x + HOME_SPOTS.spawn.x, z: LOTS[mySl
 const trade = createTrade(farm);
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
 trade.restore(save.data.listings);
+refundTickets(save, trade.wallet);
 let lesson = null;        // 따라 하기 중인 일의 상태 { easy, listed, kept }
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
@@ -702,7 +702,7 @@ const cropList = document.getElementById('crop-list');
 const farmHint = document.getElementById('farm-hint');
 
 // 내 농장·포인트를 5초마다, 동작 직후, 그리고 창을 닫거나 숨길 때 저장
-function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: [], market: market.snapshot(), tickets: tickets.owned, meals: chickenUI.eaten, snacks: snacks.eaten, fishing: gear.snapshot() }); }
+function saveAll() { save.write({ farm: farm.snapshot(), lot: mySlot, points: trade.wallet.points, listings: [], market: market.snapshot(), meals: chickenUI.eaten, snacks: snacks.eaten, fishing: gear.snapshot() }); }
 let saveTimer = 0;
 function saveAllSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAll, 300); }
 setInterval(saveAll, 5000);
@@ -924,7 +924,7 @@ function startRest() { if (!sitting) sitDown(); cancelTarget(); keys.clear(); pl
 let action = null;
 function updateAction(dt) {
   if (busy) {
-    if (!playing) busy = null;                                     // 지역 화면으로 나가면 취소
+    if (!playing) busy = null;                                     // 아직 마을에 들어가기 전이면 취소
     else if ((busy.left -= dt) <= 0) {
       const r = farm.till(busy.i); busy = null;
       if (r) sound.play('stone');                                  // 밭의 돌·풀이 치워지는 순간
@@ -946,14 +946,11 @@ actBtn.addEventListener('click', () => { action?.[1](); actBtn.blur(); });
 const tradePanel = document.getElementById('trade-panel');
 const ticketPanel = document.getElementById('ticket-panel');
 const noticeUI = createNoticeUI(document.getElementById('board-view'), () => {});
-const tickets = createTickets(trade, () => { refreshHud(); });
-tickets.restore(save.data.tickets);
-const ticketUI = createTicketUI(tickets, document.getElementById('ticket-body'), toast, (id) => boardTo(id), () => (area === 'hongcheon' ? 'hongcheon-eup' : area === 'chulleong' ? 'chulleong' : curFace));
 const chickenPanel = document.getElementById('chicken-panel');
 const estatePanel = document.getElementById('estate-panel');
 const gunchungPanel = document.getElementById('gunchung-panel');
 const gunchungUI = createGunchungUI(market, trade.wallet, document.getElementById('gunchung-body'), document.getElementById('gunchung-title'), toast,
-  { residence, nickname: () => mp.name, goHome: (id) => goToResidence(id), onIssued: () => { saveAll(); player.setWho(residence.who); showEmoteFaces(); mp.rejoin(); } });
+  { residence, nickname: () => mp.name, goHome: (id) => boardTo(id), onIssued: () => { saveAll(); player.setWho(residence.who); showEmoteFaces(); mp.rejoin(); } });
 const estateUI = createEstateUI(farm, market, trade.wallet, document.getElementById('estate-body'), toast);
 const snackPanel = document.getElementById('snack-panel');
 const snackUI = createSnackUI(snacks, document.getElementById('snack-body'), toast, () => { refreshHud(); saveAllSoon(); }, () => { player.bow(1.2); });
@@ -967,7 +964,7 @@ const warehousePanel = document.getElementById('warehouse-panel');
 const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'));
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), () => weather.season);
-const SHEETS = { todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
+const SHEETS = { todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, region: document.getElementById('region-panel'), name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
 // 제목 화면 설정과 게임 안 설정이 같은 값을 읽고 바꾼다
 const SOUND_ROW = { get: () => !muted, set: (on) => setMuted(!on) };
 const QUALITY_ROW = { options: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })), get: () => quality, set: setQuality };
@@ -976,7 +973,7 @@ function setSheet(name) {
   sheetName = name;
   if (name !== 'estate') mp.ledger(false);
   for (const [k, el] of Object.entries(SHEETS)) el.classList.toggle('hidden', k !== name);
-  if (name === 'ticket') ticketUI.render();
+  if (name === 'region') renderRegions();
   if (name === 'todo') todo.render();
   if (name === 'coop') shop.open();
   document.body.classList.toggle('sheet-open', !!name);
@@ -1080,32 +1077,27 @@ document.getElementById('name-form').addEventListener('submit', (e) => {
   else toast('그 이름은 쓸 수 없어요. 글자·숫자 8자 이내로, 다른 이름을 입력해 주세요');
 });
 
-// ---------- 지역 선택 화면 ----------
-const regionScreen = document.getElementById('region-screen');
+// ---------- 지역 창: 내 면, 홍천군청, 9경 수첩 ----------
 const hud = document.getElementById('hud');
-const grid = document.getElementById('region-grid');
 let playing = false;
-
-const regionBtns = [];
-REGIONS.filter((r) => !r.hidden).forEach((r) => {
-  const b = document.createElement('button');
-  b.textContent = r.label || r.name;
-  b.addEventListener('click', () => {
-    if (r.open && !residence.canEnter(r.id)) toast(`${BLOCK_MSG}<br><small>(이전 비용 ${TRANSFER_COST.toLocaleString('ko-KR')}P · 추후 열려요)</small>`, 3000);
-    else if (r.open) enterRegion(r);
-    else toast(`🚧 <b>${r.name}</b>은(는) 추후 업로드 예정이에요`);
-  });
-  grid.appendChild(b);
-  regionBtns.push([r, b]);
-});
-// 활성(눌림 가능) 색은 지금 입주 상태로 다시 계산해요. 화면이 처음 만들어진 뒤에 입주하면(첫 접속) 예전에는 입주한 면이 비활성으로 남았어요
-function refreshRegionButtons() {
-  regionBtns.forEach(([r, b]) => { b.className = 'region-btn' + (r.open && residence.canEnter(r.id) ? ' open' : '') + (r.wide ? ' wide' : ''); });
+const goHomeBtn = document.getElementById('go-home'), goOfficeBtn = document.getElementById('go-office');
+function renderRegions() {
+  const name = residence.info?.name, atHome = area === 'duchon', atOffice = area === 'hongcheon' || area === 'gunchung';
+  goHomeBtn.innerHTML = `🏡 ${name ?? '내 면'}<small>${!name ? '군청에서 주민등록을 하면 갈 수 있어요' : atHome ? '지금 여기예요' : '우리 집 앞으로 가요'}</small>`;
+  goHomeBtn.disabled = !name || atHome;
+  goOfficeBtn.innerHTML = `🏛️ 홍천군청<small>${atOffice ? '지금 여기예요' : '공지, 민원, 5일장 좌판 신청'}</small>`;
+  goOfficeBtn.disabled = atOffice;
 }
-refreshRegionButtons();
+function goRegion(id) {
+  if (caught) { toast('😮 어르신 이야기를 먼저 들어야 해요', 2000); return; }
+  if (area === 'myfarm' && id === residence.region) leaveMyFarm(); else boardTo(id);
+}
+goHomeBtn.addEventListener('click', () => goRegion(residence.region));
+goOfficeBtn.addEventListener('click', () => goRegion('hongcheon-eup'));
+document.getElementById('region-close').addEventListener('click', () => setSheet(null));
+document.getElementById('ticket-go').addEventListener('click', () => boardTo('hongcheon-eup'));
 
 function enterRegion(r) {
-  if (r.myeon) curFace = r.id;
   applyFaceNames();
   area = r.id === 'hongcheon-eup' ? 'hongcheon' : r.id === 'chulleong' ? 'chulleong' : 'duchon';
   player.root.visible = true;
@@ -1119,10 +1111,9 @@ function enterRegion(r) {
   else if (area === 'hongcheon') { camYaw = BUS_VIEW.yaw; camDist = BUS_VIEW.dist; camPitch = BUS_VIEW.pitch; viewIndex = 1; }   // 내리는 모습이 보이게. 내린 뒤 HC_VIEW 로 돌아간다
   else { camDist = CAMERA_VIEWS[0].dist; camPitch = CAMERA_VIEWS[0].pitch; viewIndex = 0; }
   armed.clear();
-  mp.setRoom(roomFor(area, curFace));     // 마을은 내 면 방, 홍천읍은 홍천읍 방, 철정리는 혼자
+  mp.setRoom(roomFor(area, residence.region));     // 마을은 내 면 방, 홍천읍은 홍천읍 방, 철정리는 혼자
   showPlace(area === 'hongcheon' ? '홍천읍 · 군청 앞' : area === 'chulleong' ? '철정리' : r.name);
   document.getElementById('minimap-wrap').classList.toggle('hidden', area !== 'duchon');
-  regionScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   playing = true;
   placeCamera(true);
@@ -1139,20 +1130,16 @@ function enterRegion(r) {
     ? '🏛️ 군청 앞이에요. <b>📋 공지 게시판</b> 앞으로 가 보세요'
     : '🏡 우리 집이에요. 아래 <b>🌱 재배</b>를 누르면 내 개인 농장으로 가요', 4200);
 }
-// 표를 쓰고 읍·면으로 이동. 갈 수 있는 곳이면 true
-// 사용자 말: "버스로 각 면 이동은 가능". 막으려면 false 로 바꾸면 버스에서도 주민센터 안내로 막혀요(확인 필요)
-const BUS_TO_OTHER_MYEON = true;
+// 버스를 타고 내 면이나 군청으로 간다. 다른 면으로는 가지 않는다
 let riding = false;
+const placeName = () => (area === 'hongcheon' ? '홍천읍' : area === 'gunchung' ? '홍천군청' : area === 'chulleong' ? '철정리' : area === 'myfarm' ? '내 농장' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : NINE[area] ? NINE[area].zone.name : faceName());
 function boardTo(id) {
-  const r = REGIONS.find((x) => x.id === id);
-  if (!r || !r.open || riding) return false;
-  if (!BUS_TO_OTHER_MYEON && !residence.canEnter(r.id)) { toast(BLOCK_MSG, 2600); return false; }
+  if (riding || !residence.canEnter(id)) return;
+  const r = REGIONS.find((x) => x.id === id), from = placeName();
   riding = true; if (id === 'hongcheon-eup') hc.traffic.load();
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : faceName();
-  setSheet(null); cancelTarget(); keys.clear();
+  setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   // 3초 남짓 창밖 풍경을 보여 준 뒤 도착
-  playBusRide(fromName, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
-  return true;
+  playBusRide(from, r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
 }
 
 // ---------- 낚시 ----------
@@ -1384,7 +1371,7 @@ function enterBazaar() {
   armed.clear(); mp.setRoom(roomFor(area)); syncBazaar();
   showPlace('홍천 5일장');
   document.getElementById('minimap-wrap').classList.add('hidden');
-  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  hud.classList.remove('hidden');
   playing = true; placeCamera(true);
   toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.fairClock().ms)} 뒤 장날(${OPEN_RULE_TEXT})에 돼요`, 4200);
 }
@@ -1405,7 +1392,7 @@ function enterGMarket() {
   armed.clear(); mp.setRoom(roomFor(area)); syncBazaar();
   showPlace('홍천 시장');
   document.getElementById('minimap-wrap').classList.add('hidden');
-  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  hud.classList.remove('hidden');
   playing = true; placeCamera(true);
   toast('🛒 홍천 시장이에요. 5일장이 서지 않는 날에도 좌판에 물건을 팔 수 있어요 (값은 시세까지, 팔리는 속도는 5일장보다 느려요)', 4200);
 }
@@ -1445,7 +1432,7 @@ function leaveBazaar() {
   playBusRide('홍천 5일장', faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
 }
 
-// ---------- 홍천 9경: 지역 화면에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
+// ---------- 홍천 9경: 지역 창의 수첩에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
 const nineRecord = (id) => cleanRecord(save.data.nine?.[id]);
 const saveNine = (id, patch) => { save.write({ nine: { ...save.data.nine, [id]: { ...nineRecord(id), ...patch } }, points: trade.wallet.points }); nineBook.refresh(); };   // 도장과 포인트를 한 번에 저장해 두 번 받지 못하게
 let heldAt = 0;
@@ -1463,7 +1450,7 @@ const finale = createNineFinale({
 if (finaleSeen()) player.wearBand();
 const nineBook = createNineBook({ zones: NINE_ZONES, getRecord: nineRecord, onGo: (id, short) => travelNine(id, short), seen: finaleSeen, onFinale: () => finale.open(),
   home: () => (playing && NINE[area] ? `🏡 ${faceName()}으로 돌아가기` : ''), onHome: () => leaveNine() });
-grid.appendChild(nineBook.button);
+document.getElementById('region-grid').append(nineBook.button);
 const NINE = Object.fromEntries(NINE_ZONES.map((zone) => [zone.id, Object.assign(createNineZone({
   zone, scene, season: weather.season, toast, getRecord: () => nineRecord(zone.id), onHome: () => leaveNine(), onBook: () => nineBook.open(),
   finaleReady: () => !finaleSeen() && NINE_ZONES.every((z) => nineRecord(z.id).done), onFinale: () => finale.open(),
@@ -1495,7 +1482,7 @@ function travelNine(id, short) {
   if (riding) return;
   const from = playing && NINE[area]; if (from) from.closeCard();      // 9경에서 수첩을 열면 마을을 거치지 않고 다음 곳으로 바로 간다
   riding = true; setFull(true); if (!muted) NINE[id].sound.prime();
-  playBusRide(from ? from.zone.name : faceName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id, short); });
+  playBusRide(placeName(), NINE[id].zone.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterNine(id, short); });
 }
 function enterNine(id, short) {
   const { zone, sound } = NINE[id], start = zone.stops[0];
@@ -1509,7 +1496,7 @@ function enterNine(id, short) {
   armed.clear(); mp.setRoom(roomFor(area));
   showPlace(`🍃 홍천 9경 · ${zone.name}`);
   document.getElementById('minimap-wrap').classList.add('hidden');
-  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  hud.classList.remove('hidden');
   NINE[id].show(short); paused = false; playing = true; placeCamera(true); sound.rewind();
   toast('🍃 화면을 끌거나 휠을 돌려 둘러보세요. 한 번 누르면 수첩 버튼이 나와요', 5000);
 }
@@ -1587,7 +1574,7 @@ function leaveMyFarm() {
 function travelFish(id) {
   if (riding) return;
   riding = true;
-  const fromName = area === 'hongcheon' ? '홍천읍' : area === 'chulleong' ? '철정리' : area === 'fishing' ? fr.name : area === 'festival' ? '꽁꽁낚시터' : area === 'bazaar' ? '홍천 5일장' : area === 'gmarket' ? '홍천 시장' : NINE[area] ? NINE[area].zone.name : faceName();
+  const fromName = placeName();
   const toName = id === 'home' ? faceName() : id === 'ice' ? '홍천강 꽁꽁축제' : { down: '홍천강 하류', mid: '홍천강 중류', up: '홍천강 상류' }[id];
   setSheet(null); cancelTarget(); keys.clear(); fishing.reset();
   playBusRide(fromName, toName, { season: weather.season, kind: weather.kind }).then(() => { riding = false; if (id === 'home') enterRegion(curR()); else enterFishArea(id); });
@@ -1611,7 +1598,7 @@ function enterFishArea(id) {
   mp.setRoom(area);     // 'fishing'(홍천강 세 구간 함께) / 'festival'(꽁꽁축제): 낚시터에서도 친구가 보인다
   showPlace(area === 'festival' ? '홍천강 꽁꽁축제' : fr.name);
   document.getElementById('minimap-wrap').classList.add('hidden');
-  regionScreen.classList.add('hidden'); hud.classList.remove('hidden');
+  hud.classList.remove('hidden');
   playing = true; placeCamera(true);
   if (area === 'festival') waterView.load('ice'); else waterView.load('river');
   fishing.setPlace(area === 'festival'
@@ -1621,10 +1608,10 @@ function enterFishArea(id) {
   toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
-// 걸어가서 도착하면 열리는 곳 (게시판, 터미널 매표소). 한 번 열리면 멀어졌다가 와야 다시 열려요.
+// 걸어가서 도착하면 열리는 곳 (게시판, 터미널). 한 번 열리면 멀어졌다가 와야 다시 열려요.
 const SPOTS = [
   { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
-  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 표를 골라 보세요', 1400); setSheet('ticket'); } },
+  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 군청 가는 버스를 무료로 탈 수 있어요', 1800); setSheet('ticket'); } },
   { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast(`🏪 ${bname('coop')} 종묘사예요. ` + coopStaff.recommend(), 3200); setSheet('coop'); } },
   { area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast(`🏢 ${bname('estate')}이에요. 밭을 사거나 내놓을 수 있어요`, 2000); setSheet('estate'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 앞마당 테이블에 앉아 주문해 주세요', 2400); } },
@@ -1685,7 +1672,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
       case 'farm':
         if (area === 'myfarm') toggleSheet('farm');
         else if (area === 'duchon') travelMyFarm();
-        else toast(`🌱 개인 농장은 ${faceName()}에서 갈 수 있어요`, 1800);
+        else toast(residence.region ? `🌱 개인 농장은 ${faceName()}에서 갈 수 있어요` : '🌱 개인 농장은 군청에서 주민등록을 하면 갈 수 있어요', 2200);
         break;
       case 'warehouse': toggleSheet('warehouse'); break;
       case 'fish': setSheet(sheetName === 'fish' ? null : 'fish'); break;
@@ -1693,14 +1680,9 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
         // 장터 창은 장터 맵 안에서 열려요. 두촌면에서 누르면 5일장으로 가요
         if (area === 'bazaar' || area === 'gmarket') toggleSheet('trade');
         else if (area === 'duchon') { if (market.fairClock().open) travelBazaar(); else travelGMarket(); }    // 장날이 아니면 일반 시장으로
-        else toast(`🧺 장터는 ${faceName()}에서 갈 수 있어요`, 2200);
+        else toast(residence.region ? `🧺 장터는 ${faceName()}에서 갈 수 있어요` : '🧺 장터는 군청에서 주민등록을 하면 갈 수 있어요', 2200);
         break;
-      case 'map':
-        playing = false; cancelTarget(); keys.clear(); fishing.setPlace(null);
-        setSheet(null);
-        hud.classList.add('hidden');
-        refreshRegionButtons(); regionScreen.classList.remove('hidden');
-        break;
+      case 'map': toggleSheet('region'); break;
     }
   });
 });
@@ -1738,7 +1720,7 @@ const tutorial = createTutorial({
     return [(v.x * back * 0.5 + 0.5) * window.innerWidth, back < 0 ? window.innerHeight : (-v.y * 0.5 + 0.5) * window.innerHeight];
   },
   go(go) {
-    if (go === 'home') return goToResidence(residence.region);
+    if (go === 'home') return boardTo(residence.region);
     if (go === 'leave') return leaveMyFarm();
     if (go !== 'hole') armed.clear();              // 매점 앞에서 구멍으로 떠날 때 매점 창이 다시 열리지 않게
     standUp(); cancelTarget();                     // 이미 그 앞에 서 있어도 창이 다시 열리게
@@ -1784,6 +1766,7 @@ function goTodo(id) {
   if (id === 'list' && !have('crop')) { toast('🧺 창고에 팔 수확물이 없어요. 밭에서 거둔 뒤 다시 눌러 주세요', 3200); return; }
   if (id === 'fish' && !have('fish')) { toast('🐟 창고에 물고기가 없어요. 낚시터에서 잡아 <b>창고에 넣기</b>를 누른 뒤 다시 와요', 3600); return; }
   if (id === 'trout' && iceBroke()) { toast('💰 낚싯대와 미끼를 살 포인트가 모자라요. 수확물을 먼저 팔아 봐요', 3400); return; }
+  if (!residence.region && (id === 'plant' || id === 'land')) { toast('🏛️ 먼저 군청에서 주민등록을 해 주세요. 내 면에 가면 할 수 있어요', 3000); return; }
   if (id === 'land') {
     estateUI.openBuy();
     const { canBuy, cost } = estateUI.state, short = cost - trade.wallet.points;
@@ -1817,7 +1800,7 @@ function goTodo(id) {
   if (need) toast(`🏪 재료(<b>${need.name}</b>)가 모자라요. 농협에서 먼저 사 와요`, 3200);
   todoGoal = { area: 'duchon', at: () => (need ? places.entrances.coop : estate.entrance) };
   if (area === 'myfarm') leaveMyFarm();
-  else if (area !== 'duchon') { if (area === 'gunchung') leaveGunchung(); boardTo(curFace); }
+  else if (area !== 'duchon') { if (area === 'gunchung') leaveGunchung(); boardTo(curR().id); }
   if (id === 'land') startLesson(id);
 }
 // 따라 하기: 도착한 뒤 무엇을 누를지 한 단계씩 알려 준다 (순서는 todo-steps.js, 화면은 첫 퀘스트와 같은 tutorial.js)
@@ -1864,22 +1847,27 @@ function walkTodo() {
 
 // ---------- 첫 화면 ----------
 // 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
-// 입주 전이면 홍천군청 앞에서 첫 퀘스트를 시작하고, 퀘스트 도중에 나갔던 사람은 내 면에서 이어 해요. 그 밖에는 지역 선택 화면으로 가요.
+// 입주 전이면 홍천군청 앞에서 첫 퀘스트를 시작하고, 입주한 사람은 바로 내 면으로 가요. 퀘스트 도중에 나갔던 사람은 거기서 이어 해요.
 function afterIntro() {
-  if (residence.region && save.data.quest === 'on') { enterRegion(REGIONS.find((x) => x.id === residence.region)); startQuest(); return; }
-  if (residence.region) { refreshRegionButtons(); regionScreen.classList.remove('hidden'); return; }
-  startOnboarding();
+  if (!residence.region) startOnboarding();
+  else { enterRegion(curR()); if (save.data.quest === 'on') startQuest(); }
+  showRefund();
+}
+// 버스표를 돌려준 사람에게 한 번: 얼마를 왜 돌려받았는지. 닫기 전에 나갔으면 다음에 다시 보여 준다
+function showRefund() {
+  if (arriving) { setTimeout(showRefund, 300); return; }      // 버스에서 내리는 동안에는 아무것도 눌리지 않는다
+  const { lines, total } = refundOf(save.data.refunded), dlg = document.getElementById('refund-dlg');
+  if (!total) return;
+  dlg.querySelector('ul').replaceChildren(...lines.map((l) => { const li = document.createElement('li'); li.textContent = `🎫 ${l.name}행 ${l.n}장 · ${l.n * l.fare}P`; return li; }));
+  dlg.querySelector('strong').textContent = `+${total}P`;
+  dlg.addEventListener('keydown', (e) => e.stopPropagation());      // 확인을 누르려던 키로 농부가 움직이지 않게
+  dlg.addEventListener('click', (e) => { if (e.target.closest('button')) dlg.close(); });
+  dlg.addEventListener('close', () => save.write({ refunded: null }), { once: true });
+  dlg.showModal();
 }
 function startOnboarding() {
   enterRegion(REGIONS.find((x) => x.id === 'hongcheon-eup'));
   startQuest();
-}
-// 입주한 면으로 이동(주민증 받은 뒤 "지금 이동하시겠습니까" 확인 / 창구의 이동 버튼)
-function goToResidence(id) {
-  const r = REGIONS.find((x) => x.id === id);
-  if (!r || riding) return;
-  riding = true; setSheet(null); cancelTarget(); keys.clear();
-  playBusRide('홍천읍', r.name, { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(r); });
 }
 let titleSong = null;        // 첫 화면 음악. 첫 화면부터 버스 장면을 지나 마을에 들어갈 때까지 나온다
 let introSeen = false;
@@ -1888,7 +1876,6 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
   visit(residence.region || save.data.quest ? 'back' : 'open');      // 이미 놀던 기기는 '처음'으로 세지 않는다
   const ride = !introSeen; if (!residence.region) hc.traffic.load();      // 입주 전에는 군청 앞에서 시작한다
   const startEl = document.getElementById('intro-start');
-  regionScreen.classList.add('hidden');
   startEl.classList.remove('hidden');
   const title = createTitle({
     host: startEl, onStart, gameUrl: new URL('.', location.href).href,
@@ -1902,7 +1889,6 @@ inAppNotice(introSeen, function setupIntro() {   // 인스타 등 앱 안에서 
     riding = true;
     playBusRide('', '홍천터미널', { season: weather.season, kind: weather.kind, intro: true }).then(() => {
       riding = false;
-      regionScreen.querySelector('.region-card').classList.add('from-intro');
       afterIntro();
     });
   }
@@ -2015,7 +2001,7 @@ frame();
 // 자동 시험용. 공개된 게임에서는 만들지 않는다(콘솔로 포인트를 바꾸지 못하게)
 if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__game = {
   get bgm() { return bgm; }, scene, hc,
-  player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, tickets, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
+  player, farm, homes, elders, coopStaff, places, neighborFarms, trade, camera, enterRegion, REGIONS, mp, seasonscape, save, saveAll,
   get area() { return area; },
   fishing, reelSound, gear, fr, lair, fest, bazaar, gmarket, gunchung, market, setSheet, enterGMarket, enterGunchung, myfarm, travelMyFarm, leaveMyFarm, enterBazaar, travelBazaar, fishUI, travelFish, enterFishArea, showCatch, landFish, loadFish, sitAtHole,
   get caught() { return caught; },
