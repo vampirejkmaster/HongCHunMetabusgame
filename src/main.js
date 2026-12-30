@@ -209,7 +209,7 @@ const fr = createFishRiver(scene);                       // 홍천강 낚시터(
 const fest = createFestival(scene, createCharacter, player, gear);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
-const chief = createChief(scene);
+const chief = createChief(scene, world.nature);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
@@ -405,7 +405,7 @@ const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x
 const standH = (x, z) => groundH(x, z) - (area === 'duchon' && world.isWater(x, z) ? 0.15 : area === 'fishing' ? fr.sink(x, z) : 0);
 // 지금 있는 곳에서 지나갈 수 없는 것들
 const solidsNow = () => solidsOf(area, {
-  chief: chief.here && CHIEF_AT,
+  chief: chief.here && !chief.walks && CHIEF_AT,      // 걷는 이장은 길을 막지 않는다
   homes: homes.list(), boxes: farm.state.storage.boxes.length, nature: world.nature, fields: farm.plots.slice(0, farm.owned),
   compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop, river: fr.solids,
 });
@@ -449,7 +449,7 @@ function handleTap(cx, cy) {
   }
   if (area === 'duchon' && chief.here && raycaster.intersectObject(chief.root, true).length) {      // 이장: 가까우면 바로 말하고, 멀면 앞까지 걸어간다
     cancelTarget();
-    if (nearChief()) talkChief(); else { setTarget(CHIEF_AT.x + 1.2, CHIEF_AT.z + 1.5); chiefGoal = true; }
+    if (nearChief()) talkChief(); else { setTarget(chief.at.x, chief.at.z); chiefGoal = true; }
     return;
   }
   const board = area === 'bazaar' ? bazaar.board : area === 'gmarket' ? gmarket.board : null;
@@ -563,11 +563,12 @@ function standUp() { if (!sitting) return; sitting = false; player.sit(false); l
 // ---------- 이장: 처음 온 사람에게 인사하고, 그 뒤로는 눌렀을 때만 말한다 ----------
 let hello = null;         // 첫인사 중 { at: 몇 번째 말, lines, who }. 말과 순서는 chief-talk.js, tutorial-steps.js
 let chiefGoal = false;    // 이장을 눌러 걸어가는 중
-const nearChief = () => area === 'duchon' && chief.here && Math.hypot(player.root.position.x - CHIEF_AT.x, player.root.position.z - CHIEF_AT.z) < TALK_R;
-function talkChief() { const p = player.root.position; standUp(); facing = Math.atan2(CHIEF_AT.x - p.x, CHIEF_AT.z - p.z); chief.talk(); }
+const chiefDist = () => Math.hypot(player.root.position.x - chief.at.x, player.root.position.z - chief.at.z);
+const nearChief = () => area === 'duchon' && chief.here && chiefDist() < TALK_R;
+function talkChief() { const p = player.root.position; standUp(); facing = Math.atan2(chief.at.x - p.x, chief.at.z - p.z); chief.talk(); }
 function updateChief(dt) {
-  if (chiefGoal && !target) { chiefGoal = false; if (nearChief()) talkChief(); }
-  chief.setRegion(residence.region); chief.update(dt);
+  if (chiefGoal && (!target || chiefDist() < 2.4)) { chiefGoal = false; if (nearChief()) { cancelTarget(); talkChief(); } }
+  chief.setRegion(residence.region); chief.update(dt, save.data.quest === 'on', playing && area === 'duchon' ? player.root.position : null, chiefGoal);
 }
 
 // ---------- 평상 어르신: 인사하기 전에는 가까이 지나갈 수 없다 ----------
@@ -1663,7 +1664,7 @@ function checkSpots() {
   SPOTS.forEach((sp, i) => {
     if (sp.area !== area || (sp.active && !sp.active())) return;
     const d = Math.hypot(p.x - sp.x, p.z - sp.z);
-    if (d < sp.r && !armed.has(i)) { armed.add(i); sp.open(); }
+    if (d < sp.r && !armed.has(i)) { armed.add(i); if (!chiefGoal) sp.open(); }      // 이장에게 가는 길에 지나친 가게는 열지 않는다
     else if (d > sp.r + 2.5) armed.delete(i);
   });
 }
@@ -1986,7 +1987,7 @@ function frame() {
     updateNine(dt);
     updateCatchShow(dt, slow); const to = liftGoal(); lifted = to ? Math.min(1, lifted + dt / LIFT.sec) : Math.max(0, lifted - dt / LIFT.sec); placeCamera(false);
     marker.rotation.z += dt * 2;
-    if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list());
+    if (area === 'duchon') minimap.draw(player.root, camYaw, [], homes.list(), chief.here ? chief.at : null);
   } else {
     updateNine(dt);
     idleSpin += dt * 0.08;
