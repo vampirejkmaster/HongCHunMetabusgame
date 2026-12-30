@@ -32,6 +32,7 @@ import { createMyFarm, MF_BOUNDS, MF_SPAWN, MF_EXIT } from './myfarm.js';
 import { createSnacks } from './snacks.js';
 import { createSnackUI } from './snack-ui.js';
 import { createFishRiver, FR, FR_BOUNDS } from './fish-river.js';
+import { CAST, castReach } from './fish-river-rules.js';
 import { createFestival, FEST_BOUNDS } from './festival.js';
 import { createNineZone } from './nine-zone.js';
 import { createNineBook } from './nine-book.js';
@@ -509,8 +510,9 @@ function aimButton(power = 1) {
   const q = player.root.position;
   if (area === 'festival') return seatHole ? { ok: true, x: seatHole.x, z: seatHole.z } : { ok: false, msg: '🧊 빈 구멍 옆에서 🪑 자리 앉기를 먼저 눌러 주세요' };
   const f = player.root.rotation.y;
-  if (power < 0.99) { const d = 3 + 27 * power, x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; return fr.inWater(x, z) ? aimRiver(x, z) : { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' }; }
-  for (let d = 3; d <= 30; d += 0.5) { const x = q.x + Math.sin(f) * d, z = q.z + Math.cos(f) * d; if (fr.inWater(x, z)) return aimRiver(x, z); }
+  const at = (d) => [q.x + Math.sin(f) * d, q.z + Math.cos(f) * d], d = castReach(power, (r) => fr.inWater(...at(r)));
+  if (d) return aimRiver(...at(d));
+  if (power < CAST.full) return { ok: false, msg: '🌊 물에 닿지 않았어요. 힘을 조절해 다시 던져 보세요' };
   return { ok: false, msg: '🌊 강 쪽을 바라보고 던져 주세요' };
 }
 
