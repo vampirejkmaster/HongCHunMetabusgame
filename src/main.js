@@ -1730,7 +1730,7 @@ document.querySelectorAll('.bottom-menu button').forEach((b) => {
     }
   });
 });
-const HELP = '이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 밭 갈기 → 퇴비 → 멀칭 → 심기 → 수확<br>재료·씨앗: 두촌농협 종묘사<br>5일장: 아래 🧺 장터 버튼';
+const HELP = '이동: 땅 탭·클릭, 방향키·WASD<br>시점: 화면 드래그로 돌리기, 두 손가락·휠로 확대<br>미니맵: 내 위치와 방향, 탭하면 전체 보기<br>농사: 우리 밭에서 아래 버튼으로 밭 갈기 → 퇴비 → 멀칭 → 심기 → 수확<br>재료·씨앗: 우리 면 농협 종묘사<br>5일장: 아래 🧺 장터 버튼';
 document.getElementById('btn-help').addEventListener('click', () => { if (save.data.todo) toggleSheet('todo'); else toast(HELP, 5000); });
 
 // ---------- 첫 퀘스트: 군청 → 주민등록 → 내 면 → 농협 → 내 농장 → 첫 수확 (순서는 tutorial-steps.js) ----------

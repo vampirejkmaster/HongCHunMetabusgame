@@ -42,10 +42,10 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
     const box = document.createElement('div'); box.className = 'tool-look';
     const short = it.price - trade.wallet.points, lack = it.sprinkler ? sprinklerLack() : '';
     const facts = it.sprinkler
-      ? ['💧 물을 알맞게 줘서 좋은 품질이 나올 수 있어요. 직접 준 것이 아니라 물 주기 배움은 없어요', `⏳ 실제 시간 ${Math.round(SPRK_SEC / 3600)}시간 뒤에 사라져요`, `🚿 농사 ${SPRK_NEED}%부터, 가진 밭 2칸에 1개 · 가진 것 ${owned(it)}/${sprinklerRoom(farm.owned)}개`]
+      ? ['💧 물을 알맞게 줘서 좋은 품질이 나올 수 있어요. 대신 물 주기로 배우는 점수는 없어요', `⏳ 실제 시간 ${Math.round(SPRK_SEC / 3600)}시간 뒤에 사라져요`, `🚿 가진 밭 2칸에 1개씩 · 가진 것 ${owned(it)}/${sprinklerRoom(farm.owned)}개`]
       : [`⏱️ 돌밭을 <b>${TILL_SEC}초</b>에 갈아요 (맨손은 ${TILL_SEC_HAND}초)`, `💥 10번 갈면 <b>${Math.round(it.breakRate * 10)}번쯤</b> 부서져요. 부서지면 새로 사요`, `🎒 가진 것 ${owned(it)}개`];
     if (lack) facts.push(`<b>${lack}</b>`);
-    if (short > 0) facts.push(`💰 지금 ${trade.wallet.points}P 있어요. <b>${short}P</b> 더 모으면 살 수 있어요`);
+    if (short > 0) facts.push(`💰 지금 ${trade.wallet.points}P 있어요. <b>${short}P</b> 더 ${lack ? '모아야 해요' : '모으면 살 수 있어요'}`);
     box.innerHTML = `<span class="shop-pic">${picOf(it, 60)}</span><h3>${it.name} · ${it.price}P${it.id === BEST_TOOL ? ' <em>추천</em>' : ''}</h3><p>${TOOL_INFO[it.id]}</p><ul>${facts.map((f) => `<li>${f}</li>`).join('')}</ul>
       <div class="btns2"><button type="button" class="primary" data-buy="${it.id}"${short > 0 || lack ? ' disabled' : ''}>${it.price}P로 사기</button><button type="button" data-back>${it.sprinkler ? '알겠어요' : '다른 도구 보기'}</button></div>`;
     box.querySelector('[data-buy]').onclick = () => { toast(buy(it), 1800); look = null; render(); };
