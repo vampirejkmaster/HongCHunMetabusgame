@@ -26,11 +26,9 @@ export const hasChief = (id) => Object.hasOwn(CHIEFS, id);
 // 마을 가운데 빈자리. 남쪽(+z)을 본다. 모든 면이 같은 지도를 써서 자리는 하나다
 export const CHIEF_AT = { x: 2, z: 20.5, rot: 0.15 };
 export const TALK_R = 3;
-// 처음 도착한 사람이 내리는 자리: 이장의 양옆 앞쪽. 같은 때 온 이웃과 겹치지 않게 집터 번호마다 다르고, 이장의 얼굴(한가운데)은 가리지 않는다
-export function helloSpot(slot) {
-  const a = (0.6 + Math.floor(slot / 2) * 0.32) * (slot % 2 ? -1 : 1);
-  return { x: CHIEF_AT.x + Math.sin(a) * 2.5, z: CHIEF_AT.z + Math.cos(a) * 2.5 };
-}
+// 처음 도착한 사람이 내리는 자리(이장에서 옆으로, 앞으로). 같은 때 온 이웃과 겹치지 않게 집터 번호마다 다르다. 좁은 화면에서 이장이 잘리지 않게 옆으로 2칸을 넘지 않는다
+const HELLO = [[1.1, 1.4], [-1.1, 1.4], [1.9, 1.4], [-1.9, 1.4], [1.1, 2.2], [-1.1, 2.2], [1.9, 2.2], [-1.9, 2.2], [1.9, 0.6], [-1.9, 0.6]];
+export const helloSpot = (slot) => ({ x: CHIEF_AT.x + HELLO[slot][0], z: CHIEF_AT.z + HELLO[slot][1] });
 // 첫인사를 할 사람인지: 첫 퀘스트 중이고, 아직 듣지 않았고, 농사를 시작하지 않은(재료도 안 산) 사람. 이미 하던 사람에게는 띄우지 않는다
 export const needsHello = (data, region, farm) => hasChief(region) && data.quest === 'on' && !data.hello && !farm.plots[0].tilled && Object.values(farm.items).every((n) => !n);
 // 바로 앞에 한 말(last)은 되풀이하지 않는다
