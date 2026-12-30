@@ -1,4 +1,4 @@
-// 접속자 수 세기: 임의 아이디와 "무엇을 했는지" 한 낱말만 서버에 보낸다. 자주 하는 작업(visit.act)은 아이디 없이 횟수만 모아 보낸다. 세는 규칙은 server/src/stats.js, 보는 곳은 서버의 /admin
+// 접속자 수 세기: 임의 아이디와 "무엇을 했는지" 한 낱말만 서버에 보낸다. 자주 하는 작업(visit.tally)은 아이디 없이 횟수만 모아 보낸다. 세는 규칙은 server/src/stats.js, 보는 곳은 서버의 /admin
 // 주소 뒤에 ?nocount=1 을 붙여 열면 이 기기는 세지 않는다(제작자 기기). ?nocount=0 이면 다시 센다
 const KEY = 'hc.nocount';
 export const visitUrl = (server) => (server ? server.replace(/^ws/, 'http') + '/visit' : '');
@@ -40,6 +40,6 @@ export function createVisit(server, id) {
   }
   // 못 보내도 게임에는 영향이 없다
   const visit = (ev) => { if (!on || sent.has(ev)) return; sent.add(ev); post({ id, ev }); };
-  visit.act = (k) => { if (on) tally.add(k); };      // k: server/src/stats.js 의 ACTS
+  visit.tally = (k) => { if (on) tally.add(k); };      // k: server/src/stats.js 의 ACTS
   return visit;
 }

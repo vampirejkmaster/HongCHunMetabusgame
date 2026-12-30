@@ -47,7 +47,7 @@ tally.add('water'); tally.add('water'); tally.add('plant'); ok = false; tally.fl
 tally.add('water'); tally.flush(); day = '2026-12-29'; tally.add('water'); tally.flush();
 assert.deepEqual(sent, [{ water: [2, 1], plant: [1, 1] }, { water: [1, 0] }, { water: [1, 1] }], '못 보낸 것은 다시 보내고, 오늘 처음은 하루에 한 번');
 const main = ['main', 'title'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join(''), page = readFileSync(new URL('../server/src/admin.js', import.meta.url), 'utf8');
-const used = new Set([...main.matchAll(/visit\.act\(([^;]*?)\)/g)].flatMap((m) => [...m[1].matchAll(/(?<!=== )'(\w+)'/g)].map((x) => x[1]))); assert.deepEqual([...used].sort(), [...ACTS].sort(), '게임이 보내는 이름과 서버가 받는 이름이 같다');
+const used = new Set([...main.matchAll(/visit\.tally\(([^;]*?)\)/g)].flatMap((m) => [...m[1].matchAll(/(?<!=== )'(\w+)'/g)].map((x) => x[1]))); assert.deepEqual([...used].sort(), [...ACTS].sort(), '게임이 보내는 이름과 서버가 받는 이름이 같다');
 const names = page.match(/const ACTS = \{(.*?)\};/)[1]; for (const k of ACTS) assert.ok(new RegExp(`\\b${k}: '`).test(names), `화면 이름이 없다: ${k}`);
 
 // 지금 접속
