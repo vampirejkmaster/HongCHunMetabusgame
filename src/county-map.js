@@ -16,7 +16,7 @@ const blob = (corners) => { const g = [...corners].map((k) => P[k]);
     return `${i ? 'L' : 'M'}${toward(g.at(i - 1))}Q${p.join(' ')} ${toward(g[(i + 1) % g.length])}`; }).join('') + 'Z'; };
 const shape = (id, name, corners, label, art, fill) => ({ id, name, d: blob(corners), label, art, ...(fill && { fill }) });
 
-export const VIEW = '0 0 360 262';      // 땅 두께까지 들어간다. 떠오른 두촌면의 테두리만 위로 조금 나가니 overflow: visible 로 둔다
+export const VIEW = '0 12 360 246';      // 땅 두께까지 꼭 맞는다. 떠오른 면은 밖으로 조금 나가니 overflow: visible 로 둔다
 // id 는 regions.js 와 같다. label: 이름 글자의 가운데(13px). 그 아래 12칸에 '준비 중'·'여기' 자리가 있다
 // art: [ART 의 이름, 바닥 가운데 x, y, 크기]. fill: 열린 면마다 다른 땅 색(없으면 COLORS 의 fill)
 export const SHAPES = [
@@ -43,6 +43,7 @@ export const COLORS = {
   office: { fill: '#e6cf98', side: '#a87c49', base: '#6d4a28', text: '#2c2415', halo: '#fffaf0', bank: '#3f8fb0', water: '#74c3dc' },      // 홍천읍(군청)
   locked: { fill: '#cbc6b9', side: '#a59f92', base: '#8b8578', text: '#4d483e', halo: '#e9e5db', bank: '#b3b8b6', water: '#c3c9c8' },
   line: '#f6f0df',
+  shadow: 'rgba(51, 41, 26, 0.35)',      // 떠오른 면 아래에 같은 모양으로 한 번 더 그린다(filter 를 쓰지 않는다)
 };
 // 작은 그림. 바닥 가운데가 0,0 이고 <symbol> 이나 <g transform="translate(x y) scale(크기)"> 로 쓴다
 export const ART = {

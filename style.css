@@ -551,7 +551,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .move-detail { background: #fff7e0; border: 2px solid #e8d49a; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
 /* 군청 지도 팝업(면 고르기) */
 .sheet.county { width: min(440px, calc(100% - 20px)); bottom: max(10px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 124px); z-index: 12; padding-bottom: 0; }      /* 위쪽 안내 자리만 남기고 아래 메뉴까지 덮는다 */
-.county-map { display: block; width: 100%; overflow: visible; }      /* 세운 화면에서는 줄이지 않는다. 줄이면 남면을 누르기 어렵다. 아래 이름 단추를 밀어서 본다 */
+.county-map { display: block; box-sizing: border-box; width: 100%; padding-top: 10px; overflow: visible; }      /* 세운 화면에서는 줄이지 않는다. 줄이면 남면을 누르기 어렵다. 아래 이름 단추를 밀어서 본다 */
 .county-map [data-pick] { cursor: pointer; }
 .county-map text { font-size: 13px; font-weight: 800; text-anchor: middle; dominant-baseline: central; paint-order: stroke; }
 .county-map .sub { font-size: 10px; }

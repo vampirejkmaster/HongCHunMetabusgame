@@ -95,7 +95,7 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
     };
     const lift = (inner) => `<g transform="translate(0 ${-SOIL.lift})"><g${isPop ? ` class="pop" style="--lift: ${SOIL.lift}px"` : ''}>${inner}</g></g>`;
     // 이름은 모든 면을 그린 뒤에, 고른 면의 이름은 맨 나중에 그려야 이웃에 가리지 않는다
-    return `<div><svg class="county-map" viewBox="${VIEW}" aria-hidden="true"><defs>${SHAPES.map((s) => `<clipPath id="cm-${s.id}"><path d="${s.d}"/></clipPath>`).join('')}</defs>${rest.map(land).join('')}${up ? `<path d="${up.d}" transform="translate(0 ${SOIL.shadow})" fill="#33291a" opacity=".35" pointer-events="none"/>${lift(land(up))}` : ''}<g pointer-events="none">${rest.map(label).join('')}${up ? lift(label(up)) : ''}</g></svg>
+    return `<div><svg class="county-map" viewBox="${VIEW}" aria-hidden="true"><defs>${SHAPES.map((s) => `<clipPath id="cm-${s.id}"><path d="${s.d}"/></clipPath>`).join('')}</defs>${rest.map(land).join('')}${up ? `<path d="${up.d}" transform="translate(0 ${SOIL.shadow})" fill="${COLORS.shadow}" pointer-events="none"/>${lift(land(up))}` : ''}<g pointer-events="none">${rest.map(label).join('')}${up ? lift(label(up)) : ''}</g></svg>
       <p class="hint small">📍 지금 있는 곳은 홍천읍이에요 · 실제 경계와 다른 그림지도</p></div>
       <div class="move-detail" id="myeon-info">${!pm ? '👆 지도에서 색이 있는 면을 눌러 보세요. 어떤 곳인지 알려 드려요.<br>☁️ 구름 낀 면은 아직 준비 중이에요.'
         : !pm.open ? `<b>${esc(pm.name)}</b> · 준비 중<br>${CLOSED_MSG}`
