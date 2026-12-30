@@ -1,12 +1,18 @@
 // 👋 마을의 이장. 첫 퀘스트 동안은 마을 가운데 서 있고, 그 뒤에는 마을을 한 바퀴씩 돈다. 말과 길은 chief-talk.js, 모형은 chief-model.js. 이장이 없는 면에는 아무도 서지 않는다
 import * as THREE from 'three';
 import { heightAt } from './world.js';
+import { LOTS, LOT_HALF } from './lots.js';
+import { solidsOf, blocked } from './solids.js';
 import { createChief as createModel } from './chief-model.js';
 import { CHIEF_AT, LAP_SEC, TALK_R, WALKS, hasChief, nextLine, walkAt } from './chief-talk.js';
 
 const ASIDE = 0.9, SAY_SEC = 6, WAIT_SEC = 10, MOVES = ['stretch', 'twist'];      // 사람에게서 떨어져 지나가는 너비 / 말풍선이 떠 있는 시간 / 이야기한 뒤 서 있는 시간 / 멈춘 곳에서 하는 운동
 
-export function createChief(scene) {
+const outside = (x, z) => !LOTS.some((l) => Math.abs(x - l.x) < LOT_HALF.w + 0.35 && Math.abs(z - l.z) < LOT_HALF.d + 0.35);
+
+// nature: 나무와 바위 자리(world.js)
+export function createChief(scene, nature) {
+  const walls = solidsOf('duchon', { nature }), open = (x, z) => outside(x, z) && !blocked(walls, x, z);
   const at = { ...CHIEF_AT }, v = new THREE.Vector3();
   const bubble = document.createElement('div');
   bubble.className = 'speech'; bubble.style.display = 'none'; bubble.style.wordBreak = 'keep-all';
@@ -52,13 +58,15 @@ export function createChief(scene) {
         if (!me) ox = oz = 0;
         else if (speed) {                                                                       // 길에 사람이 서 있으면 옆으로 비켜 돌아간다
           const sin = Math.sin(p.rot), cos = Math.cos(p.rot), mx = me.x - p.x, mz = me.z - p.z, ahead = mx * sin + mz * cos, side = mx * cos - mz * sin;
-          const go = ahead > -0.8 && ahead < 2.2 && Math.abs(side) < ASIDE ? side - (side < -0.01 ? -ASIDE : ASIDE) : 0;
+          const free = (go) => [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].every((s) => open(p.x + sin * s + cos * go, p.z + cos * s - sin * go));
+          const [a, b] = side < -0.01 ? [side + ASIDE, side - ASIDE] : [side - ASIDE, side + ASIDE];
+          const go = !(ahead > -0.8 && ahead < 2.2 && Math.abs(side) < ASIDE) ? 0 : free(a) ? a : free(b) ? b : 0;      // 양쪽이 다 집터나 건물이면 그냥 지나간다
           const vx = go * cos - ox, vz = -go * sin - oz, v = Math.hypot(vx, vz), k = v ? Math.min(1, 0.7 * speed * dt / v) : 0;
           ox += vx * k; oz += vz * k; if (dt && k) turn = Math.atan2(sin * speed + vx * k / dt, cos * speed + vz * k / dt);
         }
         at.x = p.x + ox; at.z = p.z + oz;
       }
-      if (talking && me) turn = Math.atan2(dx, dz);
+      if (walks && talking && me) turn = Math.atan2(dx, dz);
       const off = at.rot === null ? 0 : Math.atan2(Math.sin(turn - at.rot), Math.cos(turn - at.rot)); at.rot = at.rot === null ? turn : at.rot + off * Math.min(1, dt * 6);
       body.root.position.set(at.x, heightAt(at.x, at.z), at.z); body.root.rotation.y = at.rot;
       body.walk(speed);

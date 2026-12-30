@@ -209,7 +209,7 @@ const fr = createFishRiver(scene);                       // 홍천강 낚시터(
 const fest = createFestival(scene, createCharacter, player, gear);     // 꽁꽁축제 얼음낚시터
 const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
-const chief = createChief(scene);
+const chief = createChief(scene, world.nature);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, () => weather.season);
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'));
 
