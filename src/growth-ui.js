@@ -19,7 +19,7 @@ export function createGrowthUI({ farm, getName, labels, button, body, card }) {
       set(titleEl, TITLES[rank]); set(nameEl, getName()); titleEl.dataset.tone = toneOf(rank); titleEl.hidden = !rank;
       set(button, `🌱 농사 ${farm.pct}%`);
       button.classList.toggle('hidden', !home);
-      v.set(p.x, p.y + 2.4, p.z).project(camera);
+      v.set(p.x, p.y + 2.25, p.z).project(camera);
       const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       tag.style.display = vis ? '' : 'none';
       if (vis) tag.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * window.innerWidth}px, ${(-v.y * 0.5 + 0.5) * window.innerHeight}px)`;

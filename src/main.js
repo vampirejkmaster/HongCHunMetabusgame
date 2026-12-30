@@ -811,7 +811,7 @@ function autoGo(msg, goal) {
   }, 1800);
 }
 const needShop = (what) => autoGo(`${what} 없어요.<br><b>${bname('coop')}</b>으로 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => places.entrances.coop);
-const needEstate = () => (estateUI.state.lack ? toast(`🔒 다음 밭: <b>${estateUI.state.lack}</b><br>작물을 거두면 농사를 배워요`, 3200) : autoGo(`🔒 잠긴 밭이에요.<br>밭은 <b>${bname('estate')}</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => estate.entrance));
+const needEstate = () => (market.landLack ? toast(`🔒 다음 밭: <b>${market.landLack}</b><br>작물을 거두면 농사를 배워요`, 3200) : autoGo(`🔒 잠긴 밭이에요.<br>밭은 <b>${bname('estate')}</b>에서 구매해야 해요. 자동 이동합니다 (화면을 터치하면 멈춰요)`, () => estate.entrance));
 
 // 🟨 지금 일하는 밭 표시: 밭 가까이 가면 그 밭 둘레에 노란 테두리가 깜빡여요 (행동 버튼도 이 밭 기준)
 const joyPad = document.getElementById('fish-pad');
@@ -940,7 +940,7 @@ function currentAction() {
       else if (box) toast(`📦 ${CROPS[box.crop].boxName} 박스를 집 옆에 쌓았어요 (품질 ${GRADES[box.grade]})${box.xp.got ? ` · 🌱 배움 +${box.xp.got}` : ''}` + (box.landUp ? `<br>${box.landUp === LAND_MAX ? '🎉 축하해요! ' : ''}🌟 땅이 <b>${LAND_GRADES[box.landUp]}</b>이 되어 최상 작물이 더 잘 나와요!` : ''), box.landUp ? 4200 : 2600);
       if (box?.landUp === LAND_MAX) { farm.celebrate(i); player.emote(1); }
       if (box?.xp.rank) setTimeout(() => { growthUI.celebrate(box.xp.rank); sound.play('harvest'); if (!busy) player.emote(1); }, 1500);
-      else if (box?.xp.full) setTimeout(() => toast('📚 오늘 배울 수 있는 만큼 다 배웠어요. 내일 또 배워요', 3200), 2800);
+      if (box?.xp.full) setTimeout(() => toast('📚 오늘 배울 수 있는 만큼 다 배웠어요. 내일 또 배워요', 3200), box.xp.rank ? 6200 : 2800);
     }];
     return null;
   }
@@ -1924,7 +1924,7 @@ function showNews() {
 const cropNames = (season) => cropsInSeason(season).map((id) => CROPS[id].emoji + CROPS[id].name).join(' ');
 let seasonWas = seasonNow();
 setInterval(() => {
-  if (!playing || riding || tutorial.on || NINE[area] || fishing.active) return;
+  if (!playing || riding || tutorial.on || NINE[area] || fishing.active || document.querySelector('dialog[open]')) return;      // 창에 가려 못 보고 지나가지 않게
   const now = Date.now(), season = gameSeason(now), next = gameSeason(now + WEEK_MS);
   if (season !== seasonWas) {
     seasonWas = season; refreshFarmUI(); if (sheetName === 'coop') shop.open();
