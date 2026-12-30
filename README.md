@@ -87,7 +87,8 @@
 | `server/` | 친구와 만나는 무전기 중계소(Cloudflare Worker + Durable Object). 올리는 법은 `server/README.md` |
 | `tools/notice-relay-worker.js` | (선택) 공지 가져오기용 작은 중계 |
 | `src/weather.js` | 날씨·계절 연출(하늘색, 비·눈) |
-| `src/busride.js` | 버스 이동 장면: 시간·글·건너뛰기, 버스 안과 터미널 |
+| `src/busride.js` | 버스 이동 장면: 시간·글·건너뛰기, 버스 안과 도시 |
+| `src/terminal.js` | 인트로 끝에 도착하는 홍천읍의 큰 버스터미널 |
 | `src/scenery.js` | 앉아서 보는 장면의 풍경(산·강·논밭·나무·집) |
 | `src/seat-view.js` | 앉아서 보는 3D 장면을 화면 가득 그리고 치우기 |
 | `src/items.js`·`src/warehouse-ui.js` | 📦 창고: 물건 카드(작물·물고기 종류 구분) 정의와 창고 화면. 지금은 옥수수만 쌓이고 물고기(은어)는 구조만 준비 |
