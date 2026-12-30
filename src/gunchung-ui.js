@@ -1,6 +1,6 @@
 // 🏛️ 군청 창구 두 곳의 창: ① 📮 민원(접수·내 민원 내역) ② 🪧 5일장 좌판 신청(이번 회차 대여 현황). 서버와 주고받는 일은 market.js 가 맡아요.
 import { MYEON, myeonOf, TRANSFER_COST, WHO, faceImg, CLOSED_MSG } from './residence.js';
-import { VIEW, SHAPES, COLORS } from './county-map.js';
+import { VIEW, SHAPES, COLORS, ART, RIVER, SOIL } from './county-map.js';
 import { STALL_MAX, STALL_PRICE, COMPLAINT_LEN, MARKET, fairRound, fairDateText } from './market-rules.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,14 +81,23 @@ export function createGunchungUI(market, wallet, bodyEl, titleEl, toast, move) {
   // 그림지도와 이름 단추는 같은 일을 한다. 화면 읽기와 키보드는 이름 단추를 쓴다
   function mapView() {
     const pm = picked ? myeonOf(picked) : null, isPop = pop; pop = false;
-    const color = (s) => COLORS[!myeonOf(s.id) ? 'office' : !myeonOf(s.id).open ? 'locked' : s.id === picked ? 'picked' : 'open'];
-    const land = (s) => `<path d="${s.d}" fill="${color(s).fill}" stroke="${COLORS.line}"${myeonOf(s.id) ? ` data-pick="${s.id}"` : ''}/>`;
-    const label = (s) => { const m = myeonOf(s.id), sub = !m ? '여기' : m.open ? '' : '준비 중', [x, y] = s.label; return `<text x="${x}" y="${sub ? y : y + 4}" fill="${color(s).text}">${esc(s.name)}${sub && `<tspan x="${x}" dy="1.2em">${sub}</tspan>`}</text>`; };
-    const rest = SHAPES.filter((s) => s.id !== picked), up = SHAPES.find((s) => s.id === picked);
-    // 이름은 모든 면을 그린 뒤에, 고른 면은 맨 나중에 그려야 이웃에 가리지 않는다
-    return `<div><svg class="county-map${pm?.open ? ' has-up' : ''}" viewBox="${VIEW}" aria-hidden="true"><g>${rest.map(land).join('')}${rest.map(label).join('')}</g>${up ? `<g class="up${isPop ? ' pop' : ''}"><path d="${up.d}" fill="${color(up).side}" stroke="${color(up).side}" transform="translate(0 7)"/>${land(up)}${label(up)}</g>` : ''}</svg>
+    const kind = (s) => { const m = myeonOf(s.id); return !m ? 'office' : m.open ? 'open' : 'locked'; };
+    const rest = SHAPES.filter((s) => s.id !== picked), up = SHAPES.find((s) => s.id === picked), gold = pm?.open ? COLORS.picked : null;      // 닫힌 면은 떠올라도 노랗게 하지 않는다
+    const land = (s) => {
+      const c = COLORS[kind(s)], deep = s === up ? SOIL.upDeep : SOIL.deep, line = s === up && gold, at = (y, fill) => `<path d="${s.d}" transform="translate(0 ${y})" fill="${fill}"/>`;
+      return `<g${myeonOf(s.id) ? ` data-pick="${s.id}"` : ''}>${at(deep, c.base)}${Array.from({ length: deep - 1 }, (_, i) => at(deep - 1 - i, c.side)).join('')}${at(0, s.fill ?? c.fill)}
+        <g clip-path="url(#cm-${s.id})" fill="none"><path d="${RIVER.d}" stroke="${c.bank}" stroke-width="${RIVER.bank}"/><path d="${RIVER.d}" stroke="${c.water}" stroke-width="${RIVER.water}"/></g>
+        <path d="${s.d}" fill="none" stroke="${line ? gold.fill : COLORS.line}" stroke-width="${line ? 3.4 : 2.2}"/>${s.art.map(([k, x, y, z]) => `<g transform="translate(${x} ${y}) scale(${z})">${ART[k]}</g>`).join('')}</g>`;
+    };
+    const label = (s) => {
+      const plate = s === up && gold, c = plate || COLORS[kind(s)], sub = { office: '여기', locked: '준비 중' }[kind(s)], [x, y] = s.label, w = s.name.length * 7 + 7;
+      return `${plate ? `<rect x="${x - w}" y="${y - 10}" width="${w * 2}" height="20" rx="10" fill="${c.fill}" stroke="#fff6d8" stroke-width="1.5"/>` : ''}<g fill="${c.text}"${plate ? '' : ` stroke="${c.halo}" stroke-width="3.5" stroke-linejoin="round"`}><text x="${x}" y="${y}">${esc(s.name)}</text>${sub ? `<text class="sub" x="${x}" y="${y + 12}">${sub}</text>` : ''}</g>`;
+    };
+    const lift = (inner) => `<g transform="translate(0 ${-SOIL.lift})"><g${isPop ? ` class="pop" style="--lift: ${SOIL.lift}px"` : ''}>${inner}</g></g>`;
+    // 이름은 모든 면을 그린 뒤에, 고른 면의 이름은 맨 나중에 그려야 이웃에 가리지 않는다
+    return `<div><svg class="county-map" viewBox="${VIEW}" aria-hidden="true"><defs>${SHAPES.map((s) => `<clipPath id="cm-${s.id}"><path d="${s.d}"/></clipPath>`).join('')}</defs>${rest.map(land).join('')}${up ? `<path d="${up.d}" transform="translate(0 ${SOIL.shadow})" fill="#33291a" opacity=".35" pointer-events="none"/>${lift(land(up))}` : ''}<g pointer-events="none">${rest.map(label).join('')}${up ? lift(label(up)) : ''}</g></svg>
       <p class="hint small">📍 지금 있는 곳은 홍천읍이에요 · 실제 경계와 다른 그림지도</p></div>
-      <div class="move-detail" id="myeon-info">${!pm ? '👆 지도에서 색이 있는 면을 눌러 보세요. 어떤 곳인지 알려 드려요.'
+      <div class="move-detail" id="myeon-info">${!pm ? '👆 지도에서 색이 있는 면을 눌러 보세요. 어떤 곳인지 알려 드려요.<br>☁️ 구름 낀 면은 아직 준비 중이에요.'
         : !pm.open ? `<b>${esc(pm.name)}</b> · 준비 중<br>${CLOSED_MSG}`
         : `<b>${esc(pm.name)}</b><br>${esc(pm.feature)}<br>📍 ${pm.spots.map(esc).join(' · ')}<small class="src">자료: 한국민족문화대백과 「홍천군」(2015년 기준)</small>`}</div>
       <div class="move-grid myeon-grid" role="group" aria-label="지낼 면 고르기">${MYEON.map((m) => `<button class="move-btn${picked === m.id ? ' sel' : ''}${m.open ? '' : ' closed'}" data-pick="${m.id}" aria-pressed="${picked === m.id}"${picked === m.id ? ' aria-describedby="myeon-info"' : ''}>${esc(m.name)}${m.open ? '' : '<small>준비 중</small>'}</button>`).join('')}</div>

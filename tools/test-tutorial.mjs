@@ -17,7 +17,7 @@ is('gate', 'spot'); c.moving = true; is('gate-walk', 'wait'); c.moving = false;
 c.area = 'gunchung'; is('desk', 'spot');
 c.sheet = 'gunchung'; is('who', 'el');
 c.who = 'woman'; is('pick', 'el');
-c.closed = true; assert.match(is('pick', 'el').text, /회색/); c.closed = false;      // 닫힌 면을 누르면 색이 있는 면을 누르라고 알려 준다
+c.closed = true; assert.match(is('pick', 'el').text, /구름 낀 면/); c.closed = false;      // 닫힌 면을 누르면 색이 있는 면을 누르라고 알려 준다
 c.picked = 'nam'; is('apply', 'el');
 c.region = 'nam'; c.phase = 'wait'; is('issue', 'wait'); c.phase = 'count'; is('issue', 'wait');
 c.phase = 'card'; is('card', 'el');

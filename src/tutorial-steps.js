@@ -34,7 +34,7 @@ export function nextStep(c) {
     if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
     if (!c.who) return el('who', 3, '게임에서 쓸 <b>캐릭터</b>를 골라 눌러요', '#gunchung-body .who-grid');
     if (c.picked) return still('apply', 3, '이 면이 마음에 들면 <b>결정</b>을 눌러요. 다른 면을 눌러 구경해도 돼요', '#gunchung-body .county-map, #myeon-info, #gunchung-body .myeon-grid, #gunchung-body [data-act="rewho"], #gunchung-body [data-act="apply"]');
-    return still('pick', 3, c.closed ? '회색 면은 아직 준비 중이에요. <b>색이 있는 면</b>을 눌러요' : '한 달 동안 지낼 <b>면</b>을 골라요. 지도에서 <b>색이 있는 면</b>을 눌러요', '#gunchung-body .county-map, #myeon-info, #gunchung-body .myeon-grid');
+    return still('pick', 3, c.closed ? '구름 낀 면은 아직 준비 중이에요. <b>색이 있는 면</b>을 눌러요' : '한 달 동안 지낼 <b>면</b>을 골라요. 지도에서 <b>색이 있는 면</b>을 눌러요', '#gunchung-body .county-map, #myeon-info, #gunchung-body .myeon-grid');
   }
   if (!c.region) {
     if (c.arriving) return wait('arrive', 1, '🚌 홍천군청 앞에 도착했어요. 버스에서 내리고 있어요');
