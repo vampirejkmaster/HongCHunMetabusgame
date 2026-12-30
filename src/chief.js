@@ -4,7 +4,7 @@ import { heightAt } from './world.js';
 import { LOTS, LOT_HALF } from './lots.js';
 import { solidsOf, blocked } from './solids.js';
 import { createChief as createModel } from './chief-model.js';
-import { CHIEF_AT, LAP_SEC, TALK_R, WALKS, hasChief, nextLine, walkAt } from './chief-talk.js';
+import { CHIEF_AT, LAP_SEC, TALK_R, hasChief, nextLine, walkAt } from './chief-talk.js';
 
 const ASIDE = 0.9, SAY_SEC = 6, WAIT_SEC = 10, MOVES = ['stretch', 'twist'];      // 사람에게서 떨어져 지나가는 너비 / 말풍선이 떠 있는 시간 / 이야기한 뒤 서 있는 시간 / 멈춘 곳에서 하는 운동
 
@@ -46,7 +46,7 @@ export function createChief(scene, nature) {
       wait = d > TALK_R ? 0 : Math.max(0, wait - dt);
       const talking = called || wait > 0;
       let speed = 0, turn = CHIEF_AT.rot, rest = false;
-      walks = !stay && WALKS.includes(id);
+      walks = !stay;
       if (!walks) Object.assign(at, CHIEF_AT);
       else {
         const old = walkAt(mine);

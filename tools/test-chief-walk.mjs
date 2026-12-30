@@ -5,13 +5,13 @@ const three = new URL('../vendor/three.module.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c);`));
 const pen = new Proxy(() => pen, { get: () => pen, set: () => true });
 globalThis.document = { createElement: () => ({ getContext: () => pen, style: {} }), getElementById: () => ({ appendChild() {} }) }; globalThis.location = { search: '?quality=low' };
-const { CHIEF_AT, LAP_SEC, WALKS, hasChief, walkAt } = await import('../src/chief-talk.js');
+const { CHIEF_AT, LAP_SEC, walkAt } = await import('../src/chief-talk.js');
 const { LOTS, LOT_HALF } = await import('../src/lots.js');
 const { inRiver } = await import('../src/roads.js');
 const { solidsOf, blocked } = await import('../src/solids.js');
 const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
 
-assert.ok(WALKS.every(hasChief)); assert.ok(nature.length > 20);
+assert.ok(nature.length > 20);
 assert.ok(LAP_SEC > 160 && LAP_SEC < 190, `한 바퀴 ${LAP_SEC}초`);
 
 // 집 10채가 다 있어도 건물·나무·집터·시냇물에 닿지 않고, 어르신께 인사하는 구역 밖으로 돌고, 순간 이동하지 않는다
@@ -56,7 +56,7 @@ for (let t = 13; t < LAP_SEC; t += 1.5) for (const off of [-0.4, 0, 0.4]) {
   if (near > 0.6) beside2++;
 }
 assert.ok(beside2 > 100, `비켜 간 곳 ${beside2}`);
-// 걷지 않는 면의 이장은 말할 때도 보던 쪽 그대로 (떨지 않는다)
-c.setRegion('nam'); run(0.1, FAR); c.talk(); for (let i = 0; i < 40; i++) { clock += 0.016; c.update(i % 2 ? 0.016 : 0.05, false, { x: CHIEF_AT.x + 1.5, z: CHIEF_AT.z }, false); assert.equal(c.at.rot, CHIEF_AT.rot); }
+// 화촌면·남면 이장도 같은 길을 걷고, 첫 퀘스트 중에는 제자리에 있다
+for (const id of ['hwachon', 'nam']) { c.setRegion(id); run(0.1, null); p = spot(); run(20, FAR); assert.ok(c.walks && far(p, c.at) > 3, id); run(1, FAR, { stay: true }); assert.ok(!c.walks && far(c.at, CHIEF_AT) < 1e-9, id); }
 Date.now = realNow;
 console.log(`chief walk ok (한 바퀴 ${LAP_SEC.toFixed(0)}초, 집터까지 ${gap.toFixed(2)}칸)`);
