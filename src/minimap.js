@@ -37,17 +37,17 @@ function paintBackground() {
   return c;
 }
 
-// 지금 있는 곳 이름. 마을 한가운데처럼 부를 이름이 없는 곳은 빈 글(이름표를 숨긴다)
-export function placeName(x, z, homes = []) {
+// 지금 있는 곳 이름. 마을 한가운데처럼 부를 이름이 없는 곳은 빈 글(이름표를 숨긴다)      nameOf: 건물 id → 내 면의 건물 이름(건물에 붙은 이름표와 같다)
+export function placeName(x, z, homes, nameOf) {
   for (const h of homes) if (Math.abs(x - h.x) < LOT_HALF.w && Math.abs(z - h.z) < LOT_HALF.d) return h.key === 'me' ? '우리 집' : '이웃집';
-  for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return p.name + ' 앞';
+  for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return nameOf(p.id) + ' 앞';
   if (Math.hypot(x - 28, z - 8) < 24) return '';
   if (inRiver(x, z)) return '냇가';
   if (heightAt(x, z) > 4) return '산자락';
   return '들판';
 }
 
-export function createMinimap(canvas, tagEl) {
+export function createMinimap(canvas, tagEl, nameOf) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.height = SIZE * dpr;
   const g = canvas.getContext('2d');
@@ -99,7 +99,7 @@ export function createMinimap(canvas, tagEl) {
     g.fillStyle = 'rgba(255,255,255,.9)';
     g.beginPath(); g.moveTo(c, 4 * dpr); g.lineTo(c - 5 * dpr, 12 * dpr); g.lineTo(c + 5 * dpr, 12 * dpr); g.closePath(); g.fill();
 
-    const name = placeName(px, pz, homes);
+    const name = placeName(px, pz, homes, nameOf);
     tagEl.style.visibility = name ? '' : 'hidden';                // 자리는 그대로 두어 아래 글이 움직이지 않는다
     if (name) tagEl.textContent = '📍 ' + name;
   }
