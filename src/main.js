@@ -908,7 +908,7 @@ function currentAction() {
   if (area === 'festival') return tableAction(fest.market);
   if (area !== 'duchon' && area !== 'myfarm') return null;
   if (caught) {
-    if (caught.left > 0) return [`🙇 중간에 빠져나가기 (이야기 ${Math.ceil(caught.left)}초 남음)`, releaseCaught, 'polite'];
+    if (caught.left > 0) return [`🙇 빠져나가기 ${Math.ceil(caught.left)}초`, releaseCaught, 'polite'];
     return null;                                                   // 듣는 시간이 지나면 아래 선택지 창이 뜬다
   }
   if (area === 'duchon' && needGreeting()) return ['🙇 안녕하세요 어르신', greetElders, 'polite'];
