@@ -1,12 +1,13 @@
 // 친구와 만나기: 같은 지역 방에 들어온 사람의 캐릭터를 내 화면에 보여준다.
 // 서버(server/)가 없거나 막혀 있어도 게임은 혼자 놀기로 그대로 동작한다.
-// 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 캐릭터(남녀), 위치·방향뿐. 이메일·전화번호는 받지 않는다.
+// 보내는 것: 임의 아이디(브라우저에만 저장), 이름, 캐릭터(남녀), 농사 명칭 번호, 위치·방향뿐. 이메일·전화번호는 받지 않는다.
 import * as THREE from 'three';
 import { createFarmer } from './farmer.js';
 import { cleanName, autoName, NAME_MAX } from './names.js';
 import { getUserId } from './save.js';
 import { whoOf } from './residence.js';
 import { uncounted } from './visit.js';
+import { TITLES, toneOf } from './growth-rules.js';
 
 export const MP_CONFIG = {
   server: 'wss://hongcheon-rooms.vampirejk1112.workers.dev',   // server/wrangler.toml 의 name + 계정 주소. 비워 두면 혼자 놀기만.
@@ -27,7 +28,7 @@ const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 // lot(): 내가 쓰던 집터 번호, onLot: 서버가 정해 준 번호, onHome/onHomeGone: 이웃 집 보이기·치우기
-export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, who, onLot, onHome, onHomeGone, onFarm, onMarket, onOpen }) {
+export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, who, rank, onLot, onHome, onHomeGone, onFarm, onMarket, onOpen }) {
   // 내 신분증: 처음 접속할 때 한 번 만들어 브라우저에 저장한다
   const id = getUserId();
   let name = cleanName(store('hc.name') || '') || autoName(id);
@@ -52,16 +53,19 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     if (!p || typeof p.id !== 'string' || remotes.has(p.id)) return;
     const ch = createFarmer(whoOf(p.who)); recolor(ch, p.id);
     const tag = document.createElement('div'); tag.className = 'tag player-tag'; tag.style.display = 'none';
-    tag.textContent = cleanName(p.name) || '이웃';
+    const nameEl = document.createElement('b'), titleEl = document.createElement('small'); nameEl.textContent = cleanName(p.name) || '이웃';
+    const title = (Number.isInteger(p.rank) && TITLES[p.rank]) || '';      // 서버는 번호만 준다. 옛 화면·옛 서버면 번호가 없어 이름만 보인다
+    if (title) { titleEl.textContent = title; titleEl.dataset.tone = toneOf(p.rank); tag.append(titleEl); }
+    tag.append(nameEl);
     labels.appendChild(tag);
     scene.add(ch.root);
     const foreign = myCh !== null && Number.isInteger(p.ch) && p.ch !== myCh;   // 5일장에서 만난 다른 채널 사람: 집·밭은 보이지 않는다
-    const r = { ch, tag, lot: p.lot, foreign, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
+    const r = { ch, tag, nameEl, lot: p.lot, foreign, tx: +p.x || 0, tz: +p.z || 0, ty: +p.ry || 0 };
     ch.root.position.set(r.tx, getGround()(r.tx, r.tz), r.tz); ch.root.rotation.y = r.ty;
     ch.sit(!!p.s);
     remotes.set(p.id, r);
     if (!foreign) {
-      onHome?.(p.id, p.lot, tag.textContent);
+      onHome?.(p.id, p.lot, nameEl.textContent);
       if (typeof p.farm === 'string' && p.farm) onFarm?.(p.id, p.lot, p.farm);
     }
     setStatus('online');
@@ -95,7 +99,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
       if (r && !r.foreign && typeof d.s === 'string') onFarm?.(d.id, r.lot, d.s);
     } else if (d.t === 'leave') dropRemote(d.id);
     else if (d.t === 'hi') { const r = remotes.get(d.id); if (r) r.ch.emote(Number.isInteger(d.e) ? d.e : 0); }
-    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.tag.textContent = cleanName(d.name) || '이웃'; if (!r.foreign) onHome?.(d.id, r.lot, r.tag.textContent); } }
+    else if (d.t === 'name') { const r = remotes.get(d.id); if (r) { r.nameEl.textContent = cleanName(d.name) || '이웃'; if (!r.foreign) onHome?.(d.id, r.lot, r.nameEl.textContent); } }
     else if (d.t === 'named') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast(`이름이 <b>${name.replace(/[<>&]/g, '')}</b>(으)로 바뀌었어요`); }
     else if (d.t === 'slow') { name = d.name; store('hc.name', name); setStatus(status); onToast && onToast('이름은 잠시 뒤에 다시 바꿔 주세요'); }
     else if (d.t === 'badname') onToast && onToast('그 이름은 쓸 수 없어요. 다른 이름을 입력해 주세요');
@@ -107,7 +111,7 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     clearTimeout(timer); clearInterval(pingT);
     if (ws) { ws.onclose = null; try { ws.close(); } catch {} }
     let sock;
-    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&who=${who ? who() : ''}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}${uncounted() ? '&nc=1' : ''}`); } catch { setStatus('solo'); return; }
+    try { sock = new WebSocket(`${server}/room/${room}?id=${id}&name=${encodeURIComponent(name)}&who=${who ? who() : ''}&rank=${rank ? rank() : 0}&lot=${lot ? lot() : ''}&ch=${Number(store(`hc.ch.${room}`)) || ''}${room === 'market' ? '&nolot=1' : ''}${uncounted() ? '&nc=1' : ''}`); } catch { setStatus('solo'); return; }
     ws = sock;
     setStatus('connecting');
     sock.onopen = () => { tries = 0; lastKey = ''; lastFarm = ''; setStatus('online'); sendPos(true); onOpen?.(room); pingT = setInterval(() => { try { sock.send('ping'); } catch {} }, PING_MS); };

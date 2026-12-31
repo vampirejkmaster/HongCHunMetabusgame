@@ -4,12 +4,12 @@ export const TODO_REWARD = 10;
 export const GUIDED = ['list', 'trout', 'fish', 'land'];      // 도착한 뒤에도 한 단계씩 알려 주는 일(todo-steps.js). 다 한 뒤에도 다시 배울 수 있다
 export const TODOS = [
   { id: 'list', emoji: '🧺', name: '수확물 시장에 내놓기', how: '홍천 시장 거래소에서 거둔 작물을 골라 팔기 가격을 정해요' },
-  { id: 'plant', emoji: '🌱', name: '두 번째 밭에도 심기', how: '작물은 5분이면 자라요. 팔리는 동안 옆 밭도 일궈요' },
+  { id: 'plant', emoji: '🌱', name: '두 번째 밭에도 심기', how: '작물은 10분이면 자라요. 팔리는 동안 옆 밭도 일궈요' },
   { id: 'trout', emoji: '🎣', name: '꽁꽁낚시터에서 송어 잡기', how: '얼음낚싯대 20P + 송어 미끼 8P. 힘이 세면 놓고, 쉬면 감아요' },
   { id: 'nine', emoji: '🏞️', name: '홍천 9경 한 곳 걷기', how: '무료예요. 저절로 걸으니 1분쯤 구경만 하면 돼요' },
   { id: 'paid', emoji: '💰', name: '판 돈 받기', how: '내놓고 2~4분쯤 뒤 시장에 가면 상인이 사 간 돈을 받아요' },
   { id: 'fish', emoji: '🐟', name: '잡은 물고기 시장에 내놓기', how: '물고기도 작물처럼 시장 거래소에서 팔 수 있어요' },
-  { id: 'land', emoji: '🚜', name: '세 번째 밭 사기', how: '우리 면 부동산에서 100P예요. 밭이 많을수록 많이 거둬요' },
+  { id: 'land', emoji: '🚜', name: '세 번째 밭 사기', how: '농사 3%가 되면 우리 면 부동산에서 100P에 살 수 있어요' },
 ];
 const ICE_FISH = ['trout', 'ginseng', 'goldginseng'];
 

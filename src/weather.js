@@ -1,7 +1,7 @@
 // 날씨·계절 연출. 계절은 실제 달력과 상관없이 실제 시간 일주일마다 봄→여름→가을→겨울로 돌고(game-season.js), 현재 날씨는 무료 공개 날씨 서비스(Open-Meteo, 열쇠 불필요)에서 홍천읍 좌표로 읽어 와요.
 // 날씨를 못 읽어 오면 계절 분위기만 적용해요. 주소 끝에 ?weather=snow (rain, clear, cloud, fog) ?season=autumn 을 붙이면 미리 볼 수 있어요.
 import * as THREE from 'three';
-import { gameSeason, daysLeft } from './game-season.js';
+import { gameSeason, daysLeft, SEASON_KO } from './game-season.js';
 import { clockText, isNightHour } from './game-time.js';
 
 const LAT = 37.69, LON = 127.89;   // 홍천읍 근처
@@ -71,7 +71,7 @@ export function createWeather({ scene, camera, hemi, sun, onText }) {
     snow.visible = !mood && kind === 'snow';
     if (mood) { onText(mood.text); return; }
     const [emoji, label] = KIND_TEXT[kind];
-    onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${S.name} (${daysLeft(Date.now())}일 남음)${live ? '' : ' (날씨는 미반영)'}`);
+    onText(`${clockStr ? clockStr + ' · ' : ''}${emoji} ${label}${temp != null ? ` ${Math.round(temp)}°` : ''} · ${SEASON_KO[gameSeason(Date.now())]} (${daysLeft(Date.now())}일 남음)${live ? '' : ' (날씨는 미반영)'}`);
   }
 
   async function load() {

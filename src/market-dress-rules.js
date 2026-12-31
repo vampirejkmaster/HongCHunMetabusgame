@@ -31,7 +31,7 @@ export function awning({ w, back, front, stripes = 7 }) {
   return { pos, tone, index };
 }
 // 상자에 수북이 쌓인 농산물 [x, y, z, 돌린 각도]. 아래부터 3×3, 2×2, 1
-const SHAPE = { corn: [0.21, 0.065, 0.065], cucumber: [0.2, 0.05, 0.05], carrot: [0.19, 0.05, 0.05], potato: [0.11, 0.085, 0.09], garlic: [0.075, 0.07, 0.075], cabbage: [0.15, 0.13, 0.15], pumpkin: [0.15, 0.1, 0.15] };
+const SHAPE = { corn: [0.21, 0.065, 0.065], cucumber: [0.2, 0.05, 0.05], carrot: [0.19, 0.05, 0.05], potato: [0.11, 0.085, 0.09], garlic: [0.075, 0.07, 0.075], cabbage: [0.15, 0.13, 0.15], pumpkin: [0.15, 0.1, 0.15], spinach: [0.13, 0.08, 0.13], greenonion: [0.24, 0.04, 0.04] };
 export const cropShape = (id) => SHAPE[id] ?? SHAPE.potato;
 export function heap(n, seed) {
   const rand = random(seed + 3), all = [];

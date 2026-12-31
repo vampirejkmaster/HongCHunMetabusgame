@@ -29,11 +29,11 @@ const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kin
   c.fish = 'idle'; c.show = true; assert.equal(troutStep(c), null); c.show = false; c.card = true; on('keep', 'el'); c.card = false; c.kept = true; on('done', 'done');
 }
 { // 밭 사기
-  const c = { playing: true, area: 'duchon', canBuy: true, tab: 'board', qty: 1, cost: 100, points: 150, more: 10 }, ack = new Set();
+  const c = { playing: true, area: 'duchon', canBuy: true, tab: 'board', qty: 1, cost: 100, points: 150, more: 12 }, ack = new Set();
   const on = (id, kind) => is(landStep(c, ack), id, kind, LAND_TOTAL);
   c.moving = true; on('estate-walk', 'wait'); c.moving = false; on('estate', 'spot'); c.sheet = 'estate'; on('land-tab', 'el'); c.tab = 'buy';
   assert.ok(on('shape', 'el').next); ack.add('shape'); assert.ok(on('count', 'el').next); ack.add('count'); on('land-buy', 'el');
-  c.qty = 2; c.cost = 300; assert.ok(!on('less', 'el').next, '모자라면 줄이게 한다'); c.qty = 1; c.cost = 100; on('land-buy', 'el');
+  c.qty = 2; c.cost = 300; assert.ok(!on('less', 'el').next, '모자라면 줄이게 한다'); c.qty = 1; c.cost = 100; c.lack = '농사 20% 필요 (지금 3%)'; assert.match(on('less', 'el').text, /농사 20%/, '농사 %가 모자라도 줄이게 한다'); c.lack = ''; on('land-buy', 'el');
   c.bought = true; c.canBuy = false; on('estate-close', 'el'); c.sheet = null; on('farm', 'el'); c.area = 'myfarm'; on('newplot', 'spot'); c.near = true; on('done', 'done');
   c.bought = false; assert.equal(landStep(c, ack).kind, 'quit'); c.riding = true; assert.equal(landStep(c, ack), null);
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { makeMat } from './gfx.js';
 import { ITEMS, GRADES } from './items.js';
 import { CROPS, isInSeason } from './farm-rules.js';
-import { CROP_IDS, BULK_FULL, BULK_MID, merchantPrice } from './market-rules.js';
+import { CROP_IDS, BULK_FULL, BULK_MID, merchantPrice, isLow } from './market-rules.js';
 
 const box = (w, h, d, color, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), makeMat(color)); b.position.set(x, y, z); return b; };
 
@@ -15,7 +15,7 @@ function face(venue) {
   g.fillStyle = '#ffe9a8'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.fillText('오늘의 시세', 384, 80);
   g.font = 'bold 44px sans-serif'; g.fillStyle = '#ffffff';
   CROP_IDS.forEach((id, i) => {
-    const x = i % 2 ? 410 : 40, y = 165 + Math.floor(i / 2) * 88;
+    const x = i % 2 ? 410 : 40, y = 150 + Math.floor(i / 2) * 80;
     g.textAlign = 'left'; g.fillText(`${CROPS[id].emoji} ${CROPS[id].name}`, x, y);
     g.textAlign = 'right'; g.fillText(`${merchantPrice(id, 1, venue)}P`, x + 318, y);
   });
@@ -45,9 +45,9 @@ export function createPriceUI(market, bodyEl, getSeason) {
     const season = getSeason(), fish = Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'fish' && ITEMS[id].live);
     const tab = (v, name) => `<button data-venue="${v}" class="${venue === v ? 'on' : ''}" aria-pressed="${venue === v}">${name}</button>`;
     bodyEl.innerHTML = `<div class="tabs">${tab('general', '🛒 일반 시장')}${tab('fair', '🧺 5일장')}</div>
-      <p class="hint">떠돌이 상인이 1개에 쳐주는 가장 높은 값이에요. 품질이 좋을수록 비싸요.</p>
+      <p class="hint">떠돌이 상인이 1개에 쳐주는 가장 높은 값이에요. 품질이 좋을수록 비싸요. 하 품질은 팔 수 없고, 📦 창고에서 기부해요.</p>
       <table class="price-table"><thead><tr><th scope="col">작물</th>${GRADES.map((g) => `<th scope="col">${g}</th>`).join('')}</tr></thead><tbody>
-      ${CROP_IDS.map((id) => `<tr><th scope="row">${CROPS[id].emoji} ${CROPS[id].name}${isInSeason(id, season) ? ' <small class="season">제철</small>' : ''}${venue === 'general' && market.soldToday(id) ? `<small>오늘 ${market.soldToday(id)}개 팔았어요</small>` : ''}</th>${GRADES.map((_, g) => `<td>${merchantPrice(id, g, venue)}P</td>`).join('')}</tr>`).join('')}
+      ${CROP_IDS.map((id) => `<tr><th scope="row">${CROPS[id].emoji} ${CROPS[id].name}${isInSeason(id, season) ? ' <small class="season">지금 심어요</small>' : ''}${venue === 'general' && market.soldToday(id) ? `<small>오늘 ${market.soldToday(id)}개 팔았어요</small>` : ''}</th>${GRADES.map((_, g) => (isLow(id, g) ? '<td>기부</td>' : `<td>${merchantPrice(id, g, venue)}P</td>`)).join('')}</tr>`).join('')}
       </tbody></table>
       <p class="hint small">${venue === 'general' ? `📉 같은 작물을 상인에게 하루 ${BULK_FULL}개까지 제값, ${BULK_MID}개까지 0.7배, 그 뒤 0.5배로 팔아요. 5일장과 이웃끼리 거래는 세지 않아요.` : '🧺 5일장은 많이 팔아도 값이 내려가지 않아요. 팔려면 홍천군청에서 좌판을 신청해야 해요.'}</p>
       <p class="hint small">🐟 물고기: ${fish.map((id) => `${ITEMS[id].name} ${merchantPrice(id, 1, venue)}P`).join(' · ')}</p>`;

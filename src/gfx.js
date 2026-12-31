@@ -57,7 +57,12 @@ export async function loadModel(url, fallback) {
   }
 }
 // 압축(Meshopt)된 GLB도 풀 수 있게 디코더를 연결한 로더. (Draco 는 디코더 파일이 따로 필요해 쓰지 않아요)
+export const loads = { all: 0, done: 0 };      // 불러오기 시작한 모형과 끝난 모형(실패도 끝난 것). 로딩화면의 막대가 본다
 export async function loadGltf(url) {
+  loads.all++;
+  try { return await parseGltf(url); } finally { loads.done++; }
+}
+async function parseGltf(url) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('../vendor/jsm/loaders/GLTFLoader.js'), import('../vendor/jsm/libs/meshopt_decoder.module.js')]);
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);

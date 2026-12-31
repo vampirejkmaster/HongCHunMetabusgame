@@ -11,7 +11,7 @@ export function createTutorial({ state, place, go, onNext, onEnd }) {
   root.innerHTML = '<i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><i class="q-shade"></i><div class="q-ring"></div>'
     + '<button type="button" class="q-spot">👆 여기를 누르세요</button>'
     + '<div class="q-say" role="status"><small></small><p></p><div class="q-btns"><button type="button" class="q-next">다음 ›</button><button type="button" class="q-quit">그만 볼래요</button></div></div>'
-    + '<div class="q-done" role="dialog" aria-modal="true" aria-labelledby="q-done-title"><h2 id="q-done-title">🎉 첫 수확 성공!</h2><p>이제 홍천 농부가 되셨어요.</p>'
+    + '<div class="q-done" role="dialog" aria-modal="true" aria-labelledby="q-done-title"><h2 id="q-done-title">🎉 첫 수확 성공!</h2><p>이제 홍천 농부가 되셨어요.<br>첫 작물 품질은 <b>중</b>! 농사를 배울수록 좋은 작물이 나와요.</p>'
     + '<p class="q-goal"><b>이제 할 일</b>심고, 팔고, 낚고, 걸으며<br>홍천에서 해 볼 일 7가지를 채워 보세요!</p>'
     + '<p class="q-tip">화면 왼쪽 위 <b>다음 할 일</b>을 누르면 그곳으로 데려다줘요.</p>'
     + '<button type="button" class="intro-go">🧺 첫 수확물 팔러 가기</button><button type="button" class="q-later">혼자 둘러볼게요</button></div>';

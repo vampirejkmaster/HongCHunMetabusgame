@@ -42,13 +42,13 @@
       <b id="place-name">두촌면</b><span class="sub" id="place-sub">산책 중</span>
     </div>
     <div class="pill top-left2">🌽 수확물 <b id="harvest-count">0</b> · 💰 <b id="points">1000</b>P</div>
-    <div class="pill top-left3" id="weather-pill">🌤️ 날씨 확인 중</div>
+    <button class="pill top-left3" id="weather-pill" type="button" aria-haspopup="dialog" title="날씨와 지도의 자료 출처 보기">🌤️ 날씨 확인 중</button>
     <button class="pill top-left4" id="mp-pill" type="button" aria-label="내 이름과 접속 상태">👥 혼자 놀기</button>
     <div id="minimap-wrap">
       <canvas id="minimap" width="132" height="132" aria-label="미니맵"></canvas>
       <div id="place-tag" class="tag-static">📍 들판</div>
     </div>
-    <div id="map-credit">지도: 국토지리정보원·국토교통부 GIS건물통합정보 등, CC BY · 도로 자료 이용조건 확인 필요</div>
+    <button id="growth-btn" class="hidden" type="button" aria-haspopup="true">🌱 농사 0%</button>
     <button class="round-btn top-right" id="btn-help" aria-label="도움말">❔</button>
     <button class="round-btn top-right2" id="btn-sound" type="button">🔊</button>
     <button class="round-btn top-right2" id="btn-settings" type="button" aria-label="설정"></button>
@@ -79,6 +79,29 @@
     <div id="todo-body"></div>
   </section>
 
+  <!-- 내 성장 창 (src/growth-ui.js) -->
+  <section id="growth-panel" class="sheet hidden">
+    <div class="sheet-head"><b>🌱 내 성장</b><button id="growth-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="growth-body"></div>
+  </section>
+  <div id="rank-up" class="hidden" role="status"></div>
+
+  <!-- 농사 방법이 바뀐 것을 전부터 놀던 사람에게 한 번 알린다 -->
+  <dialog id="news-dlg" aria-labelledby="news-title">
+    <h2 id="news-title">🌱 농사가 새로워졌어요</h2>
+    <ul>
+      <li data-old><b>농사 80%에서 시작해요</b>그동안 농사지은 것을 배움으로 쳐 드렸어요. 명칭은 '농부 같은'이에요.</li>
+      <li data-old><b>작물마다 퇴비와 비닐을 새로 해요</b>거두면 퇴비와 비닐이 없어져요. 10분 자라고, 언제나 12개를 거둬요.</li>
+      <li data-old><b>그 계절 작물만 심어요</b>농협은 이번 계절 씨앗만 팔아요. 남은 씨앗은 그 계절에 심으면 돼요.</li>
+      <li data-old><b>버는 돈이 달라져요</b>한 번 심는 데 50P(씨앗 30, 퇴비 10, 비닐 10)가 들어요. 물고기 값은 2배가 됐어요.</li>
+      <li><b>매력 20%에서 시작해요</b>평상 어르신께 인사하고, 시장 상인에게 물건을 팔면 올라요. 오른쪽 위 🌱 농사를 누르면 볼 수 있어요.</li>
+      <li><b>하 품질 작물은 팔지 않고 기부해요</b>창고에서 우리 면 나눔 창고에 기부해요. 시장에 내놓은 하 작물은 시장의 팔기에서 거둘 수 있어요. 물고기는 그대로 팔아요.</li>
+      <li><b>새 밭과 스프링쿨러에 조건이 있어요</b>농사 %, 매력 %, 포인트를 모두 채워야 사요. 이미 가진 것은 그대로예요.</li>
+    </ul>
+    <p>자라던 작물, 포인트, 씨앗은 그대로 있어요.</p>
+    <button type="button" class="go">알겠어요</button>
+  </dialog>
+
   <!-- 버스표 환불 안내: 표를 가지고 있던 사람에게 한 번 -->
   <dialog id="refund-dlg" aria-labelledby="refund-title">
     <h2 id="refund-title">🎫 버스표 환불</h2>
@@ -98,6 +121,17 @@
       <p class="hint small">누르면 켜지고 꺼지며, 직접 누른 것은 그대로 유지돼요. '기본(자동)'을 누르면 처음으로 돌아가요. 화면이 느려지면 몇 개를 꺼 보세요.</p>
       <div id="light-body"></div>
     </div>
+    <details class="src"><summary>📄 자료 출처</summary>
+      <ul>
+        <li><b>날씨</b><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</li>
+        <li><b>마을 땅 높낮이</b>국토지리정보원</li>
+        <li><b>하천</b>국토지리정보원 국가기본도 (CC BY)</li>
+        <li><b>도로</b>행정안전부 도로명주소</li>
+        <li><b>철정리 건물</b>국토교통부 GIS건물통합정보 (CC BY)</li>
+        <li><b>철정리 길</b>국토지리정보원 수치지형도 1:5,000</li>
+      </ul>
+      <p>모두 게임에 맞게 단순하게 고쳐 썼어요. 홍천 9경 사진의 출처는 사진 아래에 있어요.</p>
+    </details>
     <button type="button" class="x">닫기</button>
   </dialog>
 

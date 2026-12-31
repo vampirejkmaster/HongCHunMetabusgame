@@ -1,17 +1,21 @@
 // 처음 온 사람의 첫 퀘스트: 군청 → 주민등록 → 내 면 → 농협 → 내 농장 → 첫 수확.
 // 지금 게임 상태만 보고 다음 할 일을 정한다. 단계 번호를 따로 저장하지 않아 새로고침해도 이어진다. DOM·THREE 를 쓰지 않는다 (시험: node tools/test-tutorial.mjs)
+import { CROPS, cropsInSeason } from './farm-rules.js';
+
 export const QUEST_TOTAL = 12;
-export const QUEST_WATER = 5;        // 물은 5번(품질 '상'이 되는 횟수)까지 함께 준다
+export const QUEST_WATER = 5;        // 물은 5번(품질이 가장 좋아지는 횟수)까지 함께 준다
 export const QUEST_GROW_SEC = 10;    // 물을 다 주면 첫 작물만 이 시간 뒤에 익는다
 
 // 밭 단계에 맞춰 아직 모자란 재료 하나. 없으면 null
+// season: 지금 계절. 다른 계절 씨앗은 심을 수 없으니 없는 것으로 본다
 // canTool: 농협이 있는 마을에 있고 가장 싼 농기구를 살 포인트가 있을 때만 농기구를 권한다. 맨손으로도 갈 수 있어서 그 밖에는 막지 않는다
-export function needOf(phase, items, seeds, canTool = true) {
+export function needOf(phase, items, seeds, canTool, season) {
+  const crops = cropsInSeason(season);
   const before = (...list) => list.includes(phase);
   if (before('wild', 'cleared') && !items.compost) return { id: 'compost', tab: 'fert', name: '퇴비' };
   if (before('wild', 'cleared', 'composting', 'composted') && !items.mulch) return { id: 'mulch', tab: 'fert', name: '멀칭 비닐' };
   if (canTool && phase === 'wild' && !items.hoe && !items.fork && !items.shovel) return { id: 'tool', tab: 'tool', name: '농기구' };
-  if (before('wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched') && !Object.values(seeds).some((n) => n > 0)) return { id: 'seed:corn', tab: 'seed', name: '옥수수씨앗' };
+  if (before('wild', 'cleared', 'composting', 'composted', 'mulching', 'mulched') && !crops.some((id) => seeds[id] > 0)) return { id: `seed:${crops[0]}`, tab: 'seed', name: `${CROPS[crops[0]].name}씨앗` };
   return null;
 }
 
@@ -53,7 +57,7 @@ export function nextStep(c) {
         : el('look-tool', 5, '맨손으로 밭을 갈면 10초, 농기구가 있으면 4초예요. 궁금한 농기구의 <b>설명 보기</b>를 눌러요', '#shop-body [data-tool]');
       return el(`buy-${c.need.id}`, 5, `<b>${c.need.name}</b> 옆의 <b>사기</b>를 눌러요`, `#shop-body [data-buy="${c.need.id}"]`);
     }
-    if (c.sheet === 'coop' && c.look === 'sprinkler') return el('sprinkler-read', 5, '물을 저절로 주는 <b>스프링쿨러</b>예요. 지금은 구경만 하고, 나중에 포인트를 모아 사요. 다 읽었으면 <b>알겠어요</b>를 눌러요', '#shop-body .tool-look');
+    if (c.sheet === 'coop' && c.look === 'sprinkler') return el('sprinkler-read', 5, '물을 저절로 주는 <b>스프링쿨러</b>예요. 지금은 구경만 하고, 나중에 농사를 더 배우고 포인트를 모아 사요. 다 읽었으면 <b>알겠어요</b>를 눌러요', '#shop-body .tool-look');
     if (c.sheet === 'coop' && !c.sprinklerSeen) return c.tab !== 'tool' ? el('tab', 5, '하나만 더 알아봐요. <b>도구</b> 칸을 눌러요', '#shop-body [data-tab="tool"]')
       : el('look-sprinkler', 5, '좋아요! 하나만 더 알아봐요. <b>스프링쿨러</b>의 <b>설명 보기</b>를 눌러요', '#shop-body [data-look="sprinkler"]');
     if (c.sheet === 'coop') return el('coop-close', 5, '재료를 다 샀어요. <b>✕</b>를 눌러 창을 닫아요', '#coop-close');
@@ -75,6 +79,6 @@ export function nextStep(c) {
     case 'mulched': return act('plant', 10, '이제 씨앗을 심어요. <b>심기</b>를 눌러요');
     case 'ripe': return act('harvest', 12, '다 자랐어요! <b>수확하기</b>를 눌러요');
     default: return c.water < QUEST_WATER ? act('water', 11, `<b>물 주기</b>를 ${QUEST_WATER}번 눌러요 (${c.water}/${QUEST_WATER}). 5~6번이 가장 좋아요`)
-      : wait('growing', 11, '🌱 쑥쑥 자라고 있어요… 첫 작물은 금방 자라요 <small>(다음부터는 5분)</small>');
+      : wait('growing', 11, '🌱 쑥쑥 자라고 있어요… 첫 작물은 금방 자라요 <small>(다음부터는 10분)</small>');
   }
 }

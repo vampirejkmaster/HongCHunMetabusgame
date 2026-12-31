@@ -24,15 +24,14 @@ assert(layQ(f, 0, t));
 assert.equal(plantQ(f, 0, 'corn', t + 9, 'summer'), false, '멀칭 10초 전');
 t += R.MULCH_SEC;
 assert(plantQ(f, 0, 'corn', t, 'summer'));
-assert.equal(f.plots[0].crop.off, false);
 assert.equal(f.seeds.corn, 4);
 assert(R.water(f, 0, t + 1)); assert(R.water(f, 0, t + 2));
 assert(R.water(f, 0, t + 11), '싹이 튼 뒤(자라는 중)에도 물을 줄 수 있다');
 assert.equal(f.plots[0].crop.water, 3);
 assert.equal(R.harvest(f, 0, t + 11), null);
 const box = R.harvest(f, 0, t + R.SPROUT_SEC + R.growSecOf('corn'), () => 0.5);   // 물 3번 = 적당 → 중
-assert.deepEqual(box, { crop: 'corn', grade: 1, qty: 15 });   // 제철 1.5배
-assert.equal(R.phaseOf(f.plots[0], t + 99), 'mulched');   // 멀칭은 수확해도 유지(퇴비도 5일 유지): 바로 심을 수 있다
+assert.deepEqual(box, { crop: 'corn', grade: 1, qty: 12 });
+assert.equal(R.phaseOf(f.plots[0], t + 99), 'cleared');   // 거두면 퇴비·멀칭이 없어져 퇴비부터 다시
 
 // ---- 물 주기 → 품질 ----
 {
@@ -57,38 +56,37 @@ assert.equal(R.phaseOf(f.plots[0], t + 99), 'mulched');   // 멀칭은 수확해
   const r = R.harvest(g, 0, 40 + R.SPROUT_SEC + R.growSecOf('potato'), () => 0.99);
   assert.deepEqual(r, { rotten: true, crop: 'potato' });
   assert.equal(g.storage.boxes.length, 0);
-  assert.equal(R.phaseOf(g.plots[0], 999), 'mulched');   // 멀칭은 남는다
+  assert.equal(R.phaseOf(g.plots[0], 999), 'cleared');
 }
-// 작물 3종: 제철·성장 시간·수확량, 씨앗·종묘사
+// 작물: 계절·성장 시간·수확량, 씨앗·종묘사
 {
-  assert.deepEqual(Object.keys(R.CROPS), ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic']);
-  for (const season of ['spring', 'summer', 'autumn', 'winter']) assert(R.cropsInSeason(season).length >= 1, season + ' 제철 작물이 있다');
-  assert.deepEqual(R.cropsInSeason('winter'), ['garlic']);
+  assert.deepEqual(Object.keys(R.CROPS), ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic', 'spinach', 'greenonion'], '순서는 이웃에게 보내는 번호라 새 작물은 맨 뒤에');
+  for (const season of ['spring', 'summer', 'autumn', 'winter']) assert(R.cropsInSeason(season).length >= 1, season + ' 작물이 있다');
   assert(R.SHOP.every((it) => ['seed', 'fert', 'tool'].includes(it.cat)), '종묘사 물건은 모두 탭이 있다');
   assert(R.isInSeason('corn', 'summer') && !R.isInSeason('corn', 'winter'));
   assert(R.isInSeason('potato', 'autumn') && R.isInSeason('cabbage', 'autumn') && !R.isInSeason('cabbage', 'summer'));
   for (const id of Object.keys(R.CROPS)) {
-    assert.equal(R.growSecOf(id), 300, '모든 작물 5분');
-    assert.deepEqual([R.yieldOf(id, true), R.yieldOf(id, false)], [10, 15], '기본 10개, 제철 15개');
-    assert.equal(R.CROPS[id].seedPrice, 20);
+    assert.equal(R.growSecOf(id), 600, '모든 작물 10분');
+    assert.equal(R.yieldOf(id), 12);
+    assert.equal(R.CROPS[id].seedPrice, 30);
     assert(R.SHOP.some((it) => it.crop === id && it.price > 0), '종묘사에서 씨앗을 판다');
   }
   const g = R.newFarm(); g.items.compost = g.items.mulch = 1; g.seeds.cabbage = 1;
   R.till(g, 0, 0); R.spreadCompost(g, 0, 0); layQ(g, 0, 20);
-  assert.equal(plantQ(g, 0, 'cabbage', 40, 'summer'), true);
-  assert.equal(g.plots[0].crop.off, true);
+  assert.equal(plantQ(g, 0, 'cabbage', 40, 'summer'), false, '그 계절 작물만 심는다'); assert.equal(g.seeds.cabbage, 1);
+  assert.equal(plantQ(g, 0, 'cabbage', 40, 'autumn'), true);
   const ripeAt = 40 + R.SPROUT_SEC + R.growSecOf('cabbage');
   assert.equal(R.phaseOf(g.plots[0], ripeAt - 1), 'growing');
   assert.equal(R.phaseOf(g.plots[0], ripeAt), 'ripe');
-  assert.deepEqual(R.harvest(g, 0, ripeAt, () => 0.5), { crop: 'cabbage', grade: 0, qty: 10 });   // 물 0번 → 하, 비제철 10개
+  assert.deepEqual(R.harvest(g, 0, ripeAt, () => 0.5), { crop: 'cabbage', grade: 0, qty: 12 });   // 물 0번 → 하
   assert.equal(plantQ(R.newFarm(), 0, 'sweetpotato', 0, 'summer'), false, '고구마는 아직 심을 수 없다');
 }
 
 
 R.addStock(f, 'corn', 1);
-assert.equal(R.stock(f, 'corn'), 16);
-assert.equal(R.takeStock(f, 'corn', 17), false);
-assert(R.takeStock(f, 'corn', 15));
+assert.equal(R.stock(f, 'corn'), 13);
+assert.equal(R.takeStock(f, 'corn', 14), false);
+assert(R.takeStock(f, 'corn', 12));
 assert.equal(R.stock(f, 'corn'), 1);
 assert.equal(f.storage.boxes[0].qty, 1);
 
@@ -128,20 +126,20 @@ assert.equal(f.storage.boxes[0].qty, 1);
   assert.equal(R.restore({ v: 3 }, 10).owned, 1, '옛 저장은 밭 1개');
   assert.equal(R.restore({ v: 4, owned: 1 }, 10).owned, 1, '밭 1개로 시작한 기존 사용자는 그대로 1개');
 }
-// 땅 등급 4단계: 품질 점수 15점 → '상' 이상 15번 → '최상' 15번, 7일 수확이 없으면 한 단계 하락. 자라는 시간은 그대로고 최상 확률만 오른다
+// 땅 등급 4단계: 품질 점수 8점 → '상' 이상 8번 → '최상' 8번, 7일 수확이 없으면 한 단계 하락. 자라는 시간은 그대로고 최상 확률만 오른다
 {
   const g = R.newFarm(); const p = g.plots[0]; let t = 5000;
   assert(g.plots.every((x) => x.lv === 0 && x.hv === 0), '새 밭은 모두 0점에서 시작');
-  const cycle = (water = 0, r = 0.6) => { t += 1000; delete p.pest; p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; assert(plantQ(g, 0, 'corn', t, 'summer')); for (let k = 0; k < water; k++) R.water(g, 0, t + 1); t += R.SPROUT_SEC + 300; assert.equal(R.phaseOf(p, t - 1), 'growing', '땅 등급과 상관없이 5분'); return R.harvest(g, 0, t, () => r); };
-  for (let k = 0; k < 14; k++) assert.equal(cycle(0).landUp, undefined);   // 하 품질 1점 × 14
-  assert.deepEqual([p.lv, p.hv, R.landGoal(p)], [0, 14, '14/15점']);
-  assert.equal(cycle(5, 0.05).landUp, 1); assert.deepEqual([p.lv, p.hv], [1, 0], '15점을 넘겨도 남는 점수는 이어지지 않는다(세는 방법이 달라서)');
+  const cycle = (water = 0, r = 0.6) => { t += 1000; delete p.pest; p.tilled = true; p.compost = t - 100; p.mulch = t - 100; g.seeds.corn = 1; assert(plantQ(g, 0, 'corn', t, 'summer')); for (let k = 0; k < water; k++) R.water(g, 0, t + 1); t += R.SPROUT_SEC + 600; assert.equal(R.phaseOf(p, t - 1), 'growing', '땅 등급과 상관없이 10분'); return R.harvest(g, 0, t, () => r); };
+  for (let k = 0; k < 7; k++) assert.equal(cycle(0).landUp, undefined);   // 하 품질 1점 × 7
+  assert.deepEqual([p.lv, p.hv, R.landGoal(p)], [0, 7, '7/8점']);
+  assert.equal(cycle(5, 0.05).landUp, 1); assert.deepEqual([p.lv, p.hv], [1, 0], '8점을 넘겨도 남는 점수는 이어지지 않는다(세는 방법이 달라서)');
   assert.equal(p.lh, t);
-  for (let k = 0; k < 14; k++) assert.equal(cycle(5).grade, 2);
-  cycle(3); cycle(0); assert.deepEqual([p.lv, p.hv, R.landGoal(p)], [1, 14, '상 이상 14/15번'], '중·하는 안 세고 줄지도 않는다');
+  for (let k = 0; k < 7; k++) assert.equal(cycle(5).grade, 2);
+  cycle(3); cycle(0); assert.deepEqual([p.lv, p.hv, R.landGoal(p)], [1, 7, '상 이상 7/8번'], '중·하는 안 세고 줄지도 않는다');
   assert.equal(cycle(5).landUp, 2); assert.deepEqual([p.lv, p.hv], [2, 0]);
-  for (let k = 0; k < 14; k++) assert.equal(cycle(5, 0.34).grade, 3, '매우 기름진 땅은 35% 최상');
-  assert.equal(cycle(5, 0.36).grade, 2); assert.deepEqual([p.hv, R.landGoal(p)], [14, '최상 14/15번'], '상은 안 센다');
+  for (let k = 0; k < 7; k++) assert.equal(cycle(5, 0.34).grade, 3, '매우 기름진 땅은 35% 최상');
+  assert.equal(cycle(5, 0.36).grade, 2); assert.deepEqual([p.hv, R.landGoal(p)], [7, '최상 7/8번'], '상은 안 센다');
   assert.equal(cycle(5, 0.34).landUp, 3); assert.deepEqual([p.lv, p.hv, R.landGoal(p)], [3, 0, '']); assert.equal(p.crop, null);
   // 맨 윗 등급에서는 더 세지 않는다. 썩은 수확은 세지 않는다
   assert.equal(cycle(5, 0.49).grade, 3); assert.equal(cycle(5, 0.5).grade, 2); assert.equal(cycle(10).rotten, true); assert.deepEqual([p.lv, p.hv], [3, 0]);
@@ -154,9 +152,9 @@ assert.equal(f.storage.boxes[0].qty, 1);
   assert.equal(R.decay(g, lh + R.LAND_DECAY_SEC * 9), 0);
   // 옛 점수제 저장(landUnit 없음)은 채운 비율 그대로 새 횟수로. 새 저장은 그대로
   const conv = (v, lv, hv, extra = {}) => { const q = R.restore({ v, owned: 1, plots: [{ lv, hv, lh: 10 }], ...extra }, 100).plots[0]; return [q.lv, q.hv]; };
-  assert.deepEqual([conv(4, 0, 14), conv(4, 1, 29), conv(4, 1, 10), conv(4, 2, 30), conv(4, 2, 44), conv(4, 3, 0)], [[0, 14], [1, 14], [1, 5], [2, 10], [2, 14], [3, 0]]);
+  assert.deepEqual([conv(4, 0, 14), conv(4, 1, 29), conv(4, 1, 10), conv(4, 2, 30), conv(4, 2, 44), conv(4, 3, 0)], [[0, 7], [1, 7], [1, 5], [2, 7], [2, 7], [3, 0]]);
   assert.deepEqual([conv(3, 1, 6), conv(3, 2, 9)], [[1, 4], [2, 4]], 'v3 는 1.5배 점수로 바꾼 뒤');
-  assert.deepEqual(conv(4, 2, 12, { landUnit: R.LAND_UNIT }), [2, 12]);
+  assert.deepEqual(conv(4, 2, 6, { landUnit: R.LAND_UNIT }), [2, 6]);
   assert.equal(R.snapshot(R.newFarm()).landUnit, R.LAND_UNIT);
   // 저장·복원, 사고팔 때 따라가기
   const r = R.restore(R.snapshot(g), t + 1e6); assert.deepEqual([r.plots[0].lv, r.plots[0].hv], [p.lv, p.hv]);
@@ -255,13 +253,11 @@ console.log('farm rules OK');
   // 잡초를 안 뽑으면 한 단계 낮음: 물 5번(상) → 중
   g.plots[0].crop.water = 5;
   const b = R.harvest(g, 0, t, () => 0.99); assert.equal(b.grade, 1); assert(b.weedDown);
-  // 수확 뒤: 퇴비는 남아 5일 건너뛰고 멀칭도 그대로 유지
-  assert.equal(R.phaseOf(g.plots[0], t + 10), 'mulched');
-  const c0 = g.plots[0].compost;
-  assert.equal(R.phaseOf(g.plots[0], c0 + R.COMPOST_KEEP_SEC - 1), 'mulched');
-  assert.equal(R.phaseOf(g.plots[0], c0 + R.COMPOST_KEEP_SEC), 'cleared');
+  // 수확 뒤: 퇴비부터 다시 한다
+  assert.equal(R.phaseOf(g.plots[0], t + 10), 'cleared'); assert.equal(R.plant(g, 0, 'corn', t + 10, 'summer'), false);
+  g.items.compost = 1; assert(R.spreadCompost(g, 0, t + 1)); assert(layQ(g, 0, t + 1 + R.COMPOST_SEC));
   // 뽑으면 그대로(상)
-  assert.equal(layQ(g, 0, t + 20), false, '멀칭이 남아 있으면 다시 안 해도 된다'); assert(R.plant(g, 0, 'corn', t + 40, 'summer', () => 0.05));
+  assert(R.plant(g, 0, 'corn', t + 40, 'summer', () => 0.05));
   const t2 = t + 40 + R.SPROUT_SEC + R.growSecOf('corn') + 1;
   assert.equal(R.pullWeeds(g, 0, t2, 4), 'fail'); assert(R.weedy(g.plots[0], t2), '실패하면 잡초 그대로'); assert.equal(R.pullWeeds(g, 0, t2, 12), 'perfect'); assert(!R.weedy(g.plots[0], t2)); g.plots[0].crop.water = 5;
   assert.equal(R.harvest(g, 0, t2, () => 0.99).grade, 2);
@@ -280,17 +276,17 @@ console.log('farm rules OK');
 }
 {
   const g = R.newFarm(); const w = { points: 1250 };
-  assert.equal(R.buySprinkler(g, w, 100), 0); assert.equal(w.points, 750);
+  assert.equal(R.buySprinkler(g, w, 100, 39, 20), -1, '농사 40%부터'); assert.equal(R.buySprinkler(g, w, 100, 40, 20), 0); assert.equal(w.points, 750); assert.equal(R.buySprinkler(g, w, 100, 40, 20), -1, '밭 2칸에 1개'); g.owned = 10;
   assert(R.sprinklerOn(g, 0, 101) && R.sprinklerOn(g, 1, 101) && !R.sprinklerOn(g, 2, 101));
   g.items.compost = g.items.mulch = 1; g.seeds.corn = 1; R.till(g, 0, 100); R.spreadCompost(g, 0, 101);
   layQ(g, 0, 101 + R.COMPOST_SEC + 1); R.plant(g, 0, 'corn', 200, 'summer');
   assert.equal(R.water(g, 0, 210), false, '스프링쿨러가 있으면 직접 물을 못 준다');
   g.plots[0].crop.wk = Infinity;
   const b = R.harvest(g, 0, 200 + R.SPROUT_SEC + R.growSecOf('corn') + 1, () => 0.99); assert.equal(b.grade, 2);   // 자동 물 5번 → 상
-  R.buySprinkler(g, w, 100); assert.equal(w.points, 250); assert.equal(R.buySprinkler(g, w, 100), -1, '포인트 부족');
-  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 9999 }, 5), -1, '최대 5개');
+  R.buySprinkler(g, w, 100, 40, 20); assert.equal(w.points, 250); assert.equal(R.buySprinkler(g, w, 100, 40, 20), -1, '포인트 부족');
+  g.sprk = [1, 1, 1, 1, 1]; assert.equal(R.buySprinkler(g, { points: 9999 }, 5, 100, 20), -1, '최대 5개');
   R.expire(g, 1 + R.SPRK_SEC); assert.deepEqual(g.sprk, [null, null, null, null, null], '10일 뒤 사라짐');
-  const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
+  const h = R.newFarm(); R.buySprinkler(h, { points: 500 }, 5, 40, 20); const r = R.restore(JSON.parse(JSON.stringify(R.snapshot(h))), 99); assert.equal(r.sprk[0], 5);
 }
 // 썩었는지의 판단(단추·이름표)이 실제 수확 결과와 같다: 스프링쿨러 켜짐·꺼짐·익은 뒤 꺼짐
 for (const water of [9, 10]) for (const [name, on, off] of [['꺼짐', false, false], ['켜짐', true, false], ['익은 뒤 꺼짐', true, true]]) {
@@ -309,12 +305,11 @@ for (const water of [9, 10]) for (const [name, on, off] of [['꺼짐', false, fa
   assert.equal(R.WEED_DAYS, 3); assert.equal(R.WEED_CHANCE, 0.1); assert.equal(R.WEED_TIME, 2); assert.equal(R.WEED_MISS, 0.35); assert.equal(R.MULCH_HIT_CHANCE, 0.1);
   const base = () => { const h = R.newFarm(); h.items.compost = 1; h.items.mulch = 2; h.seeds.corn = 3; R.till(h, 0, 0); R.spreadCompost(h, 0, 1); return h; };
   const L = 1 + R.COMPOST_SEC;   // 멀칭을 시작하는 때
-  // 확률 밖이면 멀칭 그대로: 심고 수확해도 다시 심을 수 있다
+  // 확률 밖이면 멀칭 그대로
   { const g = base(); R.layMulch(g, 0, L, () => 0.5); let t = L + R.MULCH_SEC;
     assert.equal(R.phaseOf(g.plots[0], t), 'mulched'); assert(R.plant(g, 0, 'corn', t, 'summer', () => 0.99));
     t += R.SPROUT_SEC + R.growSecOf('corn') + 1;
-    assert.equal(R.harvest(g, 0, t, () => 0.5).pest, undefined);
-    assert.equal(R.phaseOf(g.plots[0], t + 1), 'mulched'); assert(R.plant(g, 0, 'corn', t + 1, 'summer', () => 0.99)); }
+    R.harvest(g, 0, t, () => 0); assert.equal(g.plots[0].pest, undefined, '거둘 때는 동물이 오지 않는다'); assert.equal(R.phaseOf(g.plots[0], t + 1), 'cleared'); }
   // 멀칭을 끝낸 직후부터 10% 확률로 동물이 망가뜨려 둔다: 두더지(0)·쥐(1/3)·고양이(2/3). 멀칭하는 10초 동안은 그대로 보인다
   for (const [r2, pest] of [[0, 'mole'], [0.34, 'rat'], [0.67, 'cat']]) {
     const h = base(); const seq = [0.05, r2]; let k = 0;
@@ -329,10 +324,6 @@ for (const water of [9, 10]) for (const [name, on, off] of [['꺼짐', false, fa
     assert.equal(R.phaseOf(h.plots[0], t3 + 5 + R.MULCH_SEC), 'mulched');
     const r = R.restore(R.snapshot(base()), 10); assert.equal(r.plots[0].pest, undefined);
   }
-  // 수확한 직후에도 남은 멀칭이 10% 확률로 망가져 있다
-  { const h = base(); R.layMulch(h, 0, L, () => 0.5); let t = L + R.MULCH_SEC; R.plant(h, 0, 'corn', t, 'summer', () => 0.99); t += R.SPROUT_SEC + R.growSecOf('corn') + 1;
-    const seq = [0.05, 0.9]; let k = 0; const box = R.harvest(h, 0, t, () => seq[k++] ?? 0.5);   // 물 0번이라 품질은 확률 없음
-    assert.equal(box.pest, 'cat'); assert.equal(R.phaseOf(h.plots[0], t), 'composted'); }
   { const h = R.newFarm(); Object.assign(h.plots[0], { pest: 'cat', pestAt: 77 }); const r = R.restore(R.snapshot(h), 10); assert.deepEqual([r.plots[0].pest, r.plots[0].pestAt], ['cat', 77], '파손 상태도 저장된다'); }
   // 3일 동안 심지 않으면 밭이 처음 상태로: 멀칭도 사라진다. 손대면(퇴비·멀칭) 3일을 다시 센다
   const e = R.newFarm(); e.items.compost = 1; e.items.mulch = 1;

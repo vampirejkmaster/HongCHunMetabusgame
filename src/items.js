@@ -10,6 +10,8 @@ export const ITEMS = {
   pumpkin: { kind: 'crop', name: '호박', emoji: '🎃', live: true },
   carrot: { kind: 'crop', name: '당근', emoji: '🥕', live: true },
   garlic: { kind: 'crop', name: '마늘', emoji: '🧄', live: true },
+  spinach: { kind: 'crop', name: '시금치', emoji: '🍃', live: true },
+  greenonion: { kind: 'crop', name: '대파', emoji: '🧅', live: true },
   // 고구마: 물을 많이 주면 안 되는 품종이라 나중에 이 특성을 넣을 예정. 지금은 카드 뼈대만 (심을 수 없음)
   sweetpotato: { kind: 'crop', name: '고구마', emoji: '🍠', live: false },
   // 물고기: 홍천강 낚시(src/fish-data.js 의 SPECIES 와 아이디가 같아야 해요)

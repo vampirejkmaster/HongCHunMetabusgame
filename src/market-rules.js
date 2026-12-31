@@ -6,7 +6,9 @@ export const STALL_MAX = 10, STALL_PRICE = 450;
 export const FAIR_RATE = 1.25, GENERAL_RATE = 1.0;   // 시세 대비 판매 한도: 5일장은 시세보다 25% 비싸게, 일반 시장은 시세까지 (가상 상인이 사 가는 한도)
 // 품질별 판매가 배율(하 중 상 최상). 작물만 해당하고 물고기·등급 없는 낱개는 1배. server/src/market.js 와 같은 값
 export const GRADE_RATE = [0.9, 1, 1.1, 1.25];
-export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic'];
+export const CROP_IDS = ['corn', 'potato', 'cabbage', 'cucumber', 'pumpkin', 'carrot', 'garlic', 'spinach', 'greenonion'];
+// 하 품질 작물은 사고팔 수 없고 창고에서 기부만 한다. 물고기와 등급 없는 옛 낱개는 팔 수 있다. server/src/market.js 와 같은 규칙
+export const isLow = (id, grade) => grade === 0 && CROP_IDS.includes(id);
 // 많이 팔면 값 내리기: 일반 시장의 떠돌이 상인은 한 사람의 같은 작물을 하루(한국 시간) 100개까지 제값, 200개까지 0.7배, 그 뒤 0.5배로 산다. server/src/market.js 와 같은 값
 export const BULK_FULL = 100, BULK_MID = 200;
 export const bulkPay = (price, qty, sold) => {              // sold: 오늘 이미 상인에게 판 개수
@@ -41,8 +43,8 @@ export function untilText(ms) {
 }
 export const OPEN_RULE_TEXT = '닷새마다 저녁 6시부터 30분';
 // 시세(개당 P). 작물 값은 farm-rules.js 의 basePrice 와 같아야 한다
-export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12,
+export const BASE_PRICE = { corn: 10, potato: 10, cabbage: 12, cucumber: 11, pumpkin: 12, carrot: 10, garlic: 12, spinach: 11, greenonion: 12,
   // 물고기 (src/fish-data.js 의 가격과 같아야 해요)
- sogari: 20, kkeokji: 9, pirami: 2, galgyeoni: 3, kkuri: 10, megi: 14, moraemuji: 5, ayu: 12, shiri: 4, trout: 8, ginseng: 30 };
+ sogari: 40, kkeokji: 18, pirami: 4, galgyeoni: 6, kkuri: 20, megi: 28, moraemuji: 10, ayu: 24, shiri: 8, trout: 16, ginseng: 60 };
 // 떠돌이 상인이 쳐주는 개당 값(이 값 이하로 내놓으면 사 간다). server/src/market.js 의 limitOf 와 같은 식
 export const merchantPrice = (id, grade, venue) => Math.max(1, Math.round((BASE_PRICE[id] ?? 8) * MERCHANT_LIMIT * venueRate(venue) * (CROP_IDS.includes(id) ? GRADE_RATE[grade] ?? 1 : 1)));

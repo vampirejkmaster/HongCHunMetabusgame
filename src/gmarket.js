@@ -15,7 +15,7 @@ import { createDress, awningMesh, heaps, paved, tiledEave } from './market-dress
 export const GMARKET = { x: 2400, z: 0 };
 export const GM_BOUNDS = { minX: GMARKET.x - 17, maxX: GMARKET.x + 17, minZ: -22, maxZ: 38.5 };
 export const GM_SPAWN = { x: GMARKET.x, z: 35.5 };           // 입구(남쪽)
-const SELLERS = 12, CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8' };
+const SELLERS = 12, CROP_COLOR = { corn: '#f2c94c', potato: '#b88a5a', cabbage: '#8fc46a', cucumber: '#4f9a3a', pumpkin: '#e8872b', carrot: '#ee7d2a', garlic: '#efe8d8', spinach: '#3f8a3a', greenonion: '#a9cf7a' };
 const SHUTTER = ['#3f7fbf', '#d9534f', '#4f9a6a', '#e0a83a', '#8a6bc9', '#4fb59a'];
 const SHIRTS = ['#4f8fd9', '#9a6bd9', '#d9a84a', '#4fb59a', '#d96b8f', '#7a8a96', '#c8554a'];
 const SHOUTS = ['어서 오세요~ 싸게 드려요!', '오늘 들어온 거예요, 싱싱해요!', '사장님, 이거 얼마예요?', '덤으로 하나 더 드릴게요', '떨이예요 떨이!', '카드도 돼요~'];

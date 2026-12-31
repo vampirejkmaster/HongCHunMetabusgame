@@ -14,6 +14,7 @@ const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
 const ONE = {
   corn: ['ear', '#f2bf3a', 0.075, 0.21, 0.075, '#7fae4a'], potato: ['ball', '#b98a56', 0.15, 0.11, 0.12], cabbage: ['ball', '#a9cf72', 0.19, 0.17, 0.19, '#5f9440'], cucumber: ['ball', '#4f8f3c', 0.06, 0.2, 0.06, '#e6c84a'],
   pumpkin: ['ball', '#e5862d', 0.2, 0.15, 0.2, '#5f7a35'], carrot: ['cone', '#ec7f2c', 0.08, 0.2, 0.08, '#5f9440'], garlic: ['ball', '#f1eadb', 0.12, 0.11, 0.12, '#d8cba8'],
+  spinach: ['ball', '#3f8a3a', 0.16, 0.12, 0.16, '#6aa84f'], greenonion: ['cone', '#e9efd9', 0.05, 0.26, 0.05, '#4f9a45'],
 };
 function produce(id, m) {
   if (m?.pick) { const o = new THREE.Mesh(m.pick, m.material), g = new THREE.Group(); o.userData.shared = true; g.add(o); return g; }
