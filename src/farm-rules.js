@@ -1,7 +1,7 @@
 // 농사 5단계 규칙, 시간·가격 상수, 보관함. THREE 를 쓰지 않는다 (시험: node tools/test-farm-rules.mjs).
 import { ITEMS } from './items.js';
 import { GAME_DAY_MS } from './game-time.js';
-import { pctOf, learn } from './growth-rules.js';
+import { pctOf, learn, gifted, markGift } from './growth-rules.js';
 
 // ---- 시간(초). 수확까지 걸리는 시간(GROW)은 아직 미정이라 임시 값 ----
 export const TILL_SEC = 4, TILL_SEC_HAND = 10;   // 밭갈기: 도구 / 맨손
@@ -90,6 +90,16 @@ export const SHOP = [
   { id: 'hoe', name: '괭이', emoji: '⛏️', price: 15, tool: true, breakRate: 0.1, cat: 'tool' },
   { id: 'sprinkler', name: '스프링쿨러', emoji: '🚿', price: SPRK_PRICE, sprinkler: true, cat: 'tool' },
 ];
+// 기부 답례: 돈이 한 번 심을 값(씨앗·퇴비·비닐)보다 적은 사람이 하 작물을 기부하면 하루 한 번 그만큼을 받는다. 하 작물만 남아 농사가 막히는 일을 막는다
+export const GIFT_UNDER = SAME.seedPrice + SHOP.filter((s) => s.cat === 'fert').reduce((n, s) => n + s.price, 0);
+export const giftReady = (g, points, ms) => points < GIFT_UNDER && !gifted(g.charm, ms);
+// 받은 씨앗의 작물 아이디. 받을 수 없으면 null
+export function takeGift(f, g, points, season, ms) {
+  if (!giftReady(g, points, ms)) return null;
+  const id = cropsInSeason(season)[0];
+  markGift(g.charm, ms); f.seeds[id]++; f.items.compost++; f.items.mulch++;
+  return id;
+}
 // 종묘사 탭 (구매 창을 갈래별로 나눈다)
 export const SHOP_CATS = [{ id: 'seed', name: '🌱 씨앗' }, { id: 'fert', name: '💩 비료' }, { id: 'tool', name: '⛏️ 도구' }];
 

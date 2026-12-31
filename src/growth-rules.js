@@ -29,9 +29,11 @@ export const VETERAN_CHARM = xpAt(20);      // 매력이 생기기 전부터 놀
 export const CHARM_ONCE = 9;                // 하루에 한 번씩 받는 일
 export const ONCE = { greet: '평상 어르신께 인사', story: '어르신 이야기 끝까지 듣기', chief: '이장님과 이야기' };
 // every 개마다 pts 점, 하루 day 점까지. 넘친 것은 버리고 every 가 안 되는 나머지만 이어 센다
-// shortcut: 기부 점수는 아직 정하지 않아 0이다. 값이 정해지면 give 의 pts 와 day 만 채운다 (그 전에는 공개하지 않는다)
-export const PILE = { sell: { every: 40, pts: 18, day: 54 }, give: { every: 10, pts: 0, day: 0 } };
-export const newCharm = (xp = 0) => ({ xp, day: 0, once: [], sell: 0, give: 0, sellLeft: 0, giveLeft: 0 });
+export const PILE = { sell: { every: 40, pts: 18, day: 54 }, give: { every: 10, pts: 3, day: 9 } };
+export const newCharm = (xp = 0) => ({ xp, day: 0, once: [], sell: 0, give: 0, sellLeft: 0, giveLeft: 0, gift: 0 });      // gift: 기부 답례를 마지막으로 받은 날
+// 오늘 기부 답례를 이미 받았는지
+export const gifted = (c, ms) => c.gift === kstDay(ms);
+export const markGift = (c, ms) => { c.gift = kstDay(ms); };
 const charmToday = (c, ms) => { const day = kstDay(ms); if (c.day !== day) Object.assign(c, { day, once: [], sell: 0, give: 0 }); return c; };
 const addCharm = (c, n) => { const got = Math.min(n, XP_FULL - c.xp); c.xp += got; return got; };
 // 하루에 한 번 하는 일(ONCE). 실제로 오른 점수를 돌려준다. 오늘 이미 했으면 0
@@ -55,7 +57,7 @@ export function readGrowth(s, veteran) {
   if (!s || !Number.isFinite(s.xp)) return newGrowth(veteran ? VETERAN_XP : 0, first);
   const int = (x, max) => (Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0);
   return { xp: int(s.xp, XP_FULL), day: int(s.day, 1e6), got: int(s.got, XP_DAY), charm: !c || !Number.isFinite(c.xp) ? newCharm(first)
-    : { xp: int(c.xp, XP_FULL), day: int(c.day, 1e6), once: Object.keys(ONCE).filter((k) => Array.isArray(c.once) && c.once.includes(k)), sell: int(c.sell, PILE.sell.day), give: int(c.give, PILE.give.day), sellLeft: int(c.sellLeft, PILE.sell.every - 1), giveLeft: int(c.giveLeft, PILE.give.every - 1) } };
+    : { xp: int(c.xp, XP_FULL), day: int(c.day, 1e6), once: Object.keys(ONCE).filter((k) => Array.isArray(c.once) && c.once.includes(k)), sell: int(c.sell, PILE.sell.day), give: int(c.give, PILE.give.day), sellLeft: int(c.sellLeft, PILE.sell.every - 1), giveLeft: int(c.giveLeft, PILE.give.every - 1), gift: int(c.gift, 1e6) } };
 }
 // 농사 %나 매력 %가 모자랄 때의 말. 모자라지 않으면 ''
 export const lackOf = (pct, need, charm = 0, charmNeed = 0) => [['농사', pct, need], ['매력', charm, charmNeed]].filter(([, now, n]) => now < n).map(([name, now, n]) => `${name} ${n}% 필요 (지금 ${now}%)`).join(' · ');

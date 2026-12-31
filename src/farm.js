@@ -408,6 +408,8 @@ export function createFarm(scene, onChange, onWeeds) {
     set growth(g) { growth = g; },
     get pct() { return pctOf(growth); },
     get charmPct() { return pctOf(growth.charm); },
+    giftReady: (points) => R.giftReady(growth, points, Date.now()),
+    takeGift: act((points, season) => R.takeGift(state, growth, points, season, Date.now())),
     firstCare: (i) => R.firstCare(state, i),
     decay: () => { const n = R.decay(state, now()); if (n) onChange(); return n; },   // 썩었으면 { rotten: true }
     buyPlots: act((n, wallet, out) => R.buyPlots(state, n, wallet, out, pctOf(growth), pctOf(growth.charm))),

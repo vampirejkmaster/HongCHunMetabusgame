@@ -96,6 +96,15 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
 { // 첫 퀘스트의 첫 수확: 물을 안 준 채 껐다 켜도 팔 수 있는 '중'
   const g = G.newGrowth(); for (const w of [0, 2, 5]) assert.equal(cut(g, w, () => 0.99, (p, f) => R.firstCare(f, 0)).box.grade, 1); assert.equal(cut(g, 0, () => 0.99).box.grade, 0);
 }
+{ // 기부: 10개 3점, 하루 9점, 나머지는 이어진다
+  const c = G.newCharm(); assert.deepEqual([4, 5, 1, 15, 100].map((n) => G.charmPile(c, 'give', n, noon)), [0, 0, 3, 3, 3]); assert.deepEqual([c.give, c.giveLeft, G.charmPile(c, 'give', 50, noon)], [9, 5, 0]);
+  // 답례: 50P 미만, 하루 한 번. 매력 한도를 다 채웠어도 주고, 저장했다 읽어도 두 번은 못 받는다
+  const f = R.newFarm(), had = { ...f.items, s: f.seeds.garlic }, day2 = noon + 86400000; let g = { ...G.newGrowth(), charm: c };
+  assert.equal(R.GIFT_UNDER, 50); assert.equal(R.takeGift(f, g, 50, 'winter', noon), null); assert.equal(R.takeGift(f, g, 49, 'winter', noon), 'garlic');
+  assert.deepEqual([f.seeds.garlic - had.s, f.items.compost - had.compost, f.items.mulch - had.mulch], [1, 1, 1]);
+  g = G.readGrowth(JSON.parse(JSON.stringify(g)), true); assert.equal(R.takeGift(f, g, 0, 'winter', noon), null); assert.equal(R.takeGift(f, g, 0, 'spring', day2), 'potato', '다음 날에는 다시, 그 계절 씨앗으로');
+  for (const s of ['spring', 'summer', 'autumn', 'winter']) assert(R.cropsInSeason(s).length);
+}
 // 머리 위 이름표는 밭 안내 글을 덮지 않게 비켜 올라간다
 {
   const { liftOver } = await import('../src/growth-rules.js');

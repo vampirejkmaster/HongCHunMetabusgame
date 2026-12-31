@@ -1,5 +1,6 @@
 // 종묘사: 두촌농협에 들어가면 열리는 창. 포인트로 퇴비·멀칭 비닐·작물 씨앗·도구를 산다.
-import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, yieldOf, sprinklerCount, sprinklerRoom, sprinklerSpot, SPRK_NEED, SPRK_CHARM, needText, SPRK_SEC, TILL_SEC_HAND } from './farm-rules.js';
+import { SHOP, SHOP_CATS, CROPS, TILL_SEC, isInSeason, cropsInSeason, yieldOf, sprinklerCount, sprinklerRoom, sprinklerSpot, SPRK_NEED, SPRK_CHARM, needText, SPRK_SEC, TILL_SEC_HAND, GIFT_UNDER } from './farm-rules.js';
+import { isLow } from './market-rules.js';
 import { opensIn, SEASON_KO } from './game-season.js';
 import { lackOf } from './growth-rules.js';
 
@@ -69,7 +70,10 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
       : '';
     // 씨앗 탭은 지금 파는 씨앗을 맨 위로. 나머지는 잠긴 채 언제 나오는지 보여 준다
     const list = SHOP.filter((it) => it.cat === tab).sort((a, b) => (tab === 'seed' ? isInSeason(b.crop, season) - isInSeason(a.crop, season) : 0));
-    body.replaceChildren(tabs, ...(tab === 'seed' ? [tip] : []), ...list.map((it) => {
+    const help = document.createElement('p'); help.className = 'hint gift';      // 돈도 팔 것도 없이 하 작물만 남은 사람에게 길을 알려 준다
+    help.innerHTML = `🎁 돈이 ${GIFT_UNDER}P보다 적어요. <b>📦 창고</b>에서 하 품질 작물을 기부하면 씨앗·퇴비·비닐을 1개씩 받아요 (하루 1번)`;
+    const poor = farm.giftReady(trade.wallet.points) && farm.warehouse().some((e) => isLow(e.id, e.grade));
+    body.replaceChildren(tabs, ...(poor ? [help] : []), ...(tab === 'seed' ? [tip] : []), ...list.map((it) => {
       const row = document.createElement('div'); row.className = 'trow'; const wait = it.crop && opensIn(it.crop, Date.now());
       const info = document.createElement('div'); info.style.flex = '1';
       const n = document.createElement('b'); n.textContent = `${it.cat === 'tool' ? '' : it.emoji + ' '}${it.name}${it.id === BEST_TOOL ? ' ⭐추천' : ''}`;

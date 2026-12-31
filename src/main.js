@@ -1005,8 +1005,12 @@ const shop = createShop(farm, trade, shopBody, toast, () => { refreshFarmUI(); s
 // 아래 창은 한 번에 하나만 열린다 (재배 / 장터 / 공지 / 터미널)
 const namePanel = document.getElementById('name-panel');
 const warehousePanel = document.getElementById('warehouse-panel');
-const warehouseUI = createWarehouseUI(farm, document.getElementById('warehouse-body'), (id, n) => {
-  if (farm.takeItem(id, 0, n)) toast(`🎁 ${ITEMS[id].name} ${n}개를 우리 면 나눔 창고에 기부했어요. 고마워요!${charmText(charmPile(farm.growth.charm, 'give', n, Date.now()))}`, 3000);
+const warehouseUI = createWarehouseUI(farm, trade.wallet, document.getElementById('warehouse-body'), (id, n) => {
+  if (!farm.takeItem(id, 0, n)) return '';
+  const seed = farm.takeGift(trade.wallet.points, seasonNow());
+  saveAllSoon();
+  toast(`🎁 ${ITEMS[id].name} ${n}개를 우리 면 나눔 창고에 기부했어요. 고마워요!${charmText(charmPile(farm.growth.charm, 'give', n, Date.now()))}${seed ? '<br>🌱 답례로 씨앗·퇴비·비닐을 받았어요' : ''}`, seed ? 4500 : 3000);
+  return seed && `🌱 <b>답례를 받았어요: ${CROPS[seed].name}씨앗 1개, 퇴비 1개, 비닐 1장</b><br>🌱 재배로 내 농장에 가서 이 차례로 해요. 밭 갈기 → 퇴비 → 비닐 → 심기 → <b>물 5~6번</b>. 물을 잘 주면 팔 수 있는 작물이 나와요`;
 });
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), seasonNow);
@@ -1820,7 +1824,7 @@ function goTodo(id) {
   if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
   if (busy) { toast('⏳ 하던 밭일을 마치고 가요', 1600); return; }
   const have = (kind) => market.sellable().some((e) => ITEMS[e.id].kind === kind);
-  if (id === 'list' && !have('crop') && market.hasLow) { toast('🧺 하 품질 작물은 팔 수 없어요. 물을 5~6번 주고 거두면 팔 수 있는 작물이 나와요', 3600); return; }
+  if (id === 'list' && !have('crop') && market.hasLow) { toast('🧺 하 품질 작물은 팔 수 없어요. 📦 창고에서 기부해요<br>물을 5~6번 주고 거두면 팔 수 있는 작물이 나와요', 4200); return; }
   if (id === 'list' && !have('crop')) { toast('🧺 창고에 팔 수확물이 없어요. 밭에서 거둔 뒤 다시 눌러 주세요', 3200); return; }
   if (id === 'fish' && !have('fish')) { toast('🐟 창고에 물고기가 없어요. 낚시터에서 잡아 <b>창고에 넣기</b>를 누른 뒤 다시 와요', 3600); return; }
   if (id === 'trout' && iceBroke()) { toast('💰 낚싯대와 미끼를 살 포인트가 모자라요. 수확물을 먼저 팔아 봐요', 3400); return; }
