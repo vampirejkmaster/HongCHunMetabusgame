@@ -10,7 +10,7 @@ globalThis.location = { search: '?quality=mid' }; globalThis.window = globalThis
 const THREE = await import('three'), { createCoopStaff, STAFF_FILES } = await import('../src/coop-staff.js'), { createPlaces } = await import('../src/places.js'), { solidsOf, blocked } = await import('../src/solids.js');
 
 const gltf = (file) => { const b = readFileSync(new URL('../' + file, import.meta.url)); return { size: b.length, ...JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) }; };
-const bones = (g) => g.skins[0].joints.map((i) => g.nodes[i].name).sort(), farmer = gltf('assets/models/farmer.glb'), WANT = { staff: ['Idle', 'Wave', 'Talk'], driver: ['Idle', 'Salute'] };
+const bones = (g) => g.skins[0].joints.map((i) => g.nodes[i].name).sort(), farmer = gltf('assets/models/farmer.glb'), WANT = { staff: ['Idle', 'Wave', 'Talk'], driver: ['Idle', 'Salute'], owner: ['Idle', 'Wave', 'Talk'] };
 for (const [id, file] of Object.entries(STAFF_FILES)) {
   const g = gltf(file), clips = g.animations.map((a) => a.name), nodes = g.nodes.map((n) => n.name), tris = g.meshes.flatMap((m) => m.primitives).reduce((s, p) => s + g.accessors[p.indices].count / 3, 0);
   assert(g.size < 450e3 && tris < 6000, `${id}: ${g.size}B 세모 ${tris}`); assert.deepEqual(bones(g), bones(farmer), '농부와 같은 뼈');

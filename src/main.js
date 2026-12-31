@@ -224,7 +224,7 @@ const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const chief = createChief(scene, world.nature);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, seasonNow, places.entrances.busDriver);
-const owner = createOwner(scene, () => weather.kind, () => { const up = charmFor('owner'); if (up) toast(`💬 주인장과 이야기했어요${up}`, 3000); });
+const owner = createOwner(scene, createCharacter, () => weather.kind, () => { const up = charmFor('owner'); if (up) toast(`💬 주인장과 이야기했어요${up}`, 3000); });
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'), bname);
 
 // 클릭한 곳에 뜨는 목적지 표시
@@ -586,7 +586,7 @@ const nearOwner = () => area === 'duchon' && owner.dist(player.root.position) < 
 function talkOwner() { const p = player.root.position; cancelTarget(); keys.clear(); standUp(); facing = Math.atan2(OWNER_AT.x - p.x, OWNER_AT.z - p.z); owner.talk(); }
 function updateOwner(dt) {
   if (ownerGoal && (!target || nearOwner())) { ownerGoal = false; if (nearOwner()) talkOwner(); }
-  owner.update(dt, playing && area === 'duchon' && !sheetName && !tutorial.on && !caught ? player.root.position : null);
+  owner.update(dt, playing && area === 'duchon' && !sheetName && !tutorial.on && !caught ? player.root.position : null, area === 'duchon');
 }
 const chiefDist = () => Math.hypot(player.root.position.x - chief.at.x, player.root.position.z - chief.at.z);
 const nearChief = () => area === 'duchon' && chief.here && chiefDist() < TALK_R;
