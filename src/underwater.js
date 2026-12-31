@@ -101,7 +101,7 @@ function buildRiver() {
   // 돌틈: 쏘가리·꺽지가 걸리면 왼쪽에서 나타난다. 고기 머리가 두 바위 사이로 들어간다
   const crevice = add(new THREE.Group(), -4, FLOOR_Y); for (const [x, y, z, r] of [[-0.82, 0.1, -0.42, 0.44], [-0.98, 0.05, 0.3, 0.32], [-0.5, 0, -0.5, 0.2]]) { const o = new THREE.Mesh(near.geometry, near.material); o.position.set(x, y, z); o.scale.set(r, r * 0.9, r * 0.85); o.rotation.y = r * 9; crevice.add(o); }
   const twin = S.ground.clone(); twin.scale.x = -1; S.scene.add(twin);
-  const lures = makeLures(); for (const l of Object.values(lures)) add(l);
+  const lures = makeLures(); for (const l of Object.values(lures)) add(l).rotation.order = 'YZX';      // 좌우로 꺾여도 몸은 수평이다
   const puffs = add(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: '#c8b68c', transparent: true, opacity: 0.4, depthWrite: false }), PUFFS)); puffs.frustumCulled = false;
   return Object.assign(S, { crevice, grounds: [S.ground, twin], lures, puffs, line: S.thread() });
 }
@@ -116,7 +116,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1, getSharp 
   }
   const aim = (N) => { N.camera.aspect = W / H; N.camera.updateProjectionMatrix(); };
   const scenes = { ice: null, river: null };
-  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, big = 1, swim = newSwim();
+  let S = null, h = newHunter(), t = 0, wait = 0, size = 0.95, next = 0, breath = 0, last = '', stony = 0, depthNow = 0, bedNow = 1, touches = 0, nose = 0, turn = 0, dash = 0, side = 0, big = 1, swim = newSwim();
   const wag = { value: 0 }, bub = Array.from({ length: BUBBLES }, () => ({ x: 0, y: 9, z: 0, r: 0 })), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   // 헤엄치는 고기 한 마리. 모형을 아직 못 받았으면 무지개송어로, 그것도 없으면 없이 간다
   function hunterMesh(id) {
@@ -125,7 +125,7 @@ export function createUnderwater(canvas, renderer, getLight = () => 1, getSharp 
     return S.fish.get(id);
   }
   function bubble(x, y, r) { Object.assign(bub[next++ % BUBBLES], { x, y, z: (Math.random() - 0.5) * 0.3, r }); }
-  const string = (l, x0, y0, x1, y1) => { p.set(x1 - x0, y1 - y0, 0); const d = p.length(); l.visible = d > 0.01; l.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); l.quaternion.setFromUnitVectors(up, p.normalize()); l.scale.set(1, d, 1); };
+  const string = (l, x0, y0, x1, y1, z1 = 0) => { p.set(x1 - x0, y1 - y0, z1); const d = p.length(); l.visible = d > 0.01; l.position.set((x0 + x1) / 2, (y0 + y1) / 2, z1 / 2); l.quaternion.setFromUnitVectors(up, p.normalize()); l.scale.set(1, d, 1); };
 
   function lit(dt) { t = (t + dt) % 3600; time.value = t; light.value = 0.4 + 0.6 * getLight(); S.sky.intensity = 1.7 * light.value; S.sun.intensity = 2.1 * light.value; S.scene.fog.color.set('#2f8199').multiplyScalar(light.value); S.motes.position.set(0.06 * Math.sin(t * 0.3), 0.05 * Math.sin(t * 0.23), 0); }
   function stepBubbles(dt, alive) { bub.forEach((b, i) => { b.y += (0.3 + b.r * 6) * dt; b.x += Math.sin(t * 3 + i) * 0.03 * dt; S.bubbles.setMatrixAt(i, m.compose(p.set(b.x, b.y, b.z), q.identity(), s.setScalar(alive(b) ? b.r : 0))); }); S.bubbles.instanceMatrix.needsUpdate = true; }
@@ -142,11 +142,14 @@ export function createUnderwater(canvas, renderer, getLight = () => 1, getSharp 
     for (const f of S.fish.values()) f.visible = f === shown;
     if (shown) { shown.position.set(h.x, h.y, 0); shown.rotation.set(h.sway, h.yaw, h.pitch, 'YZX'); shown.scale.setScalar(size); shown.material.color.set(v.state === 'wait' && v.shade ? '#17323d' : '#ffffff'); }      // 물기 전에는 무엇인지 모르게 그림자로
     S.crevice.position.x += ((v.state === 'fight' && v.rock ? 0 : -4) - S.crevice.position.x) * Math.min(1, dt * 9); S.crevice.visible = S.crevice.position.x > -3.5;
-    const held = v.state === 'fight', want = v.hop ? 0.7 : v.down ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
+    const held = v.state === 'fight', want = v.down || v.hop ? 0 : v.reeling ? 0.12 : v.lure === 'jighead' ? -0.5 : -0.22; nose += (want - nose) * Math.min(1, dt * 12);
     for (const l of Object.values(S.lures)) l.visible = l === lure;
     big += (LURE_SIZE[held ? 'held' : v.lure] - big) * Math.min(1, dt * 12); lure.scale.setScalar(big);      // 물리는 순간 뚝 작아지지 않게 이어서 바뀐다
-    lure.position.set(held ? h.x : x, held ? h.y : y, 0.05); stepSwim(swim, v, dt); poseLure(lure, swim, nose);
-    string(S.line, 1.15, 1.3, lure.position.x + 0.27 * big, lure.position.y + ((v.lure === 'jighead' ? 0.07 : 0.01) + 0.26 * nose) * big);      // 줄은 머리의 고리에
+    // 저킹: 머리를 좌우로 홱 틀며 낚시꾼(줄이 있는 오른쪽)으로 내닫고, 끝나면 창 가운데로 돌아온다
+    turn += ((held ? 0 : v.aim) - turn) * Math.min(1, dt * (v.hop ? 20 : 7)); dash += ((v.hop && !held ? 0.4 * Math.abs(v.aim) : 0) - dash) * Math.min(1, dt * (v.hop ? 8 : 2.5));
+    lure.position.set(held ? h.x : x + dash, held ? h.y : y, 0.05 + (held ? 0 : (v.sway < 0 ? 0.5 : 0.85) * v.sway)); stepSwim(swim, v, dt); poseLure(lure, swim, nose); lure.rotation.y -= 0.7 * turn; lure.rotation.x += 0.5 * turn;
+    if (v.hop && v.aim !== side) for (let i = 0; i < 6; i++) bubble(lure.position.x - 0.1 * i, y + 0.05 * (Math.random() - 0.5), 0.01 + 0.012 * Math.random()); side = v.hop ? v.aim : 0;
+    string(S.line, 1.15, 1.3, lure.position.x + 0.27 * big * Math.cos(0.7 * turn), lure.position.y + ((v.lure === 'jighead' ? 0.07 : 0.01) + 0.26 * nose) * big, lure.position.z - 0.05 + 0.27 * big * Math.sin(0.7 * turn));      // 줄은 머리의 고리에
     // 바닥에 닿으면 모래가 일고, 끌면 조금씩 인다
     if (v.touches !== touches || v.stuck || (v.down && v.reeling && Math.random() < dt * 12)) { const n = v.touches !== touches ? 9 : 1; touches = v.touches; for (let i = 0; i < n; i++) Object.assign(puff[next++ % PUFFS], { x: (Math.random() - 0.5) * 0.3, y: FLOOR_Y + 0.08, z: (Math.random() - 0.3) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.12 + Math.random() * 0.22, age: 0 }); }
     puff.forEach((o, i) => { o.age += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.vx *= 1 - Math.min(1, 1.5 * dt); o.vy -= 0.12 * dt; const a = o.age / 1.3; S.puffs.setMatrixAt(i, m.compose(p.set(o.x, o.y, o.z), q.identity(), s.setScalar(a < 1 ? 0.075 * Math.sin(Math.PI * Math.sqrt(a)) : 0))); }); S.puffs.instanceMatrix.needsUpdate = true;
