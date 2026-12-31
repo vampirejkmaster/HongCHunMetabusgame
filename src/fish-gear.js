@@ -81,10 +81,11 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
   const onlyKyunji = () => !kyunji && owned.kyunji > 0 && !available('river').length;
   // 그런 사람에게 지그헤드 1개를 한 번만 준다. 주었으면 true
   function giftLure() {
-    if (gifted || !onlyKyunji()) return false;
+    if (!willGift()) return false;
     gifted = true; owned.jighead++; colors.jighead[lureColor('jighead')]++; settle('jighead'); method = 'jighead';
     return true;
   }
+  const willGift = () => !gifted && onlyKyunji();
   // 그냥 준 낚싯대를 알릴 때 한 번만 true
   const tellRod = () => { const was = rodGift; rodGift = false; return was; };
   // 이번에 던질 수 있는지. 방법을 지정하지 않으면 고른 방법(없으면 가진 것 중 하나)
@@ -140,7 +141,7 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
     if (!(s.owned && 'lurerod' in s.owned) && (owned.minnow + owned.jighead + owned.kyunji > 0 || Object.keys(records).some((id) => ['down', 'mid', 'up'].some((p) => id in SPOTS[p].w)))) { owned.lurerod = 1; rodGift = true; } else rodGift = s.rodGift === true;
   }
   return {
-    owned, colors, color, pickColor, eaten, records, buy, eat, ready, giftLure, tellRod, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
+    owned, colors, color, pickColor, eaten, records, buy, eat, ready, giftLure, willGift, tellRod, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,
     toggleWaders, get wadersOn() { return wadersOn && owned.waders > 0; },
     get method() { return method; }, set method(m) { method = m; },
     get bait() { return bait; }, set bait(b) { bait = b; },

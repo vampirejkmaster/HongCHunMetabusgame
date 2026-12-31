@@ -1,4 +1,4 @@
-// "다음 할 일" 화면: 왼쪽 위 한 줄과, 누르면 열리는 7가지 목록. 무엇을 할지는 todo-rules.js 가 정한다
+// "다음 할 일" 화면: 왼쪽 위 한 줄과, 누르면 열리는 8가지 목록. 무엇을 할지는 todo-rules.js 가 정한다
 import { TODOS, TODO_REWARD, GUIDED, nextTodo } from './todo-rules.js';
 
 // getDone(): 한 일 목록(시작 전이면 null) · getPick(): 방금 고른 일 · help: 목록 아래에 보여 줄 조작 방법 · onOpen(): 목록 창 여닫기 · onGo(id): 그곳으로 데려다주기

@@ -14,7 +14,7 @@ import { createCast, castPhase, createFight, stepFight, isSurging, isWarning, vi
 
 const $ = (id) => document.getElementById(id);
 
-export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getEasy = () => false, getGold = () => false, getRight = () => [1, 0], getBed = () => 1, isStony = () => false }) {
+export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = null, getWhere = () => '', isWater = () => true, reelSound = null, onBite, onCatch, onSnap, onCast, getNight = () => 0, isWading = () => false, getBoost = () => 1, getEasy = () => false, getHold = () => false, getGold = () => false, getRight = () => [1, 0], getBed = () => 1, isStony = () => false }) {
   const chumBtn = $('fish-chum'), pullBtn = $('fish-pull'), jerkBtn = $('fish-jerk');
   const powerBar = $('fish-power'), powerFill = $('fish-power-i'), hud = $('fish-hud'), btn = $('fish-btn'), gauge = $('fish-gauge'), tens = $('fish-tens'), zones = [...gauge.querySelectorAll('.zones span')], distText = $('fish-dist'), headBar = $('fish-head'), headDot = headBar.querySelector('i'), msg = $('fish-msg'), hit = $('fish-hit');
   let fl = null;                    // 던지는 중: { u: 0~1, dur, sx, sy, sz } — 릴에서 줄이 풀려 나가며 날아가요
@@ -332,13 +332,13 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
       if (dive && !(fl && fl.u < 1)) {
         dive.moved += Math.hypot(tx - x0, tz - z0) * (dive.hop > 0 && !still ? JERK.show : 1); dive.stony = isStony(tx, tz);
         if (stepDive(dive, dt, method, getBed(tx, tz), retrieving)) { thud = dive.stony ? 1 : 0.5; vibrate(dive.stony ? [18, 30, 18] : 20); reelSound?.thud(dive.stony ? 0.7 : 0.25); }
-        if (!getEasy() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, method, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz), getNight())) { snag(); return; }
+        if (!getEasy() && !getHold() && !(hunt?.left > 0) && Math.random() < snagChance(dive, dt, method, retrieving, dive.stony, Math.hypot(p.x - tx, p.z - tz), getNight())) { snag(); return; }
       }
       const night = getNight();
       const lure = method === 'minnow' || method === 'jighead';
       const mult = !river ? 1 : lure ? (retrieving ? 0.6 + 0.9 * night : 1.35 - 0.7 * night) * (hunt?.sogari ? lair.caution(tx, tz) : 1) : (retrieving ? 0.5 : 1.3);
-      if (!(fl && fl.u < 1)) cast.t += dt * mult * (place.kind === 'ice' ? getBoost() : 1);
-      if (hunt && !(fl && fl.u < 1)) {
+      if (!(fl && fl.u < 1) && !getHold()) cast.t += dt * mult * (place.kind === 'ice' ? getBoost() : 1);
+      if (hunt && !(fl && fl.u < 1) && !getHold()) {      // getHold: 릴링과 저킹을 배우는 동안에는 물지 않는다
         if (hunt.left > 0) { falling = !!dive && sinking(dive, retrieving); hunt.left = Math.max(0, hunt.left - dt); cast.t = hunt.left ? Math.min(cast.t, cast.biteAt - 0.001) : cast.biteAt; if (!hunt.left) ringT += 1; }      // 덮치는 중: 닿는 순간이 입질
         else {
           pace = mult; stepLured(dt); if (dive) stepNear(dt, sinking(dive, retrieving)); const i = retrieving ? lair.pass(tx, tz) : -1, h = hunt.sogari ? lair.hunter(tx, tz) : null;
@@ -402,6 +402,6 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     get pull() { return state === 'fight' ? 'fight' : state === 'wait' && (reeling || stuck > 0) && place?.kind !== 'ice' ? 'reel' : null; },
     // 화면이 흔들리는 세기 0~1, 대가 휘는 정도 0~1, 고기가 있는 자리
     get jolt() { return jolt; }, get thud() { return thud; }, get frozen() { return freeze > 0; }, get punch() { return close + (state === 'fight' ? punchAt(hitT, fight.s) : 0); }, get lunge() { return lunge(); }, get bend() { return state === 'fight' ? Math.min(1, 0.25 + 0.75 * Math.max(kick(), fight.tension, wasPull ? 0.55 + 0.45 * fight.s : 0) + (isTrembling(fight) ? 0.3 * Math.sin(t * 60) : reeling && !wasPull ? nodAt(t) : 0)) : stuck > 0 ? 0.7 + 0.15 * Math.sin(t * 30) : hop() > 0 ? 0.25 + 0.6 * ((hop() / JERK.sec * 2) % 1 || 1) : 0; }, get end() { return bobber.position; },
-    get busy() { return state === 'fight' || state === 'bite'; }, get charging() { return !!charge; }, get tight() { return state === 'fight' && fight.tension > fight.hi - 0.1; },
+    get busy() { return state === 'fight' || state === 'bite'; }, get charging() { return !!charge; }, get digging() { return state === 'fight' && !!fight.aim; }, get tight() { return state === 'fight' && fight.tension > fight.hi - 0.1; },
   };
 }
