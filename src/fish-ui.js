@@ -47,6 +47,7 @@ export function createFishUI({ homeName, gear, body, toast, travel, getArea, onC
   function gearTab() {
     const box = el('div', 'fish-pick');
     const list = gear.methodsFor(getArea() === 'festival' ? 'ice' : 'river');
+    if (list.includes('minnow')) box.append(el('p', 'hint', `🎣 ${GEAR.lurerod.name}: ${gear.owned.lurerod > 0 ? '있음' : '없음 (매점에서 사요)'}`));
     const have = (m) => gear.owned[m === 'ice' ? 'icerod' : m];
     for (const m of list) {
       const owned = have(m) > 0, cur = gear.method === m || (m === 'ice');
@@ -103,8 +104,8 @@ export function createFishShop({ gear, body, titleEl, toast, onChange }) {
         const r = el('div', 'trow lure-row');
         r.append(el('b', '', `${g.name} · 색은 모양만 달라요`), colorRow(gear, id, (c) => { const got = gear.buy(id, c); toast(got.msg, 2200); if (got.ok) onChange(); render(); }, { cta: `${g.price}P 사기` }), el('small', '', g.desc)); rows.push(r); continue;
       }
-      const has = g.method === 'kyunji' || g.method === 'ice' ? gear.owned[id] > 0 : false;
-      const count = g.pack ? `가진 것 ${gear.owned[id]}개` : g.method === 'kyunji' || g.method === 'ice' ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
+      const one = g.method === 'kyunji' || g.method === 'ice' || g.once, has = one && gear.owned[id] > 0;
+      const count = g.pack ? `가진 것 ${gear.owned[id]}개` : one ? (has ? '가지고 있어요' : '없어요') : `가진 것 ${gear.owned[id]}개`;
       rows.push(row(id, g.emoji, g.name, `${g.desc} · ${count}`, `${g.price}P`, has ? '보유' : '사기', () => { const r = gear.buy(id); toast(r.msg, 2200); if (r.ok) onChange(); render(); }, has));
     }
     body.replaceChildren(t, ...rows);

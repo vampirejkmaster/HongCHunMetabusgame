@@ -73,11 +73,11 @@ for (const [name, s] of [['작은놈', 0.1], ['중간', 0.5], ['큰놈', 0.9]]) 
 console.log('fishing OK');
 
 // ---- 장비·기록 ----
-import { createGear, GEAR, FOODS, SHOP_CATS, KYUNJI_OPEN } from '../src/fish-gear.js';
+import { createGear, GEAR, ROD_PRICE, FOODS, SHOP_CATS, KYUNJI_OPEN } from '../src/fish-gear.js';
 { // 견지낚시를 연 상태(true)로 시험한다. 숨긴 상태는 바로 아래
   const w = { points: 100 }, g = createGear(w, true);
   assert.equal(g.ready('river').ok, false); assert.equal(g.ready('ice').ok, false);
-  assert(g.buy('minnow').ok); assert.equal(w.points, 70); assert.equal(g.ready('river').method, 'minnow');
+  g.owned.lurerod = 1; assert(g.buy('minnow').ok); assert.equal(w.points, 70); assert.equal(g.ready('river').method, 'minnow');
   assert(g.buy('kyunji').ok); assert.equal(g.buy('kyunji').ok, false, '견지대는 하나만');
   g.method = 'kyunji'; assert.equal(g.ready('river').ok, false, '미끼 없이 견지 불가');
   assert(g.buy('maggot').ok); assert.equal(g.owned.maggot, 10); assert.equal(g.ready('river').method, 'kyunji');
@@ -94,6 +94,19 @@ import { createGear, GEAR, FOODS, SHOP_CATS, KYUNJI_OPEN } from '../src/fish-gea
   for (const f of FOODS) assert(f.price >= 1 && f.price <= 20);
 }
 console.log('gear OK');
+{ // 루어 낚싯대: 한 번만 사고, 없으면 강에 못 던진다. 전부터 강낚시를 하던 사람은 그냥 받는다
+  const load = (s, open) => { const g = createGear({ points: 0 }, open); g.restore(JSON.parse(JSON.stringify(s))); return g; }, rod = (s) => load(s).owned.lurerod;
+  const w = { points: ROD_PRICE + GEAR.minnow.price }, g = createGear(w);
+  assert(g.ready('river').msg.includes('루어 낚싯대를')); g.buy('minnow'); assert(g.ready('river').msg.includes('루어 낚싯대를'), '루어만 있으면 못 던진다');
+  assert.equal(load(g.snapshot()).owned.lurerod, 0, '새로 온 사람이 루어만 사고 다시 켜도 공짜로 받지 않는다');
+  assert(g.buy('lurerod').ok); assert.equal(w.points, 0); assert.equal(g.ready('river').method, 'minnow'); w.points = 999; assert.equal(g.buy('lurerod').ok, false); assert.equal(w.points, 999);
+  assert.equal(load(g.snapshot()).owned.lurerod, 1); g.loseLure('minnow', 'tiger'); assert(g.ready('river').msg.startsWith('루어가 없어요')); assert.equal(g.owned.lurerod, 1, '루어를 잃어도 낚싯대는 남는다');
+  for (const s of [{ owned: { minnow: 1 } }, { owned: { jighead: 2 } }, { owned: { waders: 1 } }, { owned: { chum: 3 } }, { owned: {}, gifted: true }, { owned: {}, records: { pirami: { cm: 9 } } }]) assert.equal(rod(s), 1, JSON.stringify(s));
+  for (const s of [{}, { owned: {} }, { owned: { icerod: 1, icebait: 5 }, records: { trout: { cm: 30 }, goldginseng: { cm: 80 } } }, { owned: { lurerod: 0, minnow: 1 }, records: { sogari: { cm: 30 } } }]) assert.equal(rod(s), 0, JSON.stringify(s));
+  const k = load({ owned: { kyunji: 1 } }, false); assert.equal(k.owned.lurerod, 1); assert.equal(k.giftLure(), true); assert.equal(k.ready('river').method, 'jighead', '견지대만 있던 사람은 바로 던질 수 있다'); assert.equal(load(k.snapshot(), false).giftLure(), false);
+  const o = createGear({ points: 99 }, true); o.buy('kyunji'); o.buy('worm'); assert.equal(o.ready('river').method, 'kyunji', '견지낚시에는 루어 낚싯대가 필요 없다');
+  console.log('rod OK');
+}
 { // 견지낚시를 숨긴 동안: 고를 수 없고 루어로 이어지며, 산 물건은 저장에 남아 다시 열면 쓴다
   const old = { owned: { minnow: 1, kyunji: 1, worm: 7, maggot: 4 }, method: 'kyunji', bait: 'maggot' }, load = (s, open) => { const g = createGear({ points: 0 }, open); g.restore(JSON.parse(JSON.stringify(s))); return g; };
   const g = load(old, false); assert.deepEqual(g.methodsFor('river'), ['minnow', 'jighead']); assert.equal(g.method, 'minnow'); assert.equal(g.ready('river').method, 'minnow');

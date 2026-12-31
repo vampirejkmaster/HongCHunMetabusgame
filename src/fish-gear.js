@@ -1,9 +1,11 @@
 // 🎣 낚시 장비·미끼·기록과 꽁꽁축제 먹거리. THREE·DOM 을 쓰지 않는다. 값은 모두 임시.
-import { BAITS } from './fish-data.js';
+import { BAITS, SPOTS } from './fish-data.js';
 import { LURE_COLORS, lureColor, colorName } from './lure-colors.js';
 
 // cat: 매점 칸(river: 쏘가리/견지, ice: 꽁꽁축제 낚시용품). pack: 미끼는 묶음으로 팔아요
+export const ROD_PRICE = 60;      // 루어 낚싯대 값. 임시: 경제팀이 계산하고 사용자가 정한다
 export const GEAR = {
+  lurerod: { name: '루어 낚싯대', emoji: '🎣', price: ROD_PRICE, cat: 'sogari', once: true, desc: '홍천강에서 루어를 던지는 낚싯대. 한 번 사면 계속 써요 (루어 필요)' },
   minnow: { name: '미노우 루어', emoji: '🪝', price: 30, cat: 'sogari', method: 'minnow', desc: '천천히 가라앉는 물고기 모양 루어. 쏘가리·끄리를 노려요 (줄이 끊기거나 돌에 걸리면 잃어버릴 수 있어요)' },
   jighead: { name: '지그헤드+그럽웜', emoji: '🪱', price: 25, cat: 'sogari', method: 'jighead', desc: '빨리 가라앉아 바닥을 훑는 채비. 꺽지·쏘가리에 좋아요 (줄이 끊기거나 돌에 걸리면 잃어버릴 수 있어요)' },
   kyunji: { name: '견지대', emoji: '🎣', price: 40, cat: 'kyunji', method: 'kyunji', desc: '손으로 줄을 감는 전통 견지낚싯대. 한 번 사면 계속 써요 (미끼 필요)' },
@@ -85,9 +87,9 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
   }
   // 이번에 던질 수 있는지. 방법을 지정하지 않으면 고른 방법(없으면 가진 것 중 하나)
   function ready(place) {
-    const list = available(place);
-    if (!list.length) return { ok: false, msg: place === 'ice' ? '얼음낚싯대가 없어요. 매점에서 사 주세요' : onlyKyunji() ? '견지낚시는 준비 중이에요. 매점에서 루어를 사 주세요' : '낚싯대가 없어요. 낚시터 매점에서 사 주세요' };
-    const m = list.includes(method) ? method : list[0];
+    const list = available(place), m = list.includes(method) ? method : list[0];
+    if (place !== 'ice' && m !== 'kyunji' && !(owned.lurerod > 0)) return { ok: false, msg: '낚싯대가 없어요. 낚시터 매점에서 루어 낚싯대를 사 주세요' };
+    if (!list.length) return { ok: false, msg: place === 'ice' ? '얼음낚싯대가 없어요. 매점에서 사 주세요' : onlyKyunji() ? '견지낚시는 준비 중이에요. 매점에서 루어를 사 주세요' : '루어가 없어요. 낚시터 매점에서 사 주세요' };
     if (!hasBait(m)) return { ok: false, msg: '미끼가 떨어졌어요. 매점에서 사 주세요' };
     return { ok: true, method: m };
   }
@@ -132,6 +134,8 @@ export function createGear(wallet, kyunji = KYUNJI_OPEN) {
     if (methodsFor('river').includes(s.method)) method = s.method;
     if (BAITS[s.bait]) bait = s.bait;
     wadersOn = s.wadersOn === true && owned.waders > 0; gifted = s.gifted === true;
+    // 낚싯대를 팔기 전의 저장(낚싯대 칸이 없다)에 강낚시를 한 흔적이 있으면 낚싯대를 그냥 준다. 다음 저장부터는 칸이 있어 한 번뿐이다
+    if (!(s.owned && 'lurerod' in s.owned) && (gifted || Object.keys(GEAR).some((k) => GEAR[k].cat !== 'ice' && owned[k] > 0) || Object.keys(records).some((id) => ['down', 'mid', 'up'].some((p) => id in SPOTS[p].w)))) owned.lurerod = 1;
   }
   return {
     owned, colors, color, pickColor, eaten, records, buy, eat, ready, giftLure, methodsFor, available, useBait, onSnap, loseLure, record, snapshot, restore, hasBait,

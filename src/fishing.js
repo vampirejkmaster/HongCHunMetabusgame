@@ -188,6 +188,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
     if (state === 'idle') {
       if (down && !charge) {
         const ice = place?.kind === 'ice';
+        if (place && !ice) { const ok = gear.ready('river'); if (!ok.ok) { toast(`🎣 ${ok.msg}`, 2600); return; } }      // 강에서 멀리 있어도 없는 장비부터 알려 준다
         if (ice) { const a = place.aim?.(1); if (a && !a.ok) { toast(a.msg, 2600); return; } }
         charge = { p: 0, dir: 1, ice };
         powerBar.classList.toggle('vert', ice); powerBar.querySelector('span').textContent = ice ? '미끼 깊이' : '던지는 힘'; powerBar.classList.remove('hidden'); setPower(0);
