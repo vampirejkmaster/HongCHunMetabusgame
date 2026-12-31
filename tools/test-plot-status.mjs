@@ -31,6 +31,9 @@ s = at({ ...ready, ...lh(14.5 * 3600) }); assert.deepEqual(short(s), ['⚠️', 
 s = at({ ...ready, ...lh(5 * 3600), pest: 'cat', pestAt: t - 40, t0: t - R.WEED_SEC + 60 }); assert.equal(s.icon, '⚠️'); assert.ok(s.rows[2].includes('고양이') && s.rows[2].includes('<b>1일</b>'));
 for (const [o, icon] of [[grown(9999), '🌽'], [grown(100, { wk: t - 5, pulled: false }), '🌿'], [grown(9999, { water: 10 }), '🤢'], [{ compost: t - 2 }, '⏳']]) { s = at({ ...o, ...lh(3600) }); assert.equal(s.icon, icon); assert.ok(s.rows[0].includes('1시간') && s.rows.length === 3); }
 assert.ok(at({ ...grown(9999, { water: 10 }), ...lh(3600) }).rows[0].includes('치우지'));
+// 경계: 24시간이 되는 순간부터 7일 직전까지 알리고, 7일이 되어 등급이 내려가면 사라진다(1단계는 0으로, 2단계는 다시 7일)
+assert.equal(at({ ...ready, ...lh(86400) }).icon, '⚠️'); assert.equal(at({ ...ready, ...lh(1) }).icon, '⚠️'); assert.equal(R.decay(f, t), 0);
+for (const lv of [1, 2]) { at({ ...ready, ...lh(0), lv }); assert.equal(R.decay(f, t), 1); assert.equal(f.plots[0].lv, lv - 1); assert.equal(plotStatus(f, 0, t).icon, '🌱'); }
 // 그 전에 거둘 수 없으면 수확하라고 하지 않고, 떨어진 밭에도 띄우지 않는다
 s = at({ ...ready, ...lh(609) }); assert.equal(s.far, ''); assert.deepEqual(s.rows.slice(0, 2), ['⚠️ <b>10분</b> 뒤 땅 등급이 한 단계 내려가요', '지금 심어도 그 전에 거둘 수 없어요']); assert.equal(at({ ...ready, ...lh(612) }).far, '⚠️');
 s = at({ ...grown(100), ...lh(300) }); assert.ok(s.rows[1].includes('그 뒤에 다 자라요')); assert.equal(at({ ...grown(100), ...lh(600) }).far, '⚠️');
