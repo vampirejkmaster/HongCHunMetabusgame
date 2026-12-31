@@ -35,9 +35,10 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         const y = Math.max(h + 6, pos[1] + 4), b = tag.getBoundingClientRect(), pill = document.getElementById('todo-pill')?.getBoundingClientRect();
         const want = b.width ? liftOver({ x, y, w, h }, [{ x: b.left + b.width / 2, y: b.bottom, w: b.width, h: b.height }], lift > 1) : 0;      // 이름표가 있으면 그 위로
         lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);
-        if (pill?.width && y - lift - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) x = Math.min(innerWidth - w / 2 - 6, pill.right + 6 + w / 2);      // 화면을 당기면 왼쪽 위 정보 줄에 가리지 않게 옆으로
-        now.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
-        mine = { left: x - w / 2, right: x + w / 2, top: y - lift - h, bottom: y - lift };
+        let up = y - lift;
+        if (pill?.width && up - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) { x = innerWidth - w / 2 - 6; up = Math.max(up, document.getElementById('growth-btn').getBoundingClientRect().bottom + 6 + h); }      // 화면을 당기면 '다음 할 일'에 가리지 않게 오른쪽 '농사 %' 아래로
+        now.style.transform = `translate(-50%, -100%) translate(${x}px, ${up}px)`;
+        mine = { left: x - w / 2, right: x + w / 2, top: up - h, bottom: up };
         card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
         if (teach && !seen()) { hint.hidden = false; hinted += Math.min(dt, 100) / 1000; if (hinted > HINT_SEC) learned(); hint.style.transform = `translate(-50%, -100%) translate(${Math.max(112, Math.min(innerWidth - 112, x))}px, ${mine.top - 12}px)`; } else hint.hidden = true;
       } else hint.hidden = true;
