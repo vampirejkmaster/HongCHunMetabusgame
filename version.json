@@ -1,5 +1,5 @@
 {
- "version": "da86b7c327",
+ "version": "668e8121b7",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -17,6 +17,8 @@
   "src/crop-model.js",
   "src/elder-talk.js",
   "src/elders.js",
+  "src/enter-rules.js",
+  "src/enter-view.js",
   "src/estate-rules.js",
   "src/estate-ui.js",
   "src/estate.js",
@@ -51,6 +53,8 @@
   "src/gfx-rules.js",
   "src/gfx.js",
   "src/gmarket.js",
+  "src/growth-rules.js",
+  "src/growth-ui.js",
   "src/gunchung-ui.js",
   "src/gunchung.js",
   "src/harvest-rules.js",
