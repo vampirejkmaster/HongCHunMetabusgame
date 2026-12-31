@@ -72,7 +72,7 @@ import { HC_DOOR } from './hc-traffic.js';
 import { createChulleong, CL_BOUNDS, CL_SPAWN } from './chulleong.js';
 import { createNoticeUI } from './notices.js';
 import { createWeather } from './weather.js';
-import { currentQuality, saveQuality, applyQuality } from './gfx.js';
+import { currentQuality, saveQuality, applyQuality, loads } from './gfx.js';
 import { LIGHTS, QUALITY, readLights, lightsNow } from './gfx-rules.js';
 import { createLights, createLightUI } from './lights.js';
 import { placeAsset, removeAsset } from './gfx-assets.js';
@@ -90,6 +90,7 @@ import { createSave, TAB_KEY, getUserId, hadOldVersion, markResetNoticed, INTRO_
 import { createResidence, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
 import { refundOf, refundTickets } from './tickets.js';
+import { enterView } from './enter-view.js';
 import { createNeighborFarms } from './neighbor-farms.js';
 import { createCoopStaff } from './coop-staff.js';
 import { createElders, GATE_R, NEAR_R } from './elders.js';
@@ -1135,6 +1136,7 @@ document.getElementById('name-form').addEventListener('submit', (e) => {
 // ---------- 지역 창: 내 면, 홍천군청, 9경 수첩 ----------
 const hud = document.getElementById('hud');
 let playing = false;
+let entering = null;      // 시작하기를 누른 뒤의 로딩화면(enter-view.js). 뒤에서는 이미 마을에 들어와 있다
 const goHomeBtn = document.getElementById('go-home'), goOfficeBtn = document.getElementById('go-office');
 function renderRegions() {
   const name = residence.info?.name, atHome = area === 'duchon', atOffice = area === 'hongcheon' || area === 'gunchung';
@@ -1181,6 +1183,10 @@ function enterRegion(r) {
     hc.traffic.arrive(() => { player.root.visible = true; setTarget(HC_SPAWN.x, HC_SPAWN.z); setArriving('walk'); });
   }
   refreshFarmUI();
+  if (!entering) greetPlace();
+}
+// 도착 인사. 로딩화면이 떠 있으면 사라진 뒤에 한다
+function greetPlace() {
   if (hello) { chief.wave(); return; }
   toast(area === 'chulleong'
     ? '🏘️ 철정리예요. 철정상회·에덴슈퍼·철정정류장·뚜레한우를 둘러보세요'
@@ -1912,9 +1918,9 @@ function walkTodo() {
 // 접속할 때마다 첫 화면 → 시작하기(소리 허용용 첫 터치). 처음 한 번은 버스 창밖 풍경을 보고 홍천터미널에 도착해요.
 // 입주 전이면 홍천군청 앞에서 첫 퀘스트를 시작하고, 입주한 사람은 바로 내 면으로 가요. 퀘스트 도중에 나갔던 사람은 거기서 이어 해요.
 function afterIntro() {
-  if (!residence.region) startOnboarding();
-  else { enterRegion(curR()); if (save.data.quest === 'on') startQuest(); }
-  showRefund();
+  if (!residence.region) { startOnboarding(); return showRefund(); }
+  entering = enterView(curR().name, () => loads, () => { entering = null; greetPlace(); if (save.data.quest === 'on') startQuest(); showRefund(); });
+  enterRegion(curR());
 }
 // 버스표를 돌려준 사람에게 한 번: 얼마를 왜 돌려받았는지. 닫기 전에 나갔으면 다음에 다시 보여 준다
 function showRefund() {
@@ -1986,7 +1992,8 @@ let bgm = null, muted = false;
 try { muted = localStorage.getItem('hc.muted') === '1'; } catch { /* 저장 불가면 켠 채로 */ }
 let bgmAt = '';              // 9경에서는 구역마다 산책 음악과 물소리
 function syncBgm() {
-  if (playing) { titleSong?.end(); titleSong = null; }
+  const here = playing && !entering;      // 로딩화면 동안에는 첫 화면 음악이 이어진다
+  if (here) { titleSong?.end(); titleSong = null; }
   titleSong?.set(!finale.on && !muted && !document.hidden);      // 마을에 들어가기 전에도 완주 장면을 볼 수 있다
   const at = NINE[area] ? area : '';
   if (bgm && bgmAt !== at) { bgm.stop(); bgm = null; }
@@ -1995,7 +2002,7 @@ function syncBgm() {
   if (want && !bgm) bgm = NINE[at].sound.play();
   else if (!want && bgm) { bgm.stop(); bgm = null; }
   const p = player.root.position, near = Math.hypot(p.x - chickenShop.entrance.x, p.z - chickenShop.entrance.z);
-  sound.music(playing && !finale.on && !muted && !document.hidden ? (isResting() ? 'rest' : riding ? 'bus' : songFor(area, near, sound.song)) : null);      // 인트로 버스는 playing 전이라 첫 화면 음악이 이어진다
+  sound.music(here && !finale.on && !muted && !document.hidden ? (isResting() ? 'rest' : riding ? 'bus' : songFor(area, near, sound.song)) : null);      // 인트로 버스는 playing 전이라 첫 화면 음악이 이어진다
 }
 document.addEventListener('visibilitychange', syncBgm);
 const soundBtn = document.getElementById('btn-sound');      // 소리 버튼은 낚시 중과 9경에서만 보인다(style.css). 그 밖에는 설정 창에서 끈다
@@ -2021,8 +2028,8 @@ const waterEl = document.getElementById('fish-water');
 function shakeWater() { const n = performance.now() / 1000, j = Math.max(jolt * jolt * 11, calm ? 0 : fishing.thud * 4); waterEl.style.translate = j > 0.2 ? `${(Math.sin(n * 71) * j).toFixed(1)}px ${(Math.sin(n * 89 + 1) * j).toFixed(1)}px` : ''; }
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (playing && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
-  if (playing && farm.expire()) { busy = null; toast('🌿 게임 시간 3일 동안 심지 않은 밭이 처음 상태로 돌아갔어요 (돌·풀이 다시 나고 퇴비·멀칭도 사라져요)', 4600); }
+  if (playing && !entering && farm.decay()) toast('🍂 7일 동안 수확하지 못한 밭의 땅 등급이 한 단계 내려갔어요', 4000);
+  if (playing && !entering && farm.expire()) { busy = null; toast('🌿 게임 시간 3일 동안 심지 않은 밭이 처음 상태로 돌아갔어요 (돌·풀이 다시 나고 퇴비·멀칭도 사라져요)', 4600); }
   farm.update();
   if (area === 'duchon') estate.update();
   if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); myfarm.update(dt, camera.position, player.root.position); }
@@ -2058,7 +2065,8 @@ function frame() {
   fishing.update(slow); syncFishFocus(); player.fish(fishing.pull); if (held) player.bendRod(fishing.bend, fishing.end); jolt = calm ? 0 : fishing.jolt; punch = calm ? 0 : fishing.punch + (catchShow ? punchAt(catchShow.real - 0.1, 1) : 0); shakeWater(); waterView.update(fishing.view(), held); harvestView.update(dt, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), farm.state.plots.find((q) => q.crop)?.crop.id); syncRelease(); fr.update(dt); lair.update(dt, area === 'fishing', fishing.lure, playing ? meNow() : null); if (area === 'duchon') world.update(performance.now() / 1000 % 3600); if (area === 'festival') fest.update(dt); if (area === 'bazaar') bazaar.update(dt, player.root.position); if (area === 'gmarket') gmarket.update(dt, player.root.position); if (area === 'gunchung') gunchung.update(dt);
   syncBgm();
   syncLights(); if (settingsDlg.open) lightUI.sync();
-  if (finale.on || drawSeat()) { /* 완주 장면이나 버스·쉬는 의자 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (finale.on || drawSeat() || (entering && !entering.shown)) { /* 완주 장면이나 버스·쉬는 의자 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
+  if (entering?.shown) entering.drawn();
   endCatchShow();
   const plotBoxes = farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
