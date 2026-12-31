@@ -681,7 +681,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) [aria-pressed="true"] { background: #2f7d2c; color: #fff; }
 :is(#refund-dlg, #news-dlg) { word-break: keep-all; max-height: calc(100vh - 32px); overflow-y: auto; }
 #settings-dlg:not(.in-game) .lights { display: none; }
-#settings-dlg { padding-bottom: 0; scroll-padding-bottom: 62px; }
+dialog#settings-dlg { padding-bottom: 0; scroll-padding-bottom: 62px; }
 #settings-dlg.in-game { max-height: max(62vh, min(320px, 100vh - 40px)); }      /* 위아래로 게임 화면이 보이게. 눕히면 화면 높이만큼 */
 #settings-dlg .hint { text-align: left; margin: 4px 0 8px; }
 #settings-dlg .src { text-align: left; }
@@ -689,7 +689,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 #settings-dlg .src a { color: inherit; white-space: nowrap; }
 #settings-dlg .light-all button { padding: 0 4px; font-size: 14px; white-space: nowrap; }
 #settings-dlg.in-game::backdrop { background: none; }      /* 빛 효과를 바꾸며 게임 화면을 볼 수 있게 어둡게 덮지 않는다 */
-#settings-dlg .x { position: sticky; bottom: 0; border-radius: 0; background: #fffaeb; }
+dialog#settings-dlg .x { position: sticky; bottom: 0; border-radius: 0; background: #fffaeb; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) .lab { text-align: left; font-size: 17px; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) .url { display: block; margin: 0 0 14px; padding: 10px; border-radius: 12px; background: #f1e4c6; font: 13px sans-serif; word-break: break-all; user-select: all; -webkit-user-select: all; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) ul { margin: 8px 0; padding: 0; list-style: none; text-align: left; font-size: 15px; line-height: 1.5; }
