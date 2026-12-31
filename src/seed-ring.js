@@ -40,5 +40,6 @@ export function createSeedRing(host, onPick) {
       el.classList.remove('hidden');
     },
     hide() { el.classList.add('hidden'); },
+    get hidden() { return el.classList.contains('hidden'); },
   };
 }

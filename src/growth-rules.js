@@ -64,7 +64,7 @@ export const lackOf = (pct, need, charm = 0, charmNeed = 0) => [['농사', pct, 
 // 모자란 것을 채우는 방법. lack: lackOf 의 말
 export const howTo = (lack) => [lack.includes('농사') && '작물을 거두면 농사를 배워요', lack.includes('매력') && '평상 어르신께 인사하고, 시장에 물건을 팔면 매력이 올라요'].filter(Boolean).join('. ');
 
-// 이름표가 밭 안내 글을 덮지 않으려면 올라갈 높이(px). 상자는 { x: 가운데, y: 아래, w, h }.
+// 밭 상태 아이콘이 이름표를 덮지 않으려면 올라갈 높이(px). 상자는 { x: 가운데, y: 아래, w, h }.
 // lifted: 이미 올라가 있으면 조금 더 멀어져야 내려온다(경계에서 떨지 않게)
 export function liftOver({ x, y, w, h }, boxes, lifted) {
   const pad = lifted ? 10 : 2; let at = y;
