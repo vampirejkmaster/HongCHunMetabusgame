@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { heightAt } from './world.js';
 import { HELLO, OWNER_AT, OWNER_R, TOPICS, ownerLine } from './owner-talk.js';
 
-const SAY_SEC = 6, HEAD = 2.3;
+const SAY_SEC = 6, HEAD = 2.45;
 
 // onHeard: 이야기를 하나 들었을 때
 export function createOwner(scene, onHeard) {
