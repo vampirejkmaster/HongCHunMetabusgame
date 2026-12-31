@@ -13,11 +13,12 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
   now.type = 'button'; now.innerHTML = '<i></i><span><small>밭 상태</small><b></b></span>'; hint.textContent = '눌러서 밭 상태를 볼 수 있어요';
   card.innerHTML = '<p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
   const icon = now.querySelector('i'), say = now.querySelector('b'), rows = card.querySelectorAll('p'), v = new THREE.Vector3();
+  const todo = document.getElementById('todo-pill');
   const set = (e, html) => { if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; } };
   let open = -1, at = -1, lift = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
   const close = () => { open = -1; card.hidden = true; now.setAttribute('aria-expanded', 'false'); };
   const learned = () => { if (!seen()) onSeen(); hint.hidden = true; };
-  now.addEventListener('click', () => { learned(); if (open === at) close(); else { open = at; card.classList.remove('low'); boxesAt = -Infinity; now.setAttribute('aria-expanded', 'true'); } });
+  now.addEventListener('click', () => { learned(); if (open === at) close(); else { open = at; boxesAt = -Infinity; now.setAttribute('aria-expanded', 'true'); } });
   card.querySelector('button').addEventListener('click', close);
   const project = (camera, x, y, z) => { v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] : null; };
   return {
@@ -31,15 +32,14 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
       if (pos) {
         const s = plotStatus(farm.state, i, t);
         set(icon, s.icon); set(say, s.say); now.dataset.tone = s.tone;
-        const w = now.offsetWidth, h = now.offsetHeight, x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pos[0])), y = Math.max(h + 6, pos[1] + 4), b = tag.getBoundingClientRect();
+        const w = now.offsetWidth, h = now.offsetHeight; let x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pos[0]));
+        const y = Math.max(h + 6, pos[1] + 4), b = tag.getBoundingClientRect(), pill = todo.getBoundingClientRect();
         const want = b.width ? liftOver({ x, y, w, h }, [{ x: b.left + b.width / 2, y: b.bottom, w: b.width, h: b.height }], lift > 1) : 0;      // 이름표가 있으면 그 위로
         lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);
+        if (pill.width && y - lift - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) x = Math.min(innerWidth - w / 2 - 6, pill.right + 6 + w / 2);      // 화면을 당기면 왼쪽 위 정보 줄에 가리지 않게 옆으로
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: y - lift - h, bottom: y - lift };
-        card.hidden = open !== i; if (open === i) {
-          s.rows.forEach((r, k) => set(rows[k], r));
-          const c = card.getBoundingClientRect(); if (c.left < mine.right && c.right > mine.left && c.top < Math.max(mine.bottom, b.bottom) && c.bottom > mine.top) card.classList.add('low');      // 아이콘이나 이름표를 덮으면 아래로
-        }
+        card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
         if (teach && !seen()) { hint.hidden = false; hinted += Math.min(dt, 100) / 1000; if (hinted > HINT_SEC) learned(); hint.style.transform = `translate(-50%, -100%) translate(${Math.max(112, Math.min(innerWidth - 112, x))}px, ${mine.top - 12}px)`; } else hint.hidden = true;
       } else hint.hidden = true;
       if (show && ms - boxesAt > 400) { boxesAt = ms; boxes = [...document.querySelectorAll(KEEP_OFF)].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((b) => b.width < innerWidth * 0.98 || b.height < innerHeight * 0.5); }

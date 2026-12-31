@@ -942,7 +942,7 @@ body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; } 
 .enter-bar i { display: block; height: 100%; border-radius: 7px; background: #2f7d2c; transform: scaleX(0); transform-origin: left; transition: transform .9s ease-out; }
 @media (prefers-reduced-motion: reduce) { .enter-bar i { transition: none; } }
 
-/* ---------- 밭 상태 (src/plot-status.js): 앞에 선 밭의 아이콘, 두 줄 카드, 떨어진 밭의 급한 일 ---------- */
+/* ---------- 밭 상태 (src/plot-status.js): 앞에 선 밭의 아이콘, 두 줄 카드(농부와 아이콘을 덮지 않게 조이스틱과 알림 위), 떨어진 밭의 급한 일 ---------- */
 .plot-now, .plot-far, .plot-hint { position: absolute; left: 0; top: 0; }
 :is(.plot-now, .plot-far, .plot-hint, .plot-card)[hidden] { display: none; }
 .plot-now { z-index: 3; display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 14px 4px 10px; border: 2px solid #fff; border-radius: 24px; background: var(--cream); color: var(--ink); box-shadow: 0 3px 0 #b8ab8c, 0 6px 12px rgba(0,0,0,.3); font: inherit; font-weight: 800; font-size: 14px; line-height: 1.2; text-align: left; white-space: nowrap; pointer-events: auto; cursor: pointer; }
@@ -957,9 +957,8 @@ body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; } 
 .plot-far { z-index: 1; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50%; font-size: 17px; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
 .plot-hint { position: fixed; z-index: 6; pointer-events: none; padding: 8px 13px; border-radius: 12px; background: #2f3a28; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .plot-hint::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #2f3a28; }
-.plot-card { position: fixed; z-index: 5; left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 206px); box-sizing: border-box; max-width: calc(100vw - 20px); padding: 8px 46px 8px 13px; border: 2px solid #fff; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.3); font-size: 13px; }
+.plot-card { position: fixed; z-index: 5; left: 10px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 226px); box-sizing: border-box; max-width: calc(100vw - 20px); padding: 8px 46px 8px 13px; border: 2px solid #fff; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.3); font-size: 13px; }
 .plot-card p { margin: 0; line-height: 24px; white-space: nowrap; }
 .plot-card button { position: absolute; right: 0; top: 0; width: 44px; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .sheet-open .plot-card { display: none; }
-.plot-card.low { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 184px); }      /* 조이스틱과 행동 버튼 위 */
-@media (max-height: 480px) { .plot-card, .plot-card.low { left: auto; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto; } }      /* 눕히면 왼쪽은 조이스틱, 가운데는 농부라 오른쪽 위로 */
+@media (max-height: 480px) { .plot-card { left: auto; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto; } }      /* 눕히면 왼쪽은 조이스틱, 가운데는 농부라 오른쪽 위로 */
