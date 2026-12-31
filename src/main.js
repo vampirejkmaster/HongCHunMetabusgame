@@ -1703,7 +1703,7 @@ const SPOTS = [
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
 SPOTS.push({ area: 'hongcheon', x: HC_SPAWN.x, z: 6.0, r: 1.8, open: () => enterGunchung() });                 // 군청 현관에 닿으면 저절로 안으로
-const DESK_LABEL = { civil: '📮 민원 쓰기', stall: '🪧 좌판 신청하기', move: '🏠 주소지 창구' };      // 빈 창구에는 버튼이 없다
+const DESK_LABEL = { civil: '📮 민원 쓰기', stall: '🧺 좌판 신청', move: '🏠 주소지' };      // 빈 창구에는 버튼이 없다
 DESKS.forEach((d) => SPOTS.push({ id: d.id, label: DESK_LABEL[d.id], area: 'gunchung', x: d.front.x, z: d.front.z, r: 1.7, open: () => {
   if (DESK_LABEL[d.id]) { setSheet('gunchung'); gunchungUI.show(d.id); } else toast('💼 직원 채용 중이에요. 곧 문을 열 예정이에요', 2200);
 } }));
@@ -1712,7 +1712,7 @@ SPOTS.push({ id: 'office', label: '🧺 사고팔기', area: 'gmarket', get x() 
 SPOTS.push({ id: 'office', label: '🧺 사고팔기', area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.fairClock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
 const BOARD_R = 2;
 for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ id: 'price', label: '📋 시세 보기', area: a, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
-bazaar.food.forEach((f) => SPOTS.push({ id: 'food', label: `${f.snack.emoji} ${f.snack.name} 구매하기`, area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
+bazaar.food.forEach((f) => SPOTS.push({ id: 'food', label: `${f.snack.emoji} ${f.snack.name} 사기`, area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
 SPOTS.push({ id: 'rivershop', label: '🛒 구매하기', area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ id: 'iceshop', label: '🛒 구매하기', area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 const armed = new Set();

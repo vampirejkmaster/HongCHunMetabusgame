@@ -35,7 +35,7 @@ export function nextStep(c) {
   if (c.harvested) return { id: 'done', n: QUEST_TOTAL, text: '', kind: 'done' };
 
   if (c.area === 'gunchung') {
-    if (c.sheet !== 'gunchung') return here('move') ? act('desk-open', 2, '창구에 왔어요. <b>🏠 주소지 창구</b>를 눌러요') : spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
+    if (c.sheet !== 'gunchung') return here('move') ? act('desk-open', 2, '창구에 왔어요. <b>🏠 주소지</b>를 눌러요') : spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
     if (c.phase === 'wait' || c.phase === 'count') return wait('issue', 3, '주민등록증을 만들고 있어요. 잠깐만 기다려 주세요');
     if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>🚌 가기</b>를 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
     if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
