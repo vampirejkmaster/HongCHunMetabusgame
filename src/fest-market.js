@@ -1,4 +1,4 @@
-// 🍢 꽁꽁축제 맛거리 시장: 얼음판 오른쪽 40%. 먹거리(FOODS) 하나가 가게 하나이고, 가게 앞 테이블에 앉아 두촌치킨처럼 주문해 먹는다.
+// 🍢 꽁꽁축제 맛거리 시장: 얼음판 오른쪽 40%. 먹거리(FOODS) 하나가 가게 하나이고, 가게 앞 테이블에 앉아 홍천치킨처럼 주문해 먹는다.
 // 가게·음식은 겨울 축제 먹거리 일반을 본뜬 가상의 모형이에요. 자리는 solids.js 의 FEST_STALLS·FEST_TABLES.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';

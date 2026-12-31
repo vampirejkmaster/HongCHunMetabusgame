@@ -1,4 +1,4 @@
-// 두촌치킨: 두촌면 마을에 있는 동네 치킨집을 닮게 코드로 그린 모형과, 포인트로 치킨을 사 먹는 메뉴.
+// 홍천치킨(지어낸 이름): 마을의 동네 치킨집을 코드로 그린 모형과, 포인트로 치킨을 사 먹는 메뉴.
 // 사진을 그대로 옮긴 것이 아니라 "파란 간판 · 노란 글씨 · 단층 상가 · 앞의 자전거와 꽃" 분위기만 따왔어요.
 // 전화번호 같은 연락처는 일부러 넣지 않았고, 가격은 임시 값이에요. 실제 가게와 관계없는 비공식 모형입니다.
 import * as THREE from 'three';
@@ -9,7 +9,7 @@ import { BITES, EAT_SEC, eatPose } from './character.js';
 import { CHICKEN_AT, CHICKEN_SEAT, CHICKEN_TABLES } from './solids.js';
 
 // 실제 위치 37.8689535, 128.0201353 → 게임 (22, 3.2) (농협 기준 환산, 터미널 서쪽·도로 옆)
-export const CHICKEN_SHOP = { id: 'chicken', name: '두촌치킨', emoji: '🍗', ...CHICKEN_AT };
+export const CHICKEN_SHOP = { id: 'chicken', name: '홍천치킨', emoji: '🍗', ...CHICKEN_AT };
 export const MENU = [
   { id: 'fried', name: '치킨', emoji: '🍗', price: 15, desc: '바삭한 후라이드' },
   { id: 'yangnyeom', name: '양념치킨', emoji: '🍖', price: 17, desc: '달콤매콤 양념' },
@@ -46,7 +46,7 @@ function signTexture(big) {
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = `bold ${big ? 120 : 84}px ${FONT}`;
   const tx = big ? 560 : 340;
-  g.fillText('두촌', tx - (big ? 120 : 80), H / 2 + 6);
+  g.fillText('홍천', tx - (big ? 120 : 80), H / 2 + 6);
   g.fillStyle = '#ffd92e';
   g.fillText('치킨', tx + (big ? 150 : 90), H / 2 + 6);
   const t = new THREE.CanvasTexture(c);
@@ -156,7 +156,7 @@ export function buildMug(liquid = '#f59a00', top = '#fffdf4') {
 }
 const drop = (o) => { o?.removeFromParent(); o?.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); };
 
-// 테이블에 앉아 먹기(두촌치킨과 꽁꽁축제 시장이 함께 쓴다). sets: 화면에 놓인 테이블들, player: createCharacter 가 돌려준 것, facing: 앉아서 보는 쪽
+// 테이블에 앉아 먹기(홍천치킨과 꽁꽁축제 시장이 함께 쓴다). sets: 화면에 놓인 테이블들, player: createCharacter 가 돌려준 것, facing: 앉아서 보는 쪽
 // 마실 것(drinks)은 'beer', 나머지는 'chicken' 동작으로 먹는다. plate 의 조각과 piece 에는 'meat' 라는 이름의 살이 있어야 한다
 export function createDining(sets, player, { facing, plate: makePlate = buildPlate, piece = buildLeg, mug: makeMug = buildMug, drinks = ['beer'], cheers = '으아!~ 정말 시원하다!!' } = {}) {
   const v = new THREE.Vector3();

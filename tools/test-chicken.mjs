@@ -1,4 +1,4 @@
-// 두촌치킨: 주문, 먹는 동작 시간, 테이블 자리: node tools/test-chicken.mjs
+// 홍천치킨: 주문, 먹는 동작 시간, 테이블 자리: node tools/test-chicken.mjs
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 const three = new URL('../vendor/three.module.js', import.meta.url).href;

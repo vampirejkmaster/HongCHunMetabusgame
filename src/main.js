@@ -549,8 +549,8 @@ function sitAtHole(h) {
   holeView ??= { yaw: camYaw, pitch: camPitch, dist: camDist }; camYaw = facing + 0.95; camPitch = 0.66; camDist = 5.8;      // 구멍의 찌가 보이게 어깨너머로 다가간다
   toast('🪑 자리에 앉았어요. 🎣 버튼을 누르고 있으면 미끼가 내려가요', 3000);
 }
-// 두촌치킨이나 꽁꽁축제 시장의 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다
-let tableView = null, tableShop = null;      // 앉기 전 화면 · 앉은 가게의 메뉴(두촌치킨이면 null)
+// 홍천치킨이나 꽁꽁축제 시장의 테이블에 앉아 메뉴판을 연다. 테이블과 얼굴이 함께 보이게 화면을 돌렸다가 일어나면 되돌린다
+let tableView = null, tableShop = null;      // 앉기 전 화면 · 앉은 가게의 메뉴(홍천치킨이면 null)
 const seatedAt = () => [chickenShop, fest.market].find((d) => d.seated);      // 지역이 먼저 바뀐 뒤 일어나는 때가 있어 area 로 고르지 않는다
 function sitAtTable(shop, i) {
   const { seat } = shop.tables[i];
@@ -896,7 +896,7 @@ function arrive(i, kind) {
   else if (ph === 'mulched' && !seedChoice()) needShop('지금 심을 씨앗이');
 }
 // 지금 할 수 있는 일 하나: [버튼 글자, 실행]
-// 두촌치킨과 꽁꽁축제 시장의 테이블에서 할 일
+// 홍천치킨과 꽁꽁축제 시장의 테이블에서 할 일
 function tableAction(tables) {
   const dining = seatedAt();
   if (dining) return dining.busy || sheetName === 'chicken' ? null : [`${tableShop?.menu[0].emoji ?? '🍗'} 더 주문하기`, () => setSheet('chicken')];
@@ -1054,7 +1054,7 @@ function setSheet(name) {
   if (name === 'warehouse') warehouseUI.render();
   if (name === 'chicken') {
     chickenUI.render(tableShop);
-    document.getElementById('chicken-title').textContent = tableShop?.title ?? '🍗 두촌치킨';
+    document.getElementById('chicken-title').textContent = tableShop?.title ?? '🍗 홍천치킨';
     document.getElementById('chicken-note').hidden = !!tableShop;
   }
   if (name === 'estate') { mp.ledger(true); estateUI.render(); market.refresh(); }   // 부동산 장부는 장터 방에 있어서 마을에서는 장부 전용 연결을 잠깐 연다
@@ -1699,7 +1699,7 @@ const SPOTS = [
   { id: 'terminal', label: '🚌 버스 타기', area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 군청 가는 버스를 무료로 탈 수 있어요', 1800); setSheet('ticket'); } },
   { id: 'coop', label: '🛒 구매하기', area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast(`🏪 ${bname('coop')} 종묘사예요. ` + coopStaff.recommend(), 3200); setSheet('coop'); } },
   { id: 'estate', label: '🏢 밭 거래하기', area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast(`🏢 ${bname('estate')}이에요. 밭을 사거나 내놓을 수 있어요`, 2000); setSheet('estate'); } },
-  { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 앞마당 테이블에 앉아 주문해 주세요', 2400); } },
+  { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 홍천치킨이에요. 앞마당 테이블에 앉아 주문해 주세요', 2400); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
 SPOTS.push({ area: 'hongcheon', x: HC_SPAWN.x, z: 6.0, r: 1.8, open: () => enterGunchung() });                 // 군청 현관에 닿으면 저절로 안으로
