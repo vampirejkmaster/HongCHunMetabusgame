@@ -6,11 +6,11 @@ import { recommendLine } from './game-season.js';
 import { loadGltf } from './gfx.js';
 
 export const NEAR_R = 9;
-export const STAFF_FILES = { staff: 'assets/models/coop_staff.glb', driver: 'assets/models/bus_driver.glb' };
+export const STAFF_FILES = { staff: 'assets/models/coop_staff.glb', driver: 'assets/models/bus_driver.glb', owner: 'assets/models/chicken_owner.glb' };
 const BODY = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3), SIZE = 1.17, FAR = 60;      // chief-model.js 와 같은 둘레와 크기 · 이보다 멀면 움직임을 셈하지 않는다
 
-// 제자리에 서 있는 사람. greet: 차례로 한 번씩 할 동작
-function person(scene, file, spot, standIn) {
+// 제자리에 서 있는 사람(홍천치킨 주인장도 쓴다: src/owner.js). greet: 차례로 한 번씩 할 동작
+export function person(scene, file, spot, standIn) {
   const root = new THREE.Group(), faces = {}; let mixer = null, clips = null, now = null, queue = [];
   root.position.set(spot.x, heightAt(spot.x, spot.z), spot.z); root.rotation.y = spot.rot; scene.add(root);
   let spare = null;

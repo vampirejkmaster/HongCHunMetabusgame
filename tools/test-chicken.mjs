@@ -19,10 +19,10 @@ for (const [k, sec] of Object.entries(EAT_SEC)) {
   let top = 0; for (let t = 0; t <= sec; t += 0.02) { const p = eatPose(k, t); assert(p.lift >= 0 && p.lift <= 1); if (p.sip > 0.02) assert(p.lift > 0.85); top = Math.max(top, p.lift); }
   assert(top > 0.99); assert(eatPose(k, 0).lift < 0.01 && eatPose(k, sec).lift < 0.01);
 }
-// 테이블 넷: 가게 문 앞에서 걸어갈 수 있고, 앉은 자리에서 일어나 나올 수 있다
+// 테이블 넷: 가게 문 앞(주인장과 문 사이)에서 걸어갈 수 있고, 앉은 자리에서 일어나 나올 수 있다
 assert.equal(CHICKEN_TABLES.length, 4);
 const solids = solidsOf('duchon'), world = ([x, z]) => ({ x: CHICKEN_AT.x - z, z: CHICKEN_AT.z + x }), ok = (x, z) => Math.hypot(x, z) <= 42;   // 가게가 서쪽을 본다
-const door = world([-0.3, 4.6]); assert(!blocked(solids, door.x, door.z), '문 앞');
+const door = world([-0.3, 3.6]); assert(!blocked(solids, door.x, door.z), '문 앞');
 for (const [x, z] of CHICKEN_TABLES) {
   const side = world([x + (x < 0 ? 1.2 : -1.2), z]), seat = world([x, z + CHICKEN_SEAT]);
   for (const [from, to] of [[door, side], [seat, door]]) { const e = route(solids, from, to, ok).at(-1); assert(Math.hypot(e.x - to.x, e.z - to.z) < 0.3, `테이블 ${x},${z}`); }
