@@ -10,7 +10,7 @@ export function createOwner(scene, onHeard) {
   const root = new THREE.Group(), v = new THREE.Vector3(), y = heightAt(OWNER_AT.x, OWNER_AT.z);
   root.position.set(OWNER_AT.x, y, OWNER_AT.z); root.rotation.y = OWNER_AT.rot; scene.add(root);
   const bubble = document.createElement('div');
-  bubble.className = 'speech'; bubble.style.display = 'none'; bubble.style.wordBreak = 'keep-all';
+  bubble.className = 'speech'; bubble.style.display = 'none'; bubble.style.wordBreak = 'keep-all'; bubble.style.zIndex = 5;      // 바로 앞에 선 내 이름표보다 위
   document.getElementById('labels').appendChild(bubble);
   const box = document.createElement('div'), last = {};
   box.className = 'escape-box hidden'; box.innerHTML = '<b>무슨 이야기를 들을까요?</b>';
