@@ -1,5 +1,5 @@
 {
- "version": "66a5333486",
+ "version": "02cc885e29",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -96,6 +96,8 @@
   "src/nine-zone.js",
   "src/noil-rules.js",
   "src/notices.js",
+  "src/owner-talk.js",
+  "src/owner.js",
   "src/palbong-rules.js",
   "src/palbong.js",
   "src/place-names.js",
