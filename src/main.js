@@ -19,6 +19,7 @@ import { houseLook } from './house.js';
 import { createShop } from './shop.js';
 import { playRest, isResting } from './rest.js';
 import { createWalkSound } from './walk-sound.js';
+import { spotAt } from './spots.js';
 import { LOTS, HOME_SPOTS, FIELD, fieldDist, fallbackSlot, validSlot } from './lots.js';
 import { createTrade } from './trade.js';
 import { createMarket } from './market.js';
@@ -454,7 +455,7 @@ function handleTap(cx, cy) {
 
   if (area === 'hongcheon') {
     const bh = raycaster.intersectObjects(hc.root.children, true).find((h) => h.object.userData.spot === 'board');
-    if (bh) { cancelTarget(); setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
+    if (bh) { cancelTarget(); if (spotNow()?.id === 'notice') spotNow().open(); else setTarget(BOARD_POS.x, BOARD_POS.z + 2); return; }
   }
   if (area === 'duchon' && chief.here && raycaster.intersectObject(chief.root, true).length) {      // 이장: 가까우면 바로 말하고, 멀면 앞까지 걸어간다
     cancelTarget();
@@ -465,7 +466,7 @@ function handleTap(cx, cy) {
   if (board && raycaster.intersectObject(board.group, true).length) {          // 시세 게시판·안내원: 가까우면 바로 열고, 멀면 앞까지 걸어간다
     cancelTarget();
     if (Math.hypot(player.root.position.x - board.x, player.root.position.z - board.z) < BOARD_R) setSheet('price');
-    else { armed.delete(SPOTS.findIndex((s) => s.board && s.area === area)); setTarget(board.x, board.z); }
+    else setTarget(board.x, board.z);
     return;
   }
   if (area === 'fishing' || area === 'festival') { tapFishing(); return; }
@@ -902,12 +903,19 @@ function tableAction(tables) {
   const table = seatHole ? -1 : tables.near(player.root.position);
   return table >= 0 ? ['🪑 자리에 앉기', () => sitAtTable(tables, table)] : null;
 }
+// 앞에 있는 가게·창구·게시판의 버튼. 넷째 값은 따라 하기 안내가 어느 버튼인지 알아보는 이름이다. 앉아 있거나 버스에서 내리는 동안에는 없다
+const spotNow = () => (sitting || arriving ? null : spotAt(SPOTS, area, player.root.position));
+function spotAction() {
+  const s = spotNow();
+  return s && [s.label, () => { cancelTarget(); keys.clear(); s.open(); }, '', s.id];
+}
+// 버튼은 하나뿐이라 위에서부터 먼저 맞는 것이 나온다: 어르신 → 밭 → 테이블 → 가게 → 의자 → 이장 (장터는 가게 → 돌아가기)
 function currentAction() {
-  if (area === 'bazaar') return [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
-  if (area === 'gmarket') return [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
+  if (area === 'bazaar') return spotAction() ?? [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
+  if (area === 'gmarket') return spotAction() ?? [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
   if (NINE[area]) return NINE[area].walk?.waiting ? [NINE[area].zone.act.label, nineAct] : ['📖 홍천 9경 수첩', () => nineBook.open()];
-  if (area === 'festival') return tableAction(fest.market);
-  if (area !== 'duchon' && area !== 'myfarm') return null;
+  if (area === 'festival') return tableAction(fest.market) ?? spotAction();
+  if (area !== 'duchon' && area !== 'myfarm') return spotAction();
   if (caught) {
     if (caught.left > 0) return [`🙇 빠져나가기 ${Math.ceil(caught.left)}초`, releaseCaught, 'polite'];
     return null;                                                   // 듣는 시간이 지나면 아래 선택지 창이 뜬다
@@ -958,6 +966,7 @@ function currentAction() {
   const chair = homes.spot('chair');
   const p = player.root.position;
   if (area === 'duchon') { const t = tableAction(chickenShop); if (t || chickenShop.seated) return t; }
+  const shop = spotAction(); if (shop) return shop;
   if (chair && sitting) return ['🌇 마음 편하게 쉬기', startRest];
   if (chair && Math.hypot(p.x - chair.x, p.z - chair.z) < 1.6) return ['🪑 앉아서 쉬기', startRest];
   if (area === 'myfarm' && Math.hypot(p.x - MF_EXIT.x, p.z - MF_EXIT.z) < 4) return [`🏡 ${faceName()}으로 돌아가기`, leaveMyFarm];
@@ -1684,35 +1693,36 @@ function enterFishArea(id) {
   toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
-// 걸어가서 도착하면 열리는 곳 (게시판, 터미널). 한 번 열리면 멀어졌다가 와야 다시 열려요.
+// 걸어가서 닿는 곳. label 이 있으면 행동 버튼이 뜨고 누를 때마다 열린다. 없으면(문, 안내 글만 있는 곳) 닿을 때 저절로 열리고, 멀어졌다가 와야 다시 열려요.
 const SPOTS = [
-  { area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
-  { area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 군청 가는 버스를 무료로 탈 수 있어요', 1800); setSheet('ticket'); } },
-  { area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast(`🏪 ${bname('coop')} 종묘사예요. ` + coopStaff.recommend(), 3200); setSheet('coop'); } },
-  { area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast(`🏢 ${bname('estate')}이에요. 밭을 사거나 내놓을 수 있어요`, 2000); setSheet('estate'); } },
+  { id: 'notice', label: '📋 공지 보기', area: 'hongcheon', x: BOARD_POS.x, z: BOARD_POS.z + 2, r: 2.2, open: () => { setSheet(null); noticeUI.open(); } },
+  { id: 'terminal', label: '🚌 버스 타기', area: 'duchon', get x() { return places.entrances.terminal.x; }, get z() { return places.entrances.terminal.z; }, r: 2, open: () => { toast('🚌 터미널이에요. 군청 가는 버스를 무료로 탈 수 있어요', 1800); setSheet('ticket'); } },
+  { id: 'coop', label: '🛒 구매하기', area: 'duchon', get x() { return places.entrances.coop.x; }, get z() { return places.entrances.coop.z; }, r: 2, open: () => { toast(`🏪 ${bname('coop')} 종묘사예요. ` + coopStaff.recommend(), 3200); setSheet('coop'); } },
+  { id: 'estate', label: '🏢 밭 거래하기', area: 'duchon', get x() { return estate.entrance.x; }, get z() { return estate.entrance.z; }, r: 2, open: () => { toast(`🏢 ${bname('estate')}이에요. 밭을 사거나 내놓을 수 있어요`, 2000); setSheet('estate'); } },
   { area: 'duchon', get x() { return chickenShop.entrance.x; }, get z() { return chickenShop.entrance.z; }, r: 2, open: () => { toast('🍗 두촌치킨이에요. 앞마당 테이블에 앉아 주문해 주세요', 2400); } },
 ];
 // 5일장 장터: 거래소(장이 닫혔으면 안내만)와 먹거리 노점 4곳(장이 서는 동안만)
 SPOTS.push({ area: 'hongcheon', x: HC_SPAWN.x, z: 6.0, r: 1.8, open: () => enterGunchung() });                 // 군청 현관에 닿으면 저절로 안으로
-DESKS.forEach((d) => SPOTS.push({ area: 'gunchung', x: d.front.x, z: d.front.z, r: 1.7, open: () => {
-  if (d.id === 'civil' || d.id === 'stall' || d.id === 'move') { setSheet('gunchung'); gunchungUI.show(d.id); } else toast('💼 직원 채용 중이에요. 곧 문을 열 예정이에요', 2200);
+const DESK_LABEL = { civil: '📮 민원 쓰기', stall: '🪧 좌판 신청하기', move: '🏠 주소지 창구' };      // 빈 창구에는 버튼이 없다
+DESKS.forEach((d) => SPOTS.push({ id: d.id, label: DESK_LABEL[d.id], area: 'gunchung', x: d.front.x, z: d.front.z, r: 1.7, open: () => {
+  if (DESK_LABEL[d.id]) { setSheet('gunchung'); gunchungUI.show(d.id); } else toast('💼 직원 채용 중이에요. 곧 문을 열 예정이에요', 2200);
 } }));
 SPOTS.push({ area: 'gunchung', x: GC_DOOR.x, z: GC_DOOR.z, r: 1.2, open: () => leaveGunchung() });
-SPOTS.push({ area: 'gmarket', get x() { return gmarket.office.x; }, get z() { return gmarket.office.z; }, r: 2, open: () => { toast('🛒 시장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } });
-SPOTS.push({ area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.fairClock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
+SPOTS.push({ id: 'office', label: '🧺 사고팔기', area: 'gmarket', get x() { return gmarket.office.x; }, get z() { return gmarket.office.z; }, r: 2, open: () => { toast('🛒 시장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } });
+SPOTS.push({ id: 'office', label: '🧺 사고팔기', area: 'bazaar', get x() { return bazaar.office.x; }, get z() { return bazaar.office.z; }, r: 2, open: () => { const c = market.fairClock(); if (c.open) { toast('🧺 5일장 거래소예요. 사고팔 물건을 골라 보세요', 1800); setSheet('trade'); } else { toast(`🧺 5일장은 ${OPEN_RULE_TEXT} 열려요 · ${untilText(c.ms)} 뒤에 다시 와 주세요`, 3200); } } });
 const BOARD_R = 2;
-for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ area: a, board: true, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
-bazaar.food.forEach((f) => SPOTS.push({ area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
-SPOTS.push({ area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
-SPOTS.push({ area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
+for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ id: 'price', label: '📋 시세 보기', area: a, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
+bazaar.food.forEach((f) => SPOTS.push({ id: 'food', label: `${f.snack.emoji} ${f.snack.name} 구매하기`, area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
+SPOTS.push({ id: 'rivershop', label: '🛒 구매하기', area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
+SPOTS.push({ id: 'iceshop', label: '🛒 구매하기', area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 const armed = new Set();
 function checkSpots() {
   const p = player.root.position;
   if (autoShopWalking) { const c = (autoGoal ?? (() => places.entrances.coop))(); if (Math.hypot(p.x - c.x, p.z - c.z) < 2.2 || !target) autoShopWalking = false; }
   SPOTS.forEach((sp, i) => {
-    if (sp.area !== area || (sp.active && !sp.active())) return;
+    if (sp.label || sp.area !== area) return;
     const d = Math.hypot(p.x - sp.x, p.z - sp.z);
-    if (d < sp.r && !armed.has(i)) { armed.add(i); if (!chiefGoal) sp.open(); }      // 이장에게 가는 길에 지나친 가게는 열지 않는다
+    if (d < sp.r && !armed.has(i)) { armed.add(i); if (!chiefGoal) sp.open(); }      // 이장에게 가는 길에 지나친 곳은 알리지 않는다
     else if (d > sp.r + 2.5) armed.delete(i);
   });
 }
@@ -1784,7 +1794,7 @@ function questState() {
   return {
     playing, riding, area, arriving: !!arriving, moving: !!target, busy: !!busy, weeding: weedI >= 0, sheet: sheetName,
     region: residence.region, phase: gunchungUI._phase(), picked: gunchungUI._picked(), closed: gunchungUI._closed(), who: gunchungUI._who(), tab: shop.tab, look: shop.look, sprinklerSeen: shop.sprinklerSeen,
-    near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
+    at: action?.[3], near: nearPlot() === 0, plot, weedy: farm.weedy(0), water: farm.sprinklerOn(0) ? QUEST_WATER : p.crop?.water ?? 0,
     hello, need, broke: !!need && need.id !== 'tool' && trade.wallet.points < SHOP.find((s) => s.id === need.id).price, harvested: questHarvested,
   };
 }
@@ -1798,8 +1808,7 @@ const tutorial = createTutorial({
   go(go) {
     if (go === 'home') return boardTo(residence.region);
     if (go === 'leave') return leaveMyFarm();
-    if (go !== 'hole') armed.clear();              // 매점 앞에서 구멍으로 떠날 때 매점 창이 다시 열리지 않게
-    standUp(); cancelTarget();                     // 이미 그 앞에 서 있어도 창이 다시 열리게
+    armed.clear(); standUp(); cancelTarget();      // 군청 문 앞에 이미 서 있어도 다시 열리게
     if (go === 'plot' || go === 'newplot') { focusPlot = go === 'plot' ? 0 : lesson.from; const v = farm.plots[focusPlot]; setTarget(v.x, v.z + FIELD.d / 2 + 0.3); return; }
     const [x, , z] = QUEST_AT[go](); setTarget(x, z);
   },
@@ -1893,7 +1902,7 @@ function startLesson(id) {
     title: sell ? '🧺 팔아 보기' : land ? '🚜 밭 사 보기' : '🎣 송어 잡아 보기', total: sell ? SELL_TOTAL : land ? LAND_TOTAL : TROUT_TOTAL,
     next: sell ? sellStep : land ? landStep : troutStep,
     state: () => ({
-      playing, riding, area, moving: !!target, sheet: sheetName, ...(sell ? {
+      playing, riding, area, moving: !!target, at: action?.[3], sheet: sheetName, ...(sell ? {
         kind, ...marketUI.state, connected: market.connected(), listed: lesson.listed, sending: market.pending.some((o) => o.t === 'mk-list'),
         has: market.sellable().some((e) => ITEMS[e.id].kind === kind), full: market.itemsOf('general').filter((l) => l.mine).length >= MAX_MY_LISTINGS,
       } : land ? {
@@ -1921,7 +1930,7 @@ function startLesson(id) {
 function walkTodo() {
   if (!todoGoal || riding || !playing || area !== todoGoal.area) return;
   const { x, z } = todoGoal.at(); todoGoal = null;
-  armed.clear(); standUp(); setTarget(x, z);      // 이미 그 앞에 서 있어도 창이 다시 열리게
+  standUp(); setTarget(x, z);
 }
 
 // ---------- 첫 화면 ----------

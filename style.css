@@ -353,7 +353,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
 
-/* ---------- 행동 버튼 (밭·의자 앞) ---------- */
+/* ---------- 행동 버튼 (밭·가게·의자 앞) ---------- */
 .act-btn {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 4;
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);

@@ -30,10 +30,12 @@ export function nextStep(c) {
   const still = (...a) => ({ ...el(...a), still: true });
   const spot = (id, n, text, go) => (c.moving ? { id: `${id}-walk`, n, text: '🚶 걸어가고 있어요…', kind: 'wait' } : { id, n, text, kind: 'spot', go });
   const wait = (id, n, text) => ({ id, n, text, kind: 'wait' });
+  const act = (id, n, text) => el(id, n, text, '#act-btn');
+  const here = (at) => !c.moving && c.at === at;      // 그 가게 앞에 서서 버튼이 나와 있다
   if (c.harvested) return { id: 'done', n: QUEST_TOTAL, text: '', kind: 'done' };
 
   if (c.area === 'gunchung') {
-    if (c.sheet !== 'gunchung') return spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
+    if (c.sheet !== 'gunchung') return here('move') ? act('desk-open', 2, '창구에 왔어요. <b>🏠 주소지 창구</b>를 눌러요') : spot('desk', 2, '주민등록을 하러 <b>③ 주소지 이전</b> 창구로 가요', 'desk');
     if (c.phase === 'wait' || c.phase === 'count') return wait('issue', 3, '주민등록증을 만들고 있어요. 잠깐만 기다려 주세요');
     if (c.phase === 'card') return el('card', 4, '주민등록증이 나왔어요! <b>🚌 가기</b>를 누르면 버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="go"]');
     if (c.region) return el('gohome', 4, '버스를 타고 우리 면으로 가요', '#gunchung-body [data-act="gohome"]');
@@ -50,6 +52,7 @@ export function nextStep(c) {
   if (c.area === 'duchon') {
     if (c.hello?.at < 2) return { id: `hello-${c.hello.at}`, n: 5, text: c.hello.lines[c.hello.at], kind: 'talk', who: c.hello.who, next: true };
     if (c.need) {
+      if (c.sheet !== 'coop' && here('coop')) return act('coop-open', 5, '농협에 왔어요. <b>🛒 구매하기</b>를 눌러요<small>가게 앞에 서면 이 버튼이 나와요</small>');
       if (c.hello && c.sheet !== 'coop' && c.need.id === 'compost') return { ...spot('coop', 5, c.hello.lines[2], 'coop'), ...(!c.moving && { who: c.hello.who }) };
       if (c.sheet !== 'coop') return spot('coop', 5, '농사 재료를 사러 <b>농협</b>에 가요', 'coop');
       if (c.tab !== c.need.tab) return el('tab', 5, c.need.id === 'tool' ? '이번에는 밭을 갈 농기구를 사요. <b>도구</b> 칸을 눌러요' : `<b>${c.need.tab === 'fert' ? '비료' : '씨앗'}</b> 칸을 눌러요`, `#shop-body [data-tab="${c.need.tab}"]`);
@@ -68,7 +71,6 @@ export function nextStep(c) {
   if (c.need) return spot('leave', 5, `재료(<b>${c.need.name}</b>)가 모자라요. 마을로 나가서 사 와요`, 'leave');
   if (c.busy) return wait('tilling', 7, '⛏️ 밭을 갈고 있어요…');
   if (!c.near) return spot('plot', 7, '내 <b>밭</b> 앞으로 가요', 'plot');
-  const act = (id, n, text) => el(id, n, text, '#act-btn');
   if (c.weedy) return act('weed', 11, '잡초가 났어요! <b>잡초뽑기</b>를 누르고 빠르게 연타해요');
   switch (c.plot) {
     case 'wild': return act('till', 7, '돌과 풀을 치워야 해요. <b>밭 갈기</b>를 눌러요');

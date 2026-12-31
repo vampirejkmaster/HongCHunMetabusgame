@@ -1,4 +1,4 @@
-// 🍢 먹거리 노점 창: 노점 앞에 서면 그 노점의 간식 한 가지가 열려요.
+// 🍢 먹거리 노점 창: 노점 앞에서 구매하기를 누르면 그 노점의 간식 한 가지가 열려요.
 import { SNACKS, byId } from './snacks.js';
 
 export function createSnackUI(snacks, body, toast, onChange, onEat) {

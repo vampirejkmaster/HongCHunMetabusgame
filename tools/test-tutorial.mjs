@@ -15,7 +15,7 @@ const is = (id, kind) => { const s = step(); assert.equal(s?.id, id); if (kind) 
 
 is('arrive', 'wait'); c.arriving = false;
 is('gate', 'spot'); c.moving = true; is('gate-walk', 'wait'); c.moving = false;
-c.area = 'gunchung'; is('desk', 'spot');
+c.area = 'gunchung'; is('desk', 'spot'); c.at = 'move'; c.moving = true; is('desk-walk', 'wait'); c.moving = false; assert.equal(is('desk-open', 'el').sel, '#act-btn'); c.at = null;
 c.sheet = 'gunchung'; is('who', 'el');
 c.who = 'woman'; is('pick', 'el');
 c.closed = true; assert.match(is('pick', 'el').text, /구름 낀 면/); c.closed = false;      // 닫힌 면을 누르면 색이 있는 면을 누르라고 알려 준다
@@ -23,7 +23,7 @@ c.picked = 'nam'; is('apply', 'el');
 c.region = 'nam'; c.phase = 'wait'; is('issue', 'wait'); c.phase = 'count'; is('issue', 'wait');
 c.phase = 'card'; is('card', 'el');
 c.riding = true; assert.equal(step(), null); c.riding = false;
-c.area = 'duchon'; c.sheet = null; is('coop', 'spot');
+c.area = 'duchon'; c.sheet = null; is('coop', 'spot'); c.at = 'terminal'; is('coop', 'spot'); c.at = 'coop'; assert.equal(is('coop-open', 'el').sel, '#act-btn'); c.hello = { at: 2, lines: ['', '', '농협으로'], who: '이장' }; is('coop-open', 'el'); c.at = null; is('coop', 'spot'); c.hello = null;
 c.sheet = 'coop'; is('tab', 'el'); c.tab = 'fert';
 is('buy-compost', 'el'); f.items.compost++; is('buy-mulch', 'el'); f.items.mulch++;
 is('tab', 'el'); c.tab = 'tool'; is('look-tool', 'el'); c.look = 'hoe'; is('buy-tool', 'el'); f.items.hoe++; c.look = null;
