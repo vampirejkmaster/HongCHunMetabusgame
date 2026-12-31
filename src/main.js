@@ -924,10 +924,8 @@ function spotAction() {
   const s = spotNow();
   return s && [s.label, () => { cancelTarget(); keys.clear(); s.open(); }, '', s.id];
 }
-// 버튼은 하나뿐이라 위에서부터 먼저 맞는 것이 나온다: 어르신 → 밭 → 테이블 → 가게 → 의자 → 주인장 → 이장 (장터는 가게 → 돌아가기)
+// 버튼은 하나뿐이라 위에서부터 먼저 맞는 것이 나온다: 어르신 → 밭 → 테이블 → 가게 → 의자 → 주인장 → 이장
 function currentAction() {
-  if (area === 'bazaar') return spotAction() ?? [`🏡 ${faceName()}으로 돌아가기`, leaveBazaar];
-  if (area === 'gmarket') return spotAction() ?? [`🏡 ${faceName()}으로 돌아가기`, leaveGMarket];
   if (NINE[area]) return NINE[area].walk?.waiting ? [NINE[area].zone.act.label, nineAct] : ['📖 홍천 9경 수첩', () => nineBook.open()];
   if (area === 'festival') return tableAction(fest.market) ?? spotAction();
   if (area !== 'duchon' && area !== 'myfarm') return spotAction();
@@ -1458,6 +1456,7 @@ document.getElementById('catch-save').addEventListener('click', async () => {
 });
 
 // 5일장 장터(별도 맵)로 가기. 거래 서버는 두촌면 방을 그대로 써요
+const GO_HOME = '<br>돌아갈 때는 아래 <b>🗺️ 지역</b>을 눌러요';
 function travelBazaar() {
   if (riding) return;
   if (caught) { toast('😮 어르신 이야기를 다 듣거나, 빠져나간 뒤에 가요', 2000); return; }
@@ -1476,7 +1475,7 @@ function enterBazaar() {
   document.getElementById('minimap-wrap').classList.add('hidden');
   hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  toast(bazaar.open ? '🧺 시끌벅적 5일장이에요! 거래소와 먹거리 노점에 가 보세요' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.fairClock().ms)} 뒤 장날(${OPEN_RULE_TEXT})에 돼요`, 4200);
+  toast((bazaar.open ? '🧺 시끌벅적 5일장이에요!' : `🧺 5일장 구경 오셨네요! 거래는 ${untilText(market.fairClock().ms)} 뒤에 열려요`) + GO_HOME, 5000);
 }
 // 5일장이 닫힌 날의 장터: 일반 시장(재래시장)으로 가기. 같은 거래 장부를 쓰고 시세만 5일장의 80%예요
 function travelGMarket() {
@@ -1497,12 +1496,7 @@ function enterGMarket() {
   document.getElementById('minimap-wrap').classList.add('hidden');
   hud.classList.remove('hidden');
   playing = true; placeCamera(true);
-  toast('🛒 홍천 시장이에요. 5일장이 서지 않는 날에도 좌판에 물건을 팔 수 있어요 (값은 시세까지, 팔리는 속도는 5일장보다 느려요)', 4200);
-}
-function leaveGMarket() {
-  if (riding) return;
-  riding = true; setSheet(null); cancelTarget(); keys.clear();
-  playBusRide('홍천 시장', faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
+  toast('🛒 홍천 시장이에요. 거래소에서 물건을 사고팔아요' + GO_HOME, 5000);
 }
 // 홍천군청 안으로 들어가기(현관에 닿으면 저절로) / 나오기(출입문에 닿으면 저절로). 서버 장부는 두촌면 방에 있어서 안에서는 그 방에 접속해요
 function enterGunchung() {
@@ -1528,11 +1522,6 @@ function leaveGunchung() {
   armed.clear(); mp.setRoom('hongcheon');
   showPlace('홍천읍 · 군청 앞');
   playing = true; placeCamera(true);
-}
-function leaveBazaar() {
-  if (riding) return;
-  riding = true; setSheet(null); cancelTarget(); keys.clear();
-  playBusRide('홍천 5일장', faceName(), { season: weather.season, kind: weather.kind }).then(() => { riding = false; enterRegion(curR()); });
 }
 
 // ---------- 홍천 9경: 지역 창의 수첩에서 버스로. 저절로 걷는 동안 둘러보며 이야기를 읽고, 물가에 앉아 구역마다 다른 일을 하나 한다 ----------
@@ -1934,7 +1923,7 @@ function startLesson(id) {
       const t = following();
       return {
         title: sell ? '🎉 물건을 내놓았어요!' : land ? '🎉 새 밭이 생겼어요!' : '🎉 물고기를 잡았어요!',
-        html: `<p>${sell ? '<b>2~4분</b> 뒤에 상인이 사 가요.<br>그동안 다른 일을 하고 시장에 다시 오면<br>판 돈이 들어와요.' : land ? '돌과 풀을 치우고 <b>퇴비 → 비닐 → 씨앗</b><br>차례로 하면 여기서도 거둘 수 있어요.<br>재료는 농협에서 하나씩 더 사 와요.' : '창고에 잘 넣어 두었어요.<br>시장에 가져가면 팔 수 있어요.'}</p>${first ? `<p class="q-goal"><b>해 볼 일 하나 완료</b>+${TODO_REWARD}P</p>` : ''}${t ? `<p class="q-tip">다음에는 이걸 해 볼까요?</p>` : ''}`,
+        html: `<p>${sell ? '<b>2~4분</b> 뒤에 상인이 사 가요.<br>그동안 다른 일을 하고 시장에 다시 오면<br>판 돈이 들어와요.<br>집에 갈 때는 아래 <b>🗺️ 지역</b>을 눌러요.' : land ? '돌과 풀을 치우고 <b>퇴비 → 비닐 → 씨앗</b><br>차례로 하면 여기서도 거둘 수 있어요.<br>재료는 농협에서 하나씩 더 사 와요.' : '창고에 잘 넣어 두었어요.<br>시장에 가져가면 팔 수 있어요.'}</p>${first ? `<p class="q-goal"><b>해 볼 일 하나 완료</b>+${TODO_REWARD}P</p>` : ''}${t ? `<p class="q-tip">다음에는 이걸 해 볼까요?</p>` : ''}`,
         go: t && `${t.emoji} ${t.name}`, later: '여기 더 있을래요',
       };
     },
