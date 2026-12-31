@@ -78,9 +78,10 @@ export function riverStep(c, ack) {
   if (c.card) return el('keep', 10, '와, 잡았어요! <b>창고에 넣기</b>를 눌러요. 나중에 시장에서 팔 수 있어요', '#catch-keep:not(.hidden), #catch-close:not(.hidden)');
   const hold = (id, n, text, sel = '#fish-btn') => ({ id, n, text, kind: 'hold', sel });
   const watch = (id, n, text, more) => ({ id, n, text, kind: 'watch', ...more });
+  const tabs = (n) => (ack.has('tabs') ? null : el('tabs', n, '<b>📍 낚시터</b> 갈 곳을 골라요<br><b>🎒 장비</b> 낚싯대와 루어를 봐요<br><b>📖 기록</b> 잡은 물고기를 봐요', '#fish-body .tabs', { next: true }));
   if (c.area !== 'fishing') {
     if (c.sheet !== 'fish') return el('menu', 1, '낚시하러 갈 때는 아래 <b>🎣 낚시터</b>를 눌러요', FISH_MENU);
-    if (!ack.has('tabs')) return el('tabs', 1, '<b>📍 낚시터</b> 갈 곳을 골라요<br><b>🎒 장비</b> 낚싯대와 루어를 봐요<br><b>📖 기록</b> 잡은 물고기를 봐요', '#fish-body .tabs', { next: true });
+    if (tabs(1)) return tabs(1);
     if (c.tab !== 'place') return el('tab-place', 2, '갈 곳을 고르러 <b>📍 낚시터</b>를 눌러요', '#fish-body [data-tab="place"]');
     return c.step === 'river' ? el('down', 2, '처음에는 돌이 적은 <b>하류</b>가 좋아요. <b>홍천강 하류</b>를 눌러요', '#fish-body [data-pick="down"]')
       : el('river', 2, '쏘가리는 강에 살아요. <b>홍천강</b>을 눌러요<small>꽁꽁축제는 송어를 잡는 얼음낚시터예요</small>', '#fish-body [data-pick="river"]');
@@ -109,6 +110,7 @@ export function riverStep(c, ack) {
   if (c.sheet === 'fishshop') return el('shop-close', 4, '다 샀어요! <b>✕</b>를 눌러 창을 닫아요', '#fishshop-close');
   if (!ack.has('swap') && !c.again) {
     if (c.sheet !== 'fish') return c.moving ? wait('gear-walk', 5, '🚶 걸어가고 있어요…') : el('gear', 5, '가진 루어를 확인해 봐요. 아래 <b>🎣 낚시터</b>를 눌러요', FISH_MENU);
+    if (tabs(5)) return tabs(5);      // 강에서 바로 시작한 사람
     if (c.tab !== 'gear') return el('tab-gear', 5, '<b>🎒 장비</b>를 눌러요', '#fish-body [data-tab="gear"]');
     if (!ack.has('now')) return el('now', 5, '<b>✅</b>가 지금 쓰는 루어예요. 그 아래는 가진 개수예요', `#fish-body [data-pick="${c.method}"]`, { next: true });
     return el('swap', 5, '루어나 색이 여러 개면 <b>여기서 눌러</b> 바꿔요<small>미노우는 천천히, 지그헤드는 빨리 가라앉아요</small>', '#fish-body [data-pick="minnow"], #fish-body .lure-colors, #fish-body [data-pick="jighead"]', { next: true });
