@@ -34,26 +34,32 @@ function school() {
   box(M, 'trim', 0, 4.05, d / 2 + 0.08, 0.6, 0.6, 0.08); box(M, 'sash', 0, 4.05, d / 2 + 0.13, 0.5, 0.5, 0.03); box(M, 'dark', 0, 4.12, d / 2 + 0.155, 0.04, 0.18, 0.02); box(M, 'dark', 0.06, 4.05, d / 2 + 0.155, 0.14, 0.04, 0.02);      // 시계
   flatRoof(M, 0, h, 0, w + 0.4, d + 0.4, 0.16, 0.42); return M.out;
 }
-// 농협: 단층, 앞으로 나온 넓은 처마와 큰 유리창
+// 농협: 단층. 지붕 위 긴 간판, 줄무늬 차양, 붉은 벽돌 아랫벽, 큰 유리창. 앞에 모종 화분과 비료 포대. 간판 글과 유리 속 그림은 town-art.js 가 붙인다
 function coop() {
-  const w = 7, d = 4, h = 3, o = d / 2, M = maker(h); body(M, w, d, h, 0.3);
-  for (const x of [-1, 1]) for (const s of ['front', 'back']) M.block('trim', SIDES[s], x * (w / 2 - 0.13), (h + 0.16) / 2, o + 0.03, 0.26, h - 0.16, 0.1, false);
-  opening(M, 'front', o, { x: -0.6, y: 0.35, w: 4.5, h: 1.55, cols: 4, bar: 1.18, lit: true }); opening(M, 'front', o, { x: 2.3, y: 0.16, w: 1.2, h: 1.84, lit: true, door: true });
-  box(M, 'cap', 0, 2.55, o + 0.05, 4.6, 0.86, 0.1); box(M, 'sign', 0, 2.55, o + 0.11, 4.4, 0.68, 0.04); box(M, 'glass', 0, h - 0.03, 2.7, 5.6, 0.05, 0.12);
+  const w = 7, d = 4, h = 3, o = d / 2, M = maker(h); body(M, w, d, h, 0.42);
+  for (const x of [-1, 1]) for (const s of ['front', 'back']) M.block('trim', SIDES[s], x * 3.37, (h + 0.16) / 2, o + 0.03, 0.26, h - 0.16, 0.1, false);
+  opening(M, 'front', o, { x: -0.6, y: 0.5, w: 4.5, h: 1.5, cols: 4, bar: 1.12, lit: true }); opening(M, 'front', o, { x: 2.3, y: 0.16, w: 1.2, h: 1.84, lit: true, door: true });
   for (const side of ['left', 'right']) for (const x of [-0.95, 0.95]) opening(M, side, w / 2, { x, y: 1.15, w: 1.1, h: 0.85 }); for (const x of [-2.1, 0, 2.1]) opening(M, 'back', o, { x, y: 1.3, w: 1.1, h: 0.7 });
-  box(M, 'stone', 2.3, 0.06, o + 0.25, 1.5, 0.12, 0.5); flatRoof(M, 0, h, 0.4, w + 0.6, 5.2, 0.14, 0.42); return M.out;
+  box(M, 'stone', 2.3, 0.06, o + 0.25, 1.5, 0.12, 0.5); flatRoof(M, 0, h, 0.4, w + 0.6, 5.2, 0.14, 0.42); box(M, 'trim', 0, h + 0.44, 3, w + 0.66, 0.05, 0.24);
+  const n = 24, k = 3.3 / n; for (let i = 0; i < n; i++) { const a = -3.3 + (2 * i + 1) * k, m = i % 2 ? 'trim' : 'cap'; M.face(m, [[a - k, 2.08, 2.92], [a + k, 2.08, 2.92], [a + k, 2.42, 2.06], [a - k, 2.42, 2.06]]); M.face(m, [[a - k, 1.94, 2.93], [a + k, 1.94, 2.93], [a + k, 2.08, 2.92], [a - k, 2.08, 2.92]]); }      // 차양
+  box(M, 'cap', 0, h + 0.2, 3.06, 5.1, 0.86, 0.12); box(M, 'glass', 0, h + 0.68, 3.16, 4.6, 0.05, 0.1); for (const x of [-2, 0, 2]) box(M, 'dark', x, h + 0.65, 3.09, 0.05, 0.06, 0.2);      // 간판과 그 위의 등
+  for (const z of [2.42, 2.95]) box(M, 'wood', -2.7, 0.1, z, 1.2, 0.08, 0.14); for (let i = -2; i <= 2; i++) box(M, 'wood', -2.7 + i * 0.26, 0.16, 2.7, 0.2, 0.05, 0.95);      // 깔판 위 비료 포대
+  for (let r = 0; r < 3; r++) for (const x of [-3, -2.4]) { box(M, 'sack', x, 0.28 + r * 0.19, 2.7, 0.56, 0.17, 0.86 - r * 0.03); box(M, 'leaf', x, 0.28 + r * 0.19, 3.13 - r * 0.015, 0.3, 0.09, 0.02); }
+  for (const x of [-1.35, 0.45]) { box(M, 'wood', x, 0.24, 2.26, 1.3, 0.3, 0.32); box(M, 'soil', x, 0.385, 2.26, 1.2, 0.03, 0.24); for (let i = 0; i < 4; i++) { const a = x - 0.45 + i * 0.3; box(M, 'leaf', a, 0.5, 2.26, 0.16, 0.2, 0.14); box(M, i % 2 ? 'berry' : 'petal', a + 0.02, 0.62, 2.28, 0.1, 0.07, 0.1); } }      // 모종 화분
+  return M.out;
 }
-// 터미널: 기와지붕을 얹은 작은 대합실(여기서는 대합실 가운데가 원점). 옆에 승강장 지붕과 긴 의자
+// 터미널: 홍천읍 큰 터미널을 줄인 모습. 흰 벽의 작은 대합실(여기서는 대합실 가운데가 원점)과 시계탑, 옆에 승강장 지붕과 의자
 function terminal() {
-  const out = houseFaces({
-    w: 4, d: 3, h: 2.6, base: 0.12, band: 0.5, roof: { w: 4.4, d: 3.4, h: 0.95, rows: 5 },
-    open: [{ kind: 'door', side: 'front', x: 0.9, y: 0, w: 1.1, h: 1.9 }, { kind: 'window', side: 'front', x: -0.75, y: 0.95, w: 1.5, h: 0.9 }, { kind: 'window', side: 'left', x: 0, y: 1, w: 1.2, h: 0.8 }, { kind: 'window', side: 'back', x: -0.9, y: 1.1, w: 1, h: 0.7 }, { kind: 'window', side: 'back', x: 0.9, y: 1.1, w: 1, h: 0.7 }],
-  }), M = maker(2.4);
-  box(M, 'sign', -0.75, 2.17, 1.56, 1.5, 0.36, 0.1);
-  for (const [x, z] of [[3, 1.4], [6.5, 1.4], [3, -0.3], [6.5, -0.3]]) { box(M, 'dark', x, 1.2, z, 0.12, 2.4, 0.12); box(M, 'stone', x, 0.08, z, 0.26, 0.16, 0.26); }
-  box(M, 'dark', 4.75, 2.36, 1.4, 3.9, 0.1, 0.1); box(M, 'dark', 4.75, 2.36, -0.3, 3.9, 0.1, 0.1); box(M, 'cap', 4.75, 2.46, 0.6, 4.2, 0.12, 2.2); box(M, 'glass', 4.75, 2.38, 0.55, 1.4, 0.05, 0.12);
-  for (const z of [-0.3, -0.12, 0.06]) box(M, 'wood', 4.75, 0.46, z, 3, 0.05, 0.15); for (const x of [3.6, 4.75, 5.9]) box(M, 'dark', x, 0.22, -0.12, 0.08, 0.44, 0.4);
-  return join(out, M);
+  const o = 1.5, M = maker(2.7); body(M, 4, 3, 2.7, 0.3);
+  for (const [s, xs] of [['front', [-1.9, 0.22, 1.9]], ['back', [-1.9, 1.9]]]) for (const x of xs) M.block('trim', SIDES[s], x, 1.43, o + 0.03, 0.2, 2.54, 0.1, false);
+  opening(M, 'front', o, { x: -0.85, y: 0.5, w: 1.75, h: 1.45, cols: 3, lit: true }); opening(M, 'front', o, { x: 1.03, y: 0.16, w: 1.36, h: 1.8, lit: true, door: true }); opening(M, 'left', 2, { x: 0, y: 1, w: 1.3, h: 0.9 }); for (const x of [-0.9, 0.9]) opening(M, 'back', o, { x, y: 1.1, w: 1, h: 0.7 });
+  box(M, 'trim', 0, 2.8, 0.1, 4.5, 0.2, 3.7); box(M, 'cap', 0, 2.62, 1.93, 4.5, 0.28, 0.08); box(M, 'cap', 0.35, 3.28, 1.55, 3.6, 0.66, 0.14); for (const x of [-1, 1.7]) box(M, 'dark', x, 2.93, 1.5, 0.08, 0.1, 0.08);      // 지붕, 청록 띠, 간판
+  box(M, 'trim', -1.75, 2.05, 1.42, 0.86, 4, 0.8); box(M, 'cap', -1.75, 4.1, 1.42, 1, 0.13, 0.94); box(M, 'stone', 1.03, 0.06, 1.75, 1.6, 0.12, 0.5);      // 시계탑, 문 앞 디딤돌
+  // 승강장: 낮은 바닥(걷는 발이 묻히지 않게)과 노란 정지선, 기둥, 등받이 의자, 버스 안내판 기둥
+  box(M, 'curb', 4.7, 0.045, 0.62, 4.2, 0.09, 2.1); box(M, 'yellow', 4.7, 0.05, 1.72, 4.2, 0.1, 0.12); for (const x of [2.95, 4.7, 6.45]) for (const z of [1.35, -0.3]) box(M, 'dark', x, 1.31, z, 0.11, 2.62, 0.11);
+  for (const x of [3.65, 4.35, 5.05, 5.75]) { box(M, 'seat', x, 0.56, -0.02, 0.6, 0.07, 0.46); box(M, 'seat', x, 0.86, -0.24, 0.6, 0.5, 0.07); } for (const x of [3.7, 5.7]) box(M, 'dark', x, 0.34, -0.05, 0.08, 0.4, 0.36);
+  box(M, 'trim', 4.6, 2.72, 0.5, 4.9, 0.14, 2.9); box(M, 'cap', 4.6, 2.68, 1.97, 4.9, 0.28, 0.08); box(M, 'cap', 7.05, 2.68, 0.5, 0.07, 0.28, 2.9); box(M, 'glass', 4.7, 2.63, 0.6, 2.6, 0.05, 0.14);
+  return M.out;
 }
 // 치킨집: 단층 상가. 간판 그림은 chicken.js 가 붙인다
 function chicken() {
@@ -129,8 +135,8 @@ function office() {
 const BASE = { stone: '#a39d90', sash: '#f3f1ea', dark: '#59606a', glass: '#a9cbe0', pane: '#a9cbe0', deck: '#8f9089' };
 export const TOWN = {
   school: { build: school, colors: { ...BASE, wall: '#f1ead8', brick: '#c08468', trim: '#fbf7ec', cap: '#c8664a' } },
-  coop: { build: coop, colors: { ...BASE, wall: '#e9e4d6', brick: '#8f9a8c', trim: '#f7f3ea', cap: '#5d7d6a', sign: '#f7f3ea' } },
-  terminal: { build: terminal, colors: { ...BASE, wall: '#efe2c4', wood: '#8a6240', door: '#8a6440', frame: '#6e5232', roof: '#6f6a7a', ridge: '#57535f', cap: '#6f6a7a', sign: '#d9a441' } },
+  coop: { build: coop, colors: { ...BASE, wall: '#efe7d3', brick: '#b0775a', trim: '#fbf7ec', cap: '#2f6b4a', wood: '#8a6240', soil: '#5b4330', leaf: '#5d9b4a', petal: '#e8a33c', berry: '#cf4f45', sack: '#e2d8b8' } },
+  terminal: { build: terminal, colors: { ...BASE, wall: '#efe7d3', brick: '#9aa7a4', trim: '#fbf7ec', cap: '#2b7f86', seat: '#2b7f86', curb: '#cbc6ba', yellow: '#e8bf45' } },
   chicken: { build: chicken, colors: { ...BASE, wall: '#f1ede2', brick: '#b9a58c', trim: '#fbf7ec', cap: '#6f6a60', deck: '#e4dcc6', tin: '#e4dcc6', rust: '#b98b5e', door: '#5b4f45', blue: '#1f3f9e' } },
   estate: { build: estate, colors: { ...BASE, wall: '#f3ead6', trim: '#fbf7ec', wood: '#7a5534', frame: '#6e5232', roof: '#9a4f3c', ridge: '#7d3f31', sign: '#2f5a8a' } },
   bzoffice: { build: bazaarOffice, colors: { ...BASE, wall: '#dccda8', wood: '#7a5a3c', door: '#6e5232', frame: '#6e5232', roof: '#7a4f3a', ridge: '#5f3e2f', board: '#3b5b46', chalk: '#eef0e6' } },

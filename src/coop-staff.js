@@ -1,44 +1,58 @@
-// 두촌농협 앞 안내 직원(가상 인물): 가까이 가면 지금 게임 계절에 맞는 작물을 추천한다. THREE 로 그린다.
+// 두촌농협 앞 안내 직원과 터미널의 버스 기사(둘 다 가상 인물). 가까이 가면 직원은 손을 흔들고 지금 게임 계절에 맞는 작물을 추천하고, 기사는 거수경례를 한다
+// 모형은 농부와 같은 몸·뼈대다. 만드는 법: 저장소 밖 '모델링/마을건물과사람' 폴더. 못 받으면 코드로 만든 캐릭터가 대신 선다
 import * as THREE from 'three';
 import { heightAt } from './world.js';
 import { recommendLine } from './game-season.js';
-import { loadModel } from './gfx.js';
-import { assetUrl } from './gfx-rules.js';
+import { loadGltf } from './gfx.js';
 
 export const NEAR_R = 9;
+export const STAFF_FILES = { staff: 'assets/models/coop_staff.glb', driver: 'assets/models/bus_driver.glb' };
+const BODY = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3), SIZE = 1.17, FAR = 60;      // chief-model.js 와 같은 둘레와 크기 · 이보다 멀면 움직임을 셈하지 않는다
 
-export function createCoopStaff(scene, createCharacter, spot, getSeason) {
-  const ch = createCharacter({ shirt: '#3f8f5a', hat: true, scale: 0.97 });
-  const y = heightAt(spot.x, spot.z);
-  ch.root.position.set(spot.x, y, spot.z);
-  ch.root.rotation.y = spot.rot;
-  scene.add(ch.root);
-  // AI로 만든 농부 모델(GLB)이 있으면 코드 모형 대신 보여준다. 없거나 실패하면 코드 모형 그대로. NPC 전용(플레이어·접속자는 그대로)
-  let glb = null, glbT = 0;
-  loadModel(assetUrl('hongchunFarmer-lite.glb'), null).then((m) => {
-    if (!m || !m.children.length) return;
-    const box = new THREE.Box3().setFromObject(m), h = box.max.y - box.min.y;
-    if (!(h > 0.05)) return;
-    m.scale.setScalar(1.7 / h);
-    m.position.set(spot.x, y - box.min.y * (1.7 / h), spot.z);
-    m.rotation.y = spot.rot;
-    scene.add(m); ch.root.visible = false; glb = m;
-  });
+// 제자리에 서 있는 사람. greet: 차례로 한 번씩 할 동작
+function person(scene, file, spot, standIn) {
+  const root = new THREE.Group(), faces = {}; let mixer = null, clips = null, now = null, queue = [];
+  root.position.set(spot.x, heightAt(spot.x, spot.z), spot.z); root.rotation.y = spot.rot; scene.add(root);
+  let spare = null;
+  function play(name) {
+    const a = clips.get(name), was = now; now = a.reset().play(); if (was && was !== a) a.crossFadeFrom(was, 0.2, false);
+    for (const [k, o] of Object.entries(faces)) o.visible = k === (name === 'Idle' ? 'FaceBasic' : 'FaceHappy');
+  }
+  loadGltf(file).then((g) => {
+    g.scene.scale.setScalar(SIZE);
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.boundingSphere = BODY; } if (o.name.startsWith('Face')) faces[o.name] = o; });
+    mixer = new THREE.AnimationMixer(g.scene); clips = new Map(g.animations.map((c) => [c.name, mixer.clipAction(c)]));
+    for (const [k, a] of clips) if (k !== 'Idle') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    mixer.addEventListener('finished', (e) => { if (e.action === now) play(queue.shift() ?? 'Idle'); });
+    play(queue.shift() ?? 'Idle'); mixer.update(0); root.add(g.scene);
+  }).catch(() => { mixer = null; root.clear(); spare = standIn(); root.add(spare.root); });
+  return {
+    root,
+    get ready() { return !!mixer; },
+    greet(...names) { queue = names; if (mixer) play(queue.shift()); else spare?.wave(); },
+    update(dt) { mixer?.update(dt); spare?.update(dt, 0); },
+  };
+}
+
+export function createCoopStaff(scene, createCharacter, spot, getSeason, driverSpot) {
+  const crowd = [
+    { spot, r: NEAR_R, hello: ['Wave', 'Talk'], body: person(scene, STAFF_FILES.staff, spot, () => createCharacter({ shirt: '#3f8f5a', hat: true, scale: 0.97 })) },
+    { spot: driverSpot, r: 6, hello: ['Salute'], body: person(scene, STAFF_FILES.driver, driverSpot, () => createCharacter({ shirt: '#8fb3cf', hat: true, scale: 0.97 })) },
+  ];
   const bubble = document.createElement('div');
   bubble.className = 'speech'; bubble.style.display = 'none';
   document.getElementById('labels').appendChild(bubble);
-  const head = new THREE.Vector3(spot.x, y + 1.9, spot.z);
+  const head = new THREE.Vector3(spot.x, heightAt(spot.x, spot.z) + 2.15, spot.z);
   const v = new THREE.Vector3();
-  let wasNear = false;
   return {
-    get model() { return glb; },
+    get model() { return crowd[0].body.ready ? crowd[0].body.root : null; },
     recommend: () => recommendLine(getSeason()),
     update(dt, playerPos) {
-      ch.update(dt, 0);
-      if (glb) { glbT += dt; glb.rotation.y = spot.rot + Math.sin(glbT * 0.8) * 0.06; }   // 가만히 서서 살짝 몸을 흔들어요
-      const near = Math.hypot(playerPos.x - spot.x, playerPos.z - spot.z) < NEAR_R;
-      if (near && !wasNear) ch.wave();
-      wasNear = near;
+      for (const p of crowd) {
+        const d = Math.hypot(playerPos.x - p.spot.x, playerPos.z - p.spot.z), near = d < p.r;
+        if (near && !p.near) p.body.greet(...p.hello);
+        p.near = near; if (d < FAR) p.body.update(dt);
+      }
     },
     updateLabels(camera, show, playerPos) {
       const near = show && Math.hypot(playerPos.x - spot.x, playerPos.z - spot.z) < NEAR_R;
