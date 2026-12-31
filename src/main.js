@@ -424,7 +424,7 @@ const solidsNow = () => solidsOf(area, {
   compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop, river: fr.solids,
 });
 function setTarget(x, z) {
-  const gate = area === 'duchon' && !elders.greeted && !tutorial.on ? [{ ...elders.center, r: GATE_R, hw: GATE_R, hd: GATE_R, rot: 0 }] : [];      // 인사 전에는 평상 둘레로 돌아서 간다
+  const gate = area === 'duchon' && !elders.greeted && !tutorial.on && eldersDist(x, z) > NEAR_R ? [{ ...elders.center, r: GATE_R, hw: GATE_R, hd: GATE_R, rot: 0 }] : [];      // 인사 전에는 평상 둘레로 돌아서 간다(평상을 누르면 인사할 수 있는 데까지 곧장 간다)
   path = route([...solidsNow(), ...gate], player.root.position, { x, z }, inBounds).map((p) => new THREE.Vector3(p.x, 0, p.z));   // 건물은 돌아서 간다
   const end = path[path.length - 1];
   target = path.shift();
