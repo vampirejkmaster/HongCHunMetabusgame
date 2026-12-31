@@ -961,5 +961,5 @@ body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; } 
 .plot-card p { margin: 0; line-height: 24px; white-space: nowrap; }
 .plot-card button { position: absolute; right: 0; top: 0; width: 44px; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .sheet-open .plot-card { display: none; }
-@media (max-height: 700px) { .plot-card { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 184px); } body:has(.toast.show) .plot-card { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 232px); } }      /* 작은 화면은 농부 발을 덮지 않게 낮추고, 알림이 뜬 동안만 올린다 */
-@media (max-height: 480px) { body .plot-card.plot-card { left: auto; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto; } }      /* 눕히면 왼쪽은 조이스틱, 가운데는 농부라 오른쪽 위로 */
+@media (min-height: 481px) and (max-height: 700px) { .plot-card { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 184px); } body:has(.toast.show) .plot-card { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 232px); } }      /* 작은 화면은 농부 발을 덮지 않게 낮추고, 알림이 뜬 동안만 올린다 */
+@media (max-height: 480px) { .plot-card { left: auto; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto; } }      /* 눕히면 왼쪽은 조이스틱, 가운데는 농부라 오른쪽 위로 */
