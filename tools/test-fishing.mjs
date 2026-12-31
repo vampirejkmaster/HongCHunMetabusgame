@@ -101,9 +101,10 @@ console.log('gear OK');
   assert.equal(load(g.snapshot()).owned.lurerod, 0, '새로 온 사람이 루어만 사고 다시 켜도 공짜로 받지 않는다');
   assert(g.buy('lurerod').ok); assert.equal(w.points, 0); assert.equal(g.ready('river').method, 'minnow'); w.points = 999; assert.equal(g.buy('lurerod').ok, false); assert.equal(w.points, 999);
   assert.equal(load(g.snapshot()).owned.lurerod, 1); g.loseLure('minnow', 'tiger'); assert(g.ready('river').msg.startsWith('루어가 없어요')); assert.equal(g.owned.lurerod, 1, '루어를 잃어도 낚싯대는 남는다');
-  for (const s of [{ owned: { minnow: 1 } }, { owned: { jighead: 2 } }, { owned: { waders: 1 } }, { owned: { chum: 3 } }, { owned: {}, gifted: true }, { owned: {}, records: { pirami: { cm: 9 } } }]) assert.equal(rod(s), 1, JSON.stringify(s));
-  for (const s of [{}, { owned: {} }, { owned: { icerod: 1, icebait: 5 }, records: { trout: { cm: 30 }, goldginseng: { cm: 80 } } }, { owned: { lurerod: 0, minnow: 1 }, records: { sogari: { cm: 30 } } }]) assert.equal(rod(s), 0, JSON.stringify(s));
+  for (const s of [{ owned: { minnow: 1 } }, { owned: { jighead: 2 } }, { owned: { kyunji: 1 } }, { owned: {}, records: { pirami: { cm: 9 } } }]) assert.equal(rod(s), 1, JSON.stringify(s));
+  for (const s of [{}, { owned: {} }, { owned: { waders: 1, chum: 3 } }, { owned: { icerod: 1, icebait: 5 }, records: { trout: { cm: 30 }, goldginseng: { cm: 80 } } }, { owned: { lurerod: 0, minnow: 1 }, records: { sogari: { cm: 30 } } }]) assert.equal(rod(s), 0, JSON.stringify(s));
   const k = load({ owned: { kyunji: 1 } }, false); assert.equal(k.owned.lurerod, 1); assert.equal(k.giftLure(), true); assert.equal(k.ready('river').method, 'jighead', '견지대만 있던 사람은 바로 던질 수 있다'); assert.equal(load(k.snapshot(), false).giftLure(), false);
+  const told = load({ owned: { minnow: 1 } }); const later = load(told.snapshot()); assert.equal(later.tellRod(), true, '강에 갈 때까지 알림이 남는다'); assert.equal(later.tellRod(), false); assert.equal(load(later.snapshot()).tellRod(), false); assert.equal(g.tellRod(), false, '산 사람에게는 알리지 않는다');
   const o = createGear({ points: 99 }, true); o.buy('kyunji'); o.buy('worm'); assert.equal(o.ready('river').method, 'kyunji', '견지낚시에는 루어 낚싯대가 필요 없다');
   console.log('rod OK');
 }
