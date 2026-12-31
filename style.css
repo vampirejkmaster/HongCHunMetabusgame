@@ -400,6 +400,7 @@ body:has(#harvest-view:not(.hidden)) #quest { visibility: hidden; }   /* 첫 수
 .escape-box button:active { transform: translateY(1px); }
 .escape-box.hidden { display: none; }
 body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: 190px; bottom: auto; }      /* 고를 말을 가리지 않게 위로 */
+@media (max-height: 480px) { body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 42px); } }      /* 눕히면 위에 자리가 없어 고를 말 아래로 */
 
 
 .tag.speech { background: #fff7e6; color: #6b3f1d; border: 2px solid #f0b57a; border-radius: 16px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.2); pointer-events: none; }
