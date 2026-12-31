@@ -38,7 +38,9 @@ export function createOwner(scene, onHeard) {
       v.set(OWNER_AT.x, y + HEAD, OWNER_AT.z).project(camera);
       const vis = show && left > 0 && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       bubble.style.display = vis ? '' : 'none';
-      if (vis) bubble.style.transform = `translate(-50%, -100%) translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`;
+      if (!vis) return;
+      const half = bubble.offsetWidth / 2 + 8, x = Math.min(innerWidth - half, Math.max(half, (v.x * 0.5 + 0.5) * innerWidth));      // 좁은 화면에서 글이 잘리지 않게 안쪽으로
+      bubble.style.transform = `translate(-50%, -100%) translate(${x}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`;
     },
   };
 }
