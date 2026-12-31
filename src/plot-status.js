@@ -14,7 +14,7 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
   card.innerHTML = '<p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
   const icon = now.querySelector('i'), say = now.querySelector('b'), rows = card.querySelectorAll('p'), v = new THREE.Vector3();
   const set = (e, html) => { if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; } };
-  let open = -1, at = -1, lift = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
+  let open = -1, at = -1, lift = 0, aside = false, push = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
   const close = () => { open = -1; card.hidden = true; now.setAttribute('aria-expanded', 'false'); };
   const learned = () => { if (!seen()) onSeen(); hint.hidden = true; };
   now.addEventListener('click', () => { learned(); if (open === at) close(); else { open = at; boxesAt = -Infinity; now.setAttribute('aria-expanded', 'true'); } });
@@ -36,7 +36,11 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         const want = b.width ? liftOver({ x, y, w, h }, [{ x: b.left + b.width / 2, y: b.bottom, w: b.width, h: b.height }], lift > 1) : 0;      // 이름표가 있으면 그 위로
         lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);
         let up = y - lift;
-        if (pill?.width && up - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) { x = innerWidth - w / 2 - 6; up = Math.max(up, document.getElementById('growth-btn').getBoundingClientRect().bottom + 6 + h); }      // 화면을 당기면 '다음 할 일'에 가리지 않게 오른쪽 '농사 %' 아래로
+        // 화면을 당기면 '다음 할 일'에 가리지 않게 오른쪽 '농사 %' 아래로. 비킨 뒤에는 넉넉히 멀어져야 돌아온다(떨림 방지)
+        const gap = aside ? 30 : 4;
+        aside = !!pill?.width && up - h < pill.bottom + gap && x - w / 2 < pill.right + gap;
+        push = dt > 500 ? +aside : +aside + (push - aside) * Math.exp(-dt / 80);
+        if (push > 0.01) { x += (innerWidth - w / 2 - 6 - x) * push; up += (Math.max(up, document.getElementById('growth-btn').getBoundingClientRect().bottom + 6 + h) - up) * push; }
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${up}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: up - h, bottom: up };
         card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
