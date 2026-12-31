@@ -12,6 +12,7 @@ import { isInSeason, cropsInSeason, yieldOf, LAND_MAX, WATER_MAX, ROT_WATER, SHO
 import { GRADES, mulchBroken } from './farm-rules.js';
 import { gameSeason, daysLeft, weekNo, WEEK_MS, SEASON_KO } from './game-season.js';
 import { readGrowth, rankOf, pctOf, howTo, charmOnce, charmPile } from './growth-rules.js';
+import { createPlotStatus } from './plot-status.js';
 import { createGrowthUI } from './growth-ui.js';
 import { createWarehouseUI } from './warehouse-ui.js';
 import { createHomes } from './home.js';
@@ -1025,6 +1026,7 @@ const warehouseUI = createWarehouseUI(farm, trade.wallet, document.getElementByI
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), seasonNow);
 const growthUI = createGrowthUI({ farm, hasChief: () => chief.here, landsOut: () => market.landsOut, getName: () => mp.name, labels: document.getElementById('labels'), button: document.getElementById('growth-btn'), body: document.getElementById('growth-body'), card: document.getElementById('rank-up') });
+const plotStatus = createPlotStatus({ farm, labels: document.getElementById('labels'), seen: () => !!save.data.plotHint, onSeen: () => save.write({ plotHint: true }) });
 document.getElementById('growth-btn').addEventListener('click', () => toggleSheet('growth'));
 document.getElementById('growth-close').addEventListener('click', () => setSheet(null));
 const SHEETS = { growth: document.getElementById('growth-panel'), todo: document.getElementById('todo-panel'), price: document.getElementById('price-panel'), coop: coopPanel, warehouse: warehousePanel, farm: farmPanel, trade: tradePanel, ticket: ticketPanel, region: document.getElementById('region-panel'), name: namePanel, chicken: chickenPanel, estate: estatePanel, gunchung: gunchungPanel, snack: snackPanel, fish: document.getElementById('fish-panel'), fishshop: document.getElementById('fishshop-panel') };
@@ -2087,7 +2089,6 @@ function frame() {
   if (finale.on || drawSeat() || (entering && !entering.shown)) { /* 완주 장면이나 버스·쉬는 의자 장면이 화면을 다 덮는 동안은 뒤의 게임을 그리지 않는다 */ } else if (introEl.classList.contains('hidden')) lights.render(dt, player.root.position, NINE[area] ? !!NINE[area].zone.lights.motes : nightNow(), NINE[area]?.zone.mist); else renderer.render(scene, camera);   // 첫 화면 그림에 가려 안 보일 때는 가볍게
   if (entering?.shown) entering.drawn();
   endCatchShow();
-  const plotBoxes = farm.updateLabels(camera, playing && area === 'myfarm', player.root.position);
   updateSeedRing();
   homes.updateLabels(camera, playing && area === 'duchon');
   places.updateLabels(camera, playing && area === 'duchon');
@@ -2107,7 +2108,8 @@ function frame() {
   if (area === 'hongcheon') hc.traffic.update(dt);
   cl.updateLabels(camera, playing && area === 'chulleong', player.root.position);
   mp.updateLabels(camera, playing);
-  growthUI.updateLabel(camera, playing && !riding && !NINE[area] && !fishing.active && !catchShow && !isResting() && !finale.on, player.root.position, area === 'duchon' || area === 'myfarm', plotBoxes);
+  growthUI.updateLabel(camera, playing && !riding && !NINE[area] && !fishing.active && !catchShow && !isResting() && !finale.on, player.root.position, area === 'duchon' || area === 'myfarm');
+  plotStatus.update(camera, playing && area === 'myfarm' && !document.body.classList.contains('sheet-open'), busy || !seedRing.hidden ? -1 : nearPlot(), growthUI.tag, !tutorial.on);
   if (tutorial.on && !tutorial.guide) farm.swapSeeds(seasonNow());      // 첫 퀘스트 중에는 처음 받은 씨앗이 늘 지금 계절 것이 되게
   tutorial.tick(); walkTodo();
   if (tutorial.step?.id === 'growing') farm.hurry(0, QUEST_GROW_SEC);

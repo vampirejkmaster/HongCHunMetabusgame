@@ -1,6 +1,6 @@
 // 농사 배움 화면: 내 머리 위 두 줄(명칭·이름), "내 성장" 창, 명칭이 오를 때의 축하, 바뀐 점 안내. 셈은 growth-rules.js 에 있다
 import * as THREE from 'three';
-import { TITLES, XP_DAY, ONCE, CHARM_ONCE, PILE, xpAt, rankOf, toneOf, leftToday, liftOver, charmSeen } from './growth-rules.js';
+import { TITLES, XP_DAY, ONCE, CHARM_ONCE, PILE, xpAt, rankOf, toneOf, leftToday, charmSeen } from './growth-rules.js';
 import { PLOT_COUNT, SPRK_NEED, SPRK_CHARM, plotNeed, plotCharm, needText } from './farm-rules.js';
 
 // 농사가 이 %가 되면 새로 살 수 있는 것과, 함께 있어야 하는 매력 %
@@ -12,10 +12,11 @@ export function createGrowthUI({ farm, hasChief, landsOut, getName, labels, butt
   const tag = document.createElement('div'), titleEl = document.createElement('small'), nameEl = document.createElement('b');
   tag.className = 'tag my-tag'; tag.style.display = 'none'; tag.append(titleEl, nameEl); labels.append(tag);
   const v = new THREE.Vector3(), set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-  let timer = 0, lift = 0, seen = 0;      // seen: 이름표를 마지막으로 보인 때(ms)
+  let timer = 0;
   card.addEventListener('click', () => card.classList.add('hidden'));
   return {
-    updateLabel(camera, show, p, home, plots = []) {      // home: 마을과 내 농장. 여기서만 버튼이 보인다. plots: 보이는 밭 안내 글의 상자
+    tag,
+    updateLabel(camera, show, p, home) {      // home: 마을과 내 농장. 여기서만 버튼이 보인다
       const rank = rankOf(farm.growth);
       set(titleEl, TITLES[rank]); set(nameEl, getName()); titleEl.dataset.tone = toneOf(rank); titleEl.hidden = !rank;
       set(button, `🌱 농사 ${farm.pct}%`);
@@ -24,10 +25,8 @@ export function createGrowthUI({ farm, hasChief, landsOut, getName, labels, butt
       const vis = show && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       tag.style.display = vis ? '' : 'none';
       if (!vis) return;
-      const x = (v.x * 0.5 + 0.5) * window.innerWidth, y = (-v.y * 0.5 + 0.5) * window.innerHeight, t = performance.now(), dt = t - seen; seen = t;
-      const want = plots.length ? liftOver({ x, y, w: tag.offsetWidth, h: tag.offsetHeight }, plots, lift > 1) : 0;
-      lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);      // 부드럽게 오르내린다. 막 나타났으면 바로 그 자리
-      tag.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth, y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      tag.style.transform = `translate(-50%, -100%) translate(${x}px, ${y}px)`;
     },
     render() {
       const g = farm.growth, pct = farm.pct, rank = rankOf(g), left = leftToday(g, Date.now());

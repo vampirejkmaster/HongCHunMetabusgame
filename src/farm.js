@@ -5,7 +5,6 @@ import * as R from './farm-rules.js';
 import { newGrowth, pctOf } from './growth-rules.js';
 import { FIELD, fieldDist } from './lots.js';
 import { FIELD_SLOTS } from './myfarm.js';
-import { LAND_GRADES } from './estate-rules.js';
 import { RIDGES, RIDGE_H, tornMulch } from './mulch-rules.js';
 import { createCropView } from './crop-model.js';
 import { createSprinklers } from './sprinkler.js';
@@ -270,7 +269,6 @@ export const cropView = () => createCropView(SPOTS, RIDGE_TOP, buildCrop);
 
 export function createFarm(scene, onChange, onWeeds) {
   let state = R.newFarm(), growth = newGrowth();      // growth: 농사 배움(growth-rules.js). 저장은 농장과 따로 한다
-  const labelsEl = document.getElementById('labels');
   const now = () => Date.now() / 1000;   // 실제 시간 기준: 창을 닫아도 계속 진행된다
 
   const meshes = [];                     // 눌러 볼 수 있는 것: 흙, 이랑, 돌, 풀
@@ -278,12 +276,8 @@ export function createFarm(scene, onChange, onWeeds) {
     const field = buildField(i);
     scene.add(field.group);
     meshes.push(...field.meshes);
-    const label = document.createElement('div');
-    label.className = 'tag plot-tag';
-    label.style.display = 'none';
-    labelsEl.appendChild(label);
     const crop = cropView(); scene.add(crop.group);
-    return { i, x: 0, y: 0, z: 0, field, label, crop, stage: -1, shift: 0 };
+    return { i, x: 0, y: 0, z: 0, field, crop, stage: -1 };
   });
 
   // 밭은 내 개인 농장(myfarm.js)의 정해진 자리에 놓인다
@@ -294,19 +288,6 @@ export function createFarm(scene, onChange, onWeeds) {
 
   // 🚿 스프링쿨러: 밭 두 칸(2k, 2k+1) 사이 길에 하나씩. 켜져 있는 동안만 보인다
   const pairs = Array.from({ length: R.PLOT_COUNT / 2 }, (_, k) => ({ x: (FIELD_SLOTS[2 * k].x + FIELD_SLOTS[2 * k + 1].x) / 2, z: FIELD_SLOTS[2 * k].z })), sprinklers = createSprinklers(scene, pairs);
-
-  const leftText = (sec) => { const s = Math.ceil(sec); return s < 60 ? `${s}초` : `${Math.floor(s / 60)}분 ${s % 60}초`; };
-  const LABEL = {
-    wild: () => '🌿 돌·풀밭 · 밭갈기 필요',
-    cleared: () => '💩 퇴비 필요',
-    composting: (p, t) => `⏳ 퇴비 ${Math.ceil(R.remainOf(p, t))}초`,
-    composted: (p, t) => (R.mulchBroken(p, t) ? `${R.PESTS[p.pest].emoji} ${R.PESTS[p.pest].name}가 멀칭을 망쳤어요 · 고치기` : '⬛ 멀칭 필요'),
-    mulching: (p, t) => `⏳ 멀칭 ${Math.ceil(R.remainOf(p, t))}초`,
-    mulched: () => '🌱 심기 가능',
-    planting: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
-    growing: (p, t, sp) => `${R.CROPS[p.crop.id].emoji} ${sp ? '🚿 자동' : `💧${p.crop.water}/${R.WATER_MAX}`} · ${leftText(R.remainOf(p, t))}`,
-    ripe: (p, t, sp, rot) => (rot ? '🤢 썩었어요 · 치우기' : `${R.CROPS[p.crop.id].emoji} 수확!`),
-  };
 
   // 🌟 황금빛 땅이 된 밭을 5초 동안 금빛으로 반짝이게 한다
   const CELEBRATE_SEC = 5, glows = [], still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -350,34 +331,7 @@ export function createFarm(scene, onChange, onWeeds) {
       v.field.grass.visible = wd;
       if (wd && !v.wasWeedy) onWeeds?.(v.i);
       v.wasWeedy = wd;
-      // 심지 않고 손대지 않으면 게임 시간 3일 뒤 밭이 초기화된다 (게임 하루 = 실제 48분)
-      const left = p.t0 === null || p.crop ? '' : ` · ⏰${Math.max(1, Math.ceil((p.t0 + R.WEED_SEC - t) / (R.WEED_SEC / R.WEED_DAYS)))}일 남음`;
-      const land = p.lv >= R.LAND_MAX ? ` · 🌟 ${LAND_GRADES[p.lv]}` : ` · 🟫 ${LAND_GRADES[p.lv + 1]}까지 ${R.landGoal(p)}`;
-      const text = LABEL[ph](p, t, R.sprinklerOn(state, v.i, t), R.rotten(state, v.i, t)) + (wd ? ' · 🌿 잡초!' : '') + left + land;
-      if (v.label.textContent !== text) v.label.textContent = text;
-      v.label.classList.toggle('ripe', ph === 'ripe');
     }
-  }
-
-  const v3 = new THREE.Vector3();
-  // 가까이 있는 칸의 글자만 띄운다. 앞에 선 밭의 글은 화면 밖으로 잘리지 않게 안쪽으로 민다. 보이는 글의 상자들을 돌려준다(이름표가 비켜 가게)
-  let labelsAt = 0;
-  function updateLabels(camera, show, near) {
-    const t = performance.now(), ease = Math.exp(-(t - labelsAt) / 80), boxes = []; labelsAt = t;
-    const here = views.slice(0, state.owned).reduce((a, b) => (fieldDist(b, near) < fieldDist(a, near) ? b : a));
-    for (const v of views) {
-      v3.set(v.x, v.y + (v.stage >= 3 ? 2.1 : 0.9), v.z).project(camera);
-      const vis = show && v.i < state.owned && Math.hypot(v.x - near.x, v.z - near.z) < 7 && v3.z < 1 && Math.abs(v3.x) < 1.2 && Math.abs(v3.y) < 1.2;
-      v.label.style.display = vis ? '' : 'none';
-      if (!vis) continue;
-      const x = (v3.x * 0.5 + 0.5) * window.innerWidth, y = (-v3.y * 0.5 + 0.5) * window.innerHeight, w = v.label.offsetWidth, on = v === here && fieldDist(v, near) < 0.9, edge = w / 2 + 4;
-      const want = on ? Math.max(edge, Math.min(window.innerWidth - edge, x)) - x : 0;
-      v.shift = want + (v.shift - want) * ease;
-      v.label.classList.toggle('here', on);
-      v.label.style.transform = `translate(-50%, -100%) translate(${x + v.shift}px, ${y}px)`;
-      boxes.push({ x: x + v.shift, y, w, h: v.label.offsetHeight });
-    }
-    return boxes;
   }
 
   // 동작은 규칙에 맡기고, 성공하면 저장·화면 갱신을 알린다
@@ -388,7 +342,7 @@ export function createFarm(scene, onChange, onWeeds) {
     bestTool: () => R.bestTool(state),
     expire: () => { const n = R.expire(state, now()); if (n) onChange(); return n; },
     get state() { return state; },
-    plots: views, meshes, update, updateLabels, celebrate,
+    plots: views, meshes, update, celebrate,
     get owned() { return state.owned; },
     phase: (i) => R.phaseOf(state.plots[i], now()),
     tillSeconds: () => R.tillSeconds(state),
