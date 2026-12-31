@@ -6,7 +6,8 @@ import { HELLO, OWNER_AT, OWNER_R, TOPICS, ownerLine } from './owner-talk.js';
 const SAY_SEC = 6, HEAD = 2.45;
 
 // onHeard: 이야기를 하나 들었을 때
-export function createOwner(scene, onHeard) {
+// sky(): 지금 날씨      onHeard(): 이야기를 하나 들었을 때
+export function createOwner(scene, sky, onHeard) {
   const root = new THREE.Group(), v = new THREE.Vector3(), y = heightAt(OWNER_AT.x, OWNER_AT.z);
   root.position.set(OWNER_AT.x, y, OWNER_AT.z); root.rotation.y = OWNER_AT.rot; scene.add(root);
   const bubble = document.createElement('div');
@@ -17,7 +18,7 @@ export function createOwner(scene, onHeard) {
   let said = '', left = 0, turn = OWNER_AT.rot;
   const say = (text) => { said = text; left = SAY_SEC; }, close = () => box.classList.add('hidden');
   const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.addEventListener('click', () => { close(); fn(); }); box.appendChild(b); };
-  for (const [id, { label }] of Object.entries(TOPICS)) add(label, () => { say(last[id] = ownerLine(id, last[id])); onHeard(); });
+  for (const [id, { label }] of Object.entries(TOPICS)) add(label, () => { say(last[id] = ownerLine(id, last[id], sky())); onHeard(); });
   add('👋 다음에 올게요', () => { left = 0; });
   document.body.appendChild(box);
   return {

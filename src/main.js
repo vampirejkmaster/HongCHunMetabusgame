@@ -224,7 +224,7 @@ const neighborFarms = createNeighborFarms(scene);
 const elders = createElders(scene, createCharacter);
 const chief = createChief(scene, world.nature);
 const coopStaff = createCoopStaff(scene, createCharacter, places.entrances.coopStaff, seasonNow, places.entrances.busDriver);
-const owner = createOwner(scene, () => { const up = charmFor('owner'); if (up) toast(`💬 주인장과 이야기했어요${up}`, 3000); });
+const owner = createOwner(scene, () => weather.kind, () => { const up = charmFor('owner'); if (up) toast(`💬 주인장과 이야기했어요${up}`, 3000); });
 const minimap = createMinimap(document.getElementById('minimap'), document.getElementById('place-tag'), bname);
 
 // 클릭한 곳에 뜨는 목적지 표시

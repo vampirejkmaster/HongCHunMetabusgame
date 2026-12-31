@@ -5,7 +5,7 @@ import { kstDay } from './growth-rules.js';
 import { MARKET, marketClock } from './market-rules.js';
 
 // 새 소식 한 줄. 알릴 것이 있으면 여기에만 적는다. 비워 두면 나오지 않는다
-export const NEWS = '';
+export const NEWS = '🍗 홍천치킨 앞에서 주인장과 이야기해 보세요';
 
 export const ENTER_MS = 1500, ENTER_MAX_MS = 3000;      // 보통 / 준비가 덜 됐어도 반드시 넘어가는 때
 export const DRAWN = 2;                                 // 모형을 다 받은 뒤 마을을 이만큼 그려 보아야 준비가 끝난 것이다(처음 그릴 때 멈칫한다)
