@@ -2027,7 +2027,7 @@ function frame() {
   if (area === 'duchon') estate.update();
   if (area === 'myfarm') { myfarm.setOwned(farm.owned); myfarm.setStock(farm.state.items.compost, farm.state.items.mulch); myfarm.update(dt, camera.position, player.root.position); }
   updatePlotFocus();
-  joyPad.style.display = playing && !NINE[area] && !document.body.classList.contains('sheet-open') ? '' : 'none';
+  joyPad.style.display = playing && !NINE[area] && !document.body.classList.contains('sheet-open') && escapeBox.classList.contains('hidden') ? '' : 'none';      // 핑계를 고르는 동안에는 걸을 수 없으니 글을 가리지 않게 숨긴다
   homes.setBoxes(farm.state.storage.boxes.length);
   weather.update(dt); weather.setGameHour(gameHourNow());
   updateNight();
