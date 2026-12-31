@@ -15,7 +15,7 @@ export function createWarehouseUI(farm, wallet, bodyEl, onGive) {      // onGive
     if (all.some((e) => isLow(e.id, e.grade))) {
       const { every, pts, day } = PILE.give, c = charmSeen(farm.growth.charm, Date.now());
       html += `<p class="hint">🎁 하 품질 작물은 시장에서 팔 수 없어요. <b>우리 면 나눔 창고</b>에 기부하면 이웃과 나눠요. ${c.give >= day ? '<b>오늘 기부 점수는 다 받았어요.</b> 지금 더 기부해도 매력은 오르지 않아요' : `${every}개마다 💛 매력 +${pts}점 (오늘 ${c.give}/${day}점 · 지금 ${c.giveLeft}개 모임)`}</p>`;
-      if (farm.giftReady(wallet.points)) html += `<p class="hint gift">🌱 돈이 ${GIFT_UNDER}P보다 적을 때 기부하면 <b>씨앗·퇴비·비닐을 1개씩</b> 답례로 드려요 (하루 1번)</p>`;
+      if (farm.giftReady(wallet.points)) html += `<p class="hint gift">🌱 돈이 ${GIFT_UNDER}P보다 적을 때 기부하면 <b>씨앗 1개·퇴비 1개·비닐 2장</b>을 답례로 드려요 (하루 1번)</p>`;
     }
     const ids = [...new Set(list.map((e) => e.id))];
     html += ids.length ? ids.map((id) => {

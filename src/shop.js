@@ -71,7 +71,7 @@ export function createShop(farm, trade, body, toast, onChange, getSeason = () =>
     // 씨앗 탭은 지금 파는 씨앗을 맨 위로. 나머지는 잠긴 채 언제 나오는지 보여 준다
     const list = SHOP.filter((it) => it.cat === tab).sort((a, b) => (tab === 'seed' ? isInSeason(b.crop, season) - isInSeason(a.crop, season) : 0));
     const help = document.createElement('p'); help.className = 'hint gift';      // 돈도 팔 것도 없이 하 작물만 남은 사람에게 길을 알려 준다
-    help.innerHTML = `🎁 돈이 ${GIFT_UNDER}P보다 적어요. <b>📦 창고</b>에서 하 품질 작물을 기부하면 씨앗·퇴비·비닐을 1개씩 받아요 (하루 1번)`;
+    help.innerHTML = `🎁 돈이 ${GIFT_UNDER}P보다 적어요. <b>📦 창고</b>에서 하 품질 작물을 기부하면 씨앗 1개·퇴비 1개·비닐 2장을 받아요 (하루 1번)`;
     const poor = farm.giftReady(trade.wallet.points) && farm.warehouse().some((e) => isLow(e.id, e.grade));
     body.replaceChildren(tabs, ...(poor ? [help] : []), ...(tab === 'seed' ? [tip] : []), ...list.map((it) => {
       const row = document.createElement('div'); row.className = 'trow'; const wait = it.crop && opensIn(it.crop, Date.now());

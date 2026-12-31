@@ -1009,8 +1009,8 @@ const warehouseUI = createWarehouseUI(farm, trade.wallet, document.getElementByI
   if (!farm.takeItem(id, 0, n)) return '';
   const seed = farm.takeGift(trade.wallet.points, seasonNow());
   saveAllSoon();
-  toast(`🎁 ${ITEMS[id].name} ${n}개를 우리 면 나눔 창고에 기부했어요. 고마워요!${charmText(charmPile(farm.growth.charm, 'give', n, Date.now()))}${seed ? '<br>🌱 답례로 씨앗·퇴비·비닐을 받았어요' : ''}`, seed ? 4500 : 3000);
-  return seed && `🌱 <b>답례를 받았어요: ${CROPS[seed].name}씨앗 1개, 퇴비 1개, 비닐 1장</b><br>🌱 재배로 내 농장에 가서 이 차례로 해요. 밭 갈기 → 퇴비 → 비닐 → 심기 → <b>물 5~6번</b>. 물을 잘 주면 팔 수 있는 작물이 나와요`;
+  toast(`🎁 ${ITEMS[id].name} ${n}개를 우리 면 나눔 창고에 기부했어요. 고마워요!${charmText(charmPile(farm.growth.charm, 'give', n, Date.now()))}${seed ? '<br>🌱 답례로 씨앗 1개·퇴비 1개·비닐 2장을 받았어요' : ''}`, seed ? 4500 : 3000);
+  return seed && `🌱 <b>답례를 받았어요: ${CROPS[seed].name}씨앗 1개, 퇴비 1개, 비닐 2장</b><br>🌱 재배로 내 농장에 가서 이 차례로 해요. 밭 갈기 → 퇴비 → 비닐 → 심기 → <b>물 5~6번</b>. 물을 잘 주면 팔 수 있는 작물이 나와요. 남는 비닐 1장은 동물이 망가뜨렸을 때 고치는 데 써요`;
 });
 const coopPanel = document.getElementById('coop-panel');
 const priceUI = createPriceUI(market, document.getElementById('price-body'), seasonNow);

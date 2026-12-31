@@ -331,11 +331,13 @@ console.log('market OK');
   const mail = [{ id: 'm1', pts: 5, text: '가', n: 30 }, { id: 'm2', pts: 5, text: '나' }, { id: 'm3', pts: 5, text: '다', n: 12 }, { id: 'm4', pts: 5, text: '라', n: -3 }];
   m.onMessage({ t: 'mk-mail', mail }); m.onMessage({ t: 'mk-mail', mail }); assert.equal(traded, 42, '같은 우편을 두 번 세지 않는다'); assert.equal(notes.at(-1), '라 매력');
 }
-// 돈 0P에 하 작물만 남은 사람: 기부 → 답례 → 심기 → 물 5번 → 중 수확 → 판매
-{
+// 돈 0P에 하 작물만 남은 사람: 기부 → 답례 → 심기 → 물 5번 → 중 수확 → 판매. 동물이 비닐을 망가뜨려도(pest) 고쳐서 이어진다
+for (const pest of [false, true]) {
   const f = newFarm(), g = G.newGrowth(), wallet = { points: 0 }, ms = kst(12, 0), season = 'winter'; for (const k in f.seeds) f.seeds[k] = 0; for (const k in f.items) f.items[k] = 0;
   addItem(f, 'garlic', 0, 3); takeItem(f, 'garlic', 0, 3); const id = FR.takeGift(f, g, wallet.points, season, ms); assert.equal(id, 'garlic');
-  let t = 1000; FR.till(f, 0, t); assert(FR.spreadCompost(f, 0, t)); t += FR.COMPOST_SEC + 1; assert(FR.layMulch(f, 0, t, () => 0.99)); t += FR.MULCH_SEC + 1; assert(FR.plant(f, 0, id, t, season, () => 0.99));
+  let t = 1000; FR.till(f, 0, t); assert(FR.spreadCompost(f, 0, t)); t += FR.COMPOST_SEC + 1; assert(FR.layMulch(f, 0, t, () => (pest ? 0 : 0.99))); t += FR.MULCH_SEC + 1;
+  if (pest) { assert.equal(FR.plant(f, 0, id, t, season), false, '망가진 채로는 못 심는다'); assert(FR.layMulch(f, 0, t, () => 0.99), '남은 비닐로 고친다'); t += FR.MULCH_SEC + 1; }
+  assert.equal(f.items.mulch, pest ? 0 : 1); assert(FR.plant(f, 0, id, t, season, () => 0.99));
   for (let i = 0; i < 5; i++) assert(FR.water(f, 0, t + 1 + i)); const box = FR.harvest(f, 0, t + FR.SPROUT_SEC + FR.growSecOf(id) + 1, () => 0.99, g); assert.equal(box.grade, 1);
   const kv = fakeKv(), api = { warehouse: () => warehouse(f), takeItem: (...a) => takeItem(f, ...a), giveItem: (...a) => giveItem(f, ...a) }; let m, now = ms;
   m = createMarket({ farm: api, wallet, send: (o) => { if (o.t === 'mk-list') { const { res } = MK.handle(kv, 'A', '가', o, now); assert(res.ok, res.msg); queueMicrotask(() => m.onMessage({ t: 'mk-res', rid: o.rid, ...res })); } return true; }, getRoom: () => 'market', notify() {}, onChange() {} }); m.setVenue('general');

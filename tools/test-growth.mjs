@@ -101,7 +101,7 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
   // 답례: 50P 미만, 하루 한 번. 매력 한도를 다 채웠어도 주고, 저장했다 읽어도 두 번은 못 받는다
   const f = R.newFarm(), had = { ...f.items, s: f.seeds.garlic }, day2 = noon + 86400000; let g = { ...G.newGrowth(), charm: c };
   assert.equal(R.GIFT_UNDER, 50); assert.equal(R.takeGift(f, g, 50, 'winter', noon), null); assert.equal(R.takeGift(f, g, 49, 'winter', noon), 'garlic');
-  assert.deepEqual([f.seeds.garlic - had.s, f.items.compost - had.compost, f.items.mulch - had.mulch], [1, 1, 1]);
+  assert.deepEqual([f.seeds.garlic - had.s, f.items.compost - had.compost, f.items.mulch - had.mulch], [1, 1, 2]);
   g = G.readGrowth(JSON.parse(JSON.stringify(g)), true); assert.equal(R.takeGift(f, g, 0, 'winter', noon), null); assert.equal(R.takeGift(f, g, 0, 'spring', day2), 'potato', '다음 날에는 다시, 그 계절 씨앗으로');
   for (const s of ['spring', 'summer', 'autumn', 'winter']) assert(R.cropsInSeason(s).length);
 }
