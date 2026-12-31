@@ -1697,7 +1697,7 @@ function enterFishArea(id) {
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
   const gift = area === 'fishing' && gear.giftLure(); if (gift) saveAll();
-  toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. ${gear.ready('river').ok ? '' : '매점에서 낚싯대와 루어를 사고, '}물가에서 강을 눌러 던져 보세요`, 5200);
+  toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. ${gear.ready('river').ok ? '' : `매점에서 ${gear.owned.lurerod > 0 ? '' : '낚싯대와 '}루어를 사고, `}물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
 // 걸어가서 닿는 곳. label 이 있으면 행동 버튼이 뜨고 누를 때마다 열린다. 없으면(문, 안내 글만 있는 곳) 닿을 때 저절로 열리고, 멀어졌다가 와야 다시 열려요.
