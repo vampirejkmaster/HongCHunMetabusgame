@@ -955,10 +955,11 @@ body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; } 
 .plot-now[data-tone="bad"] b { color: #a63c26; }
 .plot-now[aria-expanded="true"] { border-color: var(--green); }
 .plot-far { z-index: 1; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50%; font-size: 17px; box-shadow: 0 3px 8px rgba(0,0,0,.3); }
-.plot-hint { z-index: 3; padding: 8px 13px; border-radius: 12px; background: #2f3a28; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.plot-hint { position: fixed; z-index: 6; pointer-events: none; padding: 8px 13px; border-radius: 12px; background: #2f3a28; color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .plot-hint::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #2f3a28; }
-.plot-card { position: fixed; z-index: 5; left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 182px); box-sizing: border-box; max-width: calc(100vw - 20px); padding: 8px 46px 8px 13px; border: 2px solid #fff; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.3); font-size: 13px; }
+.plot-card { position: fixed; z-index: 5; left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 206px); box-sizing: border-box; max-width: calc(100vw - 20px); padding: 8px 46px 8px 13px; border: 2px solid #fff; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.3); font-size: 13px; }
 .plot-card p { margin: 0; line-height: 24px; white-space: nowrap; }
 .plot-card button { position: absolute; right: 0; top: 0; width: 44px; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
 .sheet-open .plot-card { display: none; }
-@media (max-height: 480px) { .plot-card { left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); } }      /* 눕히면 왼쪽 아래가 조이스틱이라 위쪽 가운데로 */
+.plot-card.low { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 184px); }      /* 조이스틱과 행동 버튼 위 */
+@media (max-height: 480px) { .plot-card, .plot-card.low { left: auto; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 50px); bottom: auto; } }      /* 눕히면 왼쪽은 조이스틱, 가운데는 농부라 오른쪽 위로 */

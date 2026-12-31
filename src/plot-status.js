@@ -4,12 +4,12 @@ import { FIELD } from './lots.js';
 import { liftOver } from './growth-rules.js';
 import { plotStatus, dodge } from './plot-status-rules.js';
 
-const R = 16, HINT_SEC = 8, KEEP_OFF = '#hud > *, #growth-btn, #act-btn, #fish-pad, .bottom-menu, .plot-card';      // 그림이 비켜 갈 것들
+const R = 16, HINT_SEC = 8, KEEP_OFF = '#hud > *, #growth-btn, #act-btn, #fish-pad, .bottom-menu, .plot-card, .my-tag';      // 그림이 비켜 갈 것들
 
 // seen(): 처음 안내를 본 적이 있는지      onSeen(): 봤다고 적기
 export function createPlotStatus({ farm, labels, seen, onSeen }) {
   const el = (tag, cls, parent = labels) => { const e = document.createElement(tag); e.className = cls; e.hidden = true; parent.appendChild(e); return e; };
-  const now = el('button', 'plot-now'), hint = el('div', 'plot-hint'), card = el('section', 'plot-card', document.body), far = farm.plots.map(() => el('span', 'plot-far'));
+  const now = el('button', 'plot-now'), hint = el('div', 'plot-hint', document.body), card = el('section', 'plot-card', document.body), far = farm.plots.map(() => el('span', 'plot-far'));
   now.type = 'button'; now.innerHTML = '<i></i><span><small>밭 상태</small><b></b></span>'; hint.textContent = '눌러서 밭 상태를 볼 수 있어요';
   card.innerHTML = '<p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
   const icon = now.querySelector('i'), say = now.querySelector('b'), rows = card.querySelectorAll('p'), v = new THREE.Vector3();
@@ -17,7 +17,7 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
   let open = -1, at = -1, lift = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
   const close = () => { open = -1; card.hidden = true; now.setAttribute('aria-expanded', 'false'); };
   const learned = () => { if (!seen()) onSeen(); hint.hidden = true; };
-  now.addEventListener('click', () => { learned(); if (open === at) close(); else { open = at; boxesAt = -Infinity; now.setAttribute('aria-expanded', 'true'); } });
+  now.addEventListener('click', () => { learned(); if (open === at) close(); else { open = at; card.classList.remove('low'); boxesAt = -Infinity; now.setAttribute('aria-expanded', 'true'); } });
   card.querySelector('button').addEventListener('click', close);
   const project = (camera, x, y, z) => { v.set(x, y, z).project(camera); return v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 ? [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] : null; };
   return {
@@ -36,12 +36,16 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: y - lift - h, bottom: y - lift };
-        card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
+        card.hidden = open !== i; if (open === i) {
+          s.rows.forEach((r, k) => set(rows[k], r));
+          const c = card.getBoundingClientRect(); if (c.left < mine.right && c.right > mine.left && c.top < Math.max(mine.bottom, b.bottom) && c.bottom > mine.top) card.classList.add('low');      // 아이콘이나 이름표를 덮으면 아래로
+        }
         if (teach && !seen()) { hint.hidden = false; hinted += Math.min(dt, 100) / 1000; if (hinted > HINT_SEC) learned(); hint.style.transform = `translate(-50%, -100%) translate(${Math.max(112, Math.min(innerWidth - 112, x))}px, ${mine.top - 12}px)`; } else hint.hidden = true;
       } else hint.hidden = true;
       if (show && ms - boxesAt > 400) { boxesAt = ms; boxes = [...document.querySelectorAll(KEEP_OFF)].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((b) => b.width < innerWidth * 0.98 || b.height < innerHeight * 0.5); }
       farm.plots.forEach((q, k) => {
-        const s = show && k !== i && k < farm.owned && plotStatus(farm.state, k, t), c = s && s.far && project(camera, q.x, q.y + (q.stage >= 3 ? 1 : 0.3), q.z), d = c && c[0] > R && c[0] < innerWidth - R && c[1] > R && c[1] < innerHeight - R && dodge(c[0], c[1], R, mine ? [...boxes, mine] : boxes);
+        const inside = (o) => o && o.x > R && o.x < innerWidth - R && o.y > R && o.y < innerHeight - R;
+        const s = show && k !== i && k < farm.owned && plotStatus(farm.state, k, t), c = s && s.far && project(camera, q.x, q.y + (q.stage >= 3 ? 1 : 0.3), q.z), to = c && inside({ x: c[0], y: c[1] }) && dodge(c[0], c[1], R, mine ? [...boxes, mine] : boxes), d = inside(to) && to;
         far[k].hidden = !d;
         if (d) { set(far[k], s.far); far[k].dataset.tone = s.tone; far[k].style.transform = `translate(-50%, -50%) translate(${d.x}px, ${d.y}px)`; }
       });
