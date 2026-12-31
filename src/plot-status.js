@@ -13,7 +13,6 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
   now.type = 'button'; now.innerHTML = '<i></i><span><small>밭 상태</small><b></b></span>'; hint.textContent = '눌러서 밭 상태를 볼 수 있어요';
   card.innerHTML = '<p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
   const icon = now.querySelector('i'), say = now.querySelector('b'), rows = card.querySelectorAll('p'), v = new THREE.Vector3();
-  const todo = document.getElementById('todo-pill');
   const set = (e, html) => { if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; } };
   let open = -1, at = -1, lift = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
   const close = () => { open = -1; card.hidden = true; now.setAttribute('aria-expanded', 'false'); };
@@ -33,10 +32,10 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         const s = plotStatus(farm.state, i, t);
         set(icon, s.icon); set(say, s.say); now.dataset.tone = s.tone;
         const w = now.offsetWidth, h = now.offsetHeight; let x = Math.max(w / 2 + 6, Math.min(innerWidth - w / 2 - 6, pos[0]));
-        const y = Math.max(h + 6, pos[1] + 4), b = tag.getBoundingClientRect(), pill = todo.getBoundingClientRect();
+        const y = Math.max(h + 6, pos[1] + 4), b = tag.getBoundingClientRect(), pill = document.getElementById('todo-pill')?.getBoundingClientRect();
         const want = b.width ? liftOver({ x, y, w, h }, [{ x: b.left + b.width / 2, y: b.bottom, w: b.width, h: b.height }], lift > 1) : 0;      // 이름표가 있으면 그 위로
         lift = dt > 500 ? want : want + (lift - want) * Math.exp(-dt / 80);
-        if (pill.width && y - lift - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) x = Math.min(innerWidth - w / 2 - 6, pill.right + 6 + w / 2);      // 화면을 당기면 왼쪽 위 정보 줄에 가리지 않게 옆으로
+        if (pill?.width && y - lift - h < pill.bottom + 4 && x - w / 2 < pill.right + 6) x = Math.min(innerWidth - w / 2 - 6, pill.right + 6 + w / 2);      // 화면을 당기면 왼쪽 위 정보 줄에 가리지 않게 옆으로
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${y - lift}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: y - lift - h, bottom: y - lift };
         card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
