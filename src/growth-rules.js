@@ -27,7 +27,7 @@ export function learn(g, n, ms) {
 // ---- 매력: 농사와 같은 구간 표를 쓴다. 저장 { xp, day, once: 오늘 한 일, sell·give: 오늘 판매·기부로 받은 점수, sellLeft·giveLeft: 묶음이 안 된 나머지 개수(날이 바뀌어도 이어진다) } ----
 export const VETERAN_CHARM = xpAt(20);      // 매력이 생기기 전부터 놀던 사람은 20%에서 시작한다
 export const CHARM_ONCE = 9;                // 하루에 한 번씩 받는 일
-export const ONCE = { greet: '평상 어르신께 인사', story: '어르신 이야기 끝까지 듣기', chief: '이장님과 이야기' };
+export const ONCE = { greet: '평상 어르신께 인사', story: '어르신 이야기 끝까지 듣기', chief: '이장님과 이야기', owner: '치킨집 주인장과 이야기' };
 // every 개마다 pts 점, 하루 day 점까지. 넘친 것은 버리고 every 가 안 되는 나머지만 이어 센다
 export const PILE = { sell: { every: 40, pts: 18, day: 54 }, give: { every: 10, pts: 3, day: 9 } };
 export const newCharm = (xp = 0) => ({ xp, day: 0, once: [], sell: 0, give: 0, sellLeft: 0, giveLeft: 0, gift: 0 });      // gift: 기부 답례를 마지막으로 받은 날

@@ -86,8 +86,8 @@ const cut = (g, water, random, tweak = () => {}) => { const f = ready('corn', wa
 }
 { // 매력: 하루 한 번, 40개 묶음, 하루 54점, 나머지는 이어지고 넘친 것은 버린다
   const c = G.newCharm(), day2 = Date.parse('2026-12-31T00:00:00+09:00');
-  assert.deepEqual(Object.keys(G.ONCE).flatMap((k) => [G.charmOnce(c, k, noon), G.charmOnce(c, k, noon)]), [9, 0, 9, 0, 9, 0]);
-  assert.deepEqual([39, 1, 85, 34].map((n) => G.charmPile(c, 'sell', n, noon)), [0, 18, 36, 0]); assert.deepEqual([c.xp, c.sellLeft], [81, 39]);
+  assert.deepEqual(Object.keys(G.ONCE).flatMap((k) => [G.charmOnce(c, k, noon), G.charmOnce(c, k, noon)]), [9, 0, 9, 0, 9, 0, 9, 0]);
+  assert.deepEqual([39, 1, 85, 34].map((n) => G.charmPile(c, 'sell', n, noon)), [0, 18, 36, 0]); assert.deepEqual([c.xp, c.sellLeft], [90, 39]);
   assert.equal(G.charmPile(c, 'sell', 99, noon), 0, '하루치를 채운 뒤'); assert.equal(c.sellLeft, 18, '넘친 묶음은 버리고 나머지만');
   assert.deepEqual([G.charmSeen(c, day2).once, G.charmSeen(c, day2).sellLeft], [[], 18]); assert.equal(G.charmOnce(c, 'greet', day2 - 1), 0); assert.equal(G.charmOnce(c, 'greet', day2), 9, '한국 0시에 바뀐다'); assert.equal(G.charmPile(c, 'sell', 22, day2), 18, '어제 나머지와 이어진다');
   assert.deepEqual(G.readGrowth(JSON.parse(JSON.stringify({ ...G.newGrowth(5), charm: c })), true).charm, c, '저장했다 읽어도 같다');
