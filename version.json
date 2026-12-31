@@ -1,5 +1,5 @@
 {
- "version": "063a3c707b",
+ "version": "18fb9b92d7",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -134,6 +134,7 @@
   "src/sogari-den.js",
   "src/solids.js",
   "src/sound.js",
+  "src/spots.js",
   "src/sprinkler.js",
   "src/stall-pool.js",
   "src/sutasa-rules.js",
