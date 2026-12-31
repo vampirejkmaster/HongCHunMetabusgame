@@ -5,6 +5,7 @@
 const el = (id, n, text, sel, more) => ({ id, n, text, kind: 'el', sel, ...more });
 const wait = (id, n, text) => ({ id, n, text, kind: 'wait' });
 const spot = (c, id, n, text, go) => (c.moving ? wait(`${id}-walk`, n, '🚶 걸어가고 있어요…') : { id, n, text, kind: 'spot', go });
+const act = (c, at, n, text) => (!c.moving && c.at === at ? el(`${at}-open`, n, text, '#act-btn') : null);      // 그 가게 앞에 서서 버튼이 나와 있으면 누르게 한다
 const QUIT = { id: 'quit', n: 0, text: '', kind: 'quit' };
 
 // 시장에 내놓기. c.kind: 'crop' | 'fish'
@@ -13,7 +14,7 @@ export function sellStep(c, ack) {
   if (c.riding || !c.playing) return null;
   if (c.listed) return { id: 'done', n: SELL_TOTAL, text: '', kind: 'done' };
   if (c.area !== 'gmarket') return QUIT;
-  if (c.sheet !== 'trade') return spot(c, 'office', 1, '물건을 파는 <b>시장 거래소</b>로 가요', 'office');
+  if (c.sheet !== 'trade') return act(c, 'office', 1, '거래소에 왔어요. <b>🧺 사고팔기</b>를 눌러요') ?? spot(c, 'office', 1, '물건을 파는 <b>시장 거래소</b>로 가요', 'office');
   if (!c.connected) return wait('connect', 1, '시장에 연결하고 있어요. 오래 걸리면 <b>그만 볼래요</b>를 누르고 나중에 다시 와요');
   if (c.sending) return wait('sending', 5, '🧺 물건을 내놓고 있어요…');
   if (c.full) return wait('full', 1, '내놓은 물건이 벌써 5칸이에요. 하나가 팔린 뒤에 다시 와요. <b>그만 볼래요</b>를 눌러요');
@@ -37,7 +38,7 @@ export function landStep(c, ack) {
     return el('farm', 5, '<b>🌱 재배</b>를 눌러 내 농장으로 새 밭을 보러 가요', '.bottom-menu [data-action="farm"]');
   }
   if (c.area !== 'duchon' || !c.canBuy) return QUIT;
-  if (c.sheet !== 'estate') return spot(c, 'estate', 1, '밭을 더 사려면 <b>부동산</b>으로 가요', 'estate');
+  if (c.sheet !== 'estate') return act(c, 'estate', 1, '부동산에 왔어요. <b>🏢 밭 거래하기</b>를 눌러요') ?? spot(c, 'estate', 1, '밭을 더 사려면 <b>부동산</b>으로 가요', 'estate');
   if (c.tab !== 'buy') return el('land-tab', 1, '<b>밭 사기</b>를 눌러요', '#estate-body [data-tab="buy"]');
   if (!ack.has('shape')) return el('shape', 2, `초록 칸은 <b>내 밭</b>, 노란 칸은 <b>이번에 살 밭</b>이에요. 밭이 하나 늘면 한 번에 <b>${c.more}개</b>를 더 거둬요`, '#estate-body .plot-shape', { next: true });
   if (c.lack) return el('less', 3, `밭 ${c.qty}개: <b>${c.lack}</b>. <b>−</b>를 눌러 줄여요`, '#estate-body .srow');
@@ -59,7 +60,7 @@ export function troutStep(c) {
   if (c.charging) return { id: 'drop', n: 4, kind: 'hold', sel: '#fish-btn', text: '좋아요, 미끼가 내려가요! 막대가 반쯤 차면 <b>손을 떼요</b>' };
   if (c.need) {
     if (c.broke) return QUIT;
-    if (c.sheet !== 'fishshop') return spot(c, 'shop', 1, '낚시하려면 <b>낚싯대</b>와 <b>미끼</b>가 있어야 해요. 매점으로 가요', 'iceshop');
+    if (c.sheet !== 'fishshop') return act(c, 'iceshop', 1, '매점에 왔어요. <b>🛒 구매하기</b>를 눌러요') ?? spot(c, 'shop', 1, '낚시하려면 <b>낚싯대</b>와 <b>미끼</b>가 있어야 해요. 매점으로 가요', 'iceshop');
     return c.need === 'icerod' ? el('buy-icerod', 1, '먼저 <b>얼음낚싯대</b>를 사요. 옆의 <b>사기</b>를 눌러요<small>한 번 사면 계속 써요</small>', '#fishshop-body [data-gear="icerod"]')
       : el('buy-icebait', 1, '물고기가 좋아하는 <b>송어 미끼</b>도 사요. 옆의 <b>사기</b>를 눌러요<small>미끼가 없으면 낚시를 못 해요</small>', '#fishshop-body [data-gear="icebait"]');
   }

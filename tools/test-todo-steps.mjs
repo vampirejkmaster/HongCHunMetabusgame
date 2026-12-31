@@ -9,7 +9,7 @@ const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kin
   const on = (id, kind) => is(sellStep(c, ack), id, kind, SELL_TOTAL);
   assert.equal(sellStep(c, ack), null, '버스 안에서는 숨는다');
   c.riding = false; assert.equal(sellStep(c, ack).kind, 'quit', '시장이 아니면 끝낸다');
-  c.area = 'gmarket'; c.moving = true; on('office-walk', 'wait'); c.moving = false; on('office', 'spot');
+  c.area = 'gmarket'; c.moving = true; on('office-walk', 'wait'); c.moving = false; on('office', 'spot'); c.at = 'price'; on('office', 'spot'); c.at = 'office'; assert.equal(on('office-open', 'el').sel, '#act-btn');
   c.sheet = 'trade'; on('connect', 'wait'); c.connected = true; on('sell-tab', 'el'); c.tab = 'sell';
   assert.ok(on('pick', 'el').tap); ack.add('pick'); assert.ok(on('qty', 'el').next); ack.add('qty');
   assert.match(on('price', 'el').text, /상인이 사 가요/); c.price = 20; assert.match(on('price', 'el').text, /낮춰요/); c.price = 11; ack.add('price');
@@ -21,7 +21,7 @@ const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kin
 { // 송어
   const c = { playing: true, area: 'festival', need: 'icerod', fish: 'idle' };
   const on = (id, kind) => is(troutStep(c), id, kind, TROUT_TOTAL);
-  on('shop', 'spot'); c.sheet = 'fishshop'; on('buy-icerod', 'el'); c.need = 'icebait'; on('buy-icebait', 'el');
+  on('shop', 'spot'); c.at = 'iceshop'; assert.equal(on('iceshop-open', 'el').sel, '#act-btn'); c.sheet = 'fishshop'; on('buy-icerod', 'el'); c.need = 'icebait'; on('buy-icebait', 'el');
   c.broke = true; assert.equal(troutStep(c).kind, 'quit'); c.broke = false;
   c.need = null; on('shop-close', 'el'); c.sheet = null; on('hole', 'spot'); c.moving = true; c.near = true; on('hole-walk', 'wait'); c.moving = false; on('sit', 'el');
   c.seated = true; on('cast', 'el'); c.charging = true; on('drop', 'hold'); c.charging = false;
@@ -31,7 +31,7 @@ const is = (s, id, kind, total) => { assert.equal(s?.id, id); assert.equal(s.kin
 { // 밭 사기
   const c = { playing: true, area: 'duchon', canBuy: true, tab: 'board', qty: 1, cost: 100, points: 150, more: 12 }, ack = new Set();
   const on = (id, kind) => is(landStep(c, ack), id, kind, LAND_TOTAL);
-  c.moving = true; on('estate-walk', 'wait'); c.moving = false; on('estate', 'spot'); c.sheet = 'estate'; on('land-tab', 'el'); c.tab = 'buy';
+  c.moving = true; on('estate-walk', 'wait'); c.moving = false; on('estate', 'spot'); c.at = 'estate'; assert.equal(on('estate-open', 'el').sel, '#act-btn'); c.sheet = 'estate'; on('land-tab', 'el'); c.tab = 'buy';
   assert.ok(on('shape', 'el').next); ack.add('shape'); assert.ok(on('count', 'el').next); ack.add('count'); on('land-buy', 'el');
   c.qty = 2; c.cost = 300; assert.ok(!on('less', 'el').next, '모자라면 줄이게 한다'); c.qty = 1; c.cost = 100; c.lack = '농사 20% 필요 (지금 3%)'; assert.match(on('less', 'el').text, /농사 20%/, '농사 %가 모자라도 줄이게 한다'); c.lack = ''; on('land-buy', 'el');
   c.bought = true; c.canBuy = false; on('estate-close', 'el'); c.sheet = null; on('farm', 'el'); c.area = 'myfarm'; on('newplot', 'spot'); c.near = true; on('done', 'done');

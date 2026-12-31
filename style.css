@@ -353,7 +353,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .intro-card { animation: none; } }
 
-/* ---------- 행동 버튼 (밭·의자 앞) ---------- */
+/* ---------- 행동 버튼 (밭·가게·의자 앞) ---------- */
 .act-btn {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 4;
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);
@@ -400,6 +400,7 @@ body:has(#harvest-view:not(.hidden)) #quest { visibility: hidden; }   /* 첫 수
 .escape-box button:active { transform: translateY(1px); }
 .escape-box.hidden { display: none; }
 body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: 190px; bottom: auto; }      /* 고를 말을 가리지 않게 위로 */
+@media (max-height: 480px) { body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 42px); } }      /* 눕히면 위에 자리가 없어 고를 말 아래로 */
 
 
 .tag.speech { background: #fff7e6; color: #6b3f1d; border: 2px solid #f0b57a; border-radius: 16px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.2); pointer-events: none; }
