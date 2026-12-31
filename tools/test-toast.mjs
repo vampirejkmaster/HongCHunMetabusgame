@@ -8,4 +8,6 @@ const lifts = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel, body]) 
 assert.equal(lifts.length, 2, '조이스틱 위, 낚시 버튼 위');
 for (const sel of lifts) assert.ok(sel.includes(':not(.fish-focus)'), `줄을 던진 동안에도 듣는다: ${sel}`);
 assert.match(css, /\.fish-low \.toast \{ top:[^}]*bottom: auto; \}/);
+// 힘을 모으는 동안의 안내 글은 막대(#fish-power)와 다른 자리에 한 줄로 있어야 한다. 좁은 화면에서 두 줄이 되면 막대나 버튼을 덮는다
+assert.match(css, /#fish-power:not\(\.hidden\) ~ #fish-msg \{ top: auto; bottom:[^}]*white-space: nowrap; \}/);
 console.log('알림 자리 시험 통과');

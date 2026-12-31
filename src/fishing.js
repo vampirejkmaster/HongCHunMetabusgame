@@ -191,7 +191,7 @@ export function createFishing({ scene, getPlayer, rodTip, gear, toast, lair = nu
         if (ice) { const a = place.aim?.(1); if (a && !a.ok) { toast(a.msg, 2600); return; } }
         charge = { p: 0, dir: 1, ice };
         powerBar.classList.toggle('vert', ice); powerBar.querySelector('span').textContent = ice ? '미끼 깊이' : '던지는 힘'; powerBar.classList.remove('hidden'); setPower(0);
-        setMsg(ice ? '누르고 있는 동안 미끼가 내려가요! 손을 떼면 그 깊이에서 멈춰요' : '누르고 있다가 손을 떼면 던져요! (게이지가 클수록 멀리)');
+        setMsg(ice ? '손을 떼면 그 깊이에서 멈춰요' : '손을 떼면 던져요! 길수록 멀리');
       } else if (!down && charge) release();
       return;
     }
