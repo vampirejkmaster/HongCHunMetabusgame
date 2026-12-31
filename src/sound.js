@@ -16,12 +16,12 @@ export const EFFECTS = {
   harvest: { url: './assets/sfx/se_harvest_pop.wav', vol: 0.9, duck: 0.35 },
   click: { url: './assets/sfx/se_ui_click.wav', vol: 1, duck: 0.5 },
 };
-// 지금 있는 곳에 맞는 음악. chicken: 홍천치킨까지의 거리, now: 지금 나오는 음악(가게 앞을 오갈 때 자꾸 바뀌지 않게 12 안에서 켜고 16 밖에서 끈다)
+// 지금 있는 곳에 맞는 음악. chicken: 홍천치킨까지의 거리, now: 지금 나오는 음악(가게 앞을 오갈 때 자꾸 바뀌지 않게 9 안에서 켜고 12 밖에서 끈다)
 export function songFor(area, chicken = Infinity, now = null) {
   if (area === 'miyakgol' || area === 'yongso' || area === 'saldun' || area === 'garyeong' || area === 'sutasa' || area === 'sambong' || area === 'garisan' || area === 'geumhak' || area === 'palbong') return null;      // 9경은 자기 음악이 있다
   if (area === 'bazaar' || area === 'gmarket') return 'market';
   if (area === 'fishing' || area === 'festival') return 'river';
-  if (area === 'duchon' && chicken < (now === 'market' ? 16 : 12)) return 'market';
+  if (area === 'duchon' && chicken < (now === 'market' ? 12 : 9)) return 'market';
   return 'main';
 }
 

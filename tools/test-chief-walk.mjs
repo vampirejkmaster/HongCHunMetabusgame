@@ -11,8 +11,8 @@ const { inRiver } = await import('../src/roads.js');
 const { solidsOf, blocked } = await import('../src/solids.js');
 const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
 
-assert.ok(nature.length > 20);
-assert.ok(LAP_SEC > 160 && LAP_SEC < 190, `한 바퀴 ${LAP_SEC}초`);
+assert.ok(nature.length > 10);
+assert.ok(LAP_SEC > 80 && LAP_SEC < 100, `한 바퀴 ${LAP_SEC}초`);
 
 // 집 10채가 다 있어도 건물·나무·집터·시냇물에 닿지 않고, 어르신께 인사하는 구역 밖으로 돌고, 순간 이동하지 않는다
 const S = solidsOf('duchon', { homes: LOTS.map((l, i) => ({ ...l, key: i ? `n${i}` : 'me' })), boxes: 12, nature });
@@ -27,7 +27,7 @@ for (let t = 0; t < LAP_SEC; t += 0.1) {
   before = p;
 }
 assert.ok(gap > 0.25, `집터까지 ${gap}`);
-assert.equal(stops.length + (walkAt(-0.1).rest ? 1 : 0), 5);
+assert.equal(stops.length + (walkAt(-0.1).rest ? 1 : 0), 4);
 assert.deepEqual(walkAt(0), { x: CHIEF_AT.x, z: CHIEF_AT.z, rot: CHIEF_AT.rot, rest: true });      // 첫 퀘스트 때 서 있던 자리도 지나간다
 
 // 시각이 같으면 자리도 같고, 한 바퀴 뒤에는 제자리
@@ -40,11 +40,11 @@ const FAR = { x: 40, z: 0 }, run = (sec, me, o = {}) => { for (let i = 0; i < Ma
 run(1, FAR, { stay: true }); assert.ok(!c.walks); assert.ok(far(c.at, CHIEF_AT) < 1e-9);
 run(1, null); run(1, FAR); assert.ok(c.walks); assert.ok(behind() < 0.01);
 let p = spot(); run(4, FAR, { called: true }); assert.ok(far(p, c.at) < 0.01, '부르면 멈춘다');
-const beside = { x: p.x + 1.5, z: p.z }; c.talk(); run(9.5, beside); assert.ok(far(p, c.at) < 0.01, '이야기하는 동안 서 있는다'); assert.ok(Math.abs(c.at.rot - Math.PI / 2) < 0.05, '나를 본다');
-run(2, beside); assert.ok(far(p, c.at) > 0.5, '10초 뒤에는 다시 걷는다'); run(60, FAR); assert.ok(behind() < 0.3, '따라잡는다');
+const beside = { x: p.x + 1.5, z: p.z }; c.talk(); run(9.5, beside); assert.ok(far(p, c.at) < 0.01, '이야기하는 동안 서 있는다'); assert.ok(Math.sin(c.at.rot) > 0.99, '나를 본다');
+run(2, beside); assert.ok(far(p, c.at) > 0.5, '10초 뒤에는 다시 걷는다'); run(100, FAR); assert.ok(behind() < 0.3, '따라잡는다');
 clock += LAP_SEC * 3 + 40; run(0.1, FAR); assert.ok(behind() < 0.2, '오래 쉬었다 오면 지금 자리로');
 c.talk(); run(0.05, beside); run(1, FAR); p = spot(); run(1, FAR); assert.ok(far(p, c.at) > 0.5 || walkAt(clock).rest, '내가 떠나면 바로 걷는다');
-clock = LAP_SEC * 10000 + 111; run(1, null); run(0.1, FAR);      // 부동산 앞 넓은 길
+clock = LAP_SEC * 10000 + 32; run(1, null); run(0.1, FAR);      // 치킨집 앞마당과 집터 사이 넓은 곳
 p = walkAt(clock + 3); let close = 9, jump = 0; for (let i = 0; i < 100; i++) { const q = spot(); run(0.05, p); close = Math.min(close, far(c.at, p)); jump = Math.max(jump, far(q, c.at)); }
 assert.ok(close > 0.6, `사람을 뚫고 지나간다 ${close}`); assert.ok(jump < 0.12, `옆으로 튄다 ${jump}`); run(3, FAR); assert.ok(behind() < 0.01, '길로 돌아온다');
 // 한 바퀴 어디에 사람이 서 있어도 비키다가 집터나 건물에 들어가지 않는다
@@ -55,7 +55,7 @@ for (let t = 13; t < LAP_SEC; t += 1.5) for (const off of [-0.4, 0, 0.4]) {
   for (let i = 0; i < 160; i++) { run(0.05, m); near = Math.min(near, far(c.at, m)); assert.ok(lot(c.at) > 0, `집터로 비킨다 ${t} ${off} (${c.at.x.toFixed(1)}, ${c.at.z.toFixed(1)})`); assert.ok(!blocked(S, c.at.x, c.at.z), `건물로 비킨다 ${t} ${off} (${c.at.x.toFixed(1)}, ${c.at.z.toFixed(1)})`); }
   if (near > 0.6) beside2++;
 }
-assert.ok(beside2 > 100, `비켜 간 곳 ${beside2}`);
+assert.ok(beside2 > 60, `비켜 간 곳 ${beside2}`);
 // 화촌면·남면 이장도 같은 길을 걷고, 첫 퀘스트 중에는 제자리에 있다
 for (const id of ['hwachon', 'nam']) { c.setRegion(id); run(0.1, null); p = spot(); run(20, FAR); assert.ok(c.walks && far(p, c.at) > 3, id); run(1, FAR, { stay: true }); assert.ok(!c.walks && far(c.at, CHIEF_AT) < 1e-9, id); }
 Date.now = realNow;

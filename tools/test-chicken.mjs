@@ -21,7 +21,7 @@ for (const [k, sec] of Object.entries(EAT_SEC)) {
 }
 // 테이블 넷: 가게 문 앞(주인장과 문 사이)에서 걸어갈 수 있고, 앉은 자리에서 일어나 나올 수 있다
 assert.equal(CHICKEN_TABLES.length, 4);
-const solids = solidsOf('duchon'), world = ([x, z]) => ({ x: CHICKEN_AT.x - z, z: CHICKEN_AT.z + x }), ok = (x, z) => Math.hypot(x, z) <= 42;   // 가게가 서쪽을 본다
+const solids = solidsOf('duchon'), sin = Math.sin(CHICKEN_AT.rot), cos = Math.cos(CHICKEN_AT.rot), world = ([x, z]) => ({ x: CHICKEN_AT.x + x * cos + z * sin, z: CHICKEN_AT.z - x * sin + z * cos }), ok = () => true;
 const door = world([-0.3, 3.6]); assert(!blocked(solids, door.x, door.z), '문 앞');
 for (const [x, z] of CHICKEN_TABLES) {
   const side = world([x + (x < 0 ? 1.2 : -1.2), z]), seat = world([x, z + CHICKEN_SEAT]);

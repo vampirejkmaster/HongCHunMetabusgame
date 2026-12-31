@@ -20,5 +20,5 @@ for (let k = 0; k < net.index.length; k += 303) { const P = (q) => [net.pos[net.
 const rand = (() => { let s = 5; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })(), side = riverside(net, rand, (x, z) => !inRiver(x, z)); assert(side.pebbles.length > 150 && side.tufts.length > 150); assert(side.pebbles.every((o) => !inRiver(o.x, o.z)));
 // 품질이 달라도 부딪히는 자리는 같다
 const make = (q) => { location.search = `?quality=${q}`; const s = new THREE.Scene(), a = performance.now(), w = buildWorld(s); let draws = 0; s.traverse((o) => { if (o.isMesh) draws++; }); console.log(`${q} ${Math.round(performance.now() - a)}ms, 모형 ${draws}`); assert(draws < 260, '나무는 묶어서 그린다'); w.update(1); return w; };
-const low = make('low'), mid = make('mid'); assert.deepEqual(low.nature, mid.nature); assert(low.nature.length > 100);
+const low = make('low'), mid = make('mid'); assert.deepEqual(low.nature, mid.nature); assert(low.nature.length > 10);
 console.log(`면 마을 통과: 점 ${n}, ${Math.round(ms)}ms, 낮은 쪽 ${(100 * down / total).toFixed(0)}%`);

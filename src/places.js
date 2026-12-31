@@ -1,20 +1,20 @@
-// 두촌면 중심 마을(자은리)의 명소 3곳.
+// 면 마을의 농협과 버스터미널, 그리고 지금은 빼 둔 초등학교(solids.js 의 SCHOOL_AT).
 // 세 곳 모두 실제로 자은리 자은로 일대에 모여 있다(주소 기준).
-// 위치는 실제 위도·경도를 게임 좌표로 바꾼 값이다 (농협 37.868521, 128.020933 = 게임 29, 8 / 1칸 = 10m, x = 29 + Δ경도×8800, z = 8 − Δ위도×11100).
+// 처음에는 실제 위도·경도를 게임 좌표로 바꿔 놓았고, 지금은 집에서 가깝게 모아 놓은 자리다 (바꾸는 셈: 농협 37.868521, 128.020933 = 게임 29, 8 / 1칸 = 10m, x = 29 + Δ경도×8800, z = 8 − Δ위도×11100).
 //   두촌초등학교 37.8682252, 128.0170532 → (-5, 11.3)   두촌버스터미널 37.869291, 128.021048 → (30, -0.5)
-// 모형이 실제보다 커서 건물끼리 겹치지 않도록 방향만 고쳤다 (터미널은 농협 앞마당을 피해 북쪽을 본다).
 import * as THREE from 'three';
 import { makeMat, currentQuality, loadModel, enableShadows } from './gfx.js';
 import { townModel } from './house.js';
 import { createTownArt } from './town-art.js';
 import { heightAt } from './world.js';
 import { buildingName } from './place-names.js';
+import { COOP_AT, SCHOOL_AT, TERMINAL_AT } from './solids.js';
 
 export const PLACES = [
-  { id: 'school', name: '두촌초등학교', emoji: '🏫', x: -5, z: 11.3, rot: 0.15 },
-  // 농협(z=14)·터미널(z=23)·두촌부동산(estate.js, z=33)이 시냇물 서쪽에 같은 x=27 으로 세로로 늘어서고, 모두 서쪽(유저 밭·집터 쪽)을 본다
-  { id: 'coop', name: '두촌농협', emoji: '🏪', x: 27, z: 14, rot: -Math.PI / 2 },
-  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', x: 27, z: 23, rot: -Math.PI / 2 },
+  ...(SCHOOL_AT ? [{ id: 'school', name: '두촌초등학교', emoji: '🏫', ...SCHOOL_AT }] : []),
+  // 농협과 터미널은 집터 동쪽에 세로로 늘어서서 서쪽(집터 쪽)을 본다
+  { id: 'coop', name: '두촌농협', emoji: '🏪', ...COOP_AT },
+  { id: 'terminal', name: '두촌버스터미널', emoji: '🚌', ...TERMINAL_AT },
 ];
 
 const mat = (c) => makeMat(c), rich = () => currentQuality() !== 'low';      // 품질 '낮음'은 상자로 된 간단한 건물, 그 위는 규칙으로 지은 건물(town-rules.js)

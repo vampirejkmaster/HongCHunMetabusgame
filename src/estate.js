@@ -1,12 +1,13 @@
-// 🏢 두촌부동산: 어르신 평상 옆(오른쪽) 작은 가게 모형과 앞에 서 있는 직원 NPC(가상 인물). 모두 코드로 그린 비공식 모형이에요.
+// 🏢 두촌부동산: 홍천치킨 옆 작은 가게 모형과 앞에 서 있는 직원 NPC(가상 인물). 모두 코드로 그린 비공식 모형이에요.
 // 밭을 사고파는 창은 estate-ui.js, 값과 규칙은 estate-rules.js / farm-rules.js 가 맡아요.
 import * as THREE from 'three';
 import { makeMat, currentQuality } from './gfx.js';
 import { townModel } from './house.js';
 import { heightAt } from './world.js';
 import { buildingName } from './place-names.js';
+import { ESTATE_AT } from './solids.js';
 
-export const ESTATE = { name: '두촌부동산', emoji: '🏢', x: 27, z: 33, rot: -Math.PI / 2 };   // 농협·터미널과 같은 줄(places.js) 오른쪽 끝. 이름은 setFace 가 면 이름으로 바꿔요
+export const ESTATE = { name: '두촌부동산', emoji: '🏢', ...ESTATE_AT };   // 홍천치킨 바로 옆. 이름은 setFace 가 면 이름으로 바꿔요
 const mat = makeMat;
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 
@@ -38,7 +39,7 @@ export function createEstate(scene, createCharacter) {
   const { x, z } = ESTATE, y = heightAt(x, z);
   const shop = buildShop();
   shop.position.set(x, y, z);
-  shop.rotation.y = ESTATE.rot;   // 앞면(+z)이 서쪽(유저 밭·집터 쪽)을 본다
+  shop.rotation.y = ESTATE.rot;   // 앞면(+z)이 남쪽(집터 쪽)을 본다
   scene.add(shop);
   shop.updateMatrixWorld(true);
 
