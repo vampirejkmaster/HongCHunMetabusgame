@@ -454,6 +454,11 @@ body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: 190px; b
 #fish-power i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #5fa0d0; transition: width .08s linear; }
 #fish-power span { position: absolute; inset: 0; text-align: center; font-size: 10.5px; line-height: 16px; font-weight: 800; color: #3b3a33; }
 #fish-power.bar { position: absolute; }
+/* 힘을 모으는 동안: 막대는 왼쪽 위 다음 할 일 아래, 안내 글은 한 줄로 조이스틱 바로 위. 얼음낚시(vert)는 막대가 오른쪽 아래라 글을 왼쪽에 붙인다. 눕히면 막대 바로 아래 */
+#fish-power { top: calc(max(10px, env(safe-area-inset-top)) + 220px); }
+#fish-power:not(.hidden) ~ #fish-msg { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 178px); white-space: nowrap; }
+#fish-power.vert:not(.hidden) ~ #fish-msg { left: 10px; transform: none; }
+@media (max-height: 480px) { #fish-power { top: 188px; } #fish-power:not(.hidden) ~ #fish-msg { top: 212px; bottom: auto; } #fish-power.vert:not(.hidden) ~ #fish-msg { left: 50%; transform: translateX(-50%); } }
 #catch-card { position: fixed; inset: 0; z-index: 30; background: rgba(30, 35, 25, .55); display: flex; align-items: center; justify-content: center; }
 #catch-card.hidden { display: none; }
 #catch-skip { position: fixed; inset: 0; z-index: 29; border: 0; padding: 0 0 7vh; background: none; display: flex; align-items: flex-end; justify-content: center; font: inherit; cursor: pointer; touch-action: none; }
