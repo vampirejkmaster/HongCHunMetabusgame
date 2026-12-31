@@ -278,7 +278,14 @@ let lifted = 0;
 const liftGoal = () => (document.body.classList.contains('fish-low') && innerHeight >= innerWidth ? 1 : 0);
 let catchShow = null;      // 잡은 물고기를 들어 보이는 중 { r, show, t, area, skip, photo }
 const catchSkip = document.getElementById('catch-skip');
+const GATE_VIEW = { low: 0.13, high: 0.42, far: 6 };      // 홍천 시장에 도착하면 간판이 왼쪽 위 글에 가리지 않게 낮게 보고, 6칸을 걷는 동안 올라간다(낮은 채로 걸으면 손님이 앞을 가린다)
+let gateView = false;
 function placeCamera(instant) {
+  if (gateView) {
+    const k = Math.hypot(player.root.position.x - GM_SPAWN.x, player.root.position.z - GM_SPAWN.z) / GATE_VIEW.far;
+    if (area === 'gmarket') camPitch = Math.max(camPitch, GATE_VIEW.low + (GATE_VIEW.high - GATE_VIEW.low) * Math.min(1, k));
+    if (area !== 'gmarket' || k >= 1) gateView = false;
+  }
   if (instant) lifted = liftGoal();
   const lift = lifted * lifted * (3 - 2 * lifted);
   const p = player.root.position;
@@ -389,7 +396,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (!gesture.moved && Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) > 8) gesture.moved = true;
     if (gesture.moved) {
       camYaw -= dx * 0.006;
-      camPitch = clamp(camPitch + dy * 0.005, 0.12, 1.4);
+      camPitch = clamp(camPitch + dy * 0.005, 0.12, 1.4); gateView = false;
       NINE[area]?.zone.onDrag?.(NINE[area].walk, Math.hypot(dx, dy) / Math.min(innerWidth, innerHeight));      // 금학산: 강줄기 따라 그리기
     }
   } else if (pointers.size === 2) {
@@ -1490,7 +1497,7 @@ function enterGMarket() {
   cancelTarget(); keys.clear(); setSheet(null); busy = null; focusPlot = -1; fishing.setPlace(null); standUp(); elders.reset(); nearElders = false;
   player.root.position.set(GM_SPAWN.x, 0, GM_SPAWN.z);
   facing = Math.PI; player.root.rotation.y = facing; camYaw = Math.PI;
-  camDist = 16; camPitch = 0.42; viewIndex = 1;      // 도착하자마자 입구 간판·거래소·시세 안내가 한눈에 보이게
+  camDist = 16; camPitch = GATE_VIEW.low; viewIndex = 1; gateView = true;      // 도착하자마자 입구 간판·거래소·시세 안내가 한눈에 보이게
   armed.clear(); mp.setRoom(roomFor(area)); syncBazaar();
   showPlace('홍천 시장');
   document.getElementById('minimap-wrap').classList.add('hidden');

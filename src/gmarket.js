@@ -2,6 +2,7 @@
 // 골목 양쪽 가게(수산물·과일·정육…)에는 가게에 맞는 상품이 진열돼 있고, 골목 어귀에는 입구 간판과 거래소·시세 안내가 있어요. 버스에서 내리는 공터 남쪽은 앞이 트이게 비워 둬요.
 // 거래소에서 물건을 내놓으면 공터에 그 사람의 좌판이 생겨요. 5일장 마당(bazaar.js)과 같은 거래 장부·창을 써요. 모든 건물은 코드로 그린 모형이에요.
 import * as THREE from 'three';
+import { makeSign } from './signs.js';
 import { makeMat, disposeModel } from './gfx.js';
 import { ITEMS } from './items.js';
 import { shopProps, goodsMesh } from './market-props.js';
@@ -66,9 +67,9 @@ export function createGMarket(scene, createCharacter) {
 
   // 입구 아치 간판: 골목이 시작되는 자리
   const gz = 14;
-  for (const sx of [-1, 1]) root.add(box(0.3, 5.6, 0.3, mat('#b8453d'), sx * 5.6, 2.8, gz));
-  const beam = new THREE.Group(); beam.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5.6, gz), box(10, 0.9, 0.34, mat('#f4efe2'), 0, 5.6, gz)); root.add(beam);
-  const GATE = '🛒 홍천 시장 · 오늘도 열렸어요', gate = tag(GATE, new THREE.Vector3(0, 6.6, gz)); gate.far = true;
+  for (const sx of [-1, 1]) root.add(box(0.3, 5, 0.3, mat('#b8453d'), sx * 5.6, 2.5, gz));
+  const beam = new THREE.Group(); beam.add(box(11.6, 1.3, 0.3, mat('#b8453d'), 0, 5, gz)); root.add(beam);
+  const name = makeSign('홍천 시장', { w: 6, h: 1.3, bg: '#b8453d', edge: '#f4efe2' }); name.position.set(0, 5, gz + 0.12); beam.add(name);
 
   // 공터 좌판 12곳: 거래소에서 물건을 내놓은 사람마다 하나씩 생기고, 다 팔리면 사라져요
   const vendors = [], sellers = [];
@@ -108,7 +109,7 @@ export function createGMarket(scene, createCharacter) {
     visitors(dt, { x: near.x - GMARKET.x, z: near.z - GMARKET.z });
     for (const ch of vendors) if (ch.root.visible) ch.update(dt, 0);
     board.update(dt); master.update(dt, 0);
-    beam.visible = near.z - GMARKET.z > gz; gate.text = beam.visible ? GATE : '';      // 골목 안에서는 간판이 뒤따르는 카메라와 캐릭터 사이를 가리므로 숨긴다
+    beam.visible = near.z - GMARKET.z > gz;      // 골목 안에서는 간판이 뒤따르는 카메라와 캐릭터 사이를 가리므로 숨긴다
     const close = Math.hypot(near.x - GMARKET.x - MASTER[0], near.z - GMARKET.z - MASTER[1]) < 6;
     if (close && !greet.text) master.wave();
     greet.text = close ? '어서 오시게. 내 눈은 못 속이지, 좋은 물건은 제값 쳐 주겠네!' : '';
