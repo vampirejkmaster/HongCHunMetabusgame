@@ -397,6 +397,7 @@ body:has(#harvest-view:not(.hidden)) #quest { visibility: hidden; }   /* 첫 수
 .escape-box button { font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; padding: 9px 12px; border: 0; border-radius: 12px; background: #f6d860; color: #4a3520; cursor: pointer; }
 .escape-box button:active { transform: translateY(1px); }
 .escape-box.hidden { display: none; }
+body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: 190px; bottom: auto; }      /* 고를 말을 가리지 않게 위로 */
 
 #map-credit { position: fixed; right: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 206px); width: 132px; text-align: right; font-size: 9px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.7); pointer-events: none; line-height: 1.3; }
 
@@ -505,7 +506,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 .fish-focus #btn-sound { right: 10px; visibility: visible; }
 .fish-focus #fish-msg { left: 10px; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 42px); transform: none; width: fit-content; max-width: 100%; margin: 0 auto; word-break: keep-all; }
 .fish-focus #fish-gauge { top: calc(max(10px, env(safe-area-inset-top)) + 80px); }
-@media (orientation: portrait) { body:not(.sheet-open):has(#fish-pad:not([style*="none"])) .toast { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 174px); } }      /* 조이스틱에 앞 글자가 가리지 않게 그 위로 */
+@media (orientation: portrait) { body:not(.sheet-open):has(#fish-pad:not([style*="none"])):not(:has(.escape-box:not(.hidden))) .toast { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 174px); } }      /* 조이스틱에 앞 글자가 가리지 않게 그 위로 */
 @media (orientation: portrait) { body:not(.fish-focus):not(.sheet-open):has(#fish-hud:not(.hidden)) .toast { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 214px); } }      /* 조이스틱과 캐스팅·웨이더 버튼에 글이 가리지 않게 그 위로 */
 .fish-focus .toast { bottom: max(12px, env(safe-area-inset-bottom)); }      /* 메뉴가 비운 자리. 버튼과 깊이 막대 아래 */
 .fish-focus #fish-release { top: calc(max(10px, env(safe-area-inset-top)) + 138px); }
