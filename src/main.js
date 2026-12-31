@@ -826,10 +826,10 @@ const needEstate = () => (market.landLack ? toast(`🔒 다음 밭: <b>${market.
 // 🟨 지금 일하는 밭 표시: 밭 가까이 가면 그 밭 둘레에 노란 테두리가 깜빡여요 (행동 버튼도 이 밭 기준)
 const joyPad = document.getElementById('fish-pad');
 const focusFrame = (() => {
-  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false });
-  const bar = (w, d, x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), m); b.position.set(x, 0, z); b.renderOrder = 5; g.add(b); };
-  const w = FIELD.w + 0.5, d = FIELD.d + 0.5, t = 0.3;
-  bar(w, t, 0, -d / 2); bar(w, t, 0, d / 2); bar(t, d, -w / 2, 0); bar(t, d, w / 2, 0);
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, depthWrite: false, toneMapped: false });      // 농부와 작물 뒤로 가려지고, 밤에도 색이 그대로다
+  const bar = (w, d, x, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), m); b.position.set(x, 0, z); b.renderOrder = 5; g.add(b); };
+  const w = FIELD.w + 0.5, d = FIELD.d + 0.5, t = 0.09;
+  bar(w, t, 0, -d / 2); bar(w, t, 0, d / 2); bar(t, d - t, -w / 2, 0); bar(t, d - t, w / 2, 0);
   g.visible = false; scene.add(g);
   return { g, m };
 })();
@@ -838,8 +838,8 @@ function updatePlotFocus() {
   focusFrame.g.visible = i >= 0 && !caught;
   if (i < 0) return;
   const v = farm.plots[i];
-  focusFrame.g.position.set(v.x, v.y + 0.35, v.z);
-  focusFrame.m.opacity = 0.7 + 0.3 * Math.sin(performance.now() / 220);
+  focusFrame.g.position.set(v.x, v.y + 0.23, v.z);
+  focusFrame.m.opacity = 0.85 + 0.15 * Math.sin(performance.now() / 220);
 }
 // 눌러서 고른 밭(가까이 있으면) 또는 가장 가까운 밭. 없으면 -1
 function nearPlot() {
@@ -1056,11 +1056,21 @@ function setSheet(name) {
 const toggleSheet = (name) => setSheet(sheetName === name ? null : name);
 // 설정 창 하나를 첫 화면과 게임 안에서 함께 쓴다
 const settingsDlg = document.getElementById('settings-dlg'), settingsBtn = document.getElementById('btn-settings');
-function openSettings(inGame) {
+function openSettings(inGame, credits = false) {
   settingsDlg.classList.toggle('in-game', inGame);
   settingRows(settingsDlg, SOUND_ROW, QUALITY_ROW); if (inGame) lightUI.render();
+  const src = settingsDlg.querySelector('.src'); src.open = credits;
   settingsDlg.showModal(); settingsDlg.scrollTop = 0;
+  if (credits) { src.scrollIntoView(); src.firstElementChild.focus({ preventScroll: true }); }
 }
+// 날씨 알약: 누르면 자료 출처가 열린다. 여기서 끌기 시작하면 화면 끌기로 넘겨 시점이 돈다
+{ const pill = document.getElementById('weather-pill'); let from = null;
+  pill.addEventListener('click', () => { if (document.body.classList.contains('fish-focus')) return; setSheet(null); openSettings(true, true); });
+  pill.addEventListener('pointerdown', (e) => { from = e; });
+  pill.addEventListener('pointermove', (e) => {
+    if (from?.pointerId !== e.pointerId || !e.buttons || Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) <= 8) return;
+    from = null; canvas.dispatchEvent(new PointerEvent('pointerdown', e)); if (gesture) gesture.moved = true;
+  }); }
 settingsBtn.innerHTML = GEAR_ICON;
 settingsBtn.addEventListener('click', () => { setSheet(null); openSettings(true); });
 settingsDlg.addEventListener('keydown', (e) => e.stopPropagation());      // 창에서 누른 방향키·스페이스로 농부가 움직이거나 낚싯줄을 던지지 않게

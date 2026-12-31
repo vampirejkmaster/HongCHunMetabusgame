@@ -109,15 +109,23 @@
 - **새 면에 건물이 더 필요하면** 실제 위치가 아니라 게임 안에서 정한 자리에 코드로 그린 모형을 놓아요. 농협·터미널·부동산은 세로로 줄지어(x=27) 서쪽(유저 밭·집터 쪽)을 봐요(`src/places.js`·`src/estate.js`).
 - **철정리는 사용자의 개인 맵이라 허락 없이 고치지 않아요.**
 - **두촌면의 기존 지형·도로·하천 자료**(`terrain-data.js`, `roads-data.js`)는 지금 화면이 쓰고 있어서 그대로 두지만, 앞으로 늘리거나 다른 면에 쓰지 않아요. 원본(`Data/` 폴더)은 깃허브에 올리지 않아요.
-- 오른쪽 위 출처 문구("국토지리정보원…")는 두촌면 기존 자료 때문에 남아 있어요.
+- 지도와 날씨 자료의 출처는 ⚙️ 설정 맨 아래 `📄 자료 출처`(`index.html`)에 있어요. 날씨 알약을 눌러도 열려요. 자료를 쓰는 동안에는 지우지 않아요.
 
 ## 출처
-- 지형 높낮이: 국토교통부 국토지리정보원 수치표고모델(DEM, 공개 90m)
+- 지형 높낮이: 국토교통부 국토지리정보원 수치표고모델(DEM, 공개 90m). 라이선스 미확인
+- 하천: 국토지리정보원 국가기본도 실폭하천, CC BY
+- 도로: 행정안전부 도로명주소 실폭도로. 이용조건 미확인
+- 철정리 건물: 국토교통부 GIS건물통합정보(브이월드), CC BY
+- 철정리 길: 국토지리정보원 수치지형도 1:5,000 (도엽 37704080·37704090)
+- 날씨: Weather data by Open-Meteo.com (https://open-meteo.com/), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+- 위 지도 자료와 날씨는 게임에 맞게 단순하게 고쳐 썼음
 - 수타사 사진(`assets/nine/sutasa-photo.webp`): 한국관광공사가 2025년 공공누리 제1유형으로 개방한 「홍천 수타사」(촬영 황성훈, 사진번호 caIFhM), 한국관광콘텐츠랩 https://conlab.visitkorea.or.kr . 파일 형식만 바꾸었고 사진 속 기관 표시는 그대로 둠
 - 가리산 사진(`assets/nine/garisan-photo.webp`): 「가리산_00040」(박정병, 2014년), 한국저작권위원회 공유마당 https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=11048499 , 이용허락 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/deed.ko . 가로세로 비율에 맞게 자르고 크기와 파일 형식을 바꿈
 - 팔봉산 사진(`assets/nine/palbong-photo.webp`): 「팔봉산_00012」(박정병, 2014년), 한국저작권위원회 공유마당 https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?wrtSn=11052879 , 이용허락 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/deed.ko . 가로세로 비율에 맞게 자르고 크기와 파일 형식을 바꿈
 
 ## 다음 단계 후보
+- [ ] 도로 자료(행정안전부 도로명주소 실폭도로)의 이용조건 확인
+- [ ] 땅 높낮이 자료(국토지리정보원 DEM 90m)의 라이선스 확인
 - 수확 시간·품질별 가격 정하기, 개인 창고
 
 

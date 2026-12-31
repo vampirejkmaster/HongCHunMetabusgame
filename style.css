@@ -278,6 +278,7 @@ a.nrow small { color: var(--ink-soft); font-size: 12px; }
 .busride-cap b { display: block; font-size: 17px; }
 .busride-cap span { font-size: 13px; opacity: .9; }
 .top-left3 { top: calc(max(10px, env(safe-area-inset-top)) + 66px); left: 10px; padding: 3px 11px; font-size: 11.5px; color: var(--ink-soft); }
+#weather-pill { border: 0; font-family: inherit; line-height: inherit; text-align: left; cursor: pointer; touch-action: none; }
 
 /* ---------- 군청 공지 게시판 (코르크 판 + 포스트잇) ---------- */
 #board-view {
@@ -400,7 +401,6 @@ body:has(#harvest-view:not(.hidden)) #quest { visibility: hidden; }   /* 첫 수
 .escape-box.hidden { display: none; }
 body:not(.sheet-open):has(.escape-box:not(.hidden)) .toast.toast { top: 190px; bottom: auto; }      /* 고를 말을 가리지 않게 위로 */
 
-#map-credit { position: fixed; right: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 206px); width: 132px; text-align: right; font-size: 9px; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.7); pointer-events: none; line-height: 1.3; }
 
 .tag.speech { background: #fff7e6; color: #6b3f1d; border: 2px solid #f0b57a; border-radius: 16px; padding: 6px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 3px 8px rgba(0,0,0,.2); pointer-events: none; }
 .tag.speech.talk { width: max-content; max-width: min(210px, 60vw); white-space: normal; word-break: keep-all; text-align: center; line-height: 1.35; }
@@ -502,7 +502,7 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 
 /* 낚시 집중 화면: 줄을 던진 동안에는 시계, 소리, 안내 글, 줄 막대와 낚시 버튼만 남긴다 */
 .fish-focus #hud > :not(#weather-pill, #btn-sound), .fish-focus #fish-best, .fish-focus #fish-pad, .fish-focus #fish-wear, .fish-focus #act-btn { visibility: hidden; }
-.fish-focus #weather-pill { top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 66px); }
+.fish-focus #weather-pill { pointer-events: none; top: max(10px, env(safe-area-inset-top)); max-width: calc(100% - 66px); }
 .fish-focus #weather-pill span { display: none; }
 .fish-focus #btn-sound { right: 10px; visibility: visible; }
 .fish-focus #fish-msg { left: 10px; right: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 42px); transform: none; width: fit-content; max-width: 100%; margin: 0 auto; word-break: keep-all; }
@@ -681,11 +681,15 @@ body.sheet-open #fish-btn, body.sheet-open #fish-side, body.sheet-open #fish-bes
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) [aria-pressed="true"] { background: #2f7d2c; color: #fff; }
 :is(#refund-dlg, #news-dlg) { word-break: keep-all; max-height: calc(100vh - 32px); overflow-y: auto; }
 #settings-dlg:not(.in-game) .lights { display: none; }
-#settings-dlg.in-game { padding-bottom: 0; max-height: max(62vh, min(320px, 100vh - 40px)); }      /* 위아래로 게임 화면이 보이게. 눕히면 화면 높이만큼 */
+#settings-dlg { padding-bottom: 0; scroll-padding-bottom: 62px; }
+#settings-dlg.in-game { max-height: max(62vh, min(320px, 100vh - 40px)); }      /* 위아래로 게임 화면이 보이게. 눕히면 화면 높이만큼 */
 #settings-dlg .hint { text-align: left; margin: 4px 0 8px; }
+#settings-dlg .src { text-align: left; }
+#settings-dlg .src summary { min-height: 44px; line-height: 44px; font-size: 17px; cursor: pointer; }
+#settings-dlg .src a { color: inherit; white-space: nowrap; }
 #settings-dlg .light-all button { padding: 0 4px; font-size: 14px; white-space: nowrap; }
 #settings-dlg.in-game::backdrop { background: none; }      /* 빛 효과를 바꾸며 게임 화면을 볼 수 있게 어둡게 덮지 않는다 */
-#settings-dlg.in-game .x { position: sticky; bottom: 0; border-radius: 0; background: #fffaeb; }
+#settings-dlg .x { position: sticky; bottom: 0; border-radius: 0; background: #fffaeb; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) .lab { text-align: left; font-size: 17px; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) .url { display: block; margin: 0 0 14px; padding: 10px; border-radius: 12px; background: #f1e4c6; font: 13px sans-serif; word-break: break-all; user-select: all; -webkit-user-select: all; }
 :is(#intro-start dialog, #settings-dlg, #refund-dlg, #news-dlg) ul { margin: 8px 0; padding: 0; list-style: none; text-align: left; font-size: 15px; line-height: 1.5; }
