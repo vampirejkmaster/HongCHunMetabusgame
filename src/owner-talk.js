@@ -9,8 +9,8 @@ export const TOPICS = {
   chicken: { label: '🍗 치킨 이야기', lines: ['치킨은 바삭! 하는 첫입이 제일 신나지요.', '양념이냐 후라이드냐, 저도 매일 고민이에요!', '이 모자요? 치킨 모자예요. 쓰면 기분이 좋아져요!',
     '밭일하고 먹는 치킨은 두 배로 맛있는 법이지요!', '앞마당 테이블에 앉으면 주문할 수 있어요. 천천히 골라요!'] },
 };
-// 가게 문 옆. 테이블에 앉는 자리(2칸)와 겹치지 않는다. 가게 안 좌표 [옆, 앞]
-const [SIDE, FRONT] = [1.7, 3.5], sin = Math.sin(CHICKEN_AT.rot), cos = Math.cos(CHICKEN_AT.rot);
+// 가게 문 앞, 테이블 사이 통로 가운데. 앞에 서도 테이블에 앉는 자리(2칸)와 겹치지 않아 말 걸기 버튼이 나온다. 가게 안 좌표 [옆, 앞]
+const [SIDE, FRONT] = [0, 5], sin = Math.sin(CHICKEN_AT.rot), cos = Math.cos(CHICKEN_AT.rot);
 export const OWNER_AT = { x: CHICKEN_AT.x + SIDE * cos + FRONT * sin, z: CHICKEN_AT.z - SIDE * sin + FRONT * cos, rot: CHICKEN_AT.rot };
 export const OWNER_R = 2.6;
 // 바로 앞에 한 말(last)은 되풀이하지 않는다

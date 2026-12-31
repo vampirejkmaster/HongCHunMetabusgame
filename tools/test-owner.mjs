@@ -17,7 +17,7 @@ const sin = Math.sin(CHICKEN_AT.rot), cos = Math.cos(CHICKEN_AT.rot);
 assert.ok(!blocked(walls, OWNER_AT.x + sin * 1.5, OWNER_AT.z + cos * 1.5));
 for (const [x, z] of CHICKEN_TABLES) {
   const k = z + CHICKEN_SEAT, wx = CHICKEN_AT.x + x * cos + k * sin, wz = CHICKEN_AT.z - x * sin + k * cos;
-  assert.ok(Math.hypot(wx - OWNER_AT.x, wz - OWNER_AT.z) > 2, `${x},${z}`);
+  for (const d of [0, 1, 1.8]) assert.ok(Math.hypot(wx - OWNER_AT.x - sin * d, wz - OWNER_AT.z - cos * d) > 2, `${x},${z} 앞 ${d}`);
 }
 assert.ok(OWNER_R > 1.5);
 console.log('주인장 시험 통과');
