@@ -1,5 +1,5 @@
 {
- "version": "7f7c8c1aa1",
+ "version": "66a5333486",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -100,6 +100,8 @@
   "src/palbong.js",
   "src/place-names.js",
   "src/places.js",
+  "src/plot-status-rules.js",
+  "src/plot-status.js",
   "src/price-board.js",
   "src/reel-icons.js",
   "src/reel-sound-rules.js",
