@@ -24,13 +24,14 @@ export const CHIEFS = {
 export const hasChief = (id) => Object.hasOwn(CHIEFS, id);
 
 // 마을 가운데 빈자리. 남쪽(+z)을 본다. 모든 면이 같은 지도를 써서 자리는 하나다
-export const CHIEF_AT = { x: 2, z: 20.5, rot: 0.15 };
+export const CHIEF_AT = { x: -1.5, z: 18.3, rot: 0.15 };
 export const TALK_R = 3;
 
 // 🚶 마을 한 바퀴. 첫 퀘스트를 마친 사람에게는 이장이 이 길을 돈다. 세 번째 칸이 true 인 곳에서는 멈춰서 기지개와 허리 돌리기를 한다
 // 자리를 시각으로 계산하므로 서버 없이도 모두에게 거의 같은 곳에 보인다. 집터·건물·나무·시냇물에 닿지 않는지는 시험이 잰다
 const REST_SEC = 12, SPEED = 1;       // 한 곳에서 쉬는 시간(초), 걷는 빠르기(칸/초)
-const ROUTE = [[CHIEF_AT.x, CHIEF_AT.z, true], [4, 15], [0, 7.5], [-3.5, 5.6, true], [8, 3, true], [10.5, 8], [16, 12], [19.5, 14], [20.5, 22.5, true], [20.5, 40, true], [7, 41], [7, 22]];
+// 집들과 가게 사이만 돈다(첫 자리에서 13칸 안): 어르신 평상 쪽 → 치킨집 앞마당 옆 → 부동산 앞 → 제자리
+const ROUTE = [[CHIEF_AT.x, CHIEF_AT.z, true], [-5, 19.6], [-6, 16.2, true], [2, 15.8], [2, 9.8, true], [9, 11.2, true], [2.2, 12.2], [1.6, 17.6]];
 const legs = [];
 let lap = 0;
 ROUTE.forEach(([x, z, rest], i) => {

@@ -8,7 +8,7 @@ import { heightAt } from './world.js';
 import { BITES, EAT_SEC, eatPose } from './character.js';
 import { CHICKEN_AT, CHICKEN_SEAT, CHICKEN_TABLES } from './solids.js';
 
-// 실제 위치 37.8689535, 128.0201353 → 게임 (22, 3.2) (농협 기준 환산, 터미널 서쪽·도로 옆)
+// 집터 바로 북쪽에서 남쪽(집 쪽)을 본다
 export const CHICKEN_SHOP = { id: 'chicken', name: '홍천치킨', emoji: '🍗', ...CHICKEN_AT };
 export const MENU = [
   { id: 'fried', name: '치킨', emoji: '🍗', price: 15, desc: '바삭한 후라이드' },

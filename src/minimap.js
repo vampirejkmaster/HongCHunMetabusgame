@@ -1,6 +1,6 @@
 // 미니맵: 위에서 내려다본 지도. 내 위치는 가운데, 화면이 향한 쪽이 위쪽이다.
 // 탭하면 가까이 보기 / 전체 보기가 바뀐다.
-import { heightAt, WALK_RADIUS } from './world.js';
+import { heightAt, inTown, WALK } from './world.js';
 import { inRiver, inRoad } from './roads.js';
 import { LOTS, LOT_HALF } from './lots.js';
 import { PLACES } from './places.js';
@@ -33,7 +33,7 @@ function paintBackground() {
   for (const l of LOTS) g.fillRect((l.x - LOT_HALF.w + HALF) * PX, (l.z - LOT_HALF.d + HALF) * PX, LOT_HALF.w * 2 * PX, LOT_HALF.d * 2 * PX);
   // 걸어갈 수 있는 한계선
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.setLineDash([8, 8]); g.lineWidth = 2;
-  g.beginPath(); g.arc(HALF * PX, HALF * PX, WALK_RADIUS * PX, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.arc((WALK.x + HALF) * PX, (WALK.z + HALF) * PX, WALK.r * PX, 0, Math.PI * 2); g.stroke();
   return c;
 }
 
@@ -41,7 +41,7 @@ function paintBackground() {
 export function placeName(x, z, homes, nameOf) {
   for (const h of homes) if (Math.abs(x - h.x) < LOT_HALF.w && Math.abs(z - h.z) < LOT_HALF.d) return h.key === 'me' ? '우리 집' : '이웃집';
   for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < 8) return nameOf(p.id) + ' 앞';
-  if (Math.hypot(x - 28, z - 8) < 24) return '';
+  if (inTown(x, z)) return '';
   if (inRiver(x, z)) return '냇가';
   if (heightAt(x, z) > 4) return '산자락';
   return '들판';
@@ -52,7 +52,7 @@ export function createMinimap(canvas, tagEl, nameOf) {
   canvas.width = canvas.height = SIZE * dpr;
   const g = canvas.getContext('2d');
   const bg = paintBackground();
-  const zooms = [{ r: 26 }, { r: 48 }];   // 가까이 / 전체
+  const zooms = [{ r: 20 }, { r: 36 }];   // 가까이 / 전체
   let zi = 0;
   canvas.addEventListener('click', () => { zi = (zi + 1) % zooms.length; });
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { REGIONS } from './regions.js';
-import { buildWorld, heightAt, WALK_RADIUS } from './world.js';
+import { buildWorld, heightAt, canWalk, keepIn } from './world.js';
 import { createCharacter } from './character.js';
 import { createFarmer, EMOTES } from './farmer.js';
 import { createMinimap } from './minimap.js';
@@ -173,7 +173,7 @@ addEventListener('storage', (e) => { if (e.key === TAB_KEY) save.check(); });
 const residence = createResidence(save);                // 입주한 면과 캐릭터(첫 접속 때 군청 ③ 창구에서 고름)
 const player = createFarmer(residence.who);
 scene.add(player.root);
-player.root.position.set(27, heightAt(27, 17), 17);
+player.root.position.set(0, heightAt(0, 18), 18);
 
 // ---------- 재배 ----------
 const harvestCountEl = document.getElementById('harvest-count');
@@ -414,7 +414,7 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 const BOUNDS = { bazaar: BZ_BOUNDS, gmarket: GM_BOUNDS, gunchung: GC_BOUNDS, hongcheon: HC_BOUNDS, chulleong: CL_BOUNDS, myfarm: MF_BOUNDS, festival: FEST_BOUNDS };
-const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ : area === 'fishing' ? fr.walkable(x, z, canWade()) : Math.hypot(x, z) <= WALK_RADIUS; };
+const inBounds = (x, z) => { const b = BOUNDS[area]; return b ? x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ : area === 'fishing' ? fr.walkable(x, z, canWade()) : canWalk(x, z); };
 // 서 있는 높이: 물속이면 그만큼 잠긴다
 const standH = (x, z) => groundH(x, z) - (area === 'duchon' && world.isWater(x, z) ? 0.15 : area === 'fishing' ? fr.sink(x, z) : 0);
 // 지금 있는 곳에서 지나갈 수 없는 것들
@@ -424,7 +424,8 @@ const solidsNow = () => solidsOf(area, {
   compost: farm.state.items.compost, mulch: farm.state.items.mulch, stalls: gmarket.stalls, shop: fr.shop, river: fr.solids,
 });
 function setTarget(x, z) {
-  path = route(solidsNow(), player.root.position, { x, z }, inBounds).map((p) => new THREE.Vector3(p.x, 0, p.z));   // 건물은 돌아서 간다
+  const gate = area === 'duchon' && !elders.greeted && !tutorial.on ? [{ ...elders.center, r: GATE_R, hw: GATE_R, hd: GATE_R, rot: 0 }] : [];      // 인사 전에는 평상 둘레로 돌아서 간다
+  path = route([...solidsNow(), ...gate], player.root.position, { x, z }, inBounds).map((p) => new THREE.Vector3(p.x, 0, p.z));   // 건물은 돌아서 간다
   const end = path[path.length - 1];
   target = path.shift();
   marker.position.set(end.x, groundH(end.x, end.z) + 0.06, end.z);
@@ -481,7 +482,7 @@ function handleTap(cx, cy) {
   const hit = raycaster.intersectObjects(area === 'hongcheon' ? [hc.ground] : area === 'chulleong' ? [cl.ground] : area === 'bazaar' ? [bazaar.ground] : area === 'gmarket' ? [gmarket.ground] : area === 'gunchung' ? [gunchung.ground] : area === 'myfarm' ? [myfarm.ground] : world.groundMeshes)[0];
   if (!hit) return;
   const p = hit.point;
-  if (area === 'duchon' && Math.hypot(p.x, p.z) > WALK_RADIUS) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
+  if (area === 'duchon' && !canWalk(p.x, p.z)) { toast('🌲 그쪽은 산이 깊어 갈 수 없어요'); return; }
   cancelTarget();
   setTarget(p.x, p.z);
 }
@@ -728,8 +729,7 @@ function updatePlayer(dt) {
       const b = BOUNDS[area];
       nx = clamp(nx, b.minX, b.maxX); nz = clamp(nz, b.minZ, b.maxZ);
     } else {
-      const r = Math.hypot(nx, nz);
-      if (r > WALK_RADIUS) { nx *= WALK_RADIUS / r; nz *= WALK_RADIUS / r; }
+      [nx, nz] = keepIn(nx, nz);
       // 인사 전에는 평상 안쪽으로 못 들어가고, 안에 있으면 바깥쪽으로만 움직일 수 있다
       if (!elders.greeted && !tutorial.on) {
         const dOld = eldersDist(p.x, p.z), dNew = eldersDist(nx, nz);

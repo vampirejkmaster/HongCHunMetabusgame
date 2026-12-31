@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CHIEFS, CHIEF_AT, TALK_R, hasChief, helloSpot, needsHello, nextLine } from '../src/chief-talk.js';
 import { MYEON } from '../src/residence.js';
 import { LOTS, LOT_HALF } from '../src/lots.js';
-import { solidsOf, blocked, route, BODY } from '../src/solids.js';
+import { solidsOf, blocked, route, BODY, COOP_AT } from '../src/solids.js';
 import { newFarm } from '../src/farm-rules.js';
 import { nextStep } from '../src/tutorial-steps.js';
 
@@ -38,6 +38,6 @@ assert.ok(lot(CHIEF_AT) > 1); assert.ok(blocked(S, CHIEF_AT.x, CHIEF_AT.z));
 spots.forEach((p, i) => {
   assert.ok(!blocked(S, p.x, p.z), `${i}: 끼인다`); assert.ok(lot(p) > 0, `${i}: 남의 집터`); assert.ok(Math.hypot(p.x - CHIEF_AT.x, p.z - CHIEF_AT.z) < TALK_R);
   for (const q of spots.slice(0, i)) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > BODY * 2, `${i}: 이웃과 겹친다`);
-  const end = route(S, p, { x: 23, z: 16 }).at(-1); assert.ok(Math.hypot(end.x - 23, end.z - 16) < 1);
+  const door = { x: COOP_AT.x - 3.6, z: COOP_AT.z + 2.3 }, end = route(S, p, door).at(-1); assert.ok(Math.hypot(end.x - door.x, end.z - door.z) < 1);
 });
 console.log('chief ok');

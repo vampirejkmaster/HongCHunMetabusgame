@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 const three = new URL('../vendor/three.module.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, n) => s === 'three' ? { url: ${JSON.stringify(three)}, shortCircuit: true } : n(s, c);`));
-const { solidsOf, blocked, step, route, PLAZA } = await import('../src/solids.js');
-const { LOTS, HOME_SPOTS, FIELD } = await import('../src/lots.js');
+const { ELDER_CENTER, GATE_R } = await import('../src/elders.js');
+const { solidsOf, blocked, step, route, onShop, PLAZA, COOP_AT, TERMINAL_AT, ESTATE_AT, CHICKEN_AT } = await import('../src/solids.js');
+const { LOTS, LOT_HALF, HOME_SPOTS, FIELD } = await import('../src/lots.js');
 const { DESKS, GC_SPAWN, GC_DOOR, GC_BOUNDS } = await import('../src/gunchung.js');
 const { HC_SPAWN, HC_BOUNDS, BOARD_POS } = await import('../src/hongcheon.js');
 const { HC_DOOR } = await import('../src/hc-traffic.js');
 const { MF_SPAWN, MF_EXIT, MF_BOUNDS, FIELD_SLOTS } = await import('../src/myfarm.js');
 const { BZ_SPAWN, BZ_BOUNDS } = await import('../src/bazaar.js');
 const { GM_SPAWN, GM_BOUNDS } = await import('../src/gmarket.js');
-const { WALK_RADIUS } = await import('../src/world.js');
+const { buildWorld, canWalk: inWorld, heightAt, keepIn, WALK } = await import('../src/world.js');
 
 const inside = (b) => (x, z) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
 // 게임과 같은 방식으로 한 걸음씩 걸어 본다. 끝까지 가면 남은 거리
@@ -50,29 +51,40 @@ const mf = solidsOf('myfarm', { fields: FIELD_SLOTS, compost: 5, mulch: 5 });
 reach('내 농장', mf, MF_SPAWN, [...FIELD_SLOTS.map((v) => ({ x: v.x, z: v.z + FIELD.d / 2 + 0.3 })), MF_EXIT], inside(MF_BOUNDS));
 // 두촌면: 집 10채가 다 차도 어느 집에서든 시설과 의자까지
 const homes = (me) => LOTS.map((l, i) => ({ key: i === me ? 'me' : `n${i}`, ...l }));
-const shops = [{ x: 27 - 3.6, z: 14 + 2.3 }, { x: 27 - 2.6, z: 23 - 1.1 }, { x: 27 - 5.6, z: 33.2 }, { x: 22 - 4.6, z: 3.2 - 0.3 }];
-const inWorld = (x, z) => Math.hypot(x, z) <= WALK_RADIUS;
+// 가게 문 앞 자리(모형 안 좌표는 places.js·estate.js·chicken.js 의 entrance 와 같다): 농협, 터미널, 부동산, 치킨집
+const shops = [[COOP_AT, 2.3, 3.6], [TERMINAL_AT, -1.1, 2.6], [ESTATE_AT, 0.2, 5.6], [CHICKEN_AT, -0.3, 4.6]].map(([o, x, z]) => ({ x: o.x + x * Math.cos(o.rot) + z * Math.sin(o.rot), z: o.z - x * Math.sin(o.rot) + z * Math.cos(o.rot) }));
+// 심은 나무와 바위(실제 자리)
+const pen = new Proxy(() => pen, { get: () => pen, set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+globalThis.location = { search: '?quality=low' };
+const { nature } = buildWorld(new (await import(three)).Scene()); assert(nature.length > 10);
+const SPEED = 5; let slow = 0, long = 0;      // main.js 의 걷는 빠르기
 LOTS.forEach((l, i) => {
   for (const k of ['spawn', 'chair', 'boxes']) assert(inWorld(l.x + HOME_SPOTS[k].x, l.z + HOME_SPOTS[k].z), `집터 ${i} ${k} 이(가) 걸을 수 있는 곳 밖`);
-  const s = solidsOf('duchon', { homes: homes(i), boxes: 12 }), start = { x: l.x + HOME_SPOTS.spawn.x, z: l.z + HOME_SPOTS.spawn.z };
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = l.x + sx * LOT_HALF.w, z = l.z + sz * LOT_HALF.d; assert(inWorld(x, z), `집터 ${i} 귀퉁이가 걸을 수 있는 곳 밖`); assert(Math.abs(heightAt(x, z)) < 0.05, `집터 ${i} 바닥이 기운다`); assert(!onShop(x, z), `집터 ${i} 가 가게와 겹친다`); }
+  const s = solidsOf('duchon', { homes: homes(i), boxes: 12, nature }), start = { x: l.x + HOME_SPOTS.spawn.x, z: l.z + HOME_SPOTS.spawn.z };
   assert(!blocked(s, start.x, start.z), `집터 ${i} 시작 자리`);
   reach(`집터 ${i}`, s, start, shops, inWorld);
+  for (const t of shops) {      // 어느 집에서든 가게까지 곧장 걸어 8.5초 안
+    const sec = Math.hypot(t.x - start.x, t.z - start.z) / SPEED; assert(sec < 8.5, `집터 ${i} → 가게 ${sec.toFixed(1)}초`); slow = Math.max(slow, sec);
+    let p = start, len = 0; for (const q of route(s, start, t, inWorld)) { len += Math.hypot(q.x - p.x, q.z - p.z); p = q; } long = Math.max(long, len / SPEED);
+  }
   reach(`집터 ${i} 의자`, s, start, [{ x: l.x + HOME_SPOTS.chair.x, z: l.z + HOME_SPOTS.chair.z }], inWorld, 1.5);
   const chair = { x: l.x + HOME_SPOTS.chair.x, z: l.z + HOME_SPOTS.chair.z + 0.05 };                 // 의자에서 일어나 나올 수 있다
   reach(`집터 ${i} 의자에서`, s, chair, [start], inWorld);
 });
-// 학교 문 앞에는 바위나 나무가 없다 (실제로 심은 자리로 본다)
-const pen = new Proxy(() => pen, { get: () => pen, set: () => true }); globalThis.document = { createElement: () => ({ getContext: () => pen }) };
-globalThis.location = { search: '?quality=low' };
-const { nature } = (await import('../src/world.js')).buildWorld(new (await import(three)).Scene());
-assert(!nature.some((n) => Math.abs(n.x + 5) < 5 && Math.abs(n.z - 11.3) < 1.7), '학교 건물 속에 나무나 바위가 없다');
-assert(nature.length > 20);
-for (const o of nature) { const c = Math.cos(0.15), s = Math.sin(0.15), dx = o.x + 5, dz = o.z - 11.3, side = dx * c - dz * s, front = dx * s + dz * c; assert(Math.abs(side) > 5 || front < 1.7 - o.r || front > 8, `학교 문 앞을 막음 (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`); }
+// 가게와 앞마당, 집터에는 나무나 바위가 없고, 가게 바닥은 평평하다
+assert(!nature.some((n) => onShop(n.x, n.z, n.r)), '가게에 나무나 바위가 있다');
+assert(!nature.some((n) => LOTS.some((l) => Math.abs(n.x - l.x) < LOT_HALF.w + n.r && Math.abs(n.z - l.z) < LOT_HALF.d + n.r)), '집터에 나무나 바위가 있다');
+for (let x = -40; x < 50; x++) for (let z = -20; z < 60; z++) if (onShop(x, z)) { assert(Math.abs(heightAt(x, z)) < 0.05, `가게 바닥 (${x}, ${z}) ${heightAt(x, z)}`); assert(inWorld(x, z), `가게가 걸을 수 있는 곳 밖 (${x}, ${z})`); }
+// 끝까지 가면 가장자리에서 멈추고, 안에서는 그대로다
+for (const [x, z] of [[90, 24], [4, -60], [-40, 80]]) { const p = keepIn(x, z); assert(Math.abs(Math.hypot(p[0] - WALK.x, p[1] - WALK.z) - WALK.r) < 1e-9); } assert.deepEqual(keepIn(1, 20), [1, 20]);
+// 어르신께 인사하기 전에는 평상 둘레(GATE_R)로 돌아가도 모든 집에서 가게까지 갈 수 있다 (main.js 의 setTarget 과 같은 네모)
+for (const [i, l] of LOTS.entries()) { const s = [...solidsOf('duchon', { homes: homes(i), nature }), { ...ELDER_CENTER, r: GATE_R, hw: GATE_R, hd: GATE_R, rot: 0 }]; reach(`인사 전 집터 ${i}`, s, { x: l.x + HOME_SPOTS.spawn.x, z: l.z + HOME_SPOTS.spawn.z }, shops, inWorld); }
 // 나무에 똑바로 걸어가도 비켜 지나간다
 const tree = [{ x: 0, z: 0, r: 0.3 }];
 assert(walk(tree, { x: 0, z: 5 }, { x: 0, z: -5 }, inWorld) < 0.3); assert(walk(tree, { x: 5, z: 0.1 }, { x: -5, z: 0.1 }, inWorld) < 0.3);
 // 건물 안을 누르면 그 앞에서 멈춘다. 의자·탭에 걸리는 시간도 짧다
 const end = route(bz, BZ_SPAWN, { x: 1991, z: 31 }).at(-1); assert(!blocked(bz, end.x, end.z));
-const t0 = performance.now(); for (let n = 0; n < 20; n++) route(solidsOf('duchon', { homes: homes(0) }), { x: -26, z: 38 }, shops[0], inWorld);
+const t0 = performance.now(); for (let n = 0; n < 20; n++) route(solidsOf('duchon', { homes: homes(0) }), { x: -19, z: 36 }, shops[0], inWorld);
 const ms = (performance.now() - t0) / 20; assert(ms < 40, `길 찾기 ${ms}ms`);
-console.log(`solids ok (길 찾기 ${ms.toFixed(1)}ms)`);
+console.log(`solids ok (길 찾기 ${ms.toFixed(1)}ms, 가장 먼 가게 곧장 ${slow.toFixed(1)}초, 돌아서 ${long.toFixed(1)}초)`);

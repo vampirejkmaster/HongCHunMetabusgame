@@ -47,8 +47,8 @@ function stroke(g, lines, color, width, S) {
   }
 }
 
-// data: { roads, rivers } 를 안 주면 두촌면 것. parent는 판을 붙일 곳(철정리는 자기 마당 그룹)
-export function buildRoadsOverlay(scene, heightAt, data = { roads: ROADS, rivers: RIVERS }) {
+// data: { roads, rivers } 를 안 주면 두촌면 것. off: 길과 물을 지울 네모들 { x, z, hw, hd, rot }(가게 앞마당). parent는 판을 붙일 곳(철정리는 자기 마당 그룹)
+export function buildRoadsOverlay(scene, heightAt, data = { roads: ROADS, rivers: RIVERS }, off = []) {
   const S = 8;                       // 그림 1칸당 8픽셀 (1칸=10m → 1.25m 정밀도)
   const N = 140 * S;
   const c = document.createElement('canvas'); c.width = c.height = N;
@@ -57,6 +57,7 @@ export function buildRoadsOverlay(scene, heightAt, data = { roads: ROADS, rivers
   paint(g, data.rivers, '#6fa6c0', S);
   stroke(g, data.lanes ?? [], '#c9b88f', 0.4, S);     // 너비 4m
   paint(g, data.roads, '#c9b88f', S);
+  for (const o of off) { g.save(); g.translate((o.x + 70) * S, (o.z + 70) * S); g.rotate(-o.rot); g.clearRect(-o.hw * S, -o.hd * S, o.hw * 2 * S, o.hd * 2 * S); g.restore(); }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
