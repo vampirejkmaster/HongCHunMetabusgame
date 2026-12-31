@@ -68,3 +68,54 @@ export function troutStep(c) {
   if (!c.seated) return c.near && !c.moving ? el('sit', 3, '구멍 앞에 왔어요. <b>자리 앉기</b>를 눌러요', '#fish-sit') : spot(c, 'hole', 2, '얼음에 뚫린 <b>빈 구멍</b> 앞으로 가요', 'hole');
   return el('cast', 4, '<b>미끼 내리기</b>를 <b>꾹</b> 눌러요. 아직 손을 떼지 말아요!<small>누르는 동안 미끼가 물속으로 내려가요</small>', '#fish-btn');
 }
+
+// 홍천강 루어낚시. c.fish: 낚시 상태(idle·wait·bite·fight)      c.tab, c.step: 낚시터 창에서 보는 칸      c.sunk, c.reeled, c.jerked: 이번에 가라앉았는지, 릴링·저킹을 해 봤는지
+export const RIVER_TOTAL = 10;
+const FISH_MENU = '.bottom-menu [data-action="fish"]';
+export function riverStep(c, ack) {
+  if (c.riding || !c.playing || c.show) return null;
+  if (c.kept) return { id: 'done', n: RIVER_TOTAL, text: '', kind: 'done' };
+  if (c.card) return el('keep', 10, '와, 잡았어요! <b>창고에 넣기</b>를 눌러요. 나중에 시장에서 팔 수 있어요', '#catch-keep:not(.hidden), #catch-close:not(.hidden)');
+  const hold = (id, n, text, sel = '#fish-btn') => ({ id, n, text, kind: 'hold', sel });
+  const watch = (id, n, text, more) => ({ id, n, text, kind: 'watch', ...more });
+  const tabs = (n) => (ack.has('tabs') ? null : el('tabs', n, '<b>📍 낚시터</b> 갈 곳을 골라요<br><b>🎒 장비</b> 낚싯대와 루어를 봐요<br><b>📖 기록</b> 잡은 물고기를 봐요', '#fish-body .tabs', { next: true }));
+  if (c.area !== 'fishing') {
+    if (c.sheet !== 'fish') return el('menu', 1, '낚시하러 갈 때는 아래 <b>🎣 낚시터</b>를 눌러요', FISH_MENU);
+    if (tabs(1)) return tabs(1);
+    if (c.tab !== 'place') return el('tab-place', 2, '갈 곳을 고르러 <b>📍 낚시터</b>를 눌러요', '#fish-body [data-tab="place"]');
+    return c.step === 'river' ? el('down', 2, '처음에는 돌이 적은 <b>하류</b>가 좋아요. <b>홍천강 하류</b>를 눌러요', '#fish-body [data-pick="down"]')
+      : el('river', 2, '쏘가리는 강에 살아요. <b>홍천강</b>을 눌러요<small>꽁꽁축제는 송어를 잡는 얼음낚시터예요</small>', '#fish-body [data-pick="river"]');
+  }
+  if (c.gift && !ack.has('gift')) return watch('gift', 3, `🎁 전부터 낚시를 하셔서 <b>${c.gift}</b>를 드렸어요!`, { next: true });
+  if (c.fish === 'fight') return hold('fight', 10, c.dig ? '돌틈으로 숨으려고 해요! <b>꾹</b> 눌러 감아서 머리를 돌려요' : c.surge || c.tight ? '✋ 물고기가 당겨요! <b>손을 떼요</b><small>빨간 칸이 끝까지 차면 줄이 끊어져요</small>'
+    : '👇 <b>감기</b>를 <b>꾹</b> 눌러요<small>막대가 초록 칸에 있으면 잘하는 거예요. 파란 칸이면 느슨해서 도망가요</small>');
+  if (c.fish === 'bite') return hold('bite', 9, '❗ 물고기가 물었어요! <b>히트</b>를 눌러요');
+  if (c.fish === 'wait') {
+    if (c.stuck) return watch('stuck', 9, '루어가 <b>돌에 걸렸어요</b>. 빠질 때까지 잠깐 기다려요');
+    if (!c.reeled) return c.sunk ? hold('reel', 7, '<b>릴링</b>을 <b>꾹</b> 눌러요. 루어가 <b>떠올라요</b><small>노란 점이 바닥에서 조금 올라오면 손을 떼요</small>')
+      : watch('sink', 7, '가만히 두면 루어가 <b>가라앉아요</b><small>왼쪽 노란 점이 루어의 깊이예요. 바닥에 닿을 때까지 기다려요</small>');
+    if (!c.jerked) return hold('jerk', 8, '좋아요! 이 깊이에서 <b>저킹</b>을 <b>톡</b> 눌러요<small>루어가 좌우로 꺾이며 내 쪽으로 와서 물고기를 꾀어요</small>', '#fish-jerk');
+    return hold('play', 9, '잘했어요! 가라앉으면 <b>릴링</b>으로 띄우고, <b>저킹</b>으로 꾀어요<small><b>히트</b>가 나올 때까지 되풀이해요</small>', '#fish-jerk, #fish-btn');
+  }
+  if (c.charging) return hold('throw', 6, '막대가 반쯤 차면 <b>손을 떼요</b>');
+  if (c.need) {
+    if (c.broke) return QUIT;
+    const rod = c.need === 'lurerod';
+    if (c.sheet === 'fish') return el('fish-close', 3, '<b>✕</b>를 눌러 창을 닫아요', '#fish-close');
+    if (c.sheet !== 'fishshop') return act(c, 'rivershop', rod ? 3 : 4, '매점에 왔어요. <b>🛒 구매하기</b>를 눌러요') ?? spot(c, 'shop', rod ? 3 : 4, rod ? '강에서 낚시하려면 <b>낚싯대</b>와 <b>루어</b>가 있어야 해요. 매점으로 가요' : '<b>루어</b>가 없어요. 사러 매점으로 가요', 'rivershop');
+    if (c.cat !== 'sogari') return el('cat', rod ? 3 : 4, '<b>🎣 쏘가리낚시</b>를 눌러요', '#fishshop-body [data-cat="sogari"]');
+    return rod ? el('buy-rod', 3, '먼저 <b>루어 낚싯대</b>를 사요. 옆의 <b>사기</b>를 눌러요<small>한 번 사면 계속 써요</small>', '#fishshop-body [data-gear="lurerod"]')
+      : el('buy-lure', 4, '<b>루어</b>는 물고기처럼 생긴 가짜 미끼예요. 마음에 드는 색을 하나 눌러 사요<small>색은 모양만 달라요</small>', '#fishshop-body [data-gear="minnow"]');
+  }
+  if (c.sheet === 'fishshop') return el('shop-close', 4, '다 샀어요! <b>✕</b>를 눌러 창을 닫아요', '#fishshop-close');
+  if (!ack.has('swap') && !c.again) {
+    if (c.sheet !== 'fish') return c.moving ? wait('gear-walk', 5, '🚶 걸어가고 있어요…') : el('gear', 5, '가진 루어를 확인해 봐요. 아래 <b>🎣 낚시터</b>를 눌러요', FISH_MENU);
+    if (tabs(5)) return tabs(5);      // 강에서 바로 시작한 사람
+    if (c.tab !== 'gear') return el('tab-gear', 5, '<b>🎒 장비</b>를 눌러요', '#fish-body [data-tab="gear"]');
+    if (!ack.has('now')) return el('now', 5, '<b>✅</b>가 지금 쓰는 루어예요. 그 아래는 가진 개수예요', `#fish-body [data-pick="${c.method}"]`, { next: true });
+    return el('swap', 5, '루어나 색이 여러 개면 <b>여기서 눌러</b> 바꿔요<small>미노우는 천천히, 지그헤드는 빨리 가라앉아요</small>', '#fish-body [data-pick="minnow"], #fish-body .lure-colors, #fish-body [data-pick="jighead"]', { next: true });
+  }
+  if (c.sheet === 'fish') return el('fish-close', 5, '<b>✕</b>를 눌러 창을 닫아요', '#fish-close');
+  if (!c.near || c.moving) return spot(c, 'shore', 6, '이제 <b>강가</b>로 가요', 'shore');
+  return el('cast', 6, `${c.again ? '괜찮아요, 다시 던져 봐요. ' : ''}<b>캐스팅</b>을 <b>꾹</b> 눌러요. 아직 손을 떼지 말아요!<small>막대가 찰수록 멀리 날아가요</small>`, '#fish-btn');
+}

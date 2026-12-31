@@ -87,7 +87,7 @@ import { createVisit } from './visit.js';
 import { createTodo } from './todo.js';
 import { TODOS, TODO_REWARD, doneNow, donePast, cleanTodo, nextTodo } from './todo-rules.js';
 import { ITEMS } from './items.js';
-import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL, landStep, LAND_TOTAL } from './todo-steps.js';
+import { sellStep, SELL_TOTAL, troutStep, TROUT_TOTAL, riverStep, RIVER_TOTAL, landStep, LAND_TOTAL } from './todo-steps.js';
 import { createSave, TAB_KEY, getUserId, hadOldVersion, markResetNoticed, INTRO_KEY } from './save.js';
 import { createResidence, faceImg } from './residence.js';
 import { createSeasonscape } from './seasonscape.js';
@@ -199,7 +199,7 @@ const trade = createTrade(farm);
 if (Number.isFinite(save.data.points)) trade.wallet.points = Math.max(0, Math.floor(save.data.points));
 trade.restore(save.data.listings);
 refundTickets(save, trade.wallet);
-let lesson = null;        // 따라 하기 중인 일의 상태 { easy, listed, kept }
+let lesson = null;        // 따라 하기 중인 일의 상태 { easy, listed, kept, hold: 입질을 멈춰 둘지, sunk·reeled·jerked·tries: 강 루어낚시에서 해 본 것 }
 const market = createMarket({
   farm, wallet: trade.wallet, send: (m) => mp.send(m), getRoom: () => mp.marketOn,
   notify: (msg) => toast(msg, 2600), onSold: (text) => { visit('sale'); if (!text.startsWith('🏢')) { finishTodo('list'); finishTodo('paid'); } }, onTraded: (n) => charmText(charmPile(farm.growth.charm, 'sell', n, Date.now())), onLand: () => visit.tally('land'), onListed: (kind) => { visit.tally('list'); if (lesson) lesson.listed = true; finishTodo(kind === 'fish' ? 'fish' : 'list'); }, onChange: () => { refreshHud(); marketUI.render(); if (sheetName === 'price') priceUI.render(); if (sheetName === 'estate') estateUI.render(); if (sheetName === 'gunchung') gunchungUI.render(); saveAllSoon(); },
@@ -1360,7 +1360,7 @@ const lair = createSogariDens(scene, { getRiver: () => fr, getNow: () => ({ seas
 const reelSound = createReelSound({ get live() { return sound.live; }, hush: (v) => sound.hush(v) });
 const fishing = createFishing({
   getBoost: () => (relNow().active ? RELEASE_BOOST : 1),
-  getGold: () => !!seatHole && seatHole === goldSeat, getEasy: () => !!lesson?.easy,
+  getGold: () => !!seatHole && seatHole === goldSeat, getEasy: () => !!lesson?.easy, getHold: () => !!lesson?.hold,
   scene, gear, toast, lair, reelSound,
   getPlayer: () => player.root.position,
   rodTip: (out) => player.rodTip(out),
@@ -1703,8 +1703,8 @@ function enterFishArea(id) {
   fishing.setPlace(area === 'festival'
     ? { id: 'ice', kind: 'ice', aim: (pw) => aimButton(pw) }
     : { id, kind: 'river', aim: (pw) => aimButton(pw) });
-  const gift = area === 'fishing' && gear.giftLure(); if (gift) saveAll();
-  toast(gift ? '🎁 견지낚시는 준비 중이에요. 대신 쓸 지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요' : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. 매점에서 낚싯대를 사고, 물가에서 강을 눌러 던져 보세요`, 5200);
+  const gift = area === 'fishing' && gear.giftLure(), rod = area === 'fishing' && gear.tellRod(); if (lesson && (gift || rod)) lesson.gift = [rod && '루어 낚싯대', gift && '지그헤드 1개'].filter(Boolean).join('와 '); if (gift || rod) saveAll();
+  toast(gift ? `🎁 견지낚시는 준비 중이에요. 대신 쓸 ${rod ? '루어 낚싯대와 ' : ''}지그헤드 1개를 드렸어요! 물가에서 강을 눌러 던져 보세요` : rod ? `🎁 전부터 강낚시를 하셔서 루어 낚싯대를 드렸어요! ${gear.ready('river').ok ? '물가에서 강을 눌러 던져 보세요' : '매점에서 루어를 사서 던져 보세요'}` : area === 'festival' ? '🧊 홍천강 꽁꽁축제예요! 왼쪽 매점에서 낚싯대를 사서 얼음구멍 옆에 앉아 보세요 · 오른쪽은 맛거리 시장이에요. 테이블에 앉아 주문해요' : `🏞️ ${fr.name}예요. ${gear.ready('river').ok ? '' : `매점에서 ${gear.owned.lurerod > 0 ? '' : '낚싯대와 '}루어를 사고, `}물가에서 강을 눌러 던져 보세요`, 5200);
 }
 
 // 걸어가서 닿는 곳. label 이 있으면 행동 버튼이 뜨고 누를 때마다 열린다. 없으면(문, 안내 글만 있는 곳) 닿을 때 저절로 열리고, 멀어졌다가 와야 다시 열려요.
@@ -1727,7 +1727,7 @@ SPOTS.push({ id: 'office', label: '🧺 사고팔기', area: 'bazaar', get x() {
 const BOARD_R = 2;
 for (const [a, m] of [['bazaar', bazaar], ['gmarket', gmarket]]) SPOTS.push({ id: 'price', label: '📋 시세 보기', area: a, x: m.board.x, z: m.board.z, r: BOARD_R, open: () => { toast('📋 오늘의 시세예요. 품질이 좋을수록 비싸게 팔려요', 1800); setSheet('price'); } });
 bazaar.food.forEach((f) => SPOTS.push({ id: 'food', label: `${f.snack.emoji} ${f.snack.name} 사기`, area: 'bazaar', active: () => bazaar.open, x: f.x, z: f.z, r: 1.8, open: () => { snackUI.show(f.snack.id); setSheet('snack'); } }));
-SPOTS.push({ id: 'rivershop', label: '🛒 구매하기', area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
+SPOTS.push({ id: 'rivershop', label: '🛒 구매하기', area: 'fishing', get x() { return fr.shop.x; }, get z() { return fr.shop.z; }, r: 2.2, open: () => { toast(`🎣 낚시터 매점이에요. ${KYUNJI_OPEN ? '낚싯대와 미끼를' : '낚싯대와 루어를'} 골라 보세요`, 2200); fishShop.show('river'); setSheet('fishshop'); } });
 SPOTS.push({ id: 'iceshop', label: '🛒 구매하기', area: 'festival', get x() { return fest.shops.ice.x; }, get z() { return fest.shops.ice.z; }, r: 2.2, open: () => { toast('🧊 낚시용품 매점이에요', 1800); fishShop.show('ice', 'ice'); setSheet('fishshop'); } });
 const armed = new Set();
 function checkSpots() {
@@ -1799,6 +1799,7 @@ const QUEST_AT = {
   plot: () => [farm.plots[0].x, 0.5, farm.plots[0].z],
   estate: () => [estate.entrance.x, groundH(estate.entrance.x, estate.entrance.z) + 2, estate.entrance.z],
   newplot: () => { const v = farm.plots[lesson.from]; return [v.x, 0.5, v.z]; },
+  rivershop: () => [fr.shop.x, 2, fr.shop.z], shore: () => { const p = player.root.position; return [p.x, 0.5, fr.bankZ(p.x, p.z)]; },
   office: () => [gmarket.office.x, 2, gmarket.office.z], iceshop: () => [fest.shops.ice.x, 2, fest.shops.ice.z],
   hole: () => { const p = player.root.position, h = fest.nearestHole(p.x, p.z, Infinity) ?? p; return [h.x, 0.5, h.z + 1.4]; },
 };
@@ -1837,7 +1838,7 @@ const tutorial = createTutorial({
 });
 function startQuest() { visit('quest'); save.write({ quest: 'on' }); farm.setCalm(true); tutorial.start(); }
 
-// ---------- 첫 퀘스트 뒤 "다음 할 일" 7가지 (목록은 todo-rules.js) ----------
+// ---------- 첫 퀘스트 뒤 "다음 할 일" 8가지 (목록은 todo-rules.js) ----------
 // save.data.todo: 한 일 목록. 없으면 이 기능이 생기기 전부터 놀던 사람이라, 이미 해 본 일은 포인트 없이 채워 준다
 const todoState = () => ({ plots: farm.state.plots, owned: farm.owned, records: gear.records, nine: save.data.nine, sold: market.snapshot().seen.length > 0 });
 let todoPick = null;      // 방금 고른 할 일. 다 할 때까지 왼쪽 위 한 줄에 보인다
@@ -1867,6 +1868,7 @@ function goTodo(id) {
   if (id === 'list' && !have('crop')) { toast('🧺 창고에 팔 수확물이 없어요. 밭에서 거둔 뒤 다시 눌러 주세요', 3200); return; }
   if (id === 'fish' && !have('fish')) { toast('🐟 창고에 물고기가 없어요. 낚시터에서 잡아 <b>창고에 넣기</b>를 누른 뒤 다시 와요', 3600); return; }
   if (id === 'trout' && iceBroke()) { toast('💰 낚싯대와 미끼를 살 포인트가 모자라요. 수확물을 먼저 팔아 봐요', 3400); return; }
+  if (id === 'river' && riverBroke()) { toast(RIVER_BROKE, 3400); return; }
   if (!residence.region && (id === 'plant' || id === 'land')) { toast('🏛️ 먼저 군청에서 주민등록을 해 주세요. 내 면에 가면 할 수 있어요', 3000); return; }
   if (id === 'land') {
     estateUI.openBuy();
@@ -1884,6 +1886,7 @@ function goTodo(id) {
     startLesson(id);
     return;
   }
+  if (id === 'river') { fishUI.reset(); startLesson(id); return; }      // 낚시터 버튼을 누르는 것부터 직접 해 본다
   if (id === 'list' || id === 'paid' || id === 'fish') {
     if (id !== 'paid') marketUI.openSell();
     todoGoal = { area: 'gmarket', at: () => gmarket.office };
@@ -1908,20 +1911,42 @@ function goTodo(id) {
 // 따라 하기: 도착한 뒤 무엇을 누를지 한 단계씩 알려 준다 (순서는 todo-steps.js, 화면은 첫 퀘스트와 같은 tutorial.js)
 const iceNeed = () => (!(gear.owned.icerod > 0) ? 'icerod' : !(gear.owned.icebait > 0) ? 'icebait' : null);
 const iceBroke = () => trade.wallet.points < (gear.owned.icerod > 0 ? 0 : GEAR.icerod.price) + (gear.owned.icebait > 0 ? 0 : GEAR.icebait.price);
+const riverNeed = () => (!(gear.owned.lurerod > 0) ? 'lurerod' : !gear.ready('river').ok ? 'lure' : null);
+const riverBroke = () => trade.wallet.points < (gear.owned.lurerod > 0 ? 0 : GEAR.lurerod.price) + (gear.ready('river').ok || gear.owned.minnow + gear.owned.jighead > 0 || gear.willGift() ? 0 : GEAR.minnow.price);
+const RIVER_BROKE = '💰 낚싯대와 루어를 살 포인트가 모자라요. 수확물을 먼저 팔아 봐요';
+// 릴링·저킹을 해 봤는지 지켜본다. 둘 다 해 볼 때까지 입질을 멈춰 둔다
+function riverState() {
+  const l = lesson, v = fishing.view(), waiting = fishing.state === 'wait' && v.on, p = player.root.position, near = area === 'fishing' && fr.atShore(p.x, p.z);
+  if (fishing.active && !l.casting) l.tries++;
+  l.casting = fishing.active;
+  if (!waiting) { l.sunk = false; l.low = 0; }
+  else {
+    l.sunk ||= v.down || v.d > v.bed - Math.min(0.3, v.bed / 5); l.low = Math.max(l.low, v.d);
+    if (l.sunk && l.low - v.d > (v.reeling ? 0.15 : 0.06)) l.reeled = true;      // 얕은 물가에서는 손을 떼기 전에 발밑까지 끌려온다
+    if (l.reeled && l.hopped && !v.hop) l.jerked = true;
+    l.hopped = l.reeled && v.hop;
+  }
+  l.hold = !l.jerked;
+  if (near && !fishing.active && !target && !aimButton(1).ok) facing = fr.inWater(p.x, fr.bankZ(p.x, p.z) - 3) ? Math.PI : 0;      // 강을 바라보게 한다
+  return {
+    show: !!catchShow, card: !!pendingCard, kept: l.kept, need: fishing.active ? null : riverNeed(), broke: riverBroke(), near, fish: fishing.state, charging: fishing.charging, surge: v.surge, tight: fishing.tight, dig: fishing.digging, stuck: v.stuck,
+    ...fishUI.state, cat: fishShop.cat, method: gear.ready('river').method, gift: l.gift, again: l.tries > 0, sunk: l.sunk, reeled: l.reeled, jerked: l.jerked,
+  };
+}
 function startLesson(id) {
-  const first = !cleanTodo(save.data.todo).includes(id), land = id === 'land', sell = id !== 'trout' && !land, kind = id === 'fish' ? 'fish' : 'crop';
-  lesson = { easy: first && id === 'trout', listed: false, kept: false, from: farm.owned };      // from: 새 밭이 놓일 자리
+  const first = !cleanTodo(save.data.todo).includes(id), land = id === 'land', river = id === 'river', sell = id !== 'trout' && !land && !river, kind = id === 'fish' ? 'fish' : 'crop';
+  lesson = { easy: first && (id === 'trout' || river), listed: false, kept: false, from: farm.owned, hold: river, tries: 0, low: 0 };      // from: 새 밭이 놓일 자리
   const following = () => nextTodo(cleanTodo(save.data.todo));
   tutorial.start({
-    title: sell ? '🧺 팔아 보기' : land ? '🚜 밭 사 보기' : '🎣 송어 잡아 보기', total: sell ? SELL_TOTAL : land ? LAND_TOTAL : TROUT_TOTAL,
-    next: sell ? sellStep : land ? landStep : troutStep,
+    title: sell ? '🧺 팔아 보기' : land ? '🚜 밭 사 보기' : river ? '🌊 루어낚시 해 보기' : '🎣 송어 잡아 보기', total: sell ? SELL_TOTAL : land ? LAND_TOTAL : river ? RIVER_TOTAL : TROUT_TOTAL,
+    next: sell ? sellStep : land ? landStep : river ? riverStep : troutStep,
     state: () => ({
       playing, riding, area, moving: !!target, at: action?.[3], sheet: sheetName, ...(sell ? {
         kind, ...marketUI.state, connected: market.connected(), listed: lesson.listed, sending: market.pending.some((o) => o.t === 'mk-list'),
         has: market.sellable().some((e) => ITEMS[e.id].kind === kind), full: market.itemsOf('general').filter((l) => l.mine).length >= MAX_MY_LISTINGS,
       } : land ? {
         ...estateUI.state, points: trade.wallet.points, more: yieldOf('corn'), bought: farm.owned > lesson.from, near: nearPlot() === lesson.from,
-      } : {
+      } : river ? riverState() : {
         show: !!catchShow, card: !!pendingCard, kept: lesson.kept, need: fishing.active ? null : iceNeed(), broke: iceBroke(), seated: !!seatHole,
         near: !!fest.nearestHole(player.root.position.x, player.root.position.z, 3.6), fish: fishing.state, charging: fishing.charging, surge: fishing.view().surge, tight: fishing.tight,
       }),
@@ -1930,13 +1955,14 @@ function startLesson(id) {
       const t = following();
       return {
         title: sell ? '🎉 물건을 내놓았어요!' : land ? '🎉 새 밭이 생겼어요!' : '🎉 물고기를 잡았어요!',
-        html: `<p>${sell ? '<b>2~4분</b> 뒤에 상인이 사 가요.<br>그동안 다른 일을 하고 시장에 다시 오면<br>판 돈이 들어와요.<br>집에 갈 때는 아래 <b>🗺️ 지역</b>을 눌러요.' : land ? '돌과 풀을 치우고 <b>퇴비 → 비닐 → 씨앗</b><br>차례로 하면 여기서도 거둘 수 있어요.<br>재료는 농협에서 하나씩 더 사 와요.' : '창고에 잘 넣어 두었어요.<br>시장에 가져가면 팔 수 있어요.'}</p>${first ? `<p class="q-goal"><b>해 볼 일 하나 완료</b>+${TODO_REWARD}P</p>` : ''}${t ? `<p class="q-tip">다음에는 이걸 해 볼까요?</p>` : ''}`,
+        html: `<p>${sell ? '<b>2~4분</b> 뒤에 상인이 사 가요.<br>그동안 다른 일을 하고 시장에 다시 오면<br>판 돈이 들어와요.<br>집에 갈 때는 아래 <b>🗺️ 지역</b>을 눌러요.' : land ? '돌과 풀을 치우고 <b>퇴비 → 비닐 → 씨앗</b><br>차례로 하면 여기서도 거둘 수 있어요.<br>재료는 농협에서 하나씩 더 사 와요.' : river ? `다음부터는 줄이 끊어지거나 돌에 걸리면<br>루어를 잃을 수 있어요.<br><b>돌바닥</b>이 나오면 <b>릴링</b>으로 띄워요.` : '창고에 잘 넣어 두었어요.<br>시장에 가져가면 팔 수 있어요.'}</p>${first ? `<p class="q-goal"><b>해 볼 일 하나 완료</b>+${TODO_REWARD}P</p>` : ''}${t ? `<p class="q-tip">다음에는 이걸 해 볼까요?</p>` : ''}`,
         go: t && `${t.emoji} ${t.name}`, later: '여기 더 있을래요',
       };
     },
     onEnd(finished, go) {
-      lesson = null;
+      const broke = river && !finished && area === 'fishing' && !!riverNeed() && riverBroke(); lesson = null;
       if (go) goTodo(following().id);
+      else if (broke) toast(RIVER_BROKE, 3400);
       else if (!finished) toast('👋 다시 보고 싶으면 왼쪽 위 <b>다음 할 일</b>이나 <b>?</b>를 눌러요', 3200);
     },
   });

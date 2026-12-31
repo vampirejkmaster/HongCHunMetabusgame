@@ -1,6 +1,6 @@
 // node tools/test-lure.mjs : 강의 가라앉는 루어 — 바닥 닿기, 저킹, 밑걸림, 그리고 입질 시각이 그대로인지
 import assert from 'node:assert/strict';
-import { DIVE, JERK, SNAG, newDive, startHop, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
+import { DIVE, JERK, SNAG, newDive, startHop, dartOf, sideOf, stepDive, sinking, stonyAt, snagChance } from '../src/lure-rules.js';
 import { layout, bedDepth, REACH, midOf, halfOf } from '../src/fish-river-rules.js';
 import { LURED, luredStage, luredAt } from '../src/sogari-den-rules.js';
 import { createGear, GEAR } from '../src/fish-gear.js';
@@ -13,19 +13,20 @@ assert.ok(drop('jighead', 3) < 5.5 && drop('minnow', 3) > 8);
 for (const kind of Object.keys(DIVE)) {
   const v = newDive(); let n = 0; for (let i = 0; i < 900; i++) if (stepDive(v, dt, kind, 1.5 + 0.05 * Math.sin(i), false)) n++;
   assert.equal(n, 1, '울퉁불퉁한 바닥에서도 한 번'); assert.ok(v.rest > 5);
-  startHop(v); for (let i = 0; i < 9; i++) stepDive(v, dt, kind, 1.5, false); assert.ok(!v.down && v.rest === 0 && v.d < 1.5 - 0.3 && v.d > 1.5 - 0.45, '저킹하면 0.4m 뜬다');
-  let again = 0; for (let i = 0; i < 300; i++) if (stepDive(v, dt, kind, 1.5, false)) again++; assert.equal(again, 1, '다시 내려가면 또 닿는다');
+  v.d = v.bed; startHop(v); for (let i = 0; i < 9; i++) { assert.equal(stepDive(v, dt, kind, 1.5, false), false); assert.ok(v.rest === 0 && v.d >= 1.5 - 1e-9, '저킹해도 뜨지 않고, 놓여 있던 시간은 0부터'); }
+  for (let i = 0; i < 300; i++) assert.equal(stepDive(v, dt, kind, 1.5, false), false, '제자리에서 거듭 닿지 않는다'); startHop(v); stepDive(v, dt, kind, 1.2, false); assert.ok(v.d <= 1.2, '바닥이 얕아지면 따라 올라온다');
   for (let i = 0; i < 60; i++) stepDive(v, dt, kind, 1.5, true); assert.ok(!v.down, '감으면 뜬다'); for (let i = 0; i < 900; i++) { stepDive(v, dt, kind, 1.5, true); assert.ok(v.d >= 0); }
 }
-// 아무리 빨리 거듭 저킹해도 수면까지 오르지 않는다
-for (const bed of [0.5, 1.5, 3.3]) for (const kind of Object.keys(DIVE)) { const v = { ...newDive(), d: bed, bed, down: true }; let t = 0, last = 0, high = bed; for (let i = 0; i < 1800; i++) { t += dt; if (t - last >= JERK.gap) { last = t; startHop(v); } stepDive(v, dt, kind, bed, false); high = Math.min(high, v.d); } assert.ok(high > bed * 0.3, `${bed}m ${kind} ${high}`); }
+// 물속에서 저킹하는 동안 수심을 지키고, 그동안 감으면 떠오른다. 두 번에 나눠 끝까지 가고 왼쪽 다음 오른쪽으로 꺾인다
+for (const kind of Object.keys(DIVE)) { const v = { ...newDive(), d: 1, bed: 3 }; startHop(v); while (v.hop > 0) { stepDive(v, dt, kind, 3, false); assert.equal(v.d, 1); } assert.ok(!sinking({ ...v, hop: 0.1 }, false) && sinking(v, false)); stepDive(v, dt, kind, 3, false); assert.ok(v.d > 1); startHop(v); const was = v.d; stepDive(v, dt, kind, 3, true); assert.ok(v.d < was); }
+{ let last = 0; const sides = []; for (let h = JERK.sec; h >= 0; h -= 0.01) { const d = dartOf(h); assert.ok(d >= last - 1e-9); last = d; if (sides.at(-1) !== sideOf(h)) sides.push(sideOf(h)); } assert.equal(dartOf(JERK.sec), 0); assert.equal(dartOf(0), 1); assert.equal(dartOf(JERK.sec / 2), 0.5); assert.deepEqual(sides.slice(0, 2), [-1, 1]); assert.equal(sideOf(0), 0); assert.ok(JERK.gap > JERK.sec); }
 // 걸리는 곳: 여울의 자갈과 소의 돌. 모래·농부 앞·막 닿은 때에는 안 걸린다
 const { rocks } = layout('mid'), den = rocks.find((o) => o.wet && o.k > 1);
 assert.ok(stonyAt('mid', 4, 0, rocks) && stonyAt('mid', den.x + 1, den.z, rocks)); let sand = 0; for (let x = -60; x < 60; x += 2) if (!stonyAt('mid', x, midOf(REACH.mid, x), rocks)) sand++; assert.ok(sand > 15, '모래 바닥도 있다');
 const lying = { ...newDive(), down: true, rest: 9 };
 const risk = (v, reel, stony, gap, sec = dt) => snagChance(v, sec, 'minnow', reel, stony, gap, 0);
 assert.ok(risk(lying, false, true, 9) > 0 && risk({ ...lying, rest: 0 }, true, true, 9) > 0);
-for (const c of [risk(lying, false, false, 9), risk(lying, false, true, SNAG.near - 0.1), risk({ ...lying, rest: SNAG.grace - 0.1 }, false, true, 9), risk({ ...lying, down: false }, true, true, 9)]) assert.equal(c, 0);
+for (const c of [risk(lying, false, false, 9), risk(lying, false, true, SNAG.near - 0.1), risk({ ...lying, rest: SNAG.grace - 0.1 }, false, true, 9), risk({ ...lying, down: false }, true, true, 9), risk({ ...lying, hop: 0.1 }, true, true, 9)]) assert.equal(c, 0);
 { const over = (n) => 1 - (1 - risk(lying, false, true, 9, 1 / n)) ** n; assert.ok(Math.abs(over(60) - over(20)) < 1e-9, '화면 속도와 상관없다'); }
 // 돌바닥에 던져 입질까지: 그냥 두면 30% 걸리고, 저킹하거나 계속 감으면 거의 안 걸린다. 하나도 안 걸렸을 확률을 곱해 간다
 function snagged(kind, style, night, id) {
@@ -66,12 +67,12 @@ const els = {}; globalThis.document = { getElementById: (id) => (els[id] ??= el(
 const THREE = await import('../vendor/three.module.js'), { createFishing } = await import('../src/fishing.js'), real = Math.random;
 // 가짜 쏘가리 한 마리. log: 겪은 단계의 차례
 const mock = (log, { fish = false, flee = 99 } = {}) => { let n = 0, on = false; return { pass: () => -1, hunter: () => (fish ? { i: 0, sec: 0.5 } : null), caution: () => 1, end() {}, follow() {}, strike() { on = false; log.push('hit'); }, lure() { if (!fish || on) return -1; on = true; return 0; }, stage(i, k) { if (++n > flee * 30) { on = false; log.push('fled'); return false; } if (log.at(-1) !== k) log.push(k); return true; }, leave() { on = false; log.push('leave'); } }; };
-function play({ id = 'mid', seed = 5, stony = false, jerkEvery = 0, jerkOnce = 0, bed = 1, easy = false, sec = 30, hold = 0, method = 'jighead', swap = null, lair = mock([]) }) {
-  const said = [], gear = createGear({ points: 500 }, true); gear.buy('jighead'); gear.buy('jighead'); gear.buy('minnow'); if (method === 'kyunji') { gear.buy('kyunji'); gear.buy('worm'); } gear.method = method; Math.random = seeded(seed);
-  const f = createFishing({ scene: new THREE.Scene(), gear, toast: (m) => said.push(m), getPlayer: () => ({ x: 0, y: 0, z: 30 }), rodTip: (o) => o.set(0, 2, 29), getBed: typeof bed === 'function' ? bed : () => bed, isStony: () => stony, getEasy: () => easy, lair });
+function play({ id = 'mid', seed = 5, stony = false, jerkEvery = 0, jerkOnce = 0, bed = 1, easy = false, teach = 0, sec = 30, hold = 0, method = 'jighead', swap = null, lair = mock([]) }) {
+  let clock = 0; const said = [], gear = createGear({ points: 500 }, true); gear.owned.lurerod = 1; gear.buy('jighead'); gear.buy('jighead'); gear.buy('minnow'); if (method === 'kyunji') { gear.buy('kyunji'); gear.buy('worm'); } gear.method = method; Math.random = seeded(seed);
+  const f = createFishing({ scene: new THREE.Scene(), gear, toast: (m) => said.push(m), getPlayer: () => ({ x: 0, y: 0, z: 30 }), rodTip: (o) => o.set(0, 2, 29), getBed: typeof bed === 'function' ? bed : () => bed, isStony: () => stony, getEasy: () => easy, getHold: () => clock < teach, lair });
   f.setPlace({ id, kind: 'river' }); f.castTo(0, 0); if (swap) { gear.buy('jighead', swap); assert.ok(gear.pickColor('jighead', swap)); } const calls = Math.random; let bite = null, stuck = 0; const looks = [];
   Math.random = stony ? calls : () => 0.999;
-  for (let t = 0, n = 0; t < sec; t += dt, n++) { f.update(dt); if (jerkEvery && f.state === 'wait' && n % jerkEvery === 0) f.jerk(); if (n && n === jerkOnce) f.jerk(); if (n && n === hold) f.press(true); const v = f.view(); if (v.stuck) stuck++; if (v.shade && looks.at(-1) !== v.lured) looks.push(v.lured); assert.ok(v.kind !== 'river' || v.state !== 'wait' || v.fishId === null, '물기 전에는 비밀'); if (f.state === 'bite') { bite = +t.toFixed(2); break; } if (f.state === 'idle') break; }
+  for (let t = 0, n = 0; t < sec; t += dt, n++) { clock = t; f.update(dt); if (jerkEvery && f.state === 'wait' && n % jerkEvery === 0) f.jerk(); if (n && n === jerkOnce) f.jerk(); if (n && n === hold) f.press(true); const v = f.view(); if (v.stuck) stuck++; if (v.shade && looks.at(-1) !== v.lured) looks.push(v.lured); assert.ok(v.kind !== 'river' || v.state !== 'wait' || v.fishId === null, '물기 전에는 비밀'); if (f.state === 'bite') { bite = +t.toFixed(2); break; } if (f.state === 'idle') break; }
   const out = { bite, looks, fell: f.view().fell, stuck, said, owned: gear.owned, colors: gear.colors, id: f.view().fishId, state: f.state, on: f.view().on }; Math.random = real; return out;
 }
 for (let seed = 1; seed < 9; seed++) { const a = play({ seed }), b = play({ seed, jerkEvery: 45 }), c = play({ seed, id: 'up' }); assert.ok(a.bite > 4); assert.equal(b.bite, a.bite, '저킹은 입질 시각을 바꾸지 않는다'); assert.equal(b.id, a.id); assert.equal(c.bite, a.bite, '상류와 같은 시각'); assert.equal(c.on, true, '상류에도 창이 있다'); }
@@ -119,4 +120,6 @@ assert.ok(free > 5 && gone > 15 && free / (free + gone) > 0.15 && free / (free +
 // 던진 뒤에 다른 색을 골라도, 잃는 것은 물속에 있던 색이다
 { let lost = 0; for (let seed = 1; seed < 60; seed++) { const r = play({ seed: seed * 7919, stony: true, swap: 'lime' }); if (!r.said.includes('루어가 돌에 걸려서 나오지못했어요')) continue; lost++; assert.deepEqual(r.colors.jighead, { brown: 1, lime: 1, pearl: 0 }); } assert.ok(lost > 3); }
 for (let seed = 1; seed < 60; seed++) assert.equal(play({ seed: seed * 7919, stony: true, easy: true }).stuck, 0, '처음 배울 때는 안 걸린다');
+// 릴링과 저킹을 배우는 동안에는 물지도 걸리지도 않고, 배우고 나면 정해진 시간만큼 기다려 문다
+for (let seed = 1; seed < 40; seed++) { assert.equal(play({ seed: seed * 7919, stony: true, teach: 99 }).stuck, 0); assert.equal(play({ seed, teach: 99, jerkEvery: 45, sec: 40 }).bite, null); const a = play({ seed }).bite, b = play({ seed, teach: 10, sec: 45 }).bite; assert.ok(b > a + 7 && b < a + 11, `${a} ${b}`); }
 console.log(`물속 루어 시험 통과 (빠져나옴 ${free}, 잃음 ${gone})`);
