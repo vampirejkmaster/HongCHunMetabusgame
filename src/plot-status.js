@@ -11,7 +11,7 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
   const el = (tag, cls, parent = labels) => { const e = document.createElement(tag); e.className = cls; e.hidden = true; parent.appendChild(e); return e; };
   const now = el('button', 'plot-now'), hint = el('div', 'plot-hint', document.body), card = el('section', 'plot-card', document.body), far = farm.plots.map(() => el('span', 'plot-far'));
   now.type = 'button'; now.innerHTML = '<i></i><span><small>밭 상태</small><b></b></span>'; hint.textContent = '눌러서 밭 상태를 볼 수 있어요';
-  card.innerHTML = '<p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
+  card.innerHTML = '<p></p><p></p><p></p><button type="button" aria-label="닫기">✕</button>'; card.setAttribute('aria-live', 'polite');
   const icon = now.querySelector('i'), say = now.querySelector('b'), rows = card.querySelectorAll('p'), v = new THREE.Vector3();
   const set = (e, html) => { if (e.dataset.t !== html) { e.dataset.t = html; e.innerHTML = html; } };
   let open = -1, at = -1, lift = 0, aside = false, push = 0, last = 0, hinted = 0, boxes = [], boxesAt = -Infinity;      // open: 카드를 연 밭, at: 지금 앞에 선 밭
@@ -43,7 +43,7 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         if (push > 0.01) { x += (innerWidth - w / 2 - 6 - x) * push; up += (Math.max(up, document.getElementById('growth-btn').getBoundingClientRect().bottom + 6 + h) - up) * push; }
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${up}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: up - h, bottom: up };
-        card.hidden = open !== i; if (open === i) s.rows.forEach((r, k) => set(rows[k], r));
+        card.hidden = open !== i; if (open === i) rows.forEach((e, k) => { e.hidden = !s.rows[k]; set(e, s.rows[k] ?? ''); });
         if (teach && !seen()) { hint.hidden = false; hinted += Math.min(dt, 100) / 1000; if (hinted > HINT_SEC) learned(); hint.style.transform = `translate(-50%, -100%) translate(${Math.max(112, Math.min(innerWidth - 112, x))}px, ${mine.top - 12}px)`; } else hint.hidden = true;
       } else hint.hidden = true;
       if (show && ms - boxesAt > 400) { boxesAt = ms; boxes = [...document.querySelectorAll(KEEP_OFF)].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((b) => b.width < innerWidth * 0.98 || b.height < innerHeight * 0.5); }

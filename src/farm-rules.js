@@ -297,12 +297,20 @@ export function harvest(f, i, now, random = Math.random, grow = null) {
   return out;
 }
 
+// 땅 등급이 내려가기까지 남은 초. 내려갈 것이 없으면 Infinity
+export const landLeft = (p, now) => (p.lv > 0 && p.lh !== null ? p.lh + LAND_DECAY_SEC - now : Infinity);
+// 지금부터 쉬지 않고 해도 거두기까지 걸리는 초 (밭 가는 시간과 걷는 시간은 빼고)
+export function harvestIn(p, now) {
+  const ph = phaseOf(p, now), left = remainOf(p, now);
+  if (p.crop) return left;
+  return SPROUT_SEC + GROW_SEC + (ph === 'mulched' ? 0 : ph === 'mulching' ? left : MULCH_SEC) + (ph === 'composting' ? left : ph === 'wild' || ph === 'cleared' ? COMPOST_SEC : 0);
+}
 // 7일 동안 수확이 없던 땅은 한 단계씩 내려간다. 내려간 밭 수
 export function decay(f, now) {
   let n = 0;
   for (let i = 0; i < f.owned; i++) {
     const p = f.plots[i];
-    while (p.lv > 0 && p.lh !== null && now - p.lh >= LAND_DECAY_SEC) { p.lv--; p.hv = 0; p.lh = p.lv > 0 ? p.lh + LAND_DECAY_SEC : null; n++; }
+    while (landLeft(p, now) <= 0) { p.lv--; p.hv = 0; p.lh = p.lv > 0 ? p.lh + LAND_DECAY_SEC : null; n++; }
   }
   return n;
 }
