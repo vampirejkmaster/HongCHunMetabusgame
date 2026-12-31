@@ -18,7 +18,7 @@ const HC = { x: 400, z: 0 }, GC = { x: 2900, z: 0 }, BZ = { x: 2000, z: 0 }, GM 
 const E = -Math.PI / 2;                   // 두촌면 가게들은 모두 서쪽을 본다
 export const PLAZA = [-10.5, -3.5, 3.5, 10.5].flatMap((x) => [18.5, 24, 29.5].map((z) => [x, z]));   // 홍천 시장 공터 좌판 자리 (gmarket.js 와 함께 쓴다)
 
-// 두촌치킨 앞마당 테이블 4개(가게 안 좌표). 앉는 의자는 가게 쪽(-z)에 있고 길 쪽을 본다 (chicken.js 와 함께 쓴다)
+// 홍천치킨 앞마당 테이블 4개(가게 안 좌표). 앉는 의자는 가게 쪽(-z)에 있고 길 쪽을 본다 (chicken.js 와 함께 쓴다)
 export const CHICKEN_AT = { x: 22, z: 3.2, rot: E }, CHICKEN_SEAT = -1;
 export const CHICKEN_TABLES = [[-3.4, 6.6], [3.2, 6.6], [-3.4, 10], [3.2, 10]];
 const chickenYard = CHICKEN_TABLES.flatMap(([x, z]) => [[x, z, 1.1, 1.1], [x, z + CHICKEN_SEAT, 0.7, 0.7], [x, z + 1, 0.5, 0.5]]);   // 테이블, 의자, 맞은편 둥근 의자
