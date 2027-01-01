@@ -28,13 +28,16 @@ const ICONS = `<g filter="url(#ti-s)" fill="#fff">
 </g>`;
 const START = `<g id="intro-go" role="button" tabindex="0" aria-label="시작하기" filter="url(#ti-s)"><rect x="222" y="1306" width="502" height="172" rx="74" fill="url(#ti-w)" stroke="#7a4319" stroke-width="5"/><rect x="240" y="1322" width="466" height="138" rx="62" fill="#176d20"/><rect x="240" y="1322" width="466" height="126" rx="62" fill="url(#ti-b)" stroke="#b9f08f" stroke-width="4"/><path d="M270 1350Q300 1332 340 1332H600" stroke="#fff" stroke-opacity=".55" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M334 1354L386 1384L334 1414Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><g class="t"><text x="522" y="1409" font-size="72" fill="#fff" stroke="#1c7424" stroke-width="8">시작하기</text></g></g>`;
 const GUIDE = `<g id="title-guide" role="button" tabindex="0" aria-label="게임 방법 보기" filter="url(#ti-s)"><rect x="-160" y="-48" width="320" height="96" rx="44" fill="url(#ti-w)" stroke="#7a4319" stroke-width="5"/><text y="13" font-size="38" fill="#fff8e4">게임 방법 보기 ›</text></g>`;
-const TITLE = `<g class="title-name" fill="#2f2a20" stroke="#fffbee" stroke-opacity=".6" stroke-width="10"><text font-size="98">홍천 한 달 살이</text><text y="72" font-size="36" fill="#4a4335" stroke-width="7">홍천에 살어리랏다</text></g>`;
+const title = (size, line) => `<g class="title-name" fill="#2f2a20" stroke="#fffbee" stroke-opacity=".6" stroke-width="${line}"><text font-size="${size}">홍천 한 달 살이</text></g>`;
+// 로고와 패치 판은 그림이 따로다. 업데이트하면 title-patch.webp 만 바꾸고 이름(aria-label)과 ?v= 를 올린다. logo·patch = [x, y, 너비, 높이]
+const pic = (src, [x, y, w, h]) => `<image href="assets/images/${src}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const logo = (box, patch) => `<g role="img" aria-label="더홍천 패치 1.1" pointer-events="none" filter="url(#ti-s)">${pic('title-logo.webp?v=1', box)}${pic('title-patch.webp?v=1', patch)}</g>`;
 const NOTE = `<g><rect x="-236" y="-24" width="472" height="48" rx="24" fill="#fffbee" fill-opacity=".88"/><text y="8" font-size="22" fill="#4a4335">개인 제작 게임 · 홍천군 공식 서비스 아님</text></g>`;
 
 const at = (part, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${part}</g>`;
 // 볼거리(집·주민·옥수수밭)를 가리지 않게 버튼은 아래 풀밭에 모은다. 설정·친구 버튼은 잘린 만큼 왼쪽으로 들여 놓는다
-const tall = (c) => at(TITLE, 472, 400) + at(ICONS, -c, 0) + at(START, -1, -20) + at(GUIDE, 472, 1530) + at(NOTE, 472, 1622);
-const wide = () => at(TITLE, 840, 190) + at(ICONS, 730, 0) + at(START, 348, -78, 0.66) + at(GUIDE, 1018, 840, 1.05) + at(NOTE, 840, 922, 0.88);
+const tall = (c) => at(title(98, 10), 472, 222) + logo([242, 246, 460, 260], [542, 447, 152, 57]) + at(ICONS, -c, 0) + at(START, -1, -20) + at(GUIDE, 472, 1530) + at(NOTE, 472, 1622);
+const wide = () => at(title(84, 9), 840, 104) + logo([635, 122, 410, 232], [902, 302, 135, 51]) + at(ICONS, 730, 0) + at(START, 348, -78, 0.66) + at(GUIDE, 1018, 840, 1.05) + at(NOTE, 840, 922, 0.88);
 
 const ASK = '게임 주소를 복사해서<br>친구에게 전달해 주세요!';
 const DIALOGS = `
