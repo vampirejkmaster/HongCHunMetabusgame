@@ -112,6 +112,7 @@
 - 지도와 날씨 자료의 출처는 ⚙️ 설정 맨 아래 `📄 자료 출처`(`index.html`)에 있어요. 날씨 알약을 눌러도 열려요. 자료를 쓰는 동안에는 지우지 않아요.
 
 ## 출처
+- 첫 화면 로고 `더홍천`(`assets/images/title-logo.webp`)과 패치 판(`title-patch.webp`): 코드로 직접 그린 그림. 판의 글자는 [Pretendard](https://github.com/orioncactus/pretendard) 글꼴(SIL OFL 1.1)
 - 지형 높낮이: 국토교통부 국토지리정보원 수치표고모델(DEM, 공개 90m). 라이선스 미확인
 - 하천: 국토지리정보원 국가기본도 실폭하천, CC BY
 - 도로: 행정안전부 도로명주소 실폭도로. 이용조건 미확인
