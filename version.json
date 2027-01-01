@@ -1,5 +1,5 @@
 {
- "version": "255added47",
+ "version": "8aff73cd69",
  "files": [
   "src/bazaar.js",
   "src/busride.js",
@@ -141,6 +141,8 @@
   "src/spots.js",
   "src/sprinkler.js",
   "src/stall-pool.js",
+  "src/stamp-rules.js",
+  "src/stamp-ui.js",
   "src/sutasa-rules.js",
   "src/sutasa.js",
   "src/terminal.js",
