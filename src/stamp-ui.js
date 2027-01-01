@@ -20,7 +20,7 @@ export function createStampUI({ stamp, getName, hasChief, onPrize, onSave, isFre
     const r = flush(stamp, Date.now());
     for (const p of r.prizes) gifts.push({ at: p.at, text: onPrize(p) });
     cells.push(...r.cells);
-    if (changed && !r.cells.length && toldDay !== stamp.day) { later = true; toldDay = stamp.day; }      // 오늘 3칸을 다 찍은 뒤에 한 일. 하루에 한 번만 알린다
+    if (changed && stamp.wait.length && toldDay !== stamp.day) { later = true; toldDay = stamp.day; }      // 오늘 3칸을 다 찍은 뒤에 한 일. 하루에 한 번만 알린다
     if (changed || r.cells.length) { onSave(); if (isOpen()) render(); }
     if (r.cells.length) button.classList.add('pop');
   }
@@ -30,7 +30,7 @@ export function createStampUI({ stamp, getName, hasChief, onPrize, onSave, isFre
     if (cells.length) {
       pop.innerHTML = `<div class="stamp-stickers">${cells.slice(-3).map((id) => `<i>${cell(id).emoji}</i>`).join('')}</div><b>${cells.length > 1 ? `도장 ${cells.length}개를 받았어요!` : '도장을 받았어요!'}</b>${cells.map((id) => cell(id).name).join(', ')} · 모두 ${countOf(stamp)}/${CELLS.length}`
         + gifts.map((g) => `<div class="gift">${g.text}</div>`).join('')
-        + (cert ? '<div class="gift">📜 눌러서 증명서 보기</div>' : first ? `<div class="gift">📅 한 달 살이 달력이에요. 홍천에서 해 본 일마다 도장이 하루 ${DAY_MAX}개까지 찍혀요. 오른쪽 <b>달력</b>에서 볼 수 있어요</div>` : '')
+        + (cert ? '<div class="gift">📜 눌러서 증명서 보기</div>' : first ? `<div class="gift">📅 한 달 살이 달력이에요. 해 본 일마다 하루 ${DAY_MAX}개까지 도장이 찍혀요. 이 카드나 마을의 <b>달력</b> 버튼을 누르면 볼 수 있어요</div>` : '')
         + (later ? '<div class="gift">오늘 3개를 다 받았어요. 나머지는 기억해 두었다가 내일 찍어 드려요</div>' : '');
       if (first) { stamp.told = true; onSave(); }
       left = first || gifts.length ? SHOW_SEC * 2 : SHOW_SEC;
