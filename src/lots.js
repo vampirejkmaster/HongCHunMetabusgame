@@ -15,6 +15,7 @@ export const fieldDist = (c, p) => Math.hypot(Math.max(0, Math.abs(p.x - c.x) - 
 export const HOME_SPOTS = {
   house: { x: -3.2, z: -1.4 }, spawn: { x: -2.3, z: 3.2 },
   chair: { x: -4.6, z: 2 }, fan: { x: -3.4, z: 2.2 }, boxes: { x: -5.4, z: 0 },
+  pinwheel: { x: -0.2, z: 2.6 },      // 30일 도장을 다 채우면 서는 옥수수 바람개비. 집 문 앞길, 의자, 밭을 비켜 서고 이름표에 가리지 않는다
 };
 
 // 서버가 없을 때 아이디로 정하는 내 집터

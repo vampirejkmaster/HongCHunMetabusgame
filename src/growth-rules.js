@@ -36,6 +36,8 @@ export const gifted = (c, ms) => c.gift === kstDay(ms);
 export const markGift = (c, ms) => { c.gift = kstDay(ms); };
 const charmToday = (c, ms) => { const day = kstDay(ms); if (c.day !== day) Object.assign(c, { day, once: [], sell: 0, give: 0 }); return c; };
 const addCharm = (c, n) => { const got = Math.min(n, XP_FULL - c.xp); c.xp += got; return got; };
+// 선물로 받는 매력(30일 도장). 하루 한도와 상관없다
+export const charmGift = (c, n) => addCharm(c, n);
 // 하루에 한 번 하는 일(ONCE). 실제로 오른 점수를 돌려준다. 오늘 이미 했으면 0
 export function charmOnce(c, what, ms) {
   if (charmToday(c, ms).once.includes(what)) return 0;

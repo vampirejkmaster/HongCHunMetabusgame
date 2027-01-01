@@ -49,6 +49,7 @@
       <div id="place-tag" class="tag-static">📍 들판</div>
     </div>
     <button id="growth-btn" class="hidden" type="button" aria-haspopup="true">🌱 농사 0%</button>
+    <button id="stamp-btn" class="hidden" type="button" aria-haspopup="true">📅 달력 0/30</button>
     <button class="round-btn top-right" id="btn-help" aria-label="도움말">❔</button>
     <button class="round-btn top-right2" id="btn-sound" type="button">🔊</button>
     <button class="round-btn top-right2" id="btn-settings" type="button" aria-label="설정"></button>
@@ -85,6 +86,18 @@
     <div id="growth-body"></div>
   </section>
   <div id="rank-up" class="hidden" role="status"></div>
+
+  <!-- 30일 도장: 달력, 도장이 찍힐 때의 카드, 증명서 (src/stamp-ui.js) -->
+  <section id="stamp-panel" class="sheet hidden">
+    <div class="sheet-head"><b>📅 홍천 한 달 살이 달력</b><button id="stamp-close" class="x" aria-label="닫기">✕</button></div>
+    <div id="stamp-body"></div>
+  </section>
+  <button id="stamp-pop" class="hidden" type="button"></button>
+  <dialog id="cert-dlg" aria-label="한 달 살이 증명서">
+    <canvas width="720" height="960" role="img"></canvas>
+    <button type="button" class="go">📸 이미지로 저장</button>
+    <button type="button" class="x">닫기</button>
+  </dialog>
 
   <!-- 농사 방법이 바뀐 것을 전부터 놀던 사람에게 한 번 알린다 -->
   <dialog id="news-dlg" aria-labelledby="news-title">

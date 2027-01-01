@@ -4,7 +4,7 @@ import { FIELD } from './lots.js';
 import { liftOver } from './growth-rules.js';
 import { plotStatus, dodge } from './plot-status-rules.js';
 
-const R = 16, HINT_SEC = 8, KEEP_OFF = '#hud > *, #growth-btn, #act-btn, #fish-pad, .bottom-menu, .plot-card, .my-tag';      // 그림이 비켜 갈 것들
+const R = 16, HINT_SEC = 8, KEEP_OFF = '#hud > *, #growth-btn, #stamp-btn, #act-btn, #fish-pad, .bottom-menu, .plot-card, .my-tag';      // 그림이 비켜 갈 것들
 
 // seen(): 처음 안내를 본 적이 있는지      onSeen(): 봤다고 적기
 export function createPlotStatus({ farm, labels, seen, onSeen }) {
@@ -40,7 +40,7 @@ export function createPlotStatus({ farm, labels, seen, onSeen }) {
         const gap = aside ? 30 : 4;
         aside = !!pill?.width && up - h < pill.bottom + gap && x - w / 2 < pill.right + gap;
         push = dt > 500 ? +aside : +aside + (push - aside) * Math.exp(-dt / 80);
-        if (push > 0.01) { x += (innerWidth - w / 2 - 6 - x) * push; up += (Math.max(up, document.getElementById('growth-btn').getBoundingClientRect().bottom + 6 + h) - up) * push; }
+        if (push > 0.01) { x += (innerWidth - w / 2 - 6 - x) * push; up += (Math.max(up, document.getElementById('stamp-btn').getBoundingClientRect().bottom + 6 + h) - up) * push; }
         now.style.transform = `translate(-50%, -100%) translate(${x}px, ${up}px)`;
         mine = { left: x - w / 2, right: x + w / 2, top: up - h, bottom: up };
         card.hidden = open !== i; if (open === i) rows.forEach((e, k) => { e.hidden = !s.rows[k]; set(e, s.rows[k] ?? ''); });
