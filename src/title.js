@@ -30,7 +30,7 @@ const START = `<g id="intro-go" role="button" tabindex="0" aria-label="시작하
 const GUIDE = `<g id="title-guide" role="button" tabindex="0" aria-label="게임 방법 보기" filter="url(#ti-s)"><rect x="-160" y="-48" width="320" height="96" rx="44" fill="url(#ti-w)" stroke="#7a4319" stroke-width="5"/><text y="13" font-size="38" fill="#fff8e4">게임 방법 보기 ›</text></g>`;
 const title = (size, line) => `<g class="title-name" fill="#2f2a20" stroke="#fffbee" stroke-opacity=".6" stroke-width="${line}"><text font-size="${size}">홍천 한 달 살이</text></g>`;
 // 로고와 패치 판은 그림이 따로다. 업데이트하면 title-patch.webp 만 바꾸고 이름(aria-label)과 ?v= 를 올린다. logo·patch = [x, y, 너비, 높이]
-const pic = (src, [x, y, w, h]) => `<image href="assets/images/${src}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const pic = (src, [x, y, w, h]) => `<image href="assets/images/${src}" x="${x}" y="${y}" width="${w}" height="${h}" onerror="this.remove()"/>`;      // 못 받으면 깨진 그림 대신 빈자리
 const logo = (box, patch) => `<g role="img" aria-label="더홍천 패치 1.1" pointer-events="none" filter="url(#ti-s)">${pic('title-logo.webp?v=1', box)}${pic('title-patch.webp?v=1', patch)}</g>`;
 const NOTE = `<g><rect x="-236" y="-24" width="472" height="48" rx="24" fill="#fffbee" fill-opacity=".88"/><text y="8" font-size="22" fill="#4a4335">개인 제작 게임 · 홍천군 공식 서비스 아님</text></g>`;
 
