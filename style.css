@@ -749,8 +749,8 @@ body:has(#fish-hud:not(.hidden)) #todo-pill { top: calc(max(10px, env(safe-area-
 #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 46px); }
 #quest[data-step="fight"] .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 176px); }      /* 느슨·안전·위험 막대와 방류 알림 아래, 구멍과 물속 창 위 */
 @media (orientation: portrait) { .fish-low #quest[data-step="fight"] .q-say { top: calc(max(10px, env(safe-area-inset-top)) + 46px); } }      /* 강의 루어낚시는 막대가 물속 창 바로 위에 있다 */
-@media (max-height: 600px) { #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 10px; transform: none; width: min(250px, 30%); top: calc(max(10px, env(safe-area-inset-top)) + 46px); } }
-@media (max-height: 480px) { .fish-low #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 196px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 390px)); padding: 5px 12px 2px; line-height: 1.35; } .fish-low #quest .q-btns { margin-top: 0; } }      /* 가로 화면의 루어낚시: 물속 창과 버튼 사이의 빈자리. 막대를 가리지 않는다 */
+@media (orientation: landscape) and (max-height: 600px) { #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 10px; transform: none; width: min(250px, 30%); top: calc(max(10px, env(safe-area-inset-top)) + 46px); } }
+@media (orientation: landscape) and (max-height: 480px) { .fish-low #quest:is([data-kind="hold"], [data-kind="watch"]) .q-say { left: 196px; top: auto; bottom: max(10px, env(safe-area-inset-bottom)); width: min(340px, calc(100% - 390px)); padding: 5px 12px 2px; line-height: 1.35; } .fish-low #quest .q-btns { margin-top: 0; } }      /* 가로 화면의 루어낚시: 물속 창과 버튼 사이의 빈자리. 막대를 가리지 않는다 */
 @media (max-height: 480px) { #quest[data-guide] .q-done { width: min(560px, calc(100% - 32px)); padding: 14px 22px; } #quest[data-guide] .q-done .q-tip { display: none; } }
 body:has(#quest[data-guide]:not(.hidden)) #fish-msg { display: none; }
 body.sheet-open:has(#quest[data-guide]:not(.hidden)) .toast { display: block; }      /* 창에서 살 수 없는 까닭 같은 말은 보이게 */
