@@ -63,12 +63,28 @@ function buildHouse(season) {
   return g;
 }
 
+// 옥수수 바람개비: 30일 도장을 다 채운 사람의 마당에 선다. 노란 날개는 옥수수, 풀빛 날개는 옥수수잎
+function buildPinwheel() {
+  const g = new THREE.Group(), wheel = new THREE.Group(), blade = new THREE.Shape();
+  blade.moveTo(0, 0); blade.bezierCurveTo(0.34, 0.12, 0.44, 0.5, 0.12, 0.86); blade.bezierCurveTo(0, 0.6, -0.1, 0.3, 0, 0);
+  const geo = new THREE.ExtrudeGeometry(blade, { depth: 0.03, bevelEnabled: false, curveSegments: 8 }), corn = mat('#f2c230'), leaf = mat('#6f9e3f'), seed = mat('#ffe07a');
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(geo.clone(), i % 2 ? leaf : corn); b.rotation.set(0, 0.22, i * Math.PI / 2, 'ZYX'); wheel.add(b);
+    if (i % 2 === 0) for (const [x, y] of [[0.1, 0.25], [0.18, 0.4], [0.08, 0.44], [0.17, 0.57], [0.11, 0.68]]) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), seed); k.position.set(x, y, 0.035); b.add(k); }
+  }
+  geo.dispose();
+  const hub = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat('#c8452f')); hub.position.z = 0.06; wheel.add(hub);
+  wheel.position.set(0, 1.75, 0.09); g.add(box(0.09, 1.8, 0.09, M.wood, 0, 0.9, 0), wheel);
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  g.userData.wheel = wheel; return g;
+}
+
 export function createHomes(scene, season) {
   const labelsEl = document.getElementById('labels');
   const homes = new Map();           // key('me' 또는 이웃 id) → { slot, group, tag }
   const boxes = new THREE.Group();
   scene.add(boxes);
-  let boxKey = '';
+  let boxKey = '', pinwheel = null, pinSlot = -1;
 
   function remove(key) {
     const h = homes.get(key); if (!h) return;
@@ -119,6 +135,15 @@ export function createHomes(scene, season) {
     }
   }
 
+  // 내 마당의 바람개비. 움직임 줄이기를 켠 사람에게는 멈춰 있다
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function spinPinwheel(dt, on) {
+    const mine = homes.get('me'); if (!on || !mine) return;
+    if (!pinwheel) scene.add(pinwheel = buildPinwheel());
+    if (pinSlot !== mine.slot) { pinSlot = mine.slot; const p = spot('pinwheel'); pinwheel.position.set(p.x, heightAt(p.x, p.z), p.z); }
+    if (!still) pinwheel.userData.wheel.rotation.z -= dt * 1.4;
+  }
+
   const v = new THREE.Vector3();
   function place(el, x, y, z, camera, show) {
     v.set(x, y, z).project(camera);
@@ -134,7 +159,7 @@ export function createHomes(scene, season) {
   }
 
   return {
-    set, remove, spot, setBoxes, updateLabels,
+    set, remove, spot, setBoxes, spinPinwheel, updateLabels,
     list: () => [...homes].map(([key, h]) => ({ key, x: LOTS[h.slot].x, z: LOTS[h.slot].z })),
   };
 }

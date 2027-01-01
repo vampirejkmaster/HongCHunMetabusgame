@@ -168,6 +168,8 @@ export function createMultiplayer({ scene, getGround, onStatus, onToast, lot, wh
     get server() { return server; },
     get name() { return name; },
     get enabled() { return !!server; },
+    // 이만큼 가까이에 다른 사람이 있는가
+    someNear(x, z, r) { return [...remotes.values()].some((o) => Math.hypot(o.tx - x, o.tz - z) < r); },
     // 그 자리에 다른 사람이 앉아 있는가
     seatTaken(x, z) { return [...remotes.values()].some((r) => r.ch.sitting && Math.hypot(r.tx - x, r.tz - z) < 0.6); },
     get channel() { return ws && ws.readyState === 1 ? myCh : null; },
